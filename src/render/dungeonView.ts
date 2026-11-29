@@ -738,15 +738,24 @@ function lightTexture(name: string): THREE.CanvasTexture {
       gr.addColorStop(0.5, 'rgba(255,255,255,0.6)');
       gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr;
+      // 2026-11-29 企画者「アッパーカット 三角 やめて」→ 三角(先が とがる)を やめ、はばが 同じ 丸い 光の 柱(横は ぼかし・上へ うすく)
+      g.save();
+      g.shadowColor = 'rgba(255,255,255,0.9)';
+      g.shadowBlur = 14;
       g.beginPath();
-      g.moveTo(W * 0.2, H);
-      g.quadraticCurveTo(W * 0.45, H * 0.4, W * 0.5, 0);
-      g.quadraticCurveTo(W * 0.55, H * 0.4, W * 0.8, H);
+      g.moveTo(W * 0.3, H);
+      g.lineTo(W * 0.3, H * 0.12);
+      g.quadraticCurveTo(W * 0.5, H * 0.02, W * 0.7, H * 0.12);
+      g.lineTo(W * 0.7, H);
       g.closePath();
       g.fill();
+      g.restore();
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(255,255,255,0.8)';
-      g.fillRect(W * 0.46, H * 0.15, W * 0.08, H * 0.85);
+      const core = g.createLinearGradient(0, H, 0, 0);
+      core.addColorStop(0, 'rgba(255,255,255,0.9)');
+      core.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = core;
+      g.fillRect(W * 0.43, H * 0.08, W * 0.14, H * 0.92);
       break;
     }
     case 'ring': {
