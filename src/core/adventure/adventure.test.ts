@@ -393,6 +393,21 @@ describe('冒険の 動き', () => {
     expect(sr.most).toBe(3);
     expect(sr.range - d.range).toBeCloseTo(3);
   });
+  it('擬人化RPG: KLAK(魔法使い)の 技は 10こ・通常攻撃は 魔法の 玉(はじける)・メテオは 少し あとに 落ちる', () => {
+    expect(RPG_LEARN.klak.length).toBe(10);
+    for (const [n] of RPG_LEARN.klak) expect(getTech(n).name).toBe(n);
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'klak');
+    s.jab = 'magic';
+    s.jabBase = s.jabReach = rpgJabReach('魔法使い', 1);
+    s.mobs.length = 0;
+    s.mobRoom.length = 0;
+    let orbs = 0;
+    for (let i = 0; i < 30; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+      orbs = Math.max(orbs, s.shots.filter((x) => x.art === 'orb' && x.splash).length);
+    }
+    expect(orbs).toBeGreaterThan(0);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

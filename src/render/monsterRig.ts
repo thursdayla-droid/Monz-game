@@ -13,7 +13,7 @@ import { BunkBones, type AttackPose } from './bunkBones';
 import { armorMesh, charmMesh, helmetMesh } from './gearMeshes';
 import { RPG_SPECIAL } from '../core/rpg/roles';
 /** 剣士の 技の 動き(技の 動き方 → 体の 動き) */
-const SWORD_POSE: Record<string, AttackPose['kind']> = { jabs: 'combo', tackle: 'rush', stomp: 'slam', upper: 'upper', hopcombo: 'combo', spinhook: 'combo', heavy: 'heavy', dashcut: 'iai', arc: 'iai', through: 'rush', thrust: 'thrust', flurry: 'combo', xcut: 'overhead', iai: 'iai', wave: 'overhead', storm: 'raise', arrow1: 'bow', volley: 'bow', backstep: 'bow', rain: 'bow', charged: 'bow', snake: 'bow', trap: 'slam' };
+const SWORD_POSE: Record<string, AttackPose['kind']> = { jabs: 'combo', tackle: 'rush', stomp: 'slam', upper: 'upper', hopcombo: 'combo', spinhook: 'combo', heavy: 'heavy', dashcut: 'iai', arc: 'iai', through: 'rush', thrust: 'thrust', flurry: 'combo', xcut: 'overhead', iai: 'iai', wave: 'overhead', storm: 'raise', arrow1: 'bow', volley: 'bow', backstep: 'bow', rain: 'bow', charged: 'bow', snake: 'bow', trap: 'slam', orb: 'thrust', missile: 'thrust', meteor: 'raise', burst: 'raise', bomb: 'slam', lockon: 'raise' };
 const SWORD_POSE_KIND: Record<string, AttackPose['kind']> = { drop: 'overhead', buff: 'raise', barrage: 'combo' };
 import { getTech } from '../core/battle3d/techTable';
 import type { AnimeMon } from '../core/battle3d/anime';
@@ -182,6 +182,8 @@ export class MonsterRig {
   jabThrust = false;
   /** 通常攻撃を 弓で 見せる(弓矢) */
   jabBow = false;
+  /** 通常攻撃を 魔法で 見せる(魔法使い: 両手を 前へ) */
+  jabMagic = false;
   /** 構え(スウェイカウンター。擬人化RPG) */
   guard = 0;
   flash = 0;
@@ -910,7 +912,7 @@ export class MonsterRig {
         const tech = getTech(a.id);
         const bigDrop = tech.kind === 'drop' && tech.strength !== '中';
         // 剣士の 技は 技ごとの 動き(2026-11-28)
-        const mv = a.id === 'punch' && this.jabThrust ? 'thrust' : a.id === 'punch' && this.jabBow ? 'arrow1' : RPG_SPECIAL[tech.name]?.move ?? '';
+        const mv = a.id === 'punch' && this.jabThrust ? 'thrust' : a.id === 'punch' && this.jabBow ? 'arrow1' : a.id === 'punch' && this.jabMagic ? 'orb' : RPG_SPECIAL[tech.name]?.move ?? '';
         const sm = this.bones.sword ? SWORD_POSE[mv] ?? SWORD_POSE_KIND[tech.kind] : this.human ? SWORD_POSE[mv] : undefined;
         const kind: AttackPose['kind'] | null = sm ? sm :
           tech.kind === 'rush' || a.sp || (bigDrop && a.fired && f.y > 0) ? 'rush'

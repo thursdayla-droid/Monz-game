@@ -50,6 +50,11 @@ const RPG_ROWS: TechRow[] = [
   { species: 'snek_rpg', name: 'チャージショット', type: 'ビーム', element: '闇', strength: '強', level: 30, condition: 'なし', effect: 'なし', memo: 'ボタンを 押して いる 間 弓を 引きしぼる。はなすと 敵を つらぬく 大きな 矢' },
   { species: 'snek_rpg', name: '鷹の目', type: '強化', element: '無', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、ふつうの 矢が 敵を つらぬく' },
   { species: 'snek_rpg', name: '千本矢', type: '連射', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'どく', memo: '前に 広く 9本の 毒矢を いっきに 放つ' },
+  // KLAK(魔法使い)の 専用技(2026-11-29 企画者「次は KLAK の 魔法使い」)【案】。強み = まとめて 当てる・少し 遅れて 大きな 一撃
+  { species: 'klak_rpg', name: 'マジックミサイル', type: '連射', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '近くの 敵を 追いかける 光の 玉を 3つ 撃つ' },
+  { species: 'klak_rpg', name: 'メテオ', type: '火柱', element: '光', strength: '強', level: 15, condition: 'なし', effect: 'ふらつき', memo: 'ねらった 所に 予告の 輪。少し あとに 光の 隕石が 落ちる' },
+  { species: 'klak_rpg', name: 'マナバースト', type: '回転', element: '光', strength: '強', level: 30, condition: 'なし', effect: 'なし', memo: 'ボタンを 押して いる 間 魔力を ためる。はなすと まわりに 大爆発' },
+  { species: 'klak_rpg', name: '魔力解放', type: '強化', element: '光', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、技の 待ち時間が 短く なる。ふつうの 魔法の 玉も 大きく なる' },
 ];
 addTechRows(RPG_ROWS);
 
@@ -97,11 +102,24 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['千本矢', 60],
     ['蛇行黒閃', 70],
   ],
+  // 2026-11-29 Claude の 案【案】: 魔法使いの 専用技 4 ＋ しぼった KLAK の 技 6
+  klak: [
+    ['カチンショット', 1],
+    ['マジックミサイル', 1],
+    ['メテオ', 15],
+    ['照準ライン', 20],
+    ['十字ワイヤー', 25],
+    ['マナバースト', 30],
+    ['時限ボム', 35],
+    ['装甲砕き音波', 40],
+    ['魔力解放', 45],
+    ['終端狙撃陣', 70],
+  ],
 };
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
-// snek は 3D が まだ ない ので ZIPP の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb' };
+// snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
@@ -119,6 +137,13 @@ const RPG_DESC: Record<string, string> = {
   毒のしずく: '毒の 矢を 地面に 撃ちこみ、しばらく 毒の 場を つくる',
   見切りの影: 'かまえて、攻撃 されたら よけて 反撃 する',
   とぐろの罠: '足もとに 罠を しかける。ふんだ 敵と まわりの 敵を しばらく 動けなく する（ボスには 効かない）。次に 使える までが 長い',
+  // KLAK(魔法使い)
+  カチンショット: 'はさみを 打ち鳴らして 大きな 音の 玉を 撃つ。当たると はじけて まわりの 敵にも',
+  照準ライン: '照準を 合わせて、まっすぐ 前へ 光線',
+  十字ワイヤー: '光る ワイヤーを はり、上に いる 敵を 遅く する',
+  時限ボム: '前に 爆弾を 置く。少し あとに 大きく 爆発',
+  装甲砕き音波: 'はさみを 高速で 鳴らす 音波。まわりの 敵の 守りを 下げる',
+  終端狙撃陣: 'まわりの 敵 ぜんぶに 照準。短い 予告の あと、1体ずつ 光の 柱で 撃ちぬく',
   蛇行黒閃: '大きな 闇の 矢を 放つ。蛇の ように くねり ながら 進み、通った 敵を ぜんぶ つらぬく',
 };
 /** 技の 説明(擬人化RPG の 専用技は ここ・ほかは 技の 表の メモ) */
@@ -130,8 +155,8 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number }> = {
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon';
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -165,6 +190,14 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   鷹の目: { hawk: true },
   千本矢: { move: 'volley', shots: 9, windup: 0.35 },
   蛇行黒閃: { move: 'snake', windup: 0.35 },
+  // 魔法使い(KLAK)【案】
+  カチンショット: { move: 'orb', windup: 0.15 },
+  マジックミサイル: { move: 'missile', shots: 3, windup: 0.15 },
+  メテオ: { move: 'meteor', windup: 0.35 },
+  マナバースト: { move: 'burst', windup: 0.15, charge: true },
+  時限ボム: { move: 'bomb', windup: 0.15 },
+  魔力解放: { mana: true },
+  終端狙撃陣: { move: 'lockon', windup: 0.5 },
 };
 
 /** ロールの 初めの 武器(2026-11-28 企画者「ロールに よって 武器だけは 初期の 装備」)。3D は 武器の ファイル(まだ ない 武器は なし) */

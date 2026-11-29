@@ -350,6 +350,10 @@ export interface Shot {
   /** 敵を つらぬく(当てた 敵は 1回だけ)・見た目(剣の 斬撃) */
   pierce?: number[];
   art?: string;
+  /** 当たると はじけて まわりにも(魔法の 玉): はじける 広さ */
+  splash?: number;
+  /** 近くの 敵を 追いかける(マジックミサイル) */
+  home?: boolean;
   /** くねくね 進む(蛇行黒閃): 進む 向きの まん中・ふれ はば・速さ・経った 時間 */
   wave?: { dir: number; amp: number; freq: number; t: number; speed: number };
 }
@@ -456,6 +460,10 @@ export interface AdvState {
   hawkUntil?: number;
   /** 弓矢: 矢の 雨(のこりの 回数) */
   rain?: { x: number; z: number; r: number; next: number; left: number; mul: number; tech: AdvTech } | null;
+  /** 魔法使い: 少し あとに 起きる 爆発(メテオ・時限ボム・終端狙撃陣) */
+  blasts?: { at: number; x: number; z: number; r: number; mul: number; tech: AdvTech; fx: string; stun?: number }[];
+  /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
+  manaUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
   traps?: { id: number; x: number; z: number; r: number; until: number }[];
   /** 弓矢: 後ろへ すべる(影すべり) */
@@ -742,6 +750,10 @@ const aimedMob = (s: AdvState, dir: number, within: number) =>
 const nearestMob = (s: AdvState, within: number) =>
   s.mobs.filter((m) => m.act !== 'dead' && Math.hypot(m.x - s.player.x, m.z - s.player.z) < within).sort((a, b) => Math.hypot(a.x - s.player.x, a.z - s.player.z) - Math.hypot(b.x - s.player.x, b.z - s.player.z))[0];
 
+/** その 場所から いちばん 近い 敵(見える 敵) */
+const nearestMobFrom = (s: AdvState, x: number, z: number, within: number) =>
+  s.mobs.filter((m) => m.act !== 'dead' && Math.hypot(m.x - x, m.z - z) < within && seen(s, x, z, m)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+
 /**
  * 技を ねらっている 間に 出す 範囲(2026-11-07 企画者「矢印じゃなくて 技の 範囲を 出して」)。
  * band = 前へ のびる 帯(ビーム・とっしん・弾)・cone = 扇(前を 打つ)・fan = 扇に 広がる 弾・circle = 円(cx,cz が まん中)
@@ -799,6 +811,12 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'rain': return circle(2.4 * area, at(8));
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
       case 'snake': return band(13, 4.4);
+      case 'orb': return band(7, 1.4);
+      case 'missile': return fan(9, 1.2);
+      case 'meteor': return circle(2.8 * area, at(8));
+      case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
+      case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
+      case 'lockon': return circle(9);
       case 'trap': return circle(ADV.trap.snare, { cx: p.x + Math.cos(d) * 0.9, cz: p.z + Math.sin(d) * 0.9 });
     }
   }
@@ -879,6 +897,7 @@ function fireTech(s: AdvState, slot: number): void {
   }
   if (SP?.swordWave) s.swordWaveUntil = s.t + T.buff.time;
   if (SP?.hawk) s.hawkUntil = s.t + T.buff.time;
+  if (SP?.mana) s.manaUntil = s.t + T.buff.time;
   if (SP?.fistShock) s.fistShockUntil = s.t + T.buff.time;
   switch (tc.kind) {
     case 'rush':
@@ -1051,6 +1070,47 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('trap', T2.snare, 0, x, z);
       break;
     }
+    // ===== 魔法使い(2026-11-29 KLAK)【案】 =====
+    case 'orb':
+      // 大きな 音の 玉(はじけて まわりにも)
+      shootOrb(s, f, mul * 1.2, tc, { len: 7, big: true, splash: 2.2, speed: 12 });
+      ev('orb', 1);
+      break;
+    case 'missile':
+      // 追いかける 光の 玉 3つ(少し 開いて 出る)
+      for (let i = 0; i < 3; i++) shootOrb(s, f + (i - 1) * 0.5, mul * 0.55, tc, { len: 9, speed: 9, home: true });
+      ev('missile', 1);
+      break;
+    case 'meteor': {
+      // ねらった 所に 予告 → 0.9秒 あとに 隕石(まわりを ふらつかせる)
+      const g = target(8);
+      addBlast(s, 0.9, g.x, g.z, 2.8 * area, mul * 2.0, tc, 'meteor', 1.0);
+      ev('meteor', 2.8 * area, 0, g.x, g.z);
+      break;
+    }
+    case 'burst': {
+      // ためた 長さで 大きく・強く(ためきると いちばん)
+      const ch = s.charge ?? 0;
+      const r = (2.4 + 2.2 * ch) * area;
+      hitAll(inCircle(s, p.x, p.z, r), 1 + 1.4 * ch);
+      hitCrates(s, (x, z) => Math.hypot(x - p.x, z - p.z) < r + 1, mul * (1 + 1.4 * ch));
+      ev('manaburst', r);
+      break;
+    }
+    case 'bomb': {
+      // 前に 爆弾 → 1.3秒 あとに 大爆発
+      const d = Math.min(2.4, wallDist(s, p.x, p.z, f, 2.4));
+      addBlast(s, 1.3, p.x + Math.cos(f) * d, p.z + Math.sin(f) * d, 3.0 * area, mul * 1.8, tc, 'bomb');
+      ev('bomb', 3.0 * area);
+      break;
+    }
+    case 'lockon': {
+      // まわりの 敵(6体 まで)に 照準 → 1体ずつ 光の 柱
+      const list = s.mobs.filter((m) => m.act !== 'dead' && Math.hypot(m.x - p.x, m.z - p.z) < 9 && seen(s, p.x, p.z, m)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 6);
+      list.forEach((m, i) => addBlast(s, 0.7 + i * 0.12, m.x, m.z, 1.7, mul * 1.5, tc, 'lockon'));
+      ev('lockon', 9);
+      break;
+    }
     case 'snake': {
       // 蛇行黒閃: 大きな 闇の 矢が 蛇の ように くねり ながら 進み、通った 敵を ぜんぶ つらぬく(2026-11-29 企画者「ビーム じゃなくて 矢」)
       const sp = 14;
@@ -1205,6 +1265,21 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // 魔法使い: 時間差の 爆発
+  if (s.blasts?.length) {
+    for (const b of s.blasts) {
+      if (s.t < b.at) continue;
+      for (const m of inCircle(s, b.x, b.z, b.r)) {
+        m.awake = true;
+        damage(s, p, m, b.mul, b.tech);
+        if (b.stun && !isBoss(m) && m.act !== 'dead') m.stunUntil = Math.max(m.stunUntil ?? 0, s.t + b.stun);
+      }
+      hitCrates(s, (x, z) => Math.hypot(x - b.x, z - b.z) < b.r + 1, b.mul);
+      s.events.push({ kind: 'mobFx', style: 'blast', x: b.x, z: b.z, dir: 0, r: b.r, arc: ['meteor', 'bomb', 'lockon'].indexOf(b.fx) });
+      b.at = Infinity;
+    }
+    s.blasts = s.blasts.filter((b) => b.at !== Infinity);
+  }
   // 弓矢: 罠を ふんだら まわりの 雑魚を 止める(ボスには 効かない)
   if (s.traps?.length) {
     const TR = ADV.trap;
@@ -1338,6 +1413,18 @@ function stepTechs(s: AdvState, dt: number): void {
     if (s.combo.left <= 0) s.combo = null;
   }
   for (const sh of s.shots) {
+    if (sh.home) {
+      // 近くの 敵へ 少しずつ 向きを 変える
+      const t = nearestMobFrom(s, sh.x, sh.z, 7);
+      if (t) {
+        const sp = Math.hypot(sh.vx, sh.vz);
+        const cur = Math.atan2(sh.vz, sh.vx);
+        const want = Math.atan2(t.z - sh.z, t.x - sh.x);
+        const a = cur + Math.max(-7 * dt, Math.min(7 * dt, angDiff(want, cur)));
+        sh.vx = Math.cos(a) * sp;
+        sh.vz = Math.sin(a) * sp;
+      }
+    }
     if (sh.wave) {
       // 蛇の ように 左右へ くねり ながら 進む
       const w = sh.wave;
@@ -1368,6 +1455,21 @@ function stepTechs(s: AdvState, dt: number): void {
       m.awake = true;
       damage(s, p, m, sh.mul, sh.tech);
       sh.life = 0;
+      if (sh.splash) {
+        // はじけて まわりの 敵にも(半分)
+        for (const o of inCircle(s, sh.x, sh.z, sh.splash)) if (o !== m) {
+          o.awake = true;
+          damage(s, p, o, sh.mul * 0.5, sh.tech);
+        }
+        s.events.push({ kind: 'mobFx', style: 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
+      }
+    } else if (sh.splash && sh.life <= 0) {
+      // 届く 長さの 先で はじける
+      for (const o of inCircle(s, sh.x, sh.z, sh.splash)) {
+        o.awake = true;
+        damage(s, p, o, sh.mul * 0.5, sh.tech);
+      }
+      s.events.push({ kind: 'mobFx', style: 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
     }
   }
   s.shots = s.shots.filter((x) => x.life > 0);
@@ -1474,7 +1576,7 @@ export function rpgJabReach(role: string, form: number): { range: number; arc: n
   // 2026-11-27 同じ日「攻撃が ほんの少しだけ 長く」→ 1.4。2026-11-28「剣士 ストリートソード なのに 範囲 広すぎ」→ 剣士 1.7/0.75 → 1.45/0.5
   // 同じ日「1番 下は 一マス 前 ぐらい」→ 剣士 1.45 → 1.1(敵の 大きさを 足して 約 1マス)
   // 弓矢: 矢が 遠くまで 飛ぶ(range = 飛ぶ 長さ)【仮】
-  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
+  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
   return { range: base.range + (form - 1) * 0.4, arc: base.arc };
 }
 
@@ -1489,6 +1591,19 @@ function shootArrow(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len
   const sp = o.speed ?? 18;
   const len = o.len ?? 7;
   s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.9 : 0.4, life: len / sp, mul, tech, pierce: o.pierce ? [] : undefined, art: o.big ? 'arrowbig' : 'arrow' });
+}
+const MAGIC_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '光', effect: 'なし', strength: '弱' };
+/** 魔法の 玉を 1つ(魔法使い)。splash = 当たると はじける 広さ */
+function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; big?: boolean; splash?: number; home?: boolean } = {}): void {
+  const p = s.player;
+  const sp = o.speed ?? 11;
+  const len = o.len ?? 6;
+  s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home });
+}
+/** 少し あとに 爆発(予告の 輪を 出す) */
+function addBlast(s: AdvState, delay: number, x: number, z: number, r: number, mul: number, tech: AdvTech, fx: string, stun?: number): void {
+  (s.blasts ??= []).push({ at: s.t + delay, x, z, r, mul, tech, fx, stun });
+  s.events.push({ kind: 'mobFx', style: 'blastwarn', x, z, dir: 0, r, arc: delay });
 }
 const FIRE_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '炎', effect: 'やけど', strength: '弱' };
 const DARK_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '闇', effect: 'なし', strength: '弱' };
@@ -1910,7 +2025,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const d = Math.min(T.drop.move, m ? Math.max(0, Math.hypot(m.x - p.x, m.z - p.z) - 1) : T.drop.move);
         s.jumpTo = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, sx: p.x, sz: p.z };
       }
-      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1);
+      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1);
     }
     if (p.act === 'tech') {
       const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id);
@@ -1937,7 +2052,11 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       const ws = weaponStyle(s);
       const last = s.chain === (ws?.hits ?? 3);
       const mul = last ? ADV.chain.last : 1;
-      if (s.jab === 'arrow') {
+      if (s.jab === 'magic') {
+        // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
+        const big = last || (s.manaUntil ?? 0) > s.t;
+        shootOrb(s, p.face, mul, MAGIC_JAB, { len: J.range, big, splash: big ? 1.8 : 1.1 });
+      } else if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;
         // 3発めの 矢の 数は 弓の ランクで ふえる(A = 2本・S = 3本。2026-11-29 企画者)

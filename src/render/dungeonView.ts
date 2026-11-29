@@ -2257,6 +2257,34 @@ export class DungeonView {
         this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir, 1.6, Math.random() < 0.5 ? 0xffffff : 0xffe24a, Math.random() < 0.5 ? 1 : -1, 0.18);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
+      } else if (e.kind === 'mobFx' && e.style === 'orbpop') {
+        // 魔法の 玉が はじける
+        this.fxBill('burst', 0xfff0a0, e.x, 0.9, e.z, e.r * 1.3, 0.25, 0.6);
+        this.fxGround('ring', 0xfff0a0, e.x, e.z, e.r * 2, 0.3, 0.8);
+      } else if (e.kind === 'mobFx' && e.style === 'blastwarn') {
+        // 時間差の 爆発の 予告: 赤い 輪が ちぢみ ながら 光る(当たる 広さ)
+        this.fxGround('ring', 0xff5a4a, e.x, e.z, e.r * 2, e.arc, -0.5, 1.5, 0, 0.9);
+        this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 2, e.arc, 0, 0, 0, 0.35);
+      } else if (e.kind === 'mobFx' && e.style === 'blast') {
+        if (e.arc === 0) {
+          // メテオ: 空から 光の 柱 → 大爆発
+          this.fxColumn(e.x, e.z, e.r * 0.45, 7, 0xfff0a0, 0.35);
+          this.fxBill('burst', 0xffd060, e.x, 1.0, e.z, e.r * 1.8, 0.45, 0.7);
+          this.fxGround('ring', 0xffb03a, e.x, e.z, e.r * 2.3, 0.5, 0.9);
+          this.fxBill('smoke', 0xa89cb0, e.x, 0.5, e.z, e.r * 1.4, 0.6, 0.6);
+          this.shake = Math.max(this.shake, 0.5);
+        } else if (e.arc === 1) {
+          // 時限ボム: 白い 大爆発と けむり
+          this.fxBill('burst', 0xffffff, e.x, 1.0, e.z, e.r * 1.7, 0.4, 0.7);
+          this.fxGround('ring', 0xffe0a0, e.x, e.z, e.r * 2.2, 0.45, 0.9);
+          this.fxBill('smoke', 0x8a8094, e.x, 0.6, e.z, e.r * 1.5, 0.7, 0.6);
+          this.shake = Math.max(this.shake, 0.4);
+        } else {
+          // 終端狙撃陣: 細い 光の 柱
+          this.fxColumn(e.x, e.z, 0.5, 6, 0xffe24a, 0.3);
+          this.fxBill('star', 0xffffff, e.x, 1.0, e.z, 1.8, 0.25, 0.6);
+          this.shake = Math.max(this.shake, 0.15);
+        }
       } else if (e.kind === 'mobFx' && e.style === 'trapsnap') {
         // 罠が はじける: 紫の 輪が 広がる
         this.fxGround('ring', 0xb06aff, e.x, e.z, e.r * 2, 0.45, 0.85);
@@ -2375,6 +2403,7 @@ export class DungeonView {
     this.rig.setGear(gearLook);
     this.rig.jabThrust = !!(s.weapons && WEAPON_STYLE[s.gear.weapon?.name ?? '']?.thrust);
     this.rig.jabBow = s.jab === 'arrow';
+    this.rig.jabMagic = s.jab === 'magic';
     // 武器(擬人化RPG): 装備している 武器を 手に 持つ(3D の ある 武器だけ)
     const wName = s.gear.weapon?.name ?? '';
     if (wName !== this.weaponName && this.ready) {
@@ -2436,6 +2465,23 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
+        if (sh.art === 'orb' || sh.art === 'orbbig') {
+          // 魔法の 玉(光): 色の 光の 玉 + 白い 芯 + まわる 輪(2026-11-29 KLAK)
+          const big = sh.art === 'orbbig';
+          const col = sh.tech.element === '無' ? 0xc8e0ff : c;
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: col, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          glow.scale.setScalar(big ? 2.2 : 1.3);
+          const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          core.scale.setScalar(big ? 0.9 : 0.55);
+          const ring = new THREE.Mesh(new THREE.RingGeometry(big ? 0.55 : 0.35, big ? 0.68 : 0.44, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+          ring.userData.spin = true;
+          g.add(glow, core, ring);
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 0.9, sh.z);
+          continue;
+        }
         if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') {
           // 弓矢の 矢(2026-11-29 企画者「矢印 みたいな 感じの ちゃんと 矢に」): 矢じり(三角)・柄・羽(うしろの 三角 2枚)。うしろに うすい 光
           const huge = sh.art === 'arrowsnake';
@@ -2512,6 +2558,8 @@ export class DungeonView {
         o = g;
       }
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
+      // 魔法の 玉の 輪は まわる
+      if (sh.art === 'orb' || sh.art === 'orbbig') for (const ch of o.children) if (ch.userData.spin) ch.rotation.set(now * 3, now * 4, 0);
       // 矢は 進む 向きを 向く(くねる 矢も)
       if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') o.rotation.y = -Math.atan2(sh.vz, sh.vx);
       // 蛇行黒閃: 通った あとに 闇の けむり
@@ -2752,6 +2800,10 @@ export class DungeonView {
   private rpgJab(e: Extract<AdvEvent, { kind: 'jab' }>): void {
     if (e.style === 'shot') return;
     // 弓矢: 矢 そのものが 見える ので 手もとに 小さな 光 だけ
+    if (e.style === 'magic') {
+      this.fxBill('burst', 0xfff0a0, e.x + Math.cos(e.dir) * 0.7, 1.0, e.z + Math.sin(e.dir) * 0.7, 0.9, 0.14, 0.5);
+      return;
+    }
     if (e.style === 'arrow') {
       this.fxBill('spark', 0xfff2d0, e.x + Math.cos(e.dir) * 0.7, 0.9, e.z + Math.sin(e.dir) * 0.7, 0.7, 0.12, 0.5);
       return;
@@ -3065,6 +3117,26 @@ export class DungeonView {
     const exC = this.exColor(e.element);
     const dir = e.dir;
     switch (e.fx) {
+      // ===== 魔法使いの 技(2026-11-29 KLAK) =====
+      case 'orb':
+      case 'missile':
+      case 'bomb':
+        // 手もとに 魔法陣の 光
+        this.fxBill('burst', c, e.x + Math.cos(dir) * 0.8, 1.0, e.z + Math.sin(dir) * 0.8, 1.3, 0.18, 0.5);
+        this.fxGround('ring', c, e.x, e.z, 2.2, 0.3, 0.6);
+        break;
+      case 'meteor':
+      case 'lockon':
+        // 杖を かかげる: 頭の 上に 光
+        this.fxBill('star', c, e.x, 2.6, e.z, 1.6, 0.35, 0.5);
+        break;
+      case 'manaburst':
+        // まわりに 大爆発(ためた ぶん 大きい)
+        this.fxGround('ring', c, e.x, e.z, e.r * 2.2, 0.45, 0.9);
+        this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 1.4, 0.3, 0.9);
+        this.fxBill('burst', c, e.x, 1.0, e.z, e.r * 1.4, 0.4, 0.7);
+        this.shake = Math.max(this.shake, 0.2 + e.r * 0.05);
+        break;
       // ===== 弓矢の 技(2026-11-28 SNEK) =====
       case 'arrow1':
       case 'volley':
