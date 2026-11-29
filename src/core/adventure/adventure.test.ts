@@ -445,7 +445,7 @@ describe('冒険の 動き', () => {
       s.mobs.length = 0;
       s.mobRoom.length = 0;
       const seen: Shot[] = [];
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 480; i++) {
         stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
         for (const x of s.shots) if (!seen.includes(x)) seen.push(x);
       }
@@ -468,7 +468,7 @@ describe('冒険の 動き', () => {
       s.mobRoom.length = 0;
       const seen: Shot[] = [];
       let echo = false;
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 480; i++) {
         stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
         for (const x of s.shots) if (!seen.includes(x)) seen.push(x);
         if (s.events.some((e) => e.kind === 'mobFx' && e.style === 'blast' && e.arc === 3)) echo = true;

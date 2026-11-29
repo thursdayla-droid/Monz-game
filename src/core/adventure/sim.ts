@@ -2094,7 +2094,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       // 続けて 押すと 1・2・3段め(動きが 変わる。3段めは 強い。2026-11-07 企画者「通常攻撃の モーションが 全部 一緒」)
       const ws = weaponStyle(s);
       const hits = ws?.hits ?? 3;
-      s.chain = s.t - s.lastAtk < ADV.chain.keep ? (s.chain % hits) + 1 : 1;
+      // 続けて いる かは「次を 打てる 時刻 + 0.75秒」まで(ゆっくりな 武器でも 3段めまで つながる)
+      s.chain = s.t < Math.max(s.lastAtk + ADV.chain.keep, p.coolUntil + ADV.chain.keep) ? (s.chain % hits) + 1 : 1;
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
       // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
