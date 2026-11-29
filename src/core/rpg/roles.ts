@@ -48,7 +48,7 @@ const RPG_ROWS: TechRow[] = [
   { species: 'snek_rpg', name: 'ダブルショット', type: '連射', element: '闇', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '矢を 2本 いっしょに 撃つ' },
   { species: 'snek_rpg', name: 'アローレイン', type: '火柱', element: '闇', strength: '中', level: 20, condition: 'なし', effect: 'どく', memo: 'ねらった 所に 毒の 矢を 雨の ように ふらせる' },
   { species: 'snek_rpg', name: 'チャージショット', type: 'ビーム', element: '闇', strength: '強', level: 30, condition: 'なし', effect: 'なし', memo: 'ボタンを 押して いる 間 弓を 引きしぼる。はなすと 敵を つらぬく 大きな 矢' },
-  { species: 'snek_rpg', name: '鷹の目', type: '強化', element: '無', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、ふつうの 矢が 敵を つらぬく' },
+  { species: 'snek_rpg', name: '鷹の目', type: '強化', element: '無', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃と 攻撃の 速さが 上がり、ふつうの 矢が 敵を つらぬく' },
   { species: 'snek_rpg', name: '千本矢', type: '連射', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'どく', memo: '前に 広く 9本の 毒矢を いっきに 放つ' },
   // KLAK(魔法使い)の 専用技(2026-11-29 企画者「次は KLAK の 魔法使い」)【案】。強み = まとめて 当てる・少し 遅れて 大きな 一撃
   { species: 'klak_rpg', name: 'マジックミサイル', type: '連射', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '近くの 敵を 追いかける 光の 玉を 3つ 撃つ' },

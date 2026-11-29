@@ -172,6 +172,8 @@ export const ADV = {
   type: { powerMul: 1.25, toughHeal: 0.06, toughCut: 0.85, speedCd: 0.75, speedShot: 1.3, techArea: 1.25, techStatus: 0.2 },
   /** 回復の実: 最大HP の 割合 */
   herbHeal: 0.4,
+  /** 鷹の目の 間の 攻撃の 待ち時間の 倍【仮】(0.55 = 約 1.8倍 速い) */
+  hawkCool: 0.55,
   /** 罠(とぐろの罠)【仮】: のこる 秒・ふむ 広さ・止める 広さ・止める 秒 */
   trap: { life: 25, r: 1.1, snare: 2.6, stun: 5 },
   /** 回復の 物を 使った あと 次に 使える までの 秒【仮】(2026-11-28 企画者「アイテム 連打 できない ように」・どの 物も 共通) */
@@ -2004,7 +2006,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.chain = s.t - s.lastAtk < ADV.chain.keep ? (s.chain % hits) + 1 : 1;
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
-      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1);
+      // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)
