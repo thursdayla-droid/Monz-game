@@ -376,6 +376,9 @@ export interface Field {
   life: number;
   next: number;
   tech: AdvTech;
+  /** 何秒 ごとに 当たるか・1回の 強さ(ない 時は ふつうの 場) */
+  every?: number;
+  mul?: number;
 }
 
 export type AdvEvent =
@@ -824,6 +827,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'orb': return band(7, 1.4);
       case 'missile': return fan(9, 1.2);
       case 'meteor': return circle(2.8 * area, at(8));
+      case 'firefield': return circle(2.8 * area, at(8));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
       case 'lockon': return circle(9);
@@ -1101,6 +1105,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       for (let i = 0; i < 3; i++) shootOrb(s, f + (i - 1) * 0.5, mul * 0.55, tc, { len: 9, speed: 9, home: true });
       ev('missile', 1);
       break;
+    case 'firefield': {
+      // ファイアフィールド: ねらった 所を 5秒 燃やす(0.35秒 ごとに 当たる・やけど)
+      const g = target(8);
+      const r = 2.8 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 5, next: 0, tech: tc, every: 0.35, mul: mul * 0.4 });
+      ev('field', r, 0, g.x, g.z);
+      break;
+    }
     case 'meteor': {
       // ねらった 所に 予告 → 0.9秒 あとに 隕石(まわりを ふらつかせる)
       const g = target(8);
@@ -1488,10 +1500,10 @@ function stepTechs(s: AdvState, dt: number): void {
   for (const f of s.fields) {
     f.t += dt;
     if (f.t >= f.next) {
-      f.next = f.t + T.field.every;
+      f.next = f.t + (f.every ?? T.field.every);
       for (const m of inCircle(s, f.x, f.z, f.r)) {
         m.awake = true;
-        damage(s, p, m, Math.max(T.minMul, f.tech.power / T.powDiv) * T.field.mul, f.tech);
+        damage(s, p, m, f.mul ?? Math.max(T.minMul, f.tech.power / T.powDiv) * T.field.mul, f.tech);
         if (f.tech.effect === '遅くする' || f.tech.effect === 'なし') m.slowUntil = s.t + 0.6;
       }
     }

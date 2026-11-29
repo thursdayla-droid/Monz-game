@@ -52,6 +52,8 @@ const RPG_ROWS: TechRow[] = [
   { species: 'snek_rpg', name: '千本矢', type: '連射', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'どく', memo: '前に 広く 9本の 毒矢を いっきに 放つ' },
   // KLAK(魔法使い)の 専用技(2026-11-29 企画者「次は KLAK の 魔法使い」)【案】。強み = まとめて 当てる・少し 遅れて 大きな 一撃
   { species: 'klak_rpg', name: 'マジックミサイル', type: '連射', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '近くの 敵を 追いかける 光の 玉を 3つ 撃つ' },
+  // 2026-11-29 企画者「ラグナロク みたいに、その場が 少しの あいだ 燃えてる 範囲技 ほしい」
+  { species: 'klak_rpg', name: 'ファイアフィールド', type: '設置', element: '炎', strength: '中', level: 10, condition: 'なし', effect: 'やけど', memo: 'ねらった 所を しばらく 燃やす。中に いる 敵に 何度も 当たり、やけどに する' },
   { species: 'klak_rpg', name: 'メテオ', type: '火柱', element: '光', strength: '強', level: 15, condition: 'なし', effect: 'ふらつき', memo: 'ねらった 所に 予告の 輪。少し あとに 光の 隕石が 落ちる' },
   { species: 'klak_rpg', name: 'マナバースト', type: '回転', element: '光', strength: '強', level: 30, condition: 'なし', effect: 'なし', memo: 'ボタンを 押して いる 間 魔力を ためる。はなすと まわりに 大爆発' },
   { species: 'klak_rpg', name: '魔力解放', type: '強化', element: '光', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、技の 待ち時間が 短く なる。ふつうの 魔法の 玉も 大きく なる' },
@@ -106,6 +108,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
   klak: [
     ['カチンショット', 1],
     ['マジックミサイル', 1],
+    ['ファイアフィールド', 10],
     ['メテオ', 15],
     ['照準ライン', 20],
     ['十字ワイヤー', 25],
@@ -155,7 +158,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -194,6 +197,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   // 魔法使い(KLAK)【案】
   カチンショット: { move: 'orb', windup: 0.15 },
   マジックミサイル: { move: 'missile', shots: 3, windup: 0.15 },
+  ファイアフィールド: { move: 'firefield', windup: 0.3 },
   メテオ: { move: 'meteor', windup: 0.35 },
   マナバースト: { move: 'burst', windup: 0.15, charge: true },
   時限ボム: { move: 'bomb', windup: 0.15 },

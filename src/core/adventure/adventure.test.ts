@@ -393,8 +393,8 @@ describe('冒険の 動き', () => {
     expect(sr.most).toBe(3);
     expect(sr.range - d.range).toBeCloseTo(3);
   });
-  it('擬人化RPG: KLAK(魔法使い)の 技は 10こ・通常攻撃は 魔法の 玉(はじける)・メテオは 少し あとに 落ちる', () => {
-    expect(RPG_LEARN.klak.length).toBe(10);
+  it('擬人化RPG: KLAK(魔法使い)の 技は 11こ・通常攻撃は 魔法の 玉(はじける)・メテオは 少し あとに 落ちる', () => {
+    expect(RPG_LEARN.klak.length).toBe(11);
     for (const [n] of RPG_LEARN.klak) expect(getTech(n).name).toBe(n);
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'klak');
     s.jab = 'magic';

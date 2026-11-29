@@ -2618,6 +2618,20 @@ export class DungeonView {
       }
       o.children[2].rotation.z = now * 1.5;
       o.children[1].rotation.z = -now * 0.6;
+      // 炎の 場(ファイアフィールド): 中から 炎が 次々 あがる(2026-11-29)
+      if (f.tech.element === '炎') {
+        // 縦長の 炎の 舌が いくつも ゆらめく + 根もとの 光 + ときどき けむり
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.92;
+          const fx = f.x + Math.cos(a) * d;
+          const fz = f.z + Math.sin(a) * d;
+          const h = 1.2 + Math.random() * 1.3;
+          this.fxBill('pillar', Math.random() < 0.5 ? 0xff5a1a : 0xff9a2a, fx, h * 0.45, fz, h, 0.45, 0.25, 0, 0.45);
+          if (i === 0) this.fxBill('burst', 0xffc040, fx, 0.3, fz, 0.9, 0.3, 0.6);
+        }
+        if (Math.random() < 0.2) this.fxBill('smoke', 0x4a3a40, f.x + (Math.random() - 0.5) * f.r, 1.8, f.z + (Math.random() - 0.5) * f.r, 1.4, 0.8, 0.6);
+      }
       o.scale.setScalar(Math.min(1, f.t * 5) * (f.t > f.life - 0.3 ? (f.life - f.t) / 0.3 : 1));
     }
     for (const [id, o] of this.fieldObjs)
