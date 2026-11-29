@@ -473,6 +473,8 @@ export interface AdvState {
   rain?: { x: number; z: number; r: number; next: number; left: number; mul: number; tech: AdvTech } | null;
   /** 魔法使い: 少し あとに 起きる 爆発(メテオ・時限ボム・終端狙撃陣) */
   blasts?: { at: number; x: number; z: number; r: number; mul: number; tech: AdvTech; fx: string; stun?: number }[];
+  /** 魔法使い: 続けて 撃つ 魔法の 玉(照準ライン) */
+  orbQ?: { next: number; left: number; mul: number; tech: AdvTech } | null;
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
@@ -826,8 +828,9 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
       case 'missile': return fan(9, 1.2);
-      case 'meteor': return circle(2.8 * area, at(8));
+      case 'meteor': return circle(2.0 * area, at(8));
       case 'firefield': return circle(1.9 * area, at(8));
+      case 'triple': return band(8, 1.2);
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
       case 'lockon': return circle(9);
@@ -1105,6 +1108,12 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       for (let i = 0; i < 3; i++) shootOrb(s, f + (i - 1) * 0.5, mul * 0.55, tc, { len: 9, speed: 9, home: true });
       ev('missile', 1);
       break;
+    case 'triple': {
+      // 照準ライン: 魔法の 玉を 3発 続けて まっすぐ(0.12秒 ごと)(2026-11-29 企画者「ビーム じゃなくて 魔法 3発」)
+      s.orbQ = { next: s.t, left: 3, mul: mul * 0.75, tech: tc };
+      ev('orb', 1);
+      break;
+    }
     case 'firefield': {
       // ファイアフィールド: ねらった 所を 5秒 燃やす(0.35秒 ごとに 当たる・やけど)
       const g = target(8);
@@ -1117,8 +1126,9 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
     case 'meteor': {
       // ねらった 所に 予告 → 0.9秒 あとに 隕石(まわりを ふらつかせる)
       const g = target(8);
-      addBlast(s, 0.9, g.x, g.z, 2.8 * area, mul * 2.0, tc, 'meteor', 1.0);
-      ev('meteor', 2.8 * area, 0, g.x, g.z);
+      // 2026-11-29 企画者「メテオも もっと 範囲 小さく」2.8 → 2.0
+      addBlast(s, 0.9, g.x, g.z, 2.0 * area, mul * 2.0, tc, 'meteor', 1.0);
+      ev('meteor', 2.0 * area, 0, g.x, g.z);
       break;
     }
     case 'burst': {
@@ -1298,6 +1308,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // 魔法使い: 続けて 撃つ 魔法の 玉
+  if (s.orbQ && s.t >= s.orbQ.next) {
+    const q = s.orbQ;
+    if (p.act !== 'dead') shootOrb(s, p.face, q.mul, q.tech, { len: 8, speed: 13, splash: 1.3 });
+    q.left--;
+    q.next = s.t + 0.12;
+    if (q.left <= 0) s.orbQ = null;
+  }
   // 魔法使い: 時間差の 爆発
   if (s.blasts?.length) {
     for (const b of s.blasts) {

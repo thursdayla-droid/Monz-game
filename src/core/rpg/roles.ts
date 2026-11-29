@@ -142,7 +142,7 @@ const RPG_DESC: Record<string, string> = {
   とぐろの罠: '足もとに 罠を しかける。ふんだ 敵と まわりの 敵を しばらく 動けなく する（ボスには 効かない）。次に 使える までが 長い',
   // KLAK(魔法使い)
   カチンショット: 'はさみを 打ち鳴らして 大きな 音の 玉を 撃つ。当たると はじけて まわりの 敵にも',
-  照準ライン: '照準を 合わせて、まっすぐ 前へ 光線',
+  照準ライン: '照準を 合わせて、まっすぐ 前へ 魔法の 玉を 3発 続けて 撃つ',
   十字ワイヤー: '光る ワイヤーを はり、上に いる 敵を 遅く する',
   時限ボム: '前に 爆弾を 置く。少し あとに 大きく 爆発',
   装甲砕き音波: 'はさみを 高速で 鳴らす 音波。まわりの 敵の 守りを 下げる',
@@ -158,7 +158,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -199,6 +199,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   マジックミサイル: { move: 'missile', shots: 3, windup: 0.15 },
   ファイアフィールド: { move: 'firefield', windup: 0.3 },
   メテオ: { move: 'meteor', windup: 0.35 },
+  照準ライン: { move: 'triple', windup: 0.15 },
   マナバースト: { move: 'burst', windup: 0.15, charge: true },
   時限ボム: { move: 'bomb', windup: 0.15 },
   魔力解放: { mana: true },
