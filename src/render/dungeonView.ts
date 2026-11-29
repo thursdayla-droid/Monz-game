@@ -109,6 +109,38 @@ function crescentGeometry(r: number, width: number, arc: number, seg = 32): THRE
   return g;
 }
 
+/**
+ * 矢の 形(床と 平ら・+x が 前・先が 原点)。L = 全体の 長さ・w = 柄の 太さ。
+ * 矢じり(三角)・柄(細い 四角)・羽(うしろの 三角 2枚)。色の 光 + 白い 芯
+ */
+function arrowMesh(L: number, w: number, color: number): THREE.Group {
+  const g = new THREE.Group();
+  const head = L * 0.22;
+  const hw = w * 3.2;
+  const fl = L * 0.2;
+  const fw = w * 2.6;
+  const pos = [
+    // 矢じり
+    0, 0, 0, -head, -hw, 0, -head, hw, 0,
+    // 柄
+    -head, -w, 0, -L, -w, 0, -L, w, 0, -head, -w, 0, -L, w, 0, -head, w, 0,
+    // 羽(上・下)
+    -L + fl, w, 0, -L - fl * 0.15, fw, 0, -L, w, 0,
+    -L + fl, -w, 0, -L, -w, 0, -L - fl * 0.15, -fw, 0,
+  ];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  for (const [cc, sc, op] of [[color, 1, 0.95], [0xffffff, 0.55, 1]] as const) {
+    const mat = new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    mat.color.multiplyScalar(cc === 0xffffff ? 1 : 1.4);
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.scale.set(1, sc, 1);
+    g.add(m);
+  }
+  return g;
+}
+
 /** ハトの 羽(2026-11-26 企画者「ハトの 攻撃も 球みたいの 羽にしよ」)。右向き */
 let featherTex: THREE.CanvasTexture | null = null;
 function featherTexture(): THREE.CanvasTexture {
@@ -2397,20 +2429,17 @@ export class DungeonView {
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
         if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') {
-          // 弓矢の 矢(光): 進む 向きに 細長い 光の すじ + 先に 光る 点(2026-11-28 SNEK)
+          // 弓矢の 矢(2026-11-29 企画者「矢印 みたいな 感じの ちゃんと 矢に」): 矢じり(三角)・柄・羽(うしろの 三角 2枚)。うしろに うすい 光
           const huge = sh.art === 'arrowsnake';
           const big = sh.art === 'arrowbig' || huge;
           const col = sh.tech.element === '無' ? 0xfff2d0 : c;
-          const L = huge ? 4.6 : big ? 2.6 : 1.3;
-          for (const [cc, w, op] of [[col, huge ? 1.1 : big ? 0.5 : 0.22, 0.85], [0xffffff, huge ? 0.32 : big ? 0.16 : 0.07, 1]] as const) {
-            const geo = new THREE.PlaneGeometry(L, w);
-            geo.translate(-L / 2, 0, 0);
-            const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: cc, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-            m.rotation.x = -Math.PI / 2;
-            g.add(m);
-          }
+          const k = huge ? 3.2 : big ? 1.8 : 1;
+          g.add(arrowMesh(1.5 * k, 0.09 * k, col));
+          const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.6 * k, 0.5 * k).translate(-1.6 * k, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+          trail.rotation.x = -Math.PI / 2;
+          g.add(trail);
           const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-          tip.scale.setScalar(huge ? 2.6 : big ? 1.4 : 0.6);
+          tip.scale.setScalar(huge ? 1.8 : big ? 1.0 : 0.45);
           g.add(tip);
           g.rotation.y = -Math.atan2(sh.vz, sh.vx);
           this.scene.add(g);
