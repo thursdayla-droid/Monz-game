@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, DOOR, FLOOR, generateFloor, type Floor } from './dungeon';
 import { isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
-import { ADV, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
+import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
 
 /** マス(x,y)から 歩いて 行ける マスの 距離(BFS)。doors = しまった 扉も 通れる ことに する */
 function bfs(f: Floor, sx: number, sy: number, doors = false): Int32Array {
@@ -346,6 +346,12 @@ describe('冒険の 動き', () => {
       arrows = Math.max(arrows, s.shots.filter((x) => x.art === 'arrow').length);
     }
     expect(arrows).toBeGreaterThan(0);
+  });
+  it('通常攻撃の 速さは スピードで 決まる(速い ほど 次を 早く 打てる)', () => {
+    expect(atkCool(0)).toBeCloseTo(0.55);
+    expect(atkCool(150)).toBeCloseTo(0.275);
+    expect(atkCool(75)).toBeLessThan(atkCool(10));
+    expect(atkCool(999)).toBeCloseTo(0.275);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

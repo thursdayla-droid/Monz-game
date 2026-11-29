@@ -263,6 +263,12 @@ export type AdvItem = { kind: 'herb'; use?: UseKind } | { kind: 'gear'; slot: Ge
 export const useKindOf = (it: AdvItem): UseKind | null => (it.kind === 'herb' ? it.use ?? 'berry' : null);
 
 /** 持ち物は 20個まで(企画者 2026-11-07) */
+/**
+ * 通常攻撃の 次を 打てる までの 秒(スピードで 決まる・全キャラ 共通)【仮】。
+ * スピード 0 = 0.55秒(ゆっくり)〜 150(いちばん 上)= 0.275秒。前は ほぼ 0.33秒で だれでも 連打 できた
+ */
+export const ATK_COOL = { slow: 0.55, fastK: 0.5, max: 150 };
+export const atkCool = (speed: number): number => ATK_COOL.slow * (1 - ATK_COOL.fastK * Math.min(1, Math.max(0, speed) / ATK_COOL.max));
 export const BAG_MAX = 20;
 /** 持ち物の 枠の 増やし方(2026-11-28 企画者「課金で 10個ずつ 増やせて、100個 まで」)。値段は【未確定】 */
 export const BAG_STEP = 10;
@@ -419,6 +425,8 @@ export interface AdvState {
   /** モブが いる 部屋(mobRoom[i] = mobs[i] の 部屋) */
   mobRoom: number[];
   tech: number;
+  /** スピード(ステータス)。通常攻撃の 速さ */
+  spd?: number;
   exitOpen: boolean;
   /** 今の 階(1〜) */
   floorNo: number;
@@ -624,7 +632,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
   return {
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
-    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i })), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
+    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i })), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
     shots: [], mobShots: [], fields: [], shieldUntil: 0, atkUpUntil: 0, dash: null, combo: null, jumpTo: null, aimed: false, growType, jab: jabStyleOf(species), chain: 0, lastAtk: -9,
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
@@ -1818,7 +1826,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       const hits = ws?.hits ?? 3;
       s.chain = s.t - s.lastAtk < ADV.chain.keep ? (s.chain % hits) + 1 : 1;
       s.lastAtk = s.t;
-      p.coolUntil = s.t + P.cool * (1 - Math.min(0.3, s.tech / 500)) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1);
+      // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)
