@@ -1886,7 +1886,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;
-        shootArrow(s, p.face, mul, ARROW_JAB, { len: J.range, pierce: last || hawk });
+        if (ws?.twin) for (const sd of [-1, 1]) shootArrow(s, p.face + sd * 0.32, mul * 0.75, ARROW_JAB, { len: J.range, pierce: last || hawk });
+        else shootArrow(s, p.face, mul, ARROW_JAB, { len: J.range, pierce: last || hawk });
       } else if (s.jab === 'shot') {
         const sp = ADV.tech.shot.speed;
         s.shots.push({ id: ++s.seq, x: p.x + Math.cos(p.face) * 0.8, z: p.z + Math.sin(p.face) * 0.8, vx: Math.cos(p.face) * sp, vz: Math.sin(p.face) * sp, r: 0.35, life: 0.6, mul: 0.9 * mul, tech: WATER_JAB });

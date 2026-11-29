@@ -228,6 +228,10 @@ export const WEAPON_REACH: Record<string, { range: number; arc: number }> = {
   爆炎ナックル: { range: 0.3, arc: 0.2 },
   冥王の拳: { range: 0.35, arc: 0.15 },
   // 杖(クリスタル = ためが 速い・弓の 特徴は ロールが 動くように なってから【未実装】)
+  // 弓(2026-11-29 企画者「ショートボウは 射程 今より 短く・ハンターボウで 今の 射程 ぐらい」)
+  ショートボウ: { range: -2, arc: 0 },
+  ハンターボウ: { range: 0, arc: 0 },
+  ツインアロー: { range: -1, arc: 0 },
   ウッドスタッフ: { range: 0, arc: 0 },
   ランタンロッド: { range: 0.3, arc: 0 },
   クリスタルロッド: { range: 0, arc: 0 },
@@ -242,6 +246,8 @@ export const WEAPON_POWER: Record<string, number> = { スパイクナックル: 
  */
 export interface WeaponStyle {
   thrust?: boolean;
+  /** 弓: 矢を 左右 ななめに 2本(まっすぐは 飛ばない) */
+  twin?: boolean;
   cool?: number;
   hits?: number;
   knock?: number;
@@ -262,6 +268,8 @@ export const WEAPON_STYLE: Record<string, WeaponStyle> = {
   ボクサーラップ: { cool: 0.7, hits: 4, last: 'upper', color: 0xa8ff5a },
   ブルドッグガントレット: { knock: 6, last: 'quake', color: 0xb8b8c8 },
   キングフィスト: { last: 'wave', color: 0xffd23a },
+  // 2026-11-29 企画者「ツインボウは 通常攻撃が 二手に 斜めに 出そう。真っ直ぐは 当たらない」
+  ツインアロー: { twin: true, color: 0xfff2d0 },
   // ガチャの 武器(炎・闇)【仮】
   紅蓮剣: { every: 'burn', last: 'flamewave', color: 0xff5a1a },
   黒影刃: { every: 'drain', cool: 0.9, last: 'shadow', color: 0xa05aff },
