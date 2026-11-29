@@ -2293,8 +2293,17 @@ export class DungeonView {
         this.fxSlash(e.x, e.z, e.dir, e.r * 1.05, 0xffe24a, 1, 0.3, 0.03);
         this.shake = Math.max(this.shake, 0.25);
       } else if (e.kind === 'mobFx' && e.style === 'flurryhit') {
-        // 残影連斬の 1回: ねらった 所に 斬撃が ばらばらの 向きで
-        this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir, 1.6, Math.random() < 0.5 ? 0xffffff : 0xffe24a, Math.random() < 0.5 ? 1 : -1, 0.18);
+        // 残影連斬の 1回(2026-11-29 企画者「エフェクト もう少し かっこよく」): 残像が 敵を 斬りぬける
+        // 敵の 横に 青白い 残像が 光り → 敵を つらぬく 長い 光の すじ(雷色＋白い 芯)→ 三日月の 斬撃・火花・小さな 輪
+        const ax = e.x - Math.cos(e.dir) * 2.2;
+        const az = e.z - Math.sin(e.dir) * 2.2;
+        this.fxBill('star', 0xbfd8ff, ax, 1.1, az, 1.5, 0.22, 0.4);
+        this.fxBill('smoke', 0x9ab0ff, ax, 0.9, az, 1.3, 0.35, 0.4);
+        this.fxStreak(e.x, e.z, e.dir, 4.6, 0xffe24a, 0.2);
+        this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir + (Math.random() - 0.5) * 1.2, 1.9, Math.random() < 0.5 ? 0xffffff : 0xffe24a, Math.random() < 0.5 ? 1 : -1, 0.2, 0.03);
+        this.fxBill('spark', 0xffffff, e.x, 0.9, e.z, 1.9, 0.18, 0.6, 0.03);
+        this.fxGround('ring', 0xffe24a, e.x, e.z, 1.8, 0.22, 0.8, 0, 0, 0.8);
+        this.shake = Math.max(this.shake, 0.12);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
       } else if (e.kind === 'mobFx' && e.style === 'orbpop') {
@@ -3032,6 +3041,23 @@ export class DungeonView {
     });
   }
 
+  /** 床と 平らな 長い 光の すじ(まん中が x,z・向き dir・長さ len)。すっと のびて 消える */
+  private fxStreak(x: number, z: number, dir: number, len: number, color: number, life: number): void {
+    const g = new THREE.Group();
+    for (const [cc, w, op] of [[color, 0.55, 0.9], [0xffffff, 0.16, 1]] as const) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), new THREE.MeshBasicMaterial({ map: glowTexture(), color: cc, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2;
+      g.add(m);
+    }
+    g.position.set(x, 0.9, z);
+    g.rotation.y = -dir;
+    g.renderOrder = 7;
+    this.addFx(g, life, (k) => {
+      g.scale.set(Math.min(1, 0.2 + k * 4), 1 - k * 0.6, 1);
+      g.children.forEach((o, i) => (((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (i ? 1 : 0.9) * (1 - k)));
+    });
+  }
+
   /** 雷が 1本 落ちる: 太い いなずま(黄)＋白い 芯＋光の 柱・地面で はじける 輪と 火花 */
   private thunderStrike(x: number, z: number): void {
     const y = 3.4;
@@ -3399,9 +3425,12 @@ export class DungeonView {
         break;
       }
       case 'flurry':
-        // ねらった 所に 残像(けむり + キラリ)
-        this.fxBill('smoke', 0xb0c0ff, e.tx, 0.8, e.tz, 1.6, 0.4, 0.4);
-        this.fxBill('star', c, e.tx, 1.2, e.tz, 1.2, 0.3, 0.4);
+        // ねらった 所に 残像が 集まる: 青白い けむり・回る 雷の 輪・キラリ
+        this.fxBill('smoke', 0xb0c0ff, e.tx, 0.8, e.tz, 2.0, 0.5, 0.4);
+        this.fxGround('ring', 0xffe24a, e.tx, e.tz, 3.2, 0.6, -0.4, 2, 0, 0.8);
+        this.fxBill('star', c, e.tx, 1.2, e.tz, 1.6, 0.35, 0.4);
+        // 自分の 立って いた 所に 残像
+        this.fxBill('smoke', 0x9ab0ff, e.x, 0.9, e.z, 1.4, 0.4, 0.4);
         break;
       case 'xcut':
         // はなれた 所に X の 斬撃 2本
