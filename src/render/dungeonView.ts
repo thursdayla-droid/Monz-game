@@ -110,34 +110,42 @@ function crescentGeometry(r: number, width: number, arc: number, seg = 32): THRE
 }
 
 /**
- * 矢の 形(床と 平ら・+x が 前・先が 原点)。L = 全体の 長さ・w = 柄の 太さ。
- * 矢じり(三角)・柄(細い 四角)・羽(うしろの 三角 2枚)。色の 光 + 白い 芯
+ * 矢の 形(3D。+x が 前・先が 原点)。L = 全体の 長さ・w = 柄の 太さ(2026-11-29 企画者「矢の 形 びみょう」→ 立体の 矢)。
+ * 矢じり = 4面の とがった 形(光る)・柄 = 細い 棒(こい 色)・羽 = うしろに 3枚。まわりに うすい 光
  */
 function arrowMesh(L: number, w: number, color: number): THREE.Group {
   const g = new THREE.Group();
-  const head = L * 0.22;
-  const hw = w * 3.2;
-  const fl = L * 0.2;
-  const fw = w * 2.6;
-  const pos = [
-    // 矢じり
-    0, 0, 0, -head, -hw, 0, -head, hw, 0,
-    // 柄
-    -head, -w, 0, -L, -w, 0, -L, w, 0, -head, -w, 0, -L, w, 0, -head, w, 0,
-    // 羽(上・下)
-    -L + fl, w, 0, -L - fl * 0.15, fw, 0, -L, w, 0,
-    -L + fl, -w, 0, -L, -w, 0, -L - fl * 0.15, -fw, 0,
-  ];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  for (const [cc, sc, op] of [[color, 1, 0.95], [0xffffff, 0.55, 1]] as const) {
-    const mat = new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    mat.color.multiplyScalar(cc === 0xffffff ? 1 : 1.4);
-    const m = new THREE.Mesh(geo, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.scale.set(1, sc, 1);
-    g.add(m);
+  const head = L * 0.26;
+  const dark = new THREE.Color(color).multiplyScalar(0.45).getHex();
+  const glow = (c: number, op = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.3), transparent: true, opacity: op, depthWrite: false, depthTest: false });
+  // 矢じり(4面の すい体。先が 原点)
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(w * 3.4, head, 4), glow(color));
+  tip.rotation.z = -Math.PI / 2;
+  tip.position.x = -head / 2;
+  // 矢じりの 白い 芯
+  const tipCore = new THREE.Mesh(new THREE.ConeGeometry(w * 1.4, head * 0.8, 4), glow(0xffffff));
+  tipCore.rotation.z = -Math.PI / 2;
+  tipCore.position.x = -head * 0.45;
+  // 柄
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.7, w * 0.7, L - head, 6), glow(dark));
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.x = -head - (L - head) / 2;
+  g.add(tip, tipCore, shaft);
+  // 羽(うしろに 3枚・120度 ずつ)
+  const fl = L * 0.24;
+  const fw = w * 3;
+  const fgeo = new THREE.BufferGeometry();
+  fgeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -fl, 0, 0, -fl * 1.15, fw, 0, 0, 0, 0, -fl * 1.15, fw, 0, -fl * 0.25, fw * 0.6, 0], 3));
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(fgeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.2), transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    f.position.x = -L + fl;
+    f.rotation.x = (i * Math.PI * 2) / 3;
+    g.add(f);
   }
+  // まわりの うすい 光
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.1, w * 9).translate(-L * 0.5, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture(), color, transparent: true, opacity: 0.35, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2;
+  g.add(halo);
   return g;
 }
 
