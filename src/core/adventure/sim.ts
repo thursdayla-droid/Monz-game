@@ -172,6 +172,8 @@ export const ADV = {
   type: { powerMul: 1.25, toughHeal: 0.06, toughCut: 0.85, speedCd: 0.75, speedShot: 1.3, techArea: 1.25, techStatus: 0.2 },
   /** 回復の実: 最大HP の 割合 */
   herbHeal: 0.4,
+  /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
+  magicJab: 0.55,
   /** 鷹の目の 間の 攻撃の 待ち時間の 倍【仮】(0.55 = 約 1.8倍 速い) */
   hawkCool: 0.55,
   /** 罠(とぐろの罠)【仮】: のこる 秒・ふむ 広さ・止める 広さ・止める 秒 */
@@ -2161,11 +2163,11 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const tech = ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'drain' ? DARK_JAB : MAGIC_JAB;
         if (last && ws?.staffLast === 'fireorb') {
           // 業火の杖: 炎の 大きな 玉 → 大爆発(やけど)
-          shootOrb(s, p.face, mul * 1.6, FIRE_JAB, { len: J.range + 1, big: true, splash: 3.0, boom: true, onHit: 'burn', speed: 10 });
+          shootOrb(s, p.face, mul * 1.6 * ADV.magicJab, FIRE_JAB, { len: J.range + 1, big: true, splash: 3.0, boom: true, onHit: 'burn', speed: 10 });
         } else if (last && ws?.staffLast === 'voidorb') {
           // 深淵の杖: 闇の 玉 → はじけると まわりの 敵を 引きこむ
-          shootOrb(s, p.face, mul * 1.4, DARK_JAB, { len: J.range + 1, big: true, splash: 3.2, pull: true, onHit: 'drain', speed: 8 });
-        } else shootOrb(s, p.face, mul, tech, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm, onHit: ws?.every, ...kind });
+          shootOrb(s, p.face, mul * 1.4 * ADV.magicJab, DARK_JAB, { len: J.range + 1, big: true, splash: 3.2, pull: true, onHit: 'drain', speed: 8 });
+        } else shootOrb(s, p.face, mul * ADV.magicJab, tech, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm, onHit: ws?.every, ...kind });
       } else if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;
