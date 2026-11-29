@@ -606,7 +606,7 @@ function lightTexture(name: string): THREE.CanvasTexture {
   const hit = lightTexs.get(name);
   if (hit) return hit;
   const c = document.createElement('canvas');
-  const tall = name === 'pillar' || name === 'bolt';
+  const tall = name === 'pillar' || name === 'bolt' || name === 'flame';
   c.width = 128;
   c.height = tall ? 192 : 128;
   const g = c.getContext('2d')!;
@@ -642,6 +642,37 @@ function lightTexture(name: string): THREE.CanvasTexture {
     }
     g.restore();
   };
+  if (name === 'flame') {
+    // 炎の 形(2026-11-29 企画者「三角は やめよう。燃えてる みたいに」): 下が 丸く、上が ゆらいで 細く なる しずく形。外は ぼかし、中は 明るい 芯
+    const flame = (sc: number, a: number, blur: number) => {
+      g.save();
+      // ぼかし(iPhone でも 効く 影の ぼかしを 使う)
+      g.shadowColor = `rgba(255,255,255,${a})`;
+      g.shadowBlur = blur * 3;
+      const cx = W / 2;
+      const by = H * 0.8;
+      const r = W * 0.3 * sc;
+      const top = H * (0.08 + (1 - sc) * 0.35);
+      const gr = g.createLinearGradient(0, by + r, 0, top);
+      gr.addColorStop(0, `rgba(255,255,255,${a})`);
+      gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.8})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(cx - r, by);
+      g.bezierCurveTo(cx - r, by - r * 1.6, cx - r * 0.2, by - r * 2.2, cx + r * 0.15, top);
+      g.bezierCurveTo(cx + r * 0.1, by - r * 1.6, cx + r * 1.05, by - r * 1.3, cx + r, by);
+      g.arc(cx, by, r, 0, Math.PI);
+      g.closePath();
+      g.fill();
+      g.restore();
+    };
+    flame(1, 0.75, 6);
+    flame(0.62, 1, 3);
+    const t = new THREE.CanvasTexture(c);
+    lightTexs.set(name, t);
+    return t;
+  }
   switch (name.startsWith('ex_') ? 'burst' : name) {
     case 'bolt': {
       // いなずま(上から 下へ ぎざぎざ)。たて長
@@ -2627,7 +2658,7 @@ export class DungeonView {
           const fx = f.x + Math.cos(a) * d;
           const fz = f.z + Math.sin(a) * d;
           const h = 1.2 + Math.random() * 1.3;
-          this.fxBill('pillar', Math.random() < 0.5 ? 0xff5a1a : 0xff9a2a, fx, h * 0.45, fz, h, 0.45, 0.25, 0, 0.45);
+          this.fxBill('flame', Math.random() < 0.5 ? 0xff5a1a : 0xff9a2a, fx, h * 0.45, fz, h, 0.5, 0.25, 0, 0.66);
           if (i === 0) this.fxBill('burst', 0xffc040, fx, 0.3, fz, 0.9, 0.3, 0.6);
         }
         if (Math.random() < 0.2) this.fxBill('smoke', 0x4a3a40, f.x + (Math.random() - 0.5) * f.r, 1.8, f.z + (Math.random() - 0.5) * f.r, 1.4, 0.8, 0.6);
