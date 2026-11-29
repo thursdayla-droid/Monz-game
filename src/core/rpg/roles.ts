@@ -60,6 +60,9 @@ const RPG_ROWS: TechRow[] = [
   // MOFU(僧侶)の 専用技(2026-11-29 企画者「次は 僧侶 作って いこう」)【案】。強み = 回復と 守りで たおれない・聖なる 光で まとめて
   { species: 'mofu_rpg', name: 'ホーリーライト', type: '弾', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '聖なる 光の 玉を 撃つ。当たると 自分が 少し 回復' },
   { species: 'mofu_rpg', name: 'ブレッシング', type: '強化', element: '光', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、受ける ダメージが 減る' },
+  // 2026-11-29 企画者「地面を 十字架で 緑の エリア。そこに いる 仲間や 自分は 回復。敵は 回復 できない」「だいぶ レベルを 上げると 仲間を 生き返らせる 技」
+  { species: 'mofu_rpg', name: 'サンクチュアリ', type: '設置', element: '光', strength: '中', level: 30, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 緑の 十字架の 陣。十字の 上に いる 仲間と 自分は 回復し 続ける（敵は 回復 しない）' },
+  { species: 'mofu_rpg', name: 'リザレクション', type: '回復', element: '光', strength: '大技', level: 80, condition: 'なし', effect: 'なし', memo: '倒れた 仲間を 生き返らせる。ひとりの 時は しばらく 自分に 加護（倒れても 1回 だけ 起き上がる）' },
   { species: 'mofu_rpg', name: 'マグヌス', type: '設置', element: '光', strength: '強', level: 40, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 聖なる 十字の 陣。しばらく 中の 敵に 何度も 当たる' },
 ];
 addTechRows(RPG_ROWS);
@@ -130,10 +133,12 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['いやしのしずく', 10],
     ['ブレッシング', 20],
     ['ねむりの綿雨', 25],
+    ['サンクチュアリ', 30],
     ['マグヌス', 40],
     ['花嵐のゆりかご', 50],
     ['生命樹の抱擁', 60],
     ['千花天幕', 70],
+    ['リザレクション', 80],
   ],
 };
 
@@ -160,7 +165,7 @@ const RPG_DESC: Record<string, string> = {
   // MOFU(僧侶)
   わたげだま: 'ふわふわの 綿毛の 玉を 撃つ。当たると はじけて まわりにも',
   もふガード: '毛を ふくらませて しばらく 受ける ダメージを 減らす',
-  いやしのしずく: '光の しずくで HP を 回復',
+  いやしのしずく: '緑の 光の 玉を 3つ 出す。近くの 仲間（ひとりの 時は 自分）を 追いかけて 回復 する',
   ねむりの綿雨: 'ねらった 所に 綿毛の 雨。中の 敵を 眠らせる',
   花嵐のゆりかご: '花びらの 渦で まわりの 敵を 眠らせる',
   生命樹の抱擁: '光の 大樹に つつまれ、HP を 大きく 回復',
@@ -183,7 +188,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -224,6 +229,9 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   わたげだま: { move: 'orb', windup: 0.15 },
   ブレッシング: { bless: true },
   マグヌス: { move: 'magnus', windup: 0.4 },
+  いやしのしずく: { move: 'healorb', windup: 0.2 },
+  サンクチュアリ: { move: 'sanctuary', windup: 0.35 },
+  リザレクション: { move: 'revive', windup: 0.6, cd: 90 },
   生命樹の抱擁: { healK: 0.7 },
   千花天幕: { move: 'flowerfield', windup: 0.4 },
   // 魔法使い(KLAK)【案】

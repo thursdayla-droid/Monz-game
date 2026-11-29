@@ -393,7 +393,9 @@ export interface Field {
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
   /** 見た目: thunder = 中に 雷が 次々 落ちる・cross = 聖なる 十字・flower = 花の 陣 */
-  fx?: 'thunder' | 'cross' | 'flower';
+  fx?: 'thunder' | 'cross' | 'flower' | 'sanct';
+  /** 回復する 形: cross = 十字の 上 だけ */
+  shape?: 'cross';
   /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
   healK?: number;
 }
@@ -494,6 +496,10 @@ export interface AdvState {
   orbQ?: { next: number; left: number; mul: number; tech: AdvTech } | null;
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
+  /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
+  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number }[];
+  /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
+  reviveUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
   traps?: { id: number; x: number; z: number; r: number; until: number }[];
   /** 攻撃を うけない(見切りの影の 移動 中) */
@@ -850,6 +856,9 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'triple': return band(8, 1.2);
       case 'holy': return band(6, 1.2);
       case 'magnus': return circle(2.8 * area, at(8));
+      case 'healorb': return circle(1.4);
+      case 'sanctuary': return circle(3.0 * area, at(6));
+      case 'revive': return circle(1.6);
       case 'flowerfield': return circle(3.6 * area);
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
@@ -1137,6 +1146,29 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       shootOrb(s, f, mul * 1.1, tc, { len: 6, speed: 12, splash: 1.3, onHit: 'heal' });
       ev('orb', 1);
       break;
+    case 'healorb': {
+      // いやしのしずく: 緑の 玉 3つ。ふわっと 広がって から 近くの 仲間(今は 自分)を 追いかけて 回復
+      const total = Math.round(p.maxHp * ADV.tech.heal);
+      for (let i = 0; i < 3; i++) {
+        const a = f + (i - 1) * 0.9;
+        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6, amt: Math.ceil(total / 3), t: 0 });
+      }
+      ev('healorb', 1);
+      break;
+    }
+    case 'sanctuary': {
+      // サンクチュアリ: ねらった 所に 緑の 十字架(8秒)。十字の 上に いる 仲間・自分は 回復し 続ける。敵には 何も しない
+      const g = target(6);
+      const r = 3.0 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 8, next: 0, tech: tc, every: 0.5, mul: 0, color: 0x5aff8a, fx: 'sanct', shape: 'cross', healK: 0.035 });
+      ev('field', r, 0, g.x, g.z);
+      break;
+    }
+    case 'revive':
+      // リザレクション: (ひとりの 時)60秒の 加護。倒れても 1回 だけ HP 半分で 起き上がる。仲間が いる 時は 倒れた 仲間を 生き返らせる【未実装: オンライン】
+      s.reviveUntil = s.t + 60;
+      ev('revive', 1.6);
+      break;
     case 'magnus': {
       // マグヌス: ねらった 所に 聖なる 十字の 陣(4秒・0.4秒 ごとに 中の 敵に)
       const g = target(8);
@@ -1361,6 +1393,31 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // 僧侶: 回復の 玉 → 近くの 仲間(今は 自分)へ
+  if (s.healOrbs?.length) {
+    for (const o of s.healOrbs) {
+      o.t += dt;
+      const dx = p.x - o.x;
+      const dz = p.z - o.z;
+      const d = Math.hypot(dx, dz);
+      if (o.t > 0.25) {
+        // 追いかける(だんだん 速く)
+        const sp = 7 + o.t * 14;
+        o.vx += ((dx / Math.max(0.01, d)) * sp - o.vx) * Math.min(1, dt * 8);
+        o.vz += ((dz / Math.max(0.01, d)) * sp - o.vz) * Math.min(1, dt * 8);
+      } else {
+        o.vx *= Math.exp(-dt * 6);
+        o.vz *= Math.exp(-dt * 6);
+      }
+      o.x += o.vx * dt;
+      o.z += o.vz * dt;
+      if ((o.t > 0.25 && d < 0.6) || o.t > 2.5) {
+        if (p.act !== 'dead') heal(s, o.amt);
+        o.t = 99;
+      }
+    }
+    s.healOrbs = s.healOrbs.filter((o) => o.t < 99);
+  }
   // 魔法使い: 続けて 撃つ 魔法の 玉
   if (s.orbQ && s.t >= s.orbQ.next) {
     const q = s.orbQ;
@@ -1576,7 +1633,9 @@ function stepTechs(s: AdvState, dt: number): void {
     f.t += dt;
     if (f.t >= f.next) {
       f.next = f.t + (f.every ?? T.field.every);
-      if (f.healK && Math.hypot(p.x - f.x, p.z - f.z) < f.r) heal(s, Math.max(1, Math.round(p.maxHp * f.healK)));
+      if (f.healK && inField(f, p.x, p.z)) heal(s, Math.max(1, Math.round(p.maxHp * f.healK)));
+      // 回復 だけの 場(サンクチュアリ)は 敵に 何も しない(敵は 回復 しない)
+      if (f.mul === 0) continue;
       for (const m of inCircle(s, f.x, f.z, f.r)) {
         m.awake = true;
         damage(s, p, m, f.mul ?? Math.max(T.minMul, f.tech.power / T.powDiv) * T.field.mul, f.tech);
@@ -1700,6 +1759,17 @@ function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?:
   const len = o.len ?? 6;
   s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home, onHit: o.onHit, boom: o.boom, pull: o.pull, homeK: o.homeK, split: o.split, echo: o.echo, pierce: o.pierce ? [] : undefined });
 }
+/** 場の 中か(十字の 場は 十字の 上 だけ) */
+function inField(f: Field, x: number, z: number): boolean {
+  const dx = x - f.x;
+  const dz = z - f.z;
+  if (f.shape === 'cross') {
+    const w = f.r * 0.28;
+    return (Math.abs(dx) < w && Math.abs(dz) < f.r) || (Math.abs(dz) < w && Math.abs(dx) < f.r);
+  }
+  return Math.hypot(dx, dz) < f.r;
+}
+
 /** 魔法の 玉が はじける(まわりに 半分・深淵の杖は 引きこむ) */
 function orbPop(s: AdvState, sh: Shot, skip?: Actor): void {
   const p = s.player;
@@ -2059,6 +2129,12 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
     if (s.rng() < chance) setStatus(s, to, tech.effect, dmg);
   }
   to.hp = Math.max(0, to.hp - dmg);
+  // リザレクションの 加護: 倒れても 1回 だけ HP 半分で 起き上がる
+  if (to.id === 0 && to.hp <= 0 && (s.reviveUntil ?? 0) > s.t) {
+    s.reviveUntil = 0;
+    to.hp = Math.round(to.maxHp * 0.5);
+    s.events.push({ kind: 'mobFx', style: 'revived', x: to.x, z: to.z, dir: 0, r: 2, arc: 0 });
+  }
   s.events.push({ kind: 'hit', target: to.id, x: to.x, z: to.z, dmg, crit });
   // ふっとび
   const g = Math.atan2(to.z - from.z, to.x - from.x);

@@ -1175,6 +1175,8 @@ export class DungeonView {
   private mobShotObjs = new Map<number, THREE.Object3D>();
   private fieldObjs = new Map<number, THREE.Object3D>();
   private trapObjs = new Map<number, THREE.Object3D>();
+  private healObjs = new Map<number, THREE.Object3D>();
+  private reviveRing: THREE.Mesh | null = null;
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
   private aimObj: THREE.Group;
@@ -2306,6 +2308,12 @@ export class DungeonView {
         this.shake = Math.max(this.shake, 0.12);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
+      } else if (e.kind === 'mobFx' && e.style === 'revived') {
+        // 加護で 起き上がる: 金の 光の 柱と 羽の ような 星
+        this.fxColumn(e.x, e.z, 1.1, 8, 0xfff0b0, 0.8);
+        this.fxGround('ring', 0xffe08a, e.x, e.z, 4, 0.7, 0.9);
+        for (let i = 0; i < 6; i++) this.fxBill('star', 0xffffff, e.x + (Math.random() - 0.5) * 2, 0.6 + Math.random() * 2, e.z + (Math.random() - 0.5) * 2, 1.0, 0.6, 0.5, i * 0.05);
+        this.shake = Math.max(this.shake, 0.3);
       } else if (e.kind === 'mobFx' && e.style === 'orbpop') {
         // 魔法の 玉が はじける
         this.fxBill('burst', 0xfff0a0, e.x, 0.9, e.z, e.r * 1.3, 0.25, 0.6);
@@ -2695,6 +2703,30 @@ export class DungeonView {
       }
       o.children[2].rotation.z = now * 1.5;
       o.children[1].rotation.z = -now * 0.6;
+      // サンクチュアリ: 緑の 十字架(回復 する 所)・十字の 上に 緑の 光が 立ちのぼる
+      if (f.fx === 'sanct') {
+        if (!o.userData.cross) {
+          o.userData.cross = true;
+          // まるい 場の 輪は 消して 十字 だけ 見せる
+          for (const ch of o.children) ch.visible = false;
+          const w = f.r * 0.56;
+          for (const ang of [0, Math.PI / 2]) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2, w), new THREE.MeshBasicMaterial({ color: 0x3aff7a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+            bar.rotation.set(-Math.PI / 2, 0, ang);
+            bar.position.y = 0.03;
+            const edge = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2, w), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x9affb0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+            edge.rotation.set(-Math.PI / 2, 0, ang);
+            edge.position.y = 0.04;
+            o.add(bar, edge);
+          }
+        }
+        if (Math.random() < 0.6) {
+          const along = (Math.random() - 0.5) * 2 * f.r;
+          const side = (Math.random() - 0.5) * f.r * 0.5;
+          const [dx, dz] = Math.random() < 0.5 ? [along, side] : [side, along];
+          this.fxBill('spark', 0x7aff9a, f.x + dx, 0.3 + Math.random() * 1.6, f.z + dz, 0.55, 0.6, 0.3);
+        }
+      }
       // マグヌス: 聖なる 十字が 地面で 光り、光の つぶが 立ちのぼる
       if (f.fx === 'cross') {
         if (!o.userData.cross) {
@@ -2762,6 +2794,40 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 回復の 玉(僧侶 いやしのしずく): 緑に 光る 玉 + 光の つぶの あと
+    const liveH = new Set<number>();
+    for (const ho of s.healOrbs ?? []) {
+      liveH.add(ho.id);
+      let o = this.healObjs.get(ho.id);
+      if (!o) {
+        const g = new THREE.Group();
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0x5aff8a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        glow.scale.setScalar(1.3);
+        const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        core.scale.setScalar(0.5);
+        g.add(glow, core);
+        this.scene.add(g);
+        this.healObjs.set(ho.id, g);
+        o = g;
+      }
+      o.position.set(ho.x, 1.2 + Math.sin(ho.t * 9) * 0.15, ho.z);
+      if (Math.random() < 0.5) this.fxBill('spark', 0x9affb0, ho.x, 1.2, ho.z, 0.5, 0.3, 0.3);
+    }
+    for (const [id, o] of this.healObjs)
+      if (!liveH.has(id)) {
+        this.scene.remove(o);
+        this.healObjs.delete(id);
+        this.fxBill('star', 0x9affb0, p.x, 1.2, p.z, 1.4, 0.3, 0.6);
+      }
+    // リザレクションの 加護: 足もとに 金の 輪
+    if (!this.reviveRing) {
+      this.reviveRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 32), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      this.reviveRing.rotation.x = -Math.PI / 2;
+      this.scene.add(this.reviveRing);
+    }
+    this.reviveRing.visible = (s.reviveUntil ?? 0) > s.t;
+    this.reviveRing.position.set(p.x, 0.08, p.z);
+    this.reviveRing.scale.setScalar(1 + Math.sin(now * 4) * 0.08);
     // 罠(弓矢 とぐろの罠): 地面に 紫の 輪が ゆっくり 光る(ふまれる まで)
     const liveT = new Set<number>();
     for (const tr of s.traps ?? []) {
@@ -3324,6 +3390,16 @@ export class DungeonView {
     const exC = this.exColor(e.element);
     const dir = e.dir;
     switch (e.fx) {
+      // ===== 僧侶の 技(2026-11-29 MOFU) =====
+      case 'healorb':
+        this.fxBill('burst', 0x5aff8a, e.x, 1.4, e.z, 1.6, 0.3, 0.6);
+        break;
+      case 'revive':
+        // 天から 金の 光の 柱・金の 輪
+        this.fxColumn(e.x, e.z, 0.9, 7, 0xffe08a, 0.6);
+        this.fxGround('ring', 0xffe08a, e.x, e.z, 3.4, 0.6, 0.8);
+        this.fxBill('star', 0xffffff, e.x, 2.2, e.z, 2.2, 0.5, 0.6);
+        break;
       // ===== 魔法使いの 技(2026-11-29 KLAK) =====
       case 'orb':
       case 'missile':

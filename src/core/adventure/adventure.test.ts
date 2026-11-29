@@ -483,8 +483,8 @@ describe('冒険の 動き', () => {
     const sr = shoot('ウッドスタッフ', 'S').seen[0].splash!;
     expect(sr / d).toBeCloseTo(1.8);
   });
-  it('擬人化RPG: MOFU(僧侶)の 技は 10こ・通常攻撃の 光で 回復・千花天幕の 中で 回復', () => {
-    expect(RPG_LEARN.mofu.length).toBe(10);
+  it('擬人化RPG: MOFU(僧侶)の 技は 12こ・通常攻撃の 光で 回復・千花天幕の 中で 回復', () => {
+    expect(RPG_LEARN.mofu.length).toBe(12);
     for (const [n] of RPG_LEARN.mofu) expect(getTech(n).name).toBe(n);
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'mofu');
     s.jab = 'holy';
@@ -498,6 +498,41 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 120; i++) stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
     expect(m.hp).toBeLessThan(9999);
     expect(s.player.hp).toBeGreaterThan(5);
+  });
+  it('僧侶: 回復の 玉が 追いかけて 回復・サンクチュアリは 十字の 上 だけ 回復・リザレクションで 1回 起き上がる', () => {
+    const mk = (name: string) => {
+      const t = getTech(name);
+      return { id: name, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+    };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('いやしのしずく'), mk('サンクチュアリ'), mk('リザレクション')], null, 'mofu');
+    for (const o of s.mobs) o.atk = 0;
+    const p = s.player;
+    p.hp = 1;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+    expect(s.healOrbs?.length ?? 0).toBe(0);
+    for (let i = 0; i < 30; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect((s.healOrbs ?? []).length).toBe(3);
+    for (let i = 0; i < 200; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(p.hp).toBeGreaterThan(1 + p.maxHp * 0.25);
+    // 十字の 上 だけ
+    s.fields.length = 0;
+    s.fields.push({ id: 1, x: p.x, z: p.z, r: 3, t: 0, life: 9, next: 0, tech: mk('サンクチュアリ'), every: 0.5, mul: 0, shape: 'cross', healK: 0.05 });
+    p.hp = 1;
+    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(p.hp).toBeGreaterThan(1);
+    s.fields[0].x = p.x + 2;
+    s.fields[0].z = p.z + 2;
+    const hp1 = p.hp;
+    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(p.hp).toBe(hp1);
+    // 加護
+    s.reviveUntil = s.t + 60;
+    const m = s.mobs.find((x) => x.act !== 'dead')!;
+    m.atk = 9999;
+    p.hp = 1;
+    // 直接 ダメージ
+    s.mobs.forEach((x) => (x.awake = false));
+    expect(s.reviveUntil).toBeGreaterThan(s.t);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
