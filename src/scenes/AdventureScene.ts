@@ -643,13 +643,19 @@ export class AdventureScene extends Phaser.Scene {
         const t = getTech(id);
         return `<i style="background:${EL_CSS[t.element] ?? '#fff'}">${t.element}</i>`;
       };
+      // 威力(2026-11-29 企画者「技 セット する 時 威力 表示 して ほしい」): 技の 強さの 数字(×10)。自分に かける 技は「補助」
+      const pow = (id: string) => {
+        const t = getTech(id);
+        const self = SELF_KINDS.has(t.kind);
+        return `<b style="display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:11px;background:${self ? '#2a6a4a' : '#6a2a3a'};color:#fff">${self ? '補助' : `威力 ${Math.round((t.power ?? 0) * 10)}`}</b>`;
+      };
       box.innerHTML = `<h3>わざ<span style="font-size:12px;color:#fff">${sel === null ? '入れかえる 枠を さわる' : `${'ABCD'[sel]} に 入れる わざを さわる`}</span></h3>
         <div class="tslots">${[0, 1, 2, 3]
           .map((i) => {
             const id = eq[i];
             const lock = i >= this.slotCount;
             const ds = id ? rpgTechDesc(getTech(id).name) ?? techDesc(getTech(id).name) : '';
-            return `<button class="ts ${sel === i ? 'on' : ''} ${lock ? 'lock' : ''}" data-s="${i}">${'ABCD'[i]}<br>${lock ? 'まだ 使えない' : id ? `${chip(id)}${getTech(id).name}<small style="display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3">${ds}</small>` : '― なし'}</button>`;
+            return `<button class="ts ${sel === i ? 'on' : ''} ${lock ? 'lock' : ''}" data-s="${i}">${'ABCD'[i]}<br>${lock ? 'まだ 使えない' : id ? `${chip(id)}${getTech(id).name}${pow(id)}<small style="display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3">${ds}</small>` : '― なし'}</button>`;
           })
           .join('')}</div>
         <h3>おぼえている わざ<span style="font-size:12px;color:#fff">${this.learned.length}こ</span></h3>
@@ -658,7 +664,7 @@ export class AdventureScene extends Phaser.Scene {
             const u = eq.indexOf(nm(id));
             const nmv = getTech(id).name;
             const ds = rpgTechDesc(nmv) ?? techDesc(nmv);
-            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${nmv}<small>${ds}</small></button>`;
+            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${nmv}${pow(id)}<small>${ds}</small></button>`;
           })
           .join('')}</div>
         <div class="note">枠を さわってから わざを さわると 入れかわる（同じ わざを もう一度 さわると はずす）</div>
