@@ -1991,8 +1991,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     pushBoxes(s);
     // 攻撃: いちばん 近い モブの ほうを 向く(近ければ)
     if (inp.attack && p.act !== 'attack' && p.act !== 'tech' && s.t >= p.coolUntil) {
-      const near = s.mobs.filter((m) => m.act !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-      if (near && Math.hypot(near.x - p.x, near.z - p.z) < P.range + 1.2) p.face = Math.atan2(near.z - p.z, near.x - p.x);
+      // 2026-11-29 企画者「全部 武器 共通で 1番 近くの やつを 射程 範囲 内 なら ターゲット」→ 届く 長さ(武器・ランク こみ)の 中で いちばん 近い 見える 敵を 向く
+      const reach = (s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch).range;
+      const near = nearestMobFrom(s, p.x, p.z, reach + ADV.mob.r);
+      if (near) p.face = Math.atan2(near.z - p.z, near.x - p.x);
       p.act = 'attack';
       p.actT = 0;
       p.struck = false;
