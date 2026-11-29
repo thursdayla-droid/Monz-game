@@ -2649,6 +2649,16 @@ export class DungeonView {
       }
       o.children[2].rotation.z = now * 1.5;
       o.children[1].rotation.z = -now * 0.6;
+      // 雷の 嵐(終端狙撃陣): 中に 雷が 次々 落ちる(2026-11-29)
+      if (f.fx === 'thunder' && Math.random() < 0.45) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * f.r * 0.9;
+        const bx = f.x + Math.cos(a) * d;
+        const bz = f.z + Math.sin(a) * d;
+        this.fxBill('bolt', 0xfff2a0, bx, 2.6, bz, 5.2, 0.16, 0, 0, 2 / 3);
+        this.fxBill('burst', 0xffe24a, bx, 0.4, bz, 1.4, 0.2, 0.6);
+        if (Math.random() < 0.3) this.shake = Math.max(this.shake, 0.12);
+      }
       // 炎の 場(ファイアフィールド): 中から 炎が 次々 あがる(2026-11-29)
       if (f.tech.element === '炎') {
         // 縦長の 炎の 舌が いくつも ゆらめく + 根もとの 光 + ときどき けむり

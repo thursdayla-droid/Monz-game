@@ -381,6 +381,8 @@ export interface Field {
   mul?: number;
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
+  /** 見た目: thunder = 中に 雷が 次々 落ちる */
+  fx?: 'thunder';
 }
 
 export type AdvEvent =
@@ -836,7 +838,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
-      case 'lockon': return circle(9);
+      case 'lockon': return circle(3.6 * area, at(9));
       case 'shadowstep': return band(5.3, 1.2);
       case 'trap': return circle(ADV.trap.snare, { cx: p.x + Math.cos(d) * 0.9, cz: p.z + Math.sin(d) * 0.9 });
     }
@@ -1159,10 +1161,11 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       break;
     }
     case 'lockon': {
-      // まわりの 敵(6体 まで)に 照準 → 1体ずつ 光の 柱
-      const list = s.mobs.filter((m) => m.act !== 'dead' && Math.hypot(m.x - p.x, m.z - p.z) < 9 && seen(s, p.x, p.z, m)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 6);
-      list.forEach((m, i) => addBlast(s, 0.7 + i * 0.12, m.x, m.z, 1.7, mul * 1.5, tc, 'lockon'));
-      ev('lockon', 9);
+      // 終端狙撃陣: ねらった 所(半径 3.6)に 3秒 雷の 嵐。0.25秒 ごとに 中の 敵 ぜんぶに 当たる(2026-11-29 企画者「雷の 範囲技に」)
+      const g = target(9);
+      const r = 3.6 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 3, next: 0, tech: tc, every: 0.25, mul: mul * 0.45, color: 0xffe24a, fx: 'thunder' });
+      ev('lockon', r, 0, g.x, g.z);
       break;
     }
     case 'snake': {
