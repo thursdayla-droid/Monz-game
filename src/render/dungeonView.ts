@@ -2474,6 +2474,8 @@ export class DungeonView {
         o = g;
       }
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
+      // 矢は 進む 向きを 向く(くねる 矢も)
+      if (sh.art === 'arrow' || sh.art === 'arrowbig') o.rotation.y = -Math.atan2(sh.vz, sh.vx);
     }
     for (const [id, o] of this.shotObjs)
       if (!live.has(id)) {
