@@ -604,8 +604,10 @@ describe('冒険の 技: 全部の 種族の 全部の 技が 動く', () => {
         for (let i = 0; i < 90; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: i === 0 ? 0 : null }, 1 / 30);
         const hit = s.mobs.reduce((a, x) => a + x.hp, 0) < hp0;
         const st2 = s.mobs.some((x) => (x.atkDownUntil ?? 0) > 0 || (x.slowUntil ?? 0) > 0 || (x.stunUntil ?? 0) > 0 || (x.sleepUntil ?? 0) > 0 || (x.defDownUntil ?? 0) > 0);
-        const self = s.shieldUntil > 0 || s.atkUpUntil > 0 || s.player.hp > 50;
-        expect(hit || st2 || (SELF_KINDS.has(tc.kind) && self), `${sp} ${row.name} ${tc.kind}`).toBe(true);
+        // 移動の 技(見切りの影): 移動して 攻撃を うけない 時間が ある
+        const moved = (s.dodgeUntil ?? 0) > 0;
+        const self = s.shieldUntil > 0 || s.atkUpUntil > 0 || s.player.hp > 50 || moved;
+        expect(hit || st2 || ((SELF_KINDS.has(tc.kind) || moved) && self), `${sp} ${row.name} ${tc.kind}`).toBe(true);
       }
   });
   it('タフネス型は 技を 使うと 回復する', () => {

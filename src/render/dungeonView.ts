@@ -3150,6 +3150,11 @@ export class DungeonView {
         this.fxGround('ring', 0xb06aff, e.tx, e.tz, e.r * 2, 0.9, 0.1);
         this.fxGround('ring', 0xffffff, e.tx, e.tz, e.r * 2, 0.3, 0.3, 0, 0, 0.6);
         break;
+      case 'shadowstep':
+        // 見切りの影: 立って いた 所に 黒い 影と けむり・進む 先へ 紫の すじ
+        this.fxBill('smoke', 0x2a1040, e.x, 0.8, e.z, 1.8, 0.45, 0.4);
+        for (let i = 1; i <= 4; i++) this.fxBill('smoke', 0x5a2a8a, e.x + Math.cos(dir) * i * 1.2, 0.8, e.z + Math.sin(dir) * i * 1.2, 1.1, 0.3, 0.3, i * 0.04);
+        break;
       case 'trap':
         // 罠を しかける: 置いた 所に 光
         this.fxBill('spark', 0xd8a0ff, e.tx, 0.4, e.tz, 1.2, 0.3, 0.5);

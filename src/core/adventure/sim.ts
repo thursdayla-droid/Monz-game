@@ -472,6 +472,8 @@ export interface AdvState {
   manaUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
   traps?: { id: number; x: number; z: number; r: number; until: number }[];
+  /** 攻撃を うけない(見切りの影の 移動 中) */
+  dodgeUntil?: number;
   /** 弓矢: 後ろへ すべる(影すべり) */
   slide?: { vx: number; vz: number; until: number } | null;
   /** 闇の 武器の HP を すう 量の たまり(1 未満の はした) */
@@ -823,6 +825,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
       case 'lockon': return circle(9);
+      case 'shadowstep': return band(5.3, 1.2);
       case 'trap': return circle(ADV.trap.snare, { cx: p.x + Math.cos(d) * 0.9, cz: p.z + Math.sin(d) * 0.9 });
     }
   }
@@ -1065,6 +1068,15 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const r = 2.4 * area;
       s.rain = { x: g.x, z: g.z, r, next: s.t + 0.1, left: 6, mul: mul * 0.4, tech: tc };
       ev('rain', r, 0, g.x, g.z);
+      break;
+    }
+    case 'shadowstep': {
+      // 見切りの影: 影に なって 向いて いる 方へ すばやく 移動(移動 中は 攻撃を うけない)
+      const sp = 24;
+      const dur = 0.22;
+      s.slide = { vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, until: s.t + dur };
+      s.dodgeUntil = s.t + dur + 0.1;
+      ev('shadowstep', 1);
       break;
     }
     case 'trap': {
@@ -1918,6 +1930,7 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
     // 技コンボ: つなぐほど 重く(2つめ +20%・3つめ +40% … 5つめ以上 +80%)
     if (tech && s.brawler && s.tcombo && s.t < s.tcombo.until) m *= 1 + ADV.tcombo.up * Math.min(4, s.tcombo.n - 1);
   } else {
+    if (to.id === 0 && (s.dodgeUntil ?? 0) > s.t) return;
     if (to.id === 0 && (s.counterUntil ?? 0) > s.t) {
       // よけて 反撃(ダメージ なし)
       s.counterUntil = 0;
