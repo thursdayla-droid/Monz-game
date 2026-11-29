@@ -354,6 +354,10 @@ export interface Shot {
   splash?: number;
   /** 近くの 敵を 追いかける(マジックミサイル) */
   home?: boolean;
+  /** 当たった 時の おまけ(ガチャの 弓) */
+  onHit?: 'burn' | 'blast' | 'drain';
+  /** はじける 時に 炎の 大爆発の 見た目 */
+  boom?: boolean;
   /** くねくね 進む(蛇行黒閃): 進む 向きの まん中・ふれ はば・速さ・経った 時間 */
   wave?: { dir: number; amp: number; freq: number; t: number; speed: number };
 }
@@ -810,7 +814,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'backstep': return fan(8, 0.6);
       case 'rain': return circle(2.4 * area, at(8));
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
-      case 'snake': return band(13, 4.4);
+      case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
       case 'missile': return fan(9, 1.2);
       case 'meteor': return circle(2.8 * area, at(8));
@@ -1114,7 +1118,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
     case 'snake': {
       // 蛇行黒閃: 大きな 闇の 矢が 蛇の ように くねり ながら 進み、通った 敵を ぜんぶ つらぬく(2026-11-29 企画者「ビーム じゃなくて 矢」)
       const sp = 14;
-      const len = 13;
+      const len = 18; // 13 → 18(2026-11-29 企画者「射程 もう少し 伸ばして 良い」)
       s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 0.8, z: p.z + Math.sin(f) * 0.8, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.5, life: len / sp, mul: mul * 1.1, tech: tc, pierce: [], art: 'arrowsnake', wave: { dir: f, amp: 0.9, freq: 7, t: -Math.PI / 14, speed: sp } }); // 2026-11-29 企画者「もっと 大きく」→ 矢も くねりも 大きく
       ev('charged', 1);
       break;
@@ -1447,6 +1451,7 @@ function stepTechs(s: AdvState, dt: number): void {
         sh.pierce.push(m.id);
         m.awake = true;
         damage(s, p, m, sh.mul, sh.tech);
+        if (sh.onHit) weaponEvery(s, sh.onHit, m, sh.mul);
       }
       continue;
     }
@@ -1455,13 +1460,14 @@ function stepTechs(s: AdvState, dt: number): void {
       m.awake = true;
       damage(s, p, m, sh.mul, sh.tech);
       sh.life = 0;
+      if (sh.onHit) weaponEvery(s, sh.onHit, m, sh.mul);
       if (sh.splash) {
         // はじけて まわりの 敵にも(半分)
         for (const o of inCircle(s, sh.x, sh.z, sh.splash)) if (o !== m) {
           o.awake = true;
           damage(s, p, o, sh.mul * 0.5, sh.tech);
         }
-        s.events.push({ kind: 'mobFx', style: 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
+        s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
       }
     } else if (sh.splash && sh.life <= 0) {
       // 届く 長さの 先で はじける
@@ -1469,7 +1475,7 @@ function stepTechs(s: AdvState, dt: number): void {
         o.awake = true;
         damage(s, p, o, sh.mul * 0.5, sh.tech);
       }
-      s.events.push({ kind: 'mobFx', style: 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
+      s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
     }
   }
   s.shots = s.shots.filter((x) => x.life > 0);
@@ -1586,11 +1592,11 @@ const weaponStyle = (s: AdvState) => (s.weapons && s.gear.weapon?.name ? WEAPON_
 
 const ARROW_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '無', effect: 'なし', strength: '弱' };
 /** 矢を 1本 飛ばす(弓矢)。art: arrow(ふつう)・arrowbig(大きい)。pierce = つらぬく */
-function shootArrow(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; pierce?: boolean; big?: boolean } = {}): void {
+function shootArrow(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; pierce?: boolean; big?: boolean; home?: boolean; onHit?: Shot['onHit']; splash?: number; boom?: boolean } = {}): void {
   const p = s.player;
   const sp = o.speed ?? 18;
   const len = o.len ?? 7;
-  s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.9 : 0.4, life: len / sp, mul, tech, pierce: o.pierce ? [] : undefined, art: o.big ? 'arrowbig' : 'arrow' });
+  s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.9 : 0.4, life: len / sp, mul, tech, pierce: o.pierce ? [] : undefined, art: o.big ? 'arrowbig' : 'arrow', home: o.home, onHit: o.onHit, splash: o.splash, boom: o.boom });
 }
 const MAGIC_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '光', effect: 'なし', strength: '弱' };
 /** 魔法の 玉を 1つ(魔法使い)。splash = 当たると はじける 広さ */
@@ -2017,7 +2023,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       p.actT = 0;
       p.struck = false;
       s.techSlot = ti;
-      s.charge = Math.min(1, (inp.techHold ?? 0) / ADV.charge.full);
+      s.charge = Math.min(1, ((inp.techHold ?? 0) * (weaponStyle(s)?.chargeMul ?? 1)) / ADV.charge.full);
       if (tc.kind === 'drop') {
         const m = s.aimed ? aimedMob(s, p.face, T.drop.reach) : nearestMob(s, T.drop.reach);
         // とぶ きょりは 短く(敵が 遠くても 2.8 まで。瞬間移動に 見えないように)
@@ -2055,7 +2061,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;
-        shootOrb(s, p.face, mul, MAGIC_JAB, { len: J.range, big, splash: big ? 1.8 : 1.1 });
+        const sm = ws?.splashMul ?? 1;
+        shootOrb(s, p.face, mul, MAGIC_JAB, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm });
       } else if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;
@@ -2063,10 +2070,20 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const w = s.gear.weapon;
         const n = last && w && isBow(w.name ?? '') ? ADV.gear.bowLast[w.rank] : 1;
         const spread = 0.09;
+        const sp = 18 * (ws?.arrowSpeed ?? 1);
         const fan = (a0: number, k: number) => {
-          for (let i = 0; i < n; i++) shootArrow(s, a0 + (i - (n - 1) / 2) * spread, mul * k, ARROW_JAB, { len: J.range, pierce: last || hawk });
+          for (let i = 0; i < n; i++) shootArrow(s, a0 + (i - (n - 1) / 2) * spread, mul * k, ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'drain' ? DARK_JAB : ARROW_JAB, { len: J.range, speed: sp, pierce: last || hawk || !!ws?.pierceAll, onHit: ws?.every });
         };
-        if (ws?.twin) for (const sd of [-1, 1]) fan(p.face + sd * 0.32, 0.75);
+        if (last && ws?.bowLast === 'firearrow') {
+          // 火竜弓: 炎の 大きな 矢 → 当たるか 先で 炎の 大爆発
+          shootArrow(s, p.face, mul * 1.6, FIRE_JAB, { len: J.range + 1, speed: 16, big: true, splash: 2.6, boom: true, onHit: 'burn' });
+        } else if (last && ws?.bowLast === 'shadowarrow') {
+          // 冥府の弓: 敵を 追いかける 闇の 矢 3本(HP を 少し すう)
+          for (let i = -1; i <= 1; i++) shootArrow(s, p.face + i * 0.45, mul * 0.8, DARK_JAB, { len: J.range + 3, speed: 13, home: true, onHit: 'drain' });
+        } else if (last && ws?.bowLast === 'comet') {
+          // 流星弓: 大きな 光の 矢が つらぬく
+          shootArrow(s, p.face, mul * 1.5, ARROW_JAB, { len: J.range + 2, speed: 22, big: true, pierce: true });
+        } else if (ws?.twin) for (const sd of [-1, 1]) fan(p.face + sd * 0.32, 0.75);
         else fan(p.face, 1);
       } else if (s.jab === 'shot') {
         const sp = ADV.tech.shot.speed;

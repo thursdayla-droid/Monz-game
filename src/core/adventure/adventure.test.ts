@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, DOOR, FLOOR, generateFloor, type Floor } from './dungeon';
 import { isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
-import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
+import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, type Shot, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
 
 /** マス(x,y)から 歩いて 行ける マスの 距離(BFS)。doors = しまった 扉も 通れる ことに する */
 function bfs(f: Floor, sx: number, sy: number, doors = false): Int32Array {
@@ -407,6 +407,32 @@ describe('冒険の 動き', () => {
       orbs = Math.max(orbs, s.shots.filter((x) => x.art === 'orb' && x.splash).length);
     }
     expect(orbs).toBeGreaterThan(0);
+  });
+  it('弓の 強み: ファルコンは 矢が 速い・流星弓は つらぬく・火竜弓の 3発めは 炎の 大きな 矢', () => {
+    const shoot = (name: string, frames = 240) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'snek');
+      s.jab = 'arrow';
+      s.jabBase = s.jabReach = rpgJabReach('弓矢', 1);
+      equipStartWeapon(s, 'ショートボウ', WEAPON_LIST.弓矢);
+      s.gear.weapon!.name = name;
+      equipStartWeapon(s, name);
+      s.mobs.length = 0;
+      s.mobRoom.length = 0;
+      const seen: Shot[] = [];
+      for (let i = 0; i < frames; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const x of s.shots) if (!seen.includes(x)) seen.push(x);
+      }
+      return seen;
+    };
+    const fal = shoot('ファルコンボウ')[0];
+    const hun = shoot('ハンターボウ')[0];
+    expect(Math.hypot(fal.vx, fal.vz)).toBeGreaterThan(Math.hypot(hun.vx, hun.vz) * 1.5);
+    expect(shoot('流星弓').every((x) => x.pierce)).toBe(true);
+    const fire = shoot('火竜弓');
+    expect(fire.some((x) => x.art === 'arrowbig' && x.boom && x.tech.element === '炎')).toBe(true);
+    const dark = shoot('冥府の弓');
+    expect(dark.filter((x) => x.home).length).toBeGreaterThanOrEqual(3);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
