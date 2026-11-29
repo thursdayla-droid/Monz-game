@@ -827,7 +827,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'orb': return band(7, 1.4);
       case 'missile': return fan(9, 1.2);
       case 'meteor': return circle(2.8 * area, at(8));
-      case 'firefield': return circle(2.8 * area, at(8));
+      case 'firefield': return circle(1.9 * area, at(8));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
       case 'lockon': return circle(9);
@@ -1108,7 +1108,8 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
     case 'firefield': {
       // ファイアフィールド: ねらった 所を 5秒 燃やす(0.35秒 ごとに 当たる・やけど)
       const g = target(8);
-      const r = 2.8 * area;
+      // 2026-11-29 企画者「レベル 低い 技 なので もう少し 狭く」2.8 → 1.9
+      const r = 1.9 * area;
       s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 5, next: 0, tech: tc, every: 0.35, mul: mul * 0.4 });
       ev('field', r, 0, g.x, g.z);
       break;
