@@ -174,6 +174,8 @@ export const ADV = {
   herbHeal: 0.4,
   /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
   magicJab: 0.55,
+  /** 魔法使いの 通常攻撃の 待ち時間の 倍【仮】(2026-11-29 企画者「杖は 攻撃 スピード もっと 遅くて いい」) */
+  magicCool: 1.7,
   /** 鷹の目の 間の 攻撃の 待ち時間の 倍【仮】(0.55 = 約 1.8倍 速い) */
   hawkCool: 0.55,
   /** 罠(とぐろの罠)【仮】: のこる 秒・ふむ 広さ・止める 広さ・止める 秒 */
@@ -2096,7 +2098,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
       // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
-      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1);
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' ? ADV.magicCool : 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)
