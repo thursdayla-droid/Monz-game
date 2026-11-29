@@ -2396,12 +2396,13 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
-        if (sh.art === 'arrow' || sh.art === 'arrowbig') {
+        if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') {
           // 弓矢の 矢(光): 進む 向きに 細長い 光の すじ + 先に 光る 点(2026-11-28 SNEK)
-          const big = sh.art === 'arrowbig';
+          const huge = sh.art === 'arrowsnake';
+          const big = sh.art === 'arrowbig' || huge;
           const col = sh.tech.element === '無' ? 0xfff2d0 : c;
-          const L = big ? 2.6 : 1.3;
-          for (const [cc, w, op] of [[col, big ? 0.5 : 0.22, 0.85], [0xffffff, big ? 0.16 : 0.07, 1]] as const) {
+          const L = huge ? 4.6 : big ? 2.6 : 1.3;
+          for (const [cc, w, op] of [[col, huge ? 1.1 : big ? 0.5 : 0.22, 0.85], [0xffffff, huge ? 0.32 : big ? 0.16 : 0.07, 1]] as const) {
             const geo = new THREE.PlaneGeometry(L, w);
             geo.translate(-L / 2, 0, 0);
             const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: cc, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -2409,7 +2410,7 @@ export class DungeonView {
             g.add(m);
           }
           const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-          tip.scale.setScalar(big ? 1.4 : 0.6);
+          tip.scale.setScalar(huge ? 2.6 : big ? 1.4 : 0.6);
           g.add(tip);
           g.rotation.y = -Math.atan2(sh.vz, sh.vx);
           this.scene.add(g);
@@ -2475,7 +2476,9 @@ export class DungeonView {
       }
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
       // 矢は 進む 向きを 向く(くねる 矢も)
-      if (sh.art === 'arrow' || sh.art === 'arrowbig') o.rotation.y = -Math.atan2(sh.vz, sh.vx);
+      if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') o.rotation.y = -Math.atan2(sh.vz, sh.vx);
+      // 蛇行黒閃: 通った あとに 闇の けむり
+      if (sh.art === 'arrowsnake' && Math.random() < 0.5) this.fxBill('smoke', 0x3a1060, sh.x, 0.8, sh.z, 1.6, 0.4, 0.5);
     }
     for (const [id, o] of this.shotObjs)
       if (!live.has(id)) {

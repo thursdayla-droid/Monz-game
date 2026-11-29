@@ -798,7 +798,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'backstep': return fan(8, 0.6);
       case 'rain': return circle(2.4 * area, at(8));
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
-      case 'snake': return band(13, 2.4);
+      case 'snake': return band(13, 4.4);
       case 'trap': return circle(ADV.trap.snare, { cx: p.x + Math.cos(d) * 0.9, cz: p.z + Math.sin(d) * 0.9 });
     }
   }
@@ -1055,7 +1055,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // 蛇行黒閃: 大きな 闇の 矢が 蛇の ように くねり ながら 進み、通った 敵を ぜんぶ つらぬく(2026-11-29 企画者「ビーム じゃなくて 矢」)
       const sp = 14;
       const len = 13;
-      s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 0.8, z: p.z + Math.sin(f) * 0.8, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.0, life: len / sp, mul: mul * 1.1, tech: tc, pierce: [], art: 'arrowbig', wave: { dir: f, amp: 0.55, freq: 9, t: -Math.PI / 18, speed: sp } });
+      s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 0.8, z: p.z + Math.sin(f) * 0.8, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.5, life: len / sp, mul: mul * 1.1, tech: tc, pierce: [], art: 'arrowsnake', wave: { dir: f, amp: 0.9, freq: 7, t: -Math.PI / 14, speed: sp } }); // 2026-11-29 企画者「もっと 大きく」→ 矢も くねりも 大きく
       ev('charged', 1);
       break;
     }
