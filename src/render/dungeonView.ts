@@ -2635,7 +2635,7 @@ export class DungeonView {
       liveF.add(f.id);
       let o = this.fieldObjs.get(f.id);
       if (!o) {
-        const c = EL_HEX[f.tech.element] ?? 0xa05aff;
+        const c = f.color ?? EL_HEX[f.tech.element] ?? 0xa05aff;
         const g = new THREE.Group();
         const disc = new THREE.Mesh(new THREE.CircleGeometry(f.r, 40), this.glowMat(c, 0.18));
         const ring = new THREE.Mesh(new THREE.RingGeometry(f.r * 0.92, f.r, 40), this.glowMat(c, 0.8));

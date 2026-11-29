@@ -379,6 +379,8 @@ export interface Field {
   /** 何秒 ごとに 当たるか・1回の 強さ(ない 時は ふつうの 場) */
   every?: number;
   mul?: number;
+  /** 見た目の 色(ない 時は 属性の 色) */
+  color?: number;
 }
 
 export type AdvEvent =
@@ -831,6 +833,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'meteor': return circle(2.0 * area, at(8));
       case 'firefield': return circle(1.9 * area, at(8));
       case 'triple': return band(8, 1.2);
+      case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
       case 'lockon': return circle(9);
@@ -1108,6 +1111,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       for (let i = 0; i < 3; i++) shootOrb(s, f + (i - 1) * 0.5, mul * 0.55, tc, { len: 9, speed: 9, home: true });
       ev('missile', 1);
       break;
+    case 'wire': {
+      // 十字ワイヤー: ねらった 所に 紫の ワイヤー(中の 敵を 遅く する)(2026-11-29 企画者「もう少し せまく して 紫」)
+      const g = target(ADV.tech.field.reach);
+      const r = 2.3 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: ADV.tech.field.life, next: 0, tech: tc, color: 0xa05aff });
+      ev('field', r, 0, g.x, g.z);
+      break;
+    }
     case 'triple': {
       // 照準ライン: 魔法の 玉を 3発 続けて まっすぐ(0.12秒 ごと)(2026-11-29 企画者「ビーム じゃなくて 魔法 3発」)
       s.orbQ = { next: s.t, left: 3, mul: mul * 0.75, tech: tc };
