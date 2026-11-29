@@ -205,6 +205,8 @@ export const GACHA_WEAPONS: Record<Role, string[]> = {
 export const GACHA_WEAPON_RATE = 0.01;
 /** グローブ(拳闘士の 武器)か */
 export const isGlove = (name: string): boolean => WEAPON_LIST.拳闘士.includes(name) || GACHA_WEAPONS.拳闘士.includes(name);
+/** 弓(弓矢の 武器)か */
+export const isBow = (name: string): boolean => WEAPON_LIST.弓矢.includes(name) || GACHA_WEAPONS.弓矢.includes(name);
 /** ガチャの 武器か */
 export const isGachaWeapon = (name: string): boolean => Object.values(GACHA_WEAPONS).some((l) => l.includes(name));
 /** 下位の 武器の 数・下位 だけが 落ちる 階 */

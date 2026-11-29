@@ -367,6 +367,32 @@ describe('冒険の 動き', () => {
     expect(b.stunUntil ?? 0).toBeLessThan(s.t + 1);
     expect(s.traps.length).toBe(0);
   });
+  it('弓の ランク: 射程が のびる・3発めの 矢が A 2本・S 3本', () => {
+    const run = (rank: 'D' | 'A' | 'S') => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'snek');
+      s.jab = 'arrow';
+      s.jabBase = s.jabReach = rpgJabReach('弓矢', 1);
+      equipStartWeapon(s, 'ハンターボウ', WEAPON_LIST.弓矢);
+      s.gear.weapon!.rank = rank;
+      equipStartWeapon(s, 'ハンターボウ');
+      s.mobs.length = 0;
+      s.mobRoom.length = 0;
+      let most = 0;
+      for (let i = 0; i < 240; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        const born = s.shots.filter((x) => x.art === 'arrow' && x.life > (s.jabReach!.range / 18) - 0.02).length;
+        most = Math.max(most, born);
+      }
+      return { most, range: s.jabReach!.range };
+    };
+    const d = run('D');
+    const a = run('A');
+    const sr = run('S');
+    expect(d.most).toBe(1);
+    expect(a.most).toBe(2);
+    expect(sr.most).toBe(3);
+    expect(sr.range - d.range).toBeCloseTo(3);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

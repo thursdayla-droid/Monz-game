@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
+import { isBow, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
 
@@ -198,6 +198,9 @@ export const ADV = {
     reach: { D: { range: 0, arc: 0 }, C: { range: 0.1, arc: 0.05 }, B: { range: 0.2, arc: 0.1 }, A: { range: 0.35, arc: 0.15 }, S: { range: 0.5, arc: 0.22 } } as Record<Rank, { range: number; arc: number }>,
     /** 武器の ランクの 広がり【仮】(2026-11-28 企画者「グローブ ランク 高い やつは 当たる 範囲 ひろげて いこう」「剣も 同じ ように」) */
     reachFist: { D: { range: 0, arc: 0 }, C: { range: 0.2, arc: 0.12 }, B: { range: 0.4, arc: 0.25 }, A: { range: 0.65, arc: 0.38 }, S: { range: 0.9, arc: 0.55 } } as Record<Rank, { range: number; arc: number }>,
+    /** 弓の ランク(2026-11-29 企画者「1 と 4 に しよう」): 射程が のびる・3発めの 矢が ふえる【仮】 */
+    reachBow: { D: { range: 0, arc: 0 }, C: { range: 0.75, arc: 0 }, B: { range: 1.5, arc: 0 }, A: { range: 2.25, arc: 0 }, S: { range: 3, arc: 0 } } as Record<Rank, { range: number; arc: number }>,
+    bowLast: { D: 1, C: 1, B: 1, A: 2, S: 3 } as Record<Rank, number>,
     /** 武器の ランクで 通常攻撃の 光を 大きく(D = 1 倍) */
     fxFist: { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 } as Record<Rank, number>,
   },
@@ -1660,7 +1663,7 @@ function applyGear(s: AdvState): void {
     const w = s.gear.weapon;
     const wr = w?.name ? WEAPON_REACH[w.name] ?? { range: 0, arc: 0 } : { range: -0.2, arc: -0.1 };
     // 2026-11-28 企画者「剣も 同じ ように ランクで 大きく」→ 剣も グローブと 同じ 広がり
-    const rk = w ? (s.weapons && WEAPON_STYLE[w.name ?? ''] ? G.reachFist : G.reach)[w.rank] : { range: 0, arc: 0 };
+    const rk = w ? (isBow(w.name ?? '') ? G.reachBow : s.weapons && WEAPON_STYLE[w.name ?? ''] ? G.reachFist : G.reach)[w.rank] : { range: 0, arc: 0 };
     s.jabReach = { range: Math.max(0.8, s.jabBase.range + wr.range + rk.range), arc: Math.max(0.3, s.jabBase.arc + wr.arc + rk.arc) };
   }
 }
@@ -1918,8 +1921,15 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;
-        if (ws?.twin) for (const sd of [-1, 1]) shootArrow(s, p.face + sd * 0.32, mul * 0.75, ARROW_JAB, { len: J.range, pierce: last || hawk });
-        else shootArrow(s, p.face, mul, ARROW_JAB, { len: J.range, pierce: last || hawk });
+        // 3発めの 矢の 数は 弓の ランクで ふえる(A = 2本・S = 3本。2026-11-29 企画者)
+        const w = s.gear.weapon;
+        const n = last && w && isBow(w.name ?? '') ? ADV.gear.bowLast[w.rank] : 1;
+        const spread = 0.09;
+        const fan = (a0: number, k: number) => {
+          for (let i = 0; i < n; i++) shootArrow(s, a0 + (i - (n - 1) / 2) * spread, mul * k, ARROW_JAB, { len: J.range, pierce: last || hawk });
+        };
+        if (ws?.twin) for (const sd of [-1, 1]) fan(p.face + sd * 0.32, 0.75);
+        else fan(p.face, 1);
       } else if (s.jab === 'shot') {
         const sp = ADV.tech.shot.speed;
         s.shots.push({ id: ++s.seq, x: p.x + Math.cos(p.face) * 0.8, z: p.z + Math.sin(p.face) * 0.8, vx: Math.cos(p.face) * sp, vz: Math.sin(p.face) * sp, r: 0.35, life: 0.6, mul: 0.9 * mul, tech: WATER_JAB });
