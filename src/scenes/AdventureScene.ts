@@ -644,11 +644,13 @@ export class AdventureScene extends Phaser.Scene {
         return `<i style="background:${EL_CSS[t.element] ?? '#fff'}">${t.element}</i>`;
       };
       // 威力(2026-11-29 企画者「技 セット する 時 威力 表示 して ほしい」): 技の 強さの 数字(×10)。自分に かける 技は「補助」
+      // 2026-11-29 企画者「最高 150 で」→ 最初の 技(強さ 約 10.5)= 10・いちばん 強い 技(約 35)= 150 に なる ように のばす【仮】
+      const powShow = (p: number) => Math.max(5, Math.round(10 + ((p - 10.5) / (35.2 - 10.5)) * 140));
       const pow = (id: string) => {
         const t = getTech(id);
         const self = SELF_KINDS.has(t.kind);
         // 2026-11-29 企画者「威力の 場所 統一」「最初の 技が 98 とか 大きすぎ。表示は 10 とかで いい」→ 右上に そろえる・技の 強さの 数字 そのまま(四捨五入)
-        return `<b style="position:absolute;right:5px;top:4px;padding:0 6px;border-radius:6px;font-size:11px;line-height:17px;background:${self ? '#2a6a4a' : '#6a2a3a'};color:#fff">${self ? '補助' : `威力 ${Math.round(t.power ?? 0)}`}</b>`;
+        return `<b style="position:absolute;right:5px;top:4px;padding:0 6px;border-radius:6px;font-size:11px;line-height:17px;background:${self ? '#2a6a4a' : '#6a2a3a'};color:#fff">${self ? '補助' : `威力 ${powShow(t.power ?? 0)}`}</b>`;
       };
       box.innerHTML = `<h3>わざ<span style="font-size:12px;color:#fff">${sel === null ? '入れかえる 枠を さわる' : `${'ABCD'[sel]} に 入れる わざを さわる`}</span></h3>
         <div class="tslots">${[0, 1, 2, 3]
