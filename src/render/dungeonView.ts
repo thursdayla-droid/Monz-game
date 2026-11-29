@@ -2453,7 +2453,7 @@ export class DungeonView {
     this.rig.setGear(gearLook);
     this.rig.jabThrust = !!(s.weapons && WEAPON_STYLE[s.gear.weapon?.name ?? '']?.thrust);
     this.rig.jabBow = s.jab === 'arrow';
-    this.rig.jabMagic = s.jab === 'magic';
+    this.rig.jabMagic = s.jab === 'magic' || s.jab === 'holy';
     // 武器(擬人化RPG): 装備している 武器を 手に 持つ(3D の ある 武器だけ)
     const wName = s.gear.weapon?.name ?? '';
     if (wName !== this.weaponName && this.ready) {
@@ -2695,6 +2695,30 @@ export class DungeonView {
       }
       o.children[2].rotation.z = now * 1.5;
       o.children[1].rotation.z = -now * 0.6;
+      // マグヌス: 聖なる 十字が 地面で 光り、光の つぶが 立ちのぼる
+      if (f.fx === 'cross') {
+        if (!o.userData.cross) {
+          o.userData.cross = true;
+          for (const ang of [0, Math.PI / 2]) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2, f.r * 0.45), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xfff0b0, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+            bar.rotation.set(-Math.PI / 2, 0, ang);
+            bar.position.y = 0.03;
+            o.add(bar);
+          }
+        }
+        if (Math.random() < 0.5) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.9;
+          this.fxBill('star', 0xfff6d0, f.x + Math.cos(a) * d, 0.4 + Math.random() * 1.6, f.z + Math.sin(a) * d, 0.6, 0.5, 0.3);
+        }
+      }
+      // 千花天幕: 花びらが 舞い、ときどき 緑の 回復の 光
+      if (f.fx === 'flower' && Math.random() < 0.5) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * f.r * 0.95;
+        this.fxBill('spark', Math.random() < 0.5 ? 0xff9ad8 : 0xffd0f0, f.x + Math.cos(a) * d, 0.3 + Math.random() * 1.4, f.z + Math.sin(a) * d, 0.55, 0.6, 0.3);
+        if (Math.random() < 0.15) this.fxBill('star', 0x9affc0, f.x + Math.cos(a) * d, 0.5, f.z + Math.sin(a) * d, 0.8, 0.4, 0.4);
+      }
       // 雷の 嵐(終端狙撃陣): 雷雲から 太い いなずまが 次々 落ちる(2026-11-29 企画者「もう少し エフェクト カッコよく。チープすぎる」)
       if (f.fx === 'thunder') {
         for (const ch of o.children) {
@@ -2913,6 +2937,13 @@ export class DungeonView {
   private rpgJab(e: Extract<AdvEvent, { kind: 'jab' }>): void {
     if (e.style === 'shot') return;
     // 弓矢: 矢 そのものが 見える ので 手もとに 小さな 光 だけ
+    if (e.style === 'holy') {
+      // 僧侶: 前に 聖なる 光が 扇に 広がる(当たる 範囲と 同じ)・金の 星
+      this.fxSector(e.x, e.z, e.dir, e.range, e.arc, 0xfff0b0, 0.2);
+      this.fxArc(e.x, e.z, e.dir, e.range, e.arc, 0xffe8a0, e.chain === 2 ? -1 : 1, 0.18);
+      this.fxBill('star', 0xffffff, e.x + Math.cos(e.dir) * e.range * 0.6, 1.0, e.z + Math.sin(e.dir) * e.range * 0.6, 1.2, 0.2, 0.5);
+      return;
+    }
     if (e.style === 'magic') {
       this.fxBill('burst', 0xfff0a0, e.x + Math.cos(e.dir) * 0.7, 1.0, e.z + Math.sin(e.dir) * 0.7, 0.9, 0.14, 0.5);
       return;

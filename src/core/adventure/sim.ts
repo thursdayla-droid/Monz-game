@@ -364,7 +364,7 @@ export interface Shot {
   /** 近くの 敵を 追いかける(マジックミサイル) */
   home?: boolean;
   /** 当たった 時の おまけ(ガチャの 弓) */
-  onHit?: 'burn' | 'blast' | 'drain';
+  onHit?: 'burn' | 'blast' | 'drain' | 'heal';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
   /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
@@ -392,8 +392,10 @@ export interface Field {
   mul?: number;
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
-  /** 見た目: thunder = 中に 雷が 次々 落ちる */
-  fx?: 'thunder';
+  /** 見た目: thunder = 中に 雷が 次々 落ちる・cross = 聖なる 十字・flower = 花の 陣 */
+  fx?: 'thunder' | 'cross' | 'flower';
+  /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
+  healK?: number;
 }
 
 export type AdvEvent =
@@ -846,6 +848,9 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'meteor': return circle(2.0 * area, at(8));
       case 'firefield': return circle(1.9 * area, at(8));
       case 'triple': return band(8, 1.2);
+      case 'holy': return band(6, 1.2);
+      case 'magnus': return circle(2.8 * area, at(8));
+      case 'flowerfield': return circle(3.6 * area);
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
@@ -932,6 +937,8 @@ function fireTech(s: AdvState, slot: number): void {
   if (SP?.swordWave) s.swordWaveUntil = s.t + T.buff.time;
   if (SP?.hawk) s.hawkUntil = s.t + T.buff.time;
   if (SP?.mana) s.manaUntil = s.t + T.buff.time;
+  // ブレッシング: 攻撃アップ(ふつうの 強化)に 加えて 受ける ダメージを 減らす
+  if (SP?.bless) s.shieldUntil = s.t + T.buff.time;
   if (SP?.fistShock) s.fistShockUntil = s.t + T.buff.time;
   switch (tc.kind) {
     case 'rush':
@@ -998,7 +1005,7 @@ function fireTech(s: AdvState, slot: number): void {
       break;
     }
     case 'heal':
-      heal(s, Math.round(p.maxHp * T.heal));
+      heal(s, Math.round(p.maxHp * (SP?.healK ?? T.heal)));
       ev('heal', 2.5);
       break;
     case 'drain': {
@@ -1124,6 +1131,27 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       for (let i = 0; i < 3; i++) shootOrb(s, f + (i - 1) * 0.5, mul * 0.55, tc, { len: 9, speed: 9, home: true });
       ev('missile', 1);
       break;
+    // ===== 僧侶(2026-11-29 MOFU)【案】 =====
+    case 'holy':
+      // 聖なる 光の 玉: 当たると はじけて、自分が 少し 回復
+      shootOrb(s, f, mul * 1.1, tc, { len: 6, speed: 12, splash: 1.3, onHit: 'heal' });
+      ev('orb', 1);
+      break;
+    case 'magnus': {
+      // マグヌス: ねらった 所に 聖なる 十字の 陣(4秒・0.4秒 ごとに 中の 敵に)
+      const g = target(8);
+      const r = 2.8 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 4, next: 0, tech: tc, every: 0.4, mul: mul * 0.5, color: 0xfff0b0, fx: 'cross' });
+      ev('field', r, 0, g.x, g.z);
+      break;
+    }
+    case 'flowerfield': {
+      // 千花天幕: 自分の まわりに 花の 陣(8秒)。中に いると 回復し 続け、中の 敵には 少しずつ
+      const r = 3.6 * area;
+      s.fields.push({ id: ++s.seq, x: p.x, z: p.z, r, t: 0, life: 8, next: 0, tech: tc, every: 0.5, mul: mul * 0.3, color: 0xff9ad8, fx: 'flower', healK: 0.03 });
+      ev('field', r, 0, p.x, p.z);
+      break;
+    }
     case 'wire': {
       // 十字ワイヤー: ねらった 所に 紫の ワイヤー(中の 敵を 遅く する)(2026-11-29 企画者「もう少し せまく して 紫」)
       const g = target(ADV.tech.field.reach);
@@ -1548,6 +1576,7 @@ function stepTechs(s: AdvState, dt: number): void {
     f.t += dt;
     if (f.t >= f.next) {
       f.next = f.t + (f.every ?? T.field.every);
+      if (f.healK && Math.hypot(p.x - f.x, p.z - f.z) < f.r) heal(s, Math.max(1, Math.round(p.maxHp * f.healK)));
       for (const m of inCircle(s, f.x, f.z, f.r)) {
         m.awake = true;
         damage(s, p, m, f.mul ?? Math.max(T.minMul, f.tech.power / T.powDiv) * T.field.mul, f.tech);
@@ -1647,7 +1676,7 @@ export function rpgJabReach(role: string, form: number): { range: number; arc: n
   // 2026-11-27 同じ日「攻撃が ほんの少しだけ 長く」→ 1.4。2026-11-28「剣士 ストリートソード なのに 範囲 広すぎ」→ 剣士 1.7/0.75 → 1.45/0.5
   // 同じ日「1番 下は 一マス 前 ぐらい」→ 剣士 1.45 → 1.1(敵の 大きさを 足して 約 1マス)
   // 弓矢: 矢が 遠くまで 飛ぶ(range = 飛ぶ 長さ)【仮】
-  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
+  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 }, 僧侶: { range: 2.2, arc: 0.75 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
   return { range: base.range + (form - 1) * 0.4, arc: base.arc };
 }
 
@@ -1719,7 +1748,7 @@ function drainHp(s: AdvState, amount: number): void {
 }
 
 /** ガチャの 武器の 1発ごとの おまけ【仮】 */
-function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'drain', m: Actor, mul: number): void {
+function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'drain' | 'heal', m: Actor, mul: number): void {
   const p = s.player;
   if (kind === 'burn') {
     if (m.act !== 'dead' && s.rng() < 0.35) setStatus(s, m, 'やけど', p.atk * mul);
@@ -1730,7 +1759,8 @@ function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'drain', m: Actor, mu
       damage(s, p, o, mul * 0.45, FIRE_JAB);
     }
     s.events.push({ kind: 'mobFx', style: 'wblast', x: m.x, z: m.z, dir: p.face, r: 1.4, arc: 0 });
-  } else drainHp(s, p.atk * mul * 0.015); // 2026-11-28 企画者「黒影刃 回復 強すぎ。もっと 少し で いい」0.04 → 0.015
+  } else if (kind === 'heal') drainHp(s, p.atk * mul * 0.12); // 僧侶の 光: 当たると 自分が 少し 回復
+  else drainHp(s, p.atk * mul * 0.015); // 2026-11-28 企画者「黒影刃 回復 強すぎ。もっと 少し で いい」0.04 → 0.015
 }
 
 /** 武器の さいごの 一撃(2026-11-28 企画者 OK)【仮】 */
@@ -2155,7 +2185,16 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       const ws = weaponStyle(s);
       const last = s.chain === (ws?.hits ?? 3);
       const mul = last ? ADV.chain.last : 1;
-      if (s.jab === 'magic') {
+      if (s.jab === 'holy') {
+        // 僧侶: 前に 聖なる 光(近く・弱い)。当たった 敵 1体ごとに 自分が 少し 回復
+        const list = inCone(s, p.x, p.z, p.face, J.range, J.arc * (last ? 1.3 : 1), true);
+        for (const m of list) {
+          m.awake = true;
+          damage(s, p, m, mul * 0.6, MAGIC_JAB);
+          drainHp(s, p.atk * mul * 0.08);
+        }
+        hitCrates(s, inConeAt(p.x, p.z, p.face, J.range, J.arc), mul * 0.6);
+      } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;
         // 杖の ランクで はじける 広さが 広がる(2026-11-29 企画者)

@@ -205,7 +205,7 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化は 武器で 打つ(MONZ の 電撃ダッシュ・ムチ などは 使わない)
     // 弓矢は 矢を 飛ばす(2026-11-28 SNEK)
     // 魔法使いは 魔法の 玉(2026-11-29 KLAK)
-    if (rpgTest()) this.state.jab = ROLE_OF[rpgSp()] === '弓矢' ? 'arrow' : ROLE_OF[rpgSp()] === '魔法使い' ? 'magic' : 'punch';
+    if (rpgTest()) this.state.jab = ROLE_OF[rpgSp()] === '弓矢' ? 'arrow' : ROLE_OF[rpgSp()] === '魔法使い' ? 'magic' : ROLE_OF[rpgSp()] === '僧侶' ? 'holy' : 'punch';
     if (rpgTest()) this.state.brawler = ROLE_OF[rpgSp()] === '拳闘士';
     if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(ROLE_OF[rpgSp()] ?? '拳闘士', formAt(this.level));
     if (advRun.carry) {

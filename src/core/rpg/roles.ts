@@ -57,6 +57,10 @@ const RPG_ROWS: TechRow[] = [
   { species: 'klak_rpg', name: 'メテオ', type: '火柱', element: '光', strength: '強', level: 15, condition: 'なし', effect: 'ふらつき', memo: 'ねらった 所に 予告の 輪。少し あとに 光の 隕石が 落ちる' },
   { species: 'klak_rpg', name: 'マナバースト', type: '回転', element: '光', strength: '強', level: 30, condition: 'なし', effect: 'なし', memo: 'ボタンを 押して いる 間 魔力を ためる。はなすと まわりに 大爆発' },
   { species: 'klak_rpg', name: '魔力解放', type: '強化', element: '光', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、技の 待ち時間が 短く なる。ふつうの 魔法の 玉も 大きく なる' },
+  // MOFU(僧侶)の 専用技(2026-11-29 企画者「次は 僧侶 作って いこう」)【案】。強み = 回復と 守りで たおれない・聖なる 光で まとめて
+  { species: 'mofu_rpg', name: 'ホーリーライト', type: '弾', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '聖なる 光の 玉を 撃つ。当たると 自分が 少し 回復' },
+  { species: 'mofu_rpg', name: 'ブレッシング', type: '強化', element: '光', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、受ける ダメージが 減る' },
+  { species: 'mofu_rpg', name: 'マグヌス', type: '設置', element: '光', strength: '強', level: 40, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 聖なる 十字の 陣。しばらく 中の 敵に 何度も 当たる' },
 ];
 addTechRows(RPG_ROWS);
 
@@ -118,11 +122,24 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['魔力解放', 45],
     ['終端狙撃陣', 70],
   ],
+  // 2026-11-29 Claude の 案【案】: 僧侶の 専用技 3 ＋ しぼった MOFU の 技 7
+  mofu: [
+    ['ホーリーライト', 1],
+    ['わたげだま', 1],
+    ['もふガード', 5],
+    ['いやしのしずく', 10],
+    ['ブレッシング', 20],
+    ['ねむりの綿雨', 25],
+    ['マグヌス', 40],
+    ['花嵐のゆりかご', 50],
+    ['生命樹の抱擁', 60],
+    ['千花天幕', 70],
+  ],
 };
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
@@ -140,6 +157,14 @@ const RPG_DESC: Record<string, string> = {
   毒のしずく: '毒の 矢を 地面に 撃ちこみ、しばらく 毒の 場を つくる',
   見切りの影: '影に なって 向いて いる 方へ すばやく 移動 する。移動 中は 攻撃を うけない',
   とぐろの罠: '足もとに 罠を しかける。ふんだ 敵と まわりの 敵を しばらく 動けなく する（ボスには 効かない）。次に 使える までが 長い',
+  // MOFU(僧侶)
+  わたげだま: 'ふわふわの 綿毛の 玉を 撃つ。当たると はじけて まわりにも',
+  もふガード: '毛を ふくらませて しばらく 受ける ダメージを 減らす',
+  いやしのしずく: '光の しずくで HP を 回復',
+  ねむりの綿雨: 'ねらった 所に 綿毛の 雨。中の 敵を 眠らせる',
+  花嵐のゆりかご: '花びらの 渦で まわりの 敵を 眠らせる',
+  生命樹の抱擁: '光の 大樹に つつまれ、HP を 大きく 回復',
+  千花天幕: '自分の まわりに 花の 陣。しばらく 中に いると 回復し 続け、中の 敵には 少しずつ ダメージ',
   // KLAK(魔法使い)
   カチンショット: 'はさみを 打ち鳴らして 大きな 音の 玉を 撃つ。当たると はじけて まわりの 敵にも',
   照準ライン: '照準を 合わせて、まっすぐ 前へ 魔法の 玉を 3発 続けて 撃つ',
@@ -158,8 +183,8 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean }> = {
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield';
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -194,6 +219,13 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   鷹の目: { hawk: true },
   千本矢: { move: 'volley', shots: 9, windup: 0.35 },
   蛇行黒閃: { move: 'snake', windup: 0.35 },
+  // 僧侶(MOFU)【案】
+  ホーリーライト: { move: 'holy', windup: 0.12 },
+  わたげだま: { move: 'orb', windup: 0.15 },
+  ブレッシング: { bless: true },
+  マグヌス: { move: 'magnus', windup: 0.4 },
+  生命樹の抱擁: { healK: 0.7 },
+  千花天幕: { move: 'flowerfield', windup: 0.4 },
   // 魔法使い(KLAK)【案】
   カチンショット: { move: 'orb', windup: 0.15 },
   マジックミサイル: { move: 'missile', shots: 3, windup: 0.15 },
