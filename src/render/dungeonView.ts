@@ -2326,14 +2326,11 @@ export class DungeonView {
         this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
         this.fxBill('star', 0xe0c0ff, e.x, 1.4, e.z, 1.0, 0.4, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'arrowrain') {
-        // 矢の 雨の 1回: 円の 中に 上から 矢が 3本 ささる
-        for (let i = 0; i < 3; i++) {
+        // 矢の 雨の 1回(2026-11-29 企画者「もう少し カッコよく」): 空から 本物の 矢が ななめに 4本 ふって ささり、毒の しぶき
+        for (let i = 0; i < 4; i++) {
           const a = Math.random() * Math.PI * 2;
-          const d = Math.sqrt(Math.random()) * e.r;
-          const x = e.x + Math.cos(a) * d;
-          const z = e.z + Math.sin(a) * d;
-          this.fxBill('bolt', 0xd8a0ff, x, 1.6, z, 3.2, 0.12, 0, i * 0.03, 0.25);
-          this.fxBill('spark', 0xb06aff, x, 0.2, z, 0.8, 0.18, 0.5, 0.06 + i * 0.03);
+          const d = Math.sqrt(Math.random()) * e.r * 0.95;
+          this.fallingArrow(e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 0xc080ff, i * 0.03);
         }
       } else if (e.kind === 'mobFx' && e.style === 'bolt') {
         // 千雷一刀の 1本: 空から 敵へ 太い いなずまが 落ち、地面で はじける(1本ずつ 順番に)
@@ -2992,6 +2989,40 @@ export class DungeonView {
   }
   private columnTex: THREE.CanvasTexture | null = null;
 
+  /** 空から 矢が ななめに ふって 地面に ささる(しばらく 残って 消える)・ささった 所に 毒の しぶき */
+  private fallingArrow(x: number, z: number, color: number, delay = 0): void {
+    const g = arrowMesh(1.5, 0.07, color);
+    const from = new THREE.Vector3(x - 1.6, 6.5, z - 1.2);
+    const to = new THREE.Vector3(x, 0.25, z);
+    const dir = to.clone().sub(from).normalize();
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
+    g.renderOrder = 6;
+    // 矢の 先が arrowMesh の 原点 → 先の 位置を 動かす
+    const fall = 0.16;
+    const stay = 0.45;
+    let landed = false;
+    this.addFx(g, delay + fall + stay, (k) => {
+      const t = k * (delay + fall + stay) - delay;
+      g.visible = t >= 0;
+      if (t < 0) return;
+      if (t < fall) g.position.lerpVectors(from, to, t / fall);
+      else {
+        g.position.copy(to);
+        if (!landed) {
+          landed = true;
+          this.fxBill('spark', 0xd8a0ff, x, 0.3, z, 1.2, 0.2, 0.6);
+          this.fxGround('ring', 0x9aff5a, x, z, 1.4, 0.3, 0.8, 0, 0, 0.7);
+          this.fxBill('smoke', 0x7a4aaa, x, 0.4, z, 0.9, 0.4, 0.6);
+        }
+        const fade = 1 - (t - fall) / stay;
+        g.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+          if (m) m.opacity = Math.min(m.opacity, Math.max(0, fade));
+        });
+      }
+    });
+  }
+
   /** 雷が 1本 落ちる: 太い いなずま(黄)＋白い 芯＋光の 柱・地面で はじける 輪と 火花 */
   private thunderStrike(x: number, z: number): void {
     const y = 3.4;
@@ -3252,9 +3283,12 @@ export class DungeonView {
         if (e.fx === 'backstep') this.fxBill('smoke', 0x8a7a9a, e.x, 0.4, e.z, 1.4, 0.4, 0.6);
         break;
       case 'rain':
-        // ねらった 所に 紫の 輪(ここに 矢が ふる)
-        this.fxGround('ring', 0xb06aff, e.tx, e.tz, e.r * 2, 0.9, 0.1);
+        // ねらった 所に 紫の 魔法陣(回る)と 毒の きり。ここに 矢が ふる
+        this.fxGround('circle_atk', 0xb06aff, e.tx, e.tz, e.r * 2.2, 1.0, 0.1, 1.2, 0, 0.75);
         this.fxGround('ring', 0xffffff, e.tx, e.tz, e.r * 2, 0.3, 0.3, 0, 0, 0.6);
+        for (let i = 0; i < 4; i++) this.fxBill('smoke', 0x6a3a9a, e.tx + (Math.random() - 0.5) * e.r, 0.5, e.tz + (Math.random() - 0.5) * e.r, e.r * 0.9, 1.0, 0.5, i * 0.1);
+        // 空へ 矢を 放つ 光
+        this.fxBill('burst', c, e.x, 1.6, e.z, 1.4, 0.25, 0.6);
         break;
       case 'shadowstep':
         // 見切りの影: 立って いた 所に 黒い 影と けむり・進む 先へ 紫の すじ
