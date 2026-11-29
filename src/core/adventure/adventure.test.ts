@@ -455,6 +455,34 @@ describe('冒険の 動き', () => {
     expect(shoot('深淵の杖').some((x) => x.pull && x.tech.element === '闇')).toBe(true);
     expect(GACHA_WEAPONS.僧侶).toEqual(['業火の杖', '深淵の杖']);
   });
+  it('杖の 種類と ランク: ランタン 追いかける・クリスタル 割れる・時計塔 もう一度・ほうき星 つらぬく・ランクで はじける 範囲が 広がる', () => {
+    const shoot = (name: string, rank: 'D' | 'S' = 'D') => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'klak');
+      s.jab = 'magic';
+      s.jabBase = s.jabReach = rpgJabReach('魔法使い', 1);
+      equipStartWeapon(s, 'ウッドスタッフ', WEAPON_LIST.魔法使い);
+      s.gear.weapon!.name = name;
+      s.gear.weapon!.rank = rank;
+      equipStartWeapon(s, name);
+      s.mobs.length = 0;
+      s.mobRoom.length = 0;
+      const seen: Shot[] = [];
+      let echo = false;
+      for (let i = 0; i < 240; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const x of s.shots) if (!seen.includes(x)) seen.push(x);
+        if (s.events.some((e) => e.kind === 'mobFx' && e.style === 'blast' && e.arc === 3)) echo = true;
+      }
+      return { seen, echo };
+    };
+    expect(shoot('ランタンロッド').seen.some((x) => x.home)).toBe(true);
+    expect(shoot('クリスタルロッド').seen.filter((x) => x.r === 0.35).length).toBeGreaterThanOrEqual(3);
+    expect(shoot('時計塔の杖').echo).toBe(true);
+    expect(shoot('ほうき星の杖').seen.some((x) => x.pierce)).toBe(true);
+    const d = shoot('ウッドスタッフ', 'D').seen[0].splash!;
+    const sr = shoot('ウッドスタッフ', 'S').seen[0].splash!;
+    expect(sr / d).toBeCloseTo(1.8);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

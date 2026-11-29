@@ -2328,6 +2328,10 @@ export class DungeonView {
           this.fxGround('ring', 0xffe0a0, e.x, e.z, e.r * 2.2, 0.45, 0.9);
           this.fxBill('smoke', 0x8a8094, e.x, 0.6, e.z, e.r * 1.5, 0.7, 0.6);
           this.shake = Math.max(this.shake, 0.4);
+        } else if (e.arc === 3) {
+          // 時計塔の杖: 同じ 所で もう一度 はじける(金色の 時計の 輪)
+          this.fxGround('ring', 0xffd87a, e.x, e.z, e.r * 2, 0.35, 0.8, 2);
+          this.fxBill('burst', 0xffe0a0, e.x, 0.9, e.z, e.r * 1.3, 0.25, 0.6);
         } else {
           // 終端狙撃陣: 細い 光の 柱
           this.fxColumn(e.x, e.z, 0.5, 6, 0xffe24a, 0.3);

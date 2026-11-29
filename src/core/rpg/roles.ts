@@ -248,6 +248,8 @@ export const GACHA_WEAPON_RATE = 0.01;
 export const isGlove = (name: string): boolean => WEAPON_LIST.拳闘士.includes(name) || GACHA_WEAPONS.拳闘士.includes(name);
 /** 弓(弓矢の 武器)か */
 export const isBow = (name: string): boolean => WEAPON_LIST.弓矢.includes(name) || GACHA_WEAPONS.弓矢.includes(name);
+/** 杖(魔法使い・僧侶・ネクロマンサーの 武器)か */
+export const isStaff = (name: string): boolean => WEAPON_LIST.魔法使い.includes(name) || GACHA_WEAPONS.魔法使い.includes(name);
 /** ガチャの 武器か */
 export const isGachaWeapon = (name: string): boolean => Object.values(GACHA_WEAPONS).some((l) => l.includes(name));
 /** 下位の 武器の 数・下位 だけが 落ちる 階 */
@@ -307,6 +309,8 @@ export interface WeaponStyle {
   /** 杖: はじける 広さの 倍・ためる 速さの 倍(大きい ほど 速い) */
   splashMul?: number;
   chargeMul?: number;
+  /** 杖の 玉の 飛び方(2026-11-29 企画者「種類ごとに 飛び方も 変える」): home 少し 追いかける・split はじけると 3つに 割れる・echo 少し あとに もう一度 はじける・pierce 敵を つらぬく */
+  orb?: 'home' | 'split' | 'echo' | 'pierce';
   cool?: number;
   hits?: number;
   knock?: number;
@@ -336,10 +340,10 @@ export const WEAPON_STYLE: Record<string, WeaponStyle> = {
   // 弓・杖の 強み(2026-11-29 企画者「次は 武器の 強み 作って いこう」)【仮】
   ファルコンボウ: { arrowSpeed: 1.7, cool: 0.8, color: 0x8ad8ff },
   流星弓: { pierceAll: true, bowLast: 'comet', color: 0xffe08a },
-  ランタンロッド: { color: 0xffb060 },
-  クリスタルロッド: { chargeMul: 1.8, color: 0x9ae8ff },
-  時計塔の杖: { splashMul: 1.6, cool: 1.15, color: 0xd8c08a },
-  ほうき星の杖: { splashMul: 1.2, color: 0xffe24a },
+  ランタンロッド: { orb: 'home', color: 0xffb060 },
+  クリスタルロッド: { orb: 'split', chargeMul: 1.8, color: 0x9ae8ff },
+  時計塔の杖: { orb: 'echo', splashMul: 1.3, cool: 1.15, color: 0xd8c08a },
+  ほうき星の杖: { orb: 'pierce', splashMul: 1.2, color: 0xffe24a },
   // ガチャの 弓(炎・闇)【仮】(2026-11-29 企画者「ガチャ 専用の 炎と 闇の 弓も 作ろう」)
   火竜弓: { every: 'burn', bowLast: 'firearrow', color: 0xff5a1a },
   冥府の弓: { every: 'drain', bowLast: 'shadowarrow', color: 0xa05aff },
