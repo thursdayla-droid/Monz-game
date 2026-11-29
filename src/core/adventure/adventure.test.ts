@@ -332,8 +332,8 @@ describe('冒険の 動き', () => {
     expect(USE_ITEMS.potion.heal).toBeGreaterThan(USE_ITEMS.berry.heal);
     expect(USE_ITEMS.kit.heal).toBeGreaterThan(USE_ITEMS.potion.heal);
   });
-  it('擬人化RPG: SNEK(弓矢)の 技は 10こ・どれも 使える・通常攻撃は 矢', () => {
-    expect(RPG_LEARN.snek.length).toBe(10);
+  it('擬人化RPG: SNEK(弓矢)の 技は 11こ・どれも 使える・通常攻撃は 矢', () => {
+    expect(RPG_LEARN.snek.length).toBe(11);
     for (const [n] of RPG_LEARN.snek) expect(getTech(n).name).toBe(n);
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'snek');
     s.jab = 'arrow';
@@ -352,6 +352,20 @@ describe('冒険の 動き', () => {
     expect(atkCool(150)).toBeCloseTo(0.275);
     expect(atkCool(75)).toBeLessThan(atkCool(10));
     expect(atkCool(999)).toBeCloseTo(0.275);
+  });
+  it('罠: ふんだ 雑魚と まわりを 止める・ボスには 効かない', () => {
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'snek');
+    const live = s.mobs.filter((m) => m.act !== 'dead');
+    const [a, b] = live;
+    expect(a && b).toBeTruthy();
+    s.traps = [{ id: 999, x: a.x, z: a.z, r: ADV.trap.r, until: s.t + 10 }];
+    b.x = a.x + 1;
+    b.z = a.z;
+    b.mobKind = 'troll';
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect((a.stunUntil ?? 0) - s.t).toBeGreaterThan(ADV.trap.stun - 0.1);
+    expect(b.stunUntil ?? 0).toBeLessThan(s.t + 1);
+    expect(s.traps.length).toBe(0);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

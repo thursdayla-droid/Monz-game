@@ -172,6 +172,8 @@ export const ADV = {
   type: { powerMul: 1.25, toughHeal: 0.06, toughCut: 0.85, speedCd: 0.75, speedShot: 1.3, techArea: 1.25, techStatus: 0.2 },
   /** 回復の実: 最大HP の 割合 */
   herbHeal: 0.4,
+  /** 罠(とぐろの罠)【仮】: のこる 秒・ふむ 広さ・止める 広さ・止める 秒 */
+  trap: { life: 25, r: 1.1, snare: 2.6, stun: 5 },
   /** 回復の 物を 使った あと 次に 使える までの 秒【仮】(2026-11-28 企画者「アイテム 連打 できない ように」・どの 物も 共通) */
   useCd: 3,
   /**
@@ -449,6 +451,8 @@ export interface AdvState {
   hawkUntil?: number;
   /** 弓矢: 矢の 雨(のこりの 回数) */
   rain?: { x: number; z: number; r: number; next: number; left: number; mul: number; tech: AdvTech } | null;
+  /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
+  traps?: { id: number; x: number; z: number; r: number; until: number }[];
   /** 弓矢: 後ろへ すべる(影すべり) */
   slide?: { vx: number; vz: number; until: number } | null;
   /** 闇の 武器の HP を すう 量の たまり(1 未満の はした) */
@@ -789,6 +793,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'backstep': return fan(8, 0.6);
       case 'rain': return circle(2.4 * area, at(8));
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
+      case 'trap': return circle(ADV.trap.snare, { cx: p.x + Math.cos(d) * 0.9, cz: p.z + Math.sin(d) * 0.9 });
     }
   }
   switch (tc.kind) {
@@ -1031,6 +1036,15 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('rain', r, 0, g.x, g.z);
       break;
     }
+    case 'trap': {
+      // 足もと(少し 前)に 罠。ふまれる まで 残る
+      const T2 = ADV.trap;
+      const x = p.x + Math.cos(f) * 0.9;
+      const z = p.z + Math.sin(f) * 0.9;
+      (s.traps ??= []).push({ id: ++s.seq, x, z, r: T2.r, until: s.t + T2.life });
+      ev('trap', T2.snare, 0, x, z);
+      break;
+    }
     case 'charged': {
       // 引きしぼった 長さで 強く(ためきると 太く 長く)
       const ch = s.charge ?? 0;
@@ -1177,6 +1191,24 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // 弓矢: 罠を ふんだら まわりの 雑魚を 止める(ボスには 効かない)
+  if (s.traps?.length) {
+    const TR = ADV.trap;
+    for (const tr of s.traps) {
+      const step = s.mobs.find((m) => m.act !== 'dead' && !isBoss(m) && Math.hypot(m.x - tr.x, m.z - tr.z) < tr.r + mobR(m));
+      if (!step) continue;
+      for (const m of inCircle(s, tr.x, tr.z, TR.snare)) {
+        if (isBoss(m)) continue;
+        m.awake = true;
+        m.stunUntil = Math.max(m.stunUntil ?? 0, s.t + TR.stun);
+        m.vx = m.vz = 0;
+        s.events.push({ kind: 'mobFx', style: 'snared', x: m.x, z: m.z, dir: 0, r: 1, arc: TR.stun });
+      }
+      s.events.push({ kind: 'mobFx', style: 'trapsnap', x: tr.x, z: tr.z, dir: 0, r: TR.snare, arc: 0 });
+      tr.until = 0;
+    }
+    s.traps = s.traps.filter((tr) => tr.until > s.t);
+  }
   // 弓矢: 矢の 雨
   if (s.rain && s.t >= s.rain.next) {
     const rn = s.rain;
@@ -1856,7 +1888,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const d = Math.min(T.drop.move, m ? Math.max(0, Math.hypot(m.x - p.x, m.z - p.z) - 1) : T.drop.move);
         s.jumpTo = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, sx: p.x, sz: p.z };
       }
-      s.techCd[ti] = s.t + tc.cooldown * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1);
+      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1);
     }
     if (p.act === 'tech') {
       const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id);

@@ -1094,6 +1094,7 @@ export class DungeonView {
   private shotObjs = new Map<number, THREE.Object3D>();
   private mobShotObjs = new Map<number, THREE.Object3D>();
   private fieldObjs = new Map<number, THREE.Object3D>();
+  private trapObjs = new Map<number, THREE.Object3D>();
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
   private aimObj: THREE.Group;
@@ -2216,6 +2217,15 @@ export class DungeonView {
         this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir, 1.6, Math.random() < 0.5 ? 0xffffff : 0xffe24a, Math.random() < 0.5 ? 1 : -1, 0.18);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
+      } else if (e.kind === 'mobFx' && e.style === 'trapsnap') {
+        // 罠が はじける: 紫の 輪が 広がる
+        this.fxGround('ring', 0xb06aff, e.x, e.z, e.r * 2, 0.45, 0.85);
+        this.fxBill('burst', 0xd8a0ff, e.x, 0.6, e.z, 1.8, 0.3, 0.6);
+        this.shake = Math.max(this.shake, 0.15);
+      } else if (e.kind === 'mobFx' && e.style === 'snared') {
+        // 止められた 敵: 足もとに 紫の 輪(止まって いる 間 光る)
+        this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
+        this.fxBill('star', 0xe0c0ff, e.x, 1.4, e.z, 1.0, 0.4, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'arrowrain') {
         // 矢の 雨の 1回: 円の 中に 上から 矢が 3本 ささる
         for (let i = 0; i < 3; i++) {
@@ -2524,6 +2534,32 @@ export class DungeonView {
       if (!liveF.has(id)) {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
+      }
+    // 罠(弓矢 とぐろの罠): 地面に 紫の 輪が ゆっくり 光る(ふまれる まで)
+    const liveT = new Set<number>();
+    for (const tr of s.traps ?? []) {
+      liveT.add(tr.id);
+      let o = this.trapObjs.get(tr.id);
+      if (!o) {
+        const g = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.RingGeometry(tr.r * 0.8, tr.r, 6), this.glowMat(0xb06aff, 0.85));
+        const inner = new THREE.Mesh(new THREE.RingGeometry(tr.r * 0.25, tr.r * 0.38, 6), this.glowMat(0xe0b0ff, 0.8));
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(tr.r, 6), this.glowMat(0x6a2aaa, 0.25));
+        for (const m of [ring, inner, disc]) m.rotation.x = -Math.PI / 2;
+        g.add(ring, inner, disc);
+        g.position.set(tr.x, 0.07, tr.z);
+        this.scene.add(g);
+        this.trapObjs.set(tr.id, g);
+        o = g;
+      }
+      o.children[0].rotation.z = now * 0.8;
+      o.children[1].rotation.z = -now * 1.6;
+      o.scale.setScalar(0.92 + Math.sin(now * 4) * 0.08);
+    }
+    for (const [id, o] of this.trapObjs)
+      if (!liveT.has(id)) {
+        this.scene.remove(o);
+        this.trapObjs.delete(id);
       }
     // ねらいの 範囲(帯・扇は 自分から 向きへ。円は その 場所に)
     const a = this.aimState;
@@ -2999,6 +3035,10 @@ export class DungeonView {
         // ねらった 所に 紫の 輪(ここに 矢が ふる)
         this.fxGround('ring', 0xb06aff, e.tx, e.tz, e.r * 2, 0.9, 0.1);
         this.fxGround('ring', 0xffffff, e.tx, e.tz, e.r * 2, 0.3, 0.3, 0, 0, 0.6);
+        break;
+      case 'trap':
+        // 罠を しかける: 置いた 所に 光
+        this.fxBill('spark', 0xd8a0ff, e.tx, 0.4, e.tz, 1.2, 0.3, 0.5);
         break;
       case 'charged':
         // 引きしぼって 放つ: 手もとで 大きく はじける(ためきると もっと 大きく)
