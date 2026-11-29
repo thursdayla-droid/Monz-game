@@ -232,9 +232,9 @@ export const GACHA_WEAPONS: Record<Role, string[]> = {
   剣士: ['紅蓮剣', '黒影刃'],
   拳闘士: ['爆炎ナックル', '冥王の拳'],
   弓矢: ['火竜弓', '冥府の弓'],
-  魔法使い: [],
-  僧侶: [],
-  ネクロマンサー: [],
+  魔法使い: ['業火の杖', '深淵の杖'],
+  僧侶: ['業火の杖', '深淵の杖'],
+  ネクロマンサー: ['業火の杖', '深淵の杖'],
 };
 /** ガチャで 特別な 武器が 出る 確率【仮】(ガチャの 画面は まだ ない) */
 export const GACHA_WEAPON_RATE = 0.01;
@@ -278,13 +278,15 @@ export const WEAPON_REACH: Record<string, { range: number; arc: number }> = {
   ファルコンボウ: { range: 0.5, arc: 0 },
   流星弓: { range: 1, arc: 0 },
   火竜弓: { range: 1, arc: 0 },
+  業火の杖: { range: 1, arc: 0 },
+  深淵の杖: { range: 1, arc: 0 },
   冥府の弓: { range: 1, arc: 0 },
   クリスタルロッド: { range: 0, arc: 0 },
   時計塔の杖: { range: 0, arc: 0.45 },
   ほうき星の杖: { range: 0.15, arc: 0.1 },
 };
 /** 武器ごとの 攻撃の 上がり方の 倍(ふつう = 1)【仮】。スパイクナックル = 一発が 重い */
-export const WEAPON_POWER: Record<string, number> = { 火竜弓: 1.7, 冥府の弓: 1.6, 流星弓: 1.2, スパイクナックル: 1.5, キングフィスト: 1.3, ほうき星の杖: 1.4, 鉄骨ブレード: 1.1, 紅蓮剣: 1.7, 黒影刃: 1.6, 爆炎ナックル: 1.7, 冥王の拳: 1.6 };
+export const WEAPON_POWER: Record<string, number> = { 業火の杖: 1.7, 深淵の杖: 1.6, 火竜弓: 1.7, 冥府の弓: 1.6, 流星弓: 1.2, スパイクナックル: 1.5, キングフィスト: 1.3, ほうき星の杖: 1.4, 鉄骨ブレード: 1.1, 紅蓮剣: 1.7, 黒影刃: 1.6, 爆炎ナックル: 1.7, 冥王の拳: 1.6 };
 /**
  * 武器ごとの 通常攻撃の 打ち方(2026-11-28 企画者 OK)。ランクでは 変わらない【仮】
  * cool = 次を 打てる までの 倍・hits = 何段 まで 続くか(ふつう 3)・knock = 敵を 押す 強さ・last = さいごの 一撃・color = 光の 色
@@ -307,6 +309,8 @@ export interface WeaponStyle {
   every?: 'burn' | 'blast' | 'drain';
   /** 弓の 3発め: firearrow = 炎の 大きな 矢(先で 爆発)・shadowarrow = 追いかける 闇の 矢 3本 */
   bowLast?: 'firearrow' | 'shadowarrow' | 'comet';
+  /** 杖の 3発め: fireorb = 炎の 大きな 玉(大爆発)・voidorb = 闇の 玉(まわりを 引きこむ) */
+  staffLast?: 'fireorb' | 'voidorb';
   color: number;
 }
 export const WEAPON_STYLE: Record<string, WeaponStyle> = {
@@ -333,6 +337,9 @@ export const WEAPON_STYLE: Record<string, WeaponStyle> = {
   // ガチャの 弓(炎・闇)【仮】(2026-11-29 企画者「ガチャ 専用の 炎と 闇の 弓も 作ろう」)
   火竜弓: { every: 'burn', bowLast: 'firearrow', color: 0xff5a1a },
   冥府の弓: { every: 'drain', bowLast: 'shadowarrow', color: 0xa05aff },
+  // ガチャの 杖(炎・闇)【仮】(2026-11-29 企画者 OK。魔法使い・僧侶・ネクロマンサー 共通)
+  業火の杖: { every: 'burn', staffLast: 'fireorb', splashMul: 1.2, color: 0xff5a1a },
+  深淵の杖: { every: 'drain', staffLast: 'voidorb', color: 0x9a4aff },
   // ガチャの 武器(炎・闇)【仮】
   紅蓮剣: { every: 'burn', last: 'flamewave', color: 0xff5a1a },
   黒影刃: { every: 'drain', cool: 0.9, last: 'shadow', color: 0xa05aff },

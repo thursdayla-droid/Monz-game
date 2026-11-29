@@ -360,6 +360,8 @@ export interface Shot {
   onHit?: 'burn' | 'blast' | 'drain';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
+  /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
+  pull?: boolean;
   /** くねくね 進む(蛇行黒閃): 進む 向きの まん中・ふれ はば・速さ・経った 時間 */
   wave?: { dir: number; amp: number; freq: number; t: number; speed: number };
 }
@@ -1475,21 +1477,11 @@ function stepTechs(s: AdvState, dt: number): void {
       damage(s, p, m, sh.mul, sh.tech);
       sh.life = 0;
       if (sh.onHit) weaponEvery(s, sh.onHit, m, sh.mul);
-      if (sh.splash) {
-        // はじけて まわりの 敵にも(半分)
-        for (const o of inCircle(s, sh.x, sh.z, sh.splash)) if (o !== m) {
-          o.awake = true;
-          damage(s, p, o, sh.mul * 0.5, sh.tech);
-        }
-        s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
-      }
+      // はじけて まわりの 敵にも(半分)
+      if (sh.splash) orbPop(s, sh, m);
     } else if (sh.splash && sh.life <= 0) {
       // 届く 長さの 先で はじける
-      for (const o of inCircle(s, sh.x, sh.z, sh.splash)) {
-        o.awake = true;
-        damage(s, p, o, sh.mul * 0.5, sh.tech);
-      }
-      s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash, arc: 0 });
+      orbPop(s, sh);
     }
   }
   s.shots = s.shots.filter((x) => x.life > 0);
@@ -1614,11 +1606,27 @@ function shootArrow(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len
 }
 const MAGIC_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '光', effect: 'なし', strength: '弱' };
 /** 魔法の 玉を 1つ(魔法使い)。splash = 当たると はじける 広さ */
-function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; big?: boolean; splash?: number; home?: boolean } = {}): void {
+function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; big?: boolean; splash?: number; home?: boolean; onHit?: Shot['onHit']; boom?: boolean; pull?: boolean } = {}): void {
   const p = s.player;
   const sp = o.speed ?? 11;
   const len = o.len ?? 6;
-  s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home });
+  s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home, onHit: o.onHit, boom: o.boom, pull: o.pull });
+}
+/** 魔法の 玉が はじける(まわりに 半分・深淵の杖は 引きこむ) */
+function orbPop(s: AdvState, sh: Shot, skip?: Actor): void {
+  const p = s.player;
+  for (const o of inCircle(s, sh.x, sh.z, sh.splash!)) {
+    if (o === skip) continue;
+    o.awake = true;
+    damage(s, p, o, sh.mul * 0.5, sh.tech);
+    if (sh.pull && !isBoss(o)) {
+      const a = Math.atan2(sh.z - o.z, sh.x - o.x);
+      o.vx += Math.cos(a) * 9;
+      o.vz += Math.sin(a) * 9;
+      o.stunUntil = Math.max(o.stunUntil ?? 0, s.t + 0.5);
+    }
+  }
+  s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : sh.pull ? 'wabyss' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash!, arc: 0 });
 }
 /** 少し あとに 爆発(予告の 輪を 出す) */
 function addBlast(s: AdvState, delay: number, x: number, z: number, r: number, mul: number, tech: AdvTech, fx: string, stun?: number): void {
@@ -2080,7 +2088,14 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;
         const sm = ws?.splashMul ?? 1;
-        shootOrb(s, p.face, mul, MAGIC_JAB, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm });
+        const tech = ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'drain' ? DARK_JAB : MAGIC_JAB;
+        if (last && ws?.staffLast === 'fireorb') {
+          // 業火の杖: 炎の 大きな 玉 → 大爆発(やけど)
+          shootOrb(s, p.face, mul * 1.6, FIRE_JAB, { len: J.range + 1, big: true, splash: 3.0, boom: true, onHit: 'burn', speed: 10 });
+        } else if (last && ws?.staffLast === 'voidorb') {
+          // 深淵の杖: 闇の 玉 → はじけると まわりの 敵を 引きこむ
+          shootOrb(s, p.face, mul * 1.4, DARK_JAB, { len: J.range + 1, big: true, splash: 3.2, pull: true, onHit: 'drain', speed: 8 });
+        } else shootOrb(s, p.face, mul, tech, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm, onHit: ws?.every });
       } else if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
         const hawk = (s.hawkUntil ?? 0) > s.t;

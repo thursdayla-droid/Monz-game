@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, DOOR, FLOOR, generateFloor, type Floor } from './dungeon';
-import { isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
+import { GACHA_WEAPONS, isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
 import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, type Shot, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
 
 /** マス(x,y)から 歩いて 行ける マスの 距離(BFS)。doors = しまった 扉も 通れる ことに する */
@@ -433,6 +433,27 @@ describe('冒険の 動き', () => {
     expect(fire.some((x) => x.art === 'arrowbig' && x.boom && x.tech.element === '炎')).toBe(true);
     const dark = shoot('冥府の弓');
     expect(dark.filter((x) => x.home).length).toBeGreaterThanOrEqual(3);
+  });
+  it('ガチャの 杖: 業火の杖の 3発めは 炎の 大きな 玉・深淵の杖の 3発めは 引きこむ 玉', () => {
+    const shoot = (name: string) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'klak');
+      s.jab = 'magic';
+      s.jabBase = s.jabReach = rpgJabReach('魔法使い', 1);
+      equipStartWeapon(s, 'ウッドスタッフ', WEAPON_LIST.魔法使い);
+      s.gear.weapon!.name = name;
+      equipStartWeapon(s, name);
+      s.mobs.length = 0;
+      s.mobRoom.length = 0;
+      const seen: Shot[] = [];
+      for (let i = 0; i < 240; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const x of s.shots) if (!seen.includes(x)) seen.push(x);
+      }
+      return seen;
+    };
+    expect(shoot('業火の杖').some((x) => x.boom && x.tech.element === '炎')).toBe(true);
+    expect(shoot('深淵の杖').some((x) => x.pull && x.tech.element === '闇')).toBe(true);
+    expect(GACHA_WEAPONS.僧侶).toEqual(['業火の杖', '深淵の杖']);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
