@@ -2642,6 +2642,33 @@ export class DungeonView {
         const inner = new THREE.Mesh(new THREE.RingGeometry(f.r * 0.45, f.r * 0.5, 6), this.glowMat(c, 0.7));
         for (const m of [disc, ring, inner]) m.rotation.x = -Math.PI / 2;
         g.add(disc, ring, inner);
+        if (f.fx === 'thunder') {
+          // 雷の 嵐: 地面に 回る 魔法陣(黄)・暗い 地面・空に 黒い 雷雲
+          const rune = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2.2, f.r * 2.2), this.fxMat('circle_atk', 0xffd23a, 0.55));
+          rune.rotation.x = -Math.PI / 2;
+          rune.position.y = 0.02;
+          rune.userData.k = 'rune';
+          const shade = new THREE.Mesh(new THREE.CircleGeometry(f.r * 1.05, 40), new THREE.MeshBasicMaterial({ color: 0x000010, transparent: true, opacity: 0.5, depthWrite: false }));
+          shade.rotation.x = -Math.PI / 2;
+          shade.position.y = -0.01;
+          const cloud = new THREE.Group();
+          cloud.userData.k = 'cloud';
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x4a4a68, transparent: true, opacity: 0.5, depthWrite: false }));
+            const d = i === 0 ? 0 : f.r * 0.55;
+            sp.position.set(Math.cos(a) * d, Math.sin(i * 3.7) * 0.3, Math.sin(a) * d);
+            sp.scale.setScalar(f.r * (i === 0 ? 2.0 : 1.5));
+            cloud.add(sp);
+          }
+          // 雲の 中で 光る いなずま
+          const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+          flash.scale.setScalar(f.r * 2);
+          flash.userData.k = 'flash';
+          cloud.add(flash);
+          cloud.position.y = 6.5;
+          g.add(rune, shade, cloud);
+        }
         g.position.set(f.x, 0.06, f.z);
         this.scene.add(g);
         this.fieldObjs.set(f.id, g);
@@ -2649,15 +2676,27 @@ export class DungeonView {
       }
       o.children[2].rotation.z = now * 1.5;
       o.children[1].rotation.z = -now * 0.6;
-      // 雷の 嵐(終端狙撃陣): 中に 雷が 次々 落ちる(2026-11-29)
-      if (f.fx === 'thunder' && Math.random() < 0.45) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * f.r * 0.9;
-        const bx = f.x + Math.cos(a) * d;
-        const bz = f.z + Math.sin(a) * d;
-        this.fxBill('bolt', 0xfff2a0, bx, 2.6, bz, 5.2, 0.16, 0, 0, 2 / 3);
-        this.fxBill('burst', 0xffe24a, bx, 0.4, bz, 1.4, 0.2, 0.6);
-        if (Math.random() < 0.3) this.shake = Math.max(this.shake, 0.12);
+      // 雷の 嵐(終端狙撃陣): 雷雲から 太い いなずまが 次々 落ちる(2026-11-29 企画者「もう少し エフェクト カッコよく。チープすぎる」)
+      if (f.fx === 'thunder') {
+        for (const ch of o.children) {
+          if (ch.userData.k === 'rune') ch.rotation.z = now * 0.9;
+          if (ch.userData.k === 'cloud') {
+            ch.rotation.y = now * 0.4;
+            const fl = ch.children.find((x) => x.userData.k === 'flash') as THREE.Sprite;
+            const mat = fl.material as THREE.SpriteMaterial;
+            mat.opacity = Math.max(0, mat.opacity - 0.08);
+          }
+        }
+        if (Math.random() < 0.32) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.9;
+          const bx = f.x + Math.cos(a) * d;
+          const bz = f.z + Math.sin(a) * d;
+          this.thunderStrike(bx, bz);
+          const cloud = o.children.find((x) => x.userData.k === 'cloud');
+          const fl = cloud?.children.find((x) => x.userData.k === 'flash') as THREE.Sprite | undefined;
+          if (fl) (fl.material as THREE.SpriteMaterial).opacity = 0.9;
+        }
       }
       // 炎の 場(ファイアフィールド): 中から 炎が 次々 あがる(2026-11-29)
       if (f.tech.element === '炎') {
@@ -2952,6 +2991,18 @@ export class DungeonView {
     });
   }
   private columnTex: THREE.CanvasTexture | null = null;
+
+  /** 雷が 1本 落ちる: 太い いなずま(黄)＋白い 芯＋光の 柱・地面で はじける 輪と 火花 */
+  private thunderStrike(x: number, z: number): void {
+    const y = 3.4;
+    this.fxBill('bolt', 0xffe24a, x, y, z, 7, 0.2, 0, 0, 0.55);
+    this.fxBill('bolt', 0xffffff, x + 0.08, y, z, 6.6, 0.14, 0, 0.02, 0.32);
+    this.fxColumn(x, z, 0.32, 7, 0xfff0a0, 0.16);
+    this.fxBill('burst', 0xffffff, x, 0.5, z, 2.2, 0.18, 0.6);
+    this.fxBill('spark', 0xffe24a, x, 0.6, z, 2.8, 0.28, 0.7);
+    this.fxGround('ring', 0xffe24a, x, z, 2.8, 0.32, 0.85);
+    if (Math.random() < 0.5) this.shake = Math.max(this.shake, 0.16);
+  }
 
   /** 当たる 扇(または 円)の 中を うすく ぬる 光。外がわ = 届く 長さ・左右 ±arc(PI で 円) */
   private fxSector(x: number, z: number, dir: number, range: number, arc: number, color: number, life: number): void {
