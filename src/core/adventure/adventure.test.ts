@@ -778,6 +778,8 @@ describe('冒険の 動き', () => {
       equipStartWeapon(s, n);
       return s.jab;
     };
+    expect(RPG_LEARN.crownie.length).toBe(9);
+    for (const [n] of RPG_LEARN.crownie) expect(getTech(n).name).toBe(n);
     expect(swap('ショートボウ')).toBe('arrow');
     expect(swap('ウッドスタッフ')).toBe('magic');
     expect(swap('レザーグローブ')).toBe('punch');
