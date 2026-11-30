@@ -644,8 +644,8 @@ export class AdventureScene extends Phaser.Scene {
         return `<i style="background:${EL_CSS[t.element] ?? '#fff'}">${t.element}</i>`;
       };
       // 威力(2026-11-29 企画者「技 セット する 時 威力 表示 して ほしい」): 技の 強さの 数字(×10)。自分に かける 技は「補助」
-      // 2026-11-29 企画者「最高 150 で」→ 最初の 技(強さ 約 10.5)= 10・いちばん 強い 技(約 35)= 150 に なる ように のばす【仮】
-      const powShow = (p: number) => Math.max(5, Math.round(10 + ((p - 10.5) / (35.2 - 10.5)) * 140));
+      // 2026-11-29 企画者「最高 150 で」→ 2026-11-30「150 だと 違和感。100 が MAX」: 最初の 技(強さ 約 10.5)= 10・いちばん 強い 技(約 35)= 100【仮】
+      const powShow = (p: number) => Math.max(5, Math.round(10 + ((p - 10.5) / (35.2 - 10.5)) * 90));
       const pow = (id: string) => {
         const t = getTech(id);
         // 自分に かける・敵を 倒さない 技は「補助」
