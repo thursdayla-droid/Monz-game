@@ -114,7 +114,7 @@ const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window
 /** 確認用: ためす レベルと 型 */
 const advDev: { level: number; type: string; species: string | null } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
-const DEV_LEVELS = [1, 10, 20, 25, 45, 70, 80];
+const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
 /**
  * 今の 階(2026-11-24 企画者「次の 階に 行ける ワープ」・1〜10階 路地裏)。
  * 【仮】クリアで 次の 階へ(HP は 満タンに もどる・持ち物と 装備は 持ちこす)。負けたら 同じ 階から。もどるで 1階から

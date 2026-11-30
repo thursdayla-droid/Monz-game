@@ -62,7 +62,7 @@ const RPG_ROWS: TechRow[] = [
   { species: 'mofu_rpg', name: 'ブレッシング', type: '強化', element: '光', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '味方 ぜんいんに、しばらく 攻撃が 上がり 受ける ダメージが 減る 加護' },
   // 2026-11-29 企画者「地面を 十字架で 緑の エリア。そこに いる 仲間や 自分は 回復。敵は 回復 できない」「だいぶ レベルを 上げると 仲間を 生き返らせる 技」
   { species: 'mofu_rpg', name: 'サンクチュアリ', type: '設置', element: '光', strength: '中', level: 30, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 緑の 十字架の 陣。十字の 上に いる 仲間と 自分は 回復し 続ける（敵は 回復 しない）' },
-  { species: 'mofu_rpg', name: 'リザレクション', type: '回復', element: '光', strength: '大技', level: 80, condition: 'なし', effect: 'なし', memo: '倒れた 仲間を 生き返らせる。ひとりの 時は しばらく 自分に 加護（倒れても 1回 だけ 起き上がる）' },
+  { species: 'mofu_rpg', name: 'リザレクション', type: '回復', element: '光', strength: '大技', level: 50, condition: 'なし', effect: 'なし', memo: '倒れた 仲間を 生き返らせる。ひとりの 時は しばらく 自分に 加護（倒れても 1回 だけ 起き上がる）' },
   { species: 'mofu_rpg', name: 'マグヌス', type: '設置', element: '光', strength: '強', level: 40, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 聖なる 十字の 陣。しばらく 中の 敵に 何度も 当たる' },
 ];
 addTechRows(RPG_ROWS);
@@ -136,9 +136,10 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['サンクチュアリ', 30],
     ['マグヌス', 40],
     ['花嵐のゆりかご', 50],
+    // 2026-11-30 企画者「リザレクションは 50 レベルで 覚えよう」(80 → 50)
+    ['リザレクション', 50],
     ['生命樹の抱擁', 60],
     ['千花天幕', 70],
-    ['リザレクション', 80],
   ],
 };
 
