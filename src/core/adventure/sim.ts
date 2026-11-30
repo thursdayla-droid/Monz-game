@@ -1830,7 +1830,8 @@ export function rpgJabReach(role: string, form: number): { range: number; arc: n
   // 2026-11-27 同じ日「攻撃が ほんの少しだけ 長く」→ 1.4。2026-11-28「剣士 ストリートソード なのに 範囲 広すぎ」→ 剣士 1.7/0.75 → 1.45/0.5
   // 同じ日「1番 下は 一マス 前 ぐらい」→ 剣士 1.45 → 1.1(敵の 大きさを 足して 約 1マス)
   // 弓矢: 矢が 遠くまで 飛ぶ(range = 飛ぶ 長さ)【仮】
-  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 }, 僧侶: { range: 2.2, arc: 0.75 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
+  // 僧侶: 2.2/0.75 → 1.0/0.45(2026-11-30 企画者「通常攻撃 デカすぎ。僧侶は サポート。範囲 半分 以下」)
+  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 }, 僧侶: { range: 1.0, arc: 0.45 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
   return { range: base.range + (form - 1) * 0.4, arc: base.arc };
 }
 
