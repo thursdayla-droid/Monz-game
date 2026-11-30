@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { isBow, isGachaWeapon, isStaff, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
+import { isBow, isStaff, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
 
@@ -1463,12 +1463,15 @@ function stepTechs(s: AdvState, dt: number): void {
         const a = s.t * 4 + (i / ob.n) * Math.PI * 2;
         const ox = p.x + Math.cos(a) * ob.r;
         const oz = p.z + Math.sin(a) * ob.r;
-        for (const m of inCircle(s, ox, oz, 0.55)) {
-          if ((ob.hit[m.id] ?? 0) > s.t) continue;
-          ob.hit[m.id] = s.t + 0.4;
-          m.awake = true;
-          damage(s, p, m, ob.mul, MAGIC_JAB);
-        }
+        const m = inCircle(s, ox, oz, 0.55)[0];
+        if (!m) continue;
+        // 当たったら ダメージを 与えて 消える(のこりは また 等間隔に)
+        m.awake = true;
+        damage(s, p, m, ob.mul, MAGIC_JAB);
+        s.events.push({ kind: 'mobFx', style: 'orbpop', x: ox, z: oz, dir: 0, r: 0.8, arc: 0 });
+        ob.n--;
+        if (ob.n <= 0) s.orbits = null;
+        break;
       }
   }
   // 僧侶: 回復の 玉(self = 自分へ・float = 投げた 先に 漂って、だれかが ふれると 回復)
@@ -2397,7 +2400,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         hitCrates(s, inConeAt(p.x, p.z, p.face, J.range, J.arc), mul * 0.6);
         // 上位の 杖(時計塔の杖・ほうき星の杖): 3段めで 自分の まわりを ぐるぐる 回る 光の 玉(2026-11-30 企画者)
         const wn = s.gear.weapon?.name ?? '';
-        if (last && (wn === '時計塔の杖' || wn === 'ほうき星の杖' || isGachaWeapon(wn))) s.orbits = { until: s.t + 4, n: 3, r: 1.7, mul: mul * 0.5, hit: {} };
+        // 2026-11-30 企画者「当たると ダメージを 与えて 消える。最大 3個 まで 出せて 等間隔で 回る」→ 3段め ごとに 1つ ふえる(3つ まで)
+        if (last && (wn === '時計塔の杖' || wn === 'ほうき星の杖')) s.orbits = { until: s.t + 30, n: Math.min(3, (s.orbits?.n ?? 0) + 1), r: 1.7, mul: mul * 1.0, hit: {} };
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;

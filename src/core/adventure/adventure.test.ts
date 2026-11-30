@@ -582,6 +582,8 @@ describe('冒険の 動き', () => {
     expect(sr.range).toBeGreaterThan(d.range);
     expect(d.orbits).toBe(false);
     expect(run('時計塔の杖', 'D').orbits).toBe(true);
+    // ガチャの 杖は 回る 玉は 出ない(上位の 2種類 だけ)
+    expect(run('業火の杖', 'D').orbits).toBe(false);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
