@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { isBow, isStaff, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
+import { isBow, isGachaWeapon, isStaff, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
 
@@ -212,6 +212,8 @@ export const ADV = {
     /** 杖の ランク(2026-11-29 企画者「はじける 範囲が 広がる・技の 待ち時間が 短く なる」)【仮】 */
     staffSplash: { D: 1, C: 1.2, B: 1.4, A: 1.6, S: 1.8 } as Record<Rank, number>,
     staffCd: { D: 1, C: 0.92, B: 0.85, A: 0.78, S: 0.7 } as Record<Rank, number>,
+    /** 僧侶の 杖の ランク(2026-11-30 企画者「通常攻撃の 光が 広がる」)【仮】 */
+    holyRank: { D: 1, C: 1.12, B: 1.25, A: 1.4, S: 1.55 } as Record<Rank, number>,
     /** 武器の ランクで 通常攻撃の 光を 大きく(D = 1 倍) */
     fxFist: { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 } as Record<Rank, number>,
   },
@@ -502,6 +504,8 @@ export interface AdvState {
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
   healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
+  /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
+  orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number> } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
   cradleUntil?: number;
   /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
@@ -1163,7 +1167,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // 方向を きめて 投げる = その 方向で いちばん 近い 仲間へ(仲間が 遠い・いない 時は その 先に 漂って、だれが とっても 回復)
       // 仲間は オンラインで【未実装】→ 今は 投げると その 先に 漂う
       const SPh = RPG_SPECIAL[techName(tc.id)];
-      const total = Math.round(p.maxHp * (SPh?.healK ?? ADV.tech.heal));
+      const total = Math.round(p.maxHp * (SPh?.healK ?? ADV.tech.heal) * holyMods(s).heal);
       const n = SPh?.shots ?? 3;
       const throwIt = s.aimed;
       const d = throwIt ? Math.min(4.5, wallDist(s, p.x, p.z, f, 4.5)) : 0;
@@ -1202,7 +1206,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // サンクチュアリ: ねらった 所に 緑の 十字架(8秒)。十字の 上に いる 仲間・自分は 回復し 続ける。敵には 何も しない
       const g = target(6);
       const r = 3.0 * area;
-      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 8, next: 0, tech: tc, every: 0.5, mul: 0, color: 0x5aff8a, fx: 'sanct', shape: 'cross', healK: 0.035 });
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 8 * holyMods(s).field, next: 0, tech: tc, every: 0.5, mul: 0, color: 0x5aff8a, fx: 'sanct', shape: 'cross', healK: 0.035 * holyMods(s).heal });
       ev('field', r, 0, g.x, g.z);
       break;
     }
@@ -1230,14 +1234,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // マグヌス: ねらった 所に 聖なる 十字の 陣(4秒・0.4秒 ごとに 中の 敵に)
       const g = target(8);
       const r = 2.8 * area;
-      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 4, next: 0, tech: tc, every: 0.4, mul: mul * 0.5, color: 0xfff0b0, fx: 'cross' });
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 4 * holyMods(s).field, next: 0, tech: tc, every: 0.4, mul: mul * 0.5, color: 0xfff0b0, fx: 'cross' });
       ev('field', r, 0, g.x, g.z);
       break;
     }
     case 'flowerfield': {
       // 千花天幕: 自分の まわりに 花の 陣(8秒)。中に いると 回復し 続け、中の 敵には 少しずつ
       const r = 3.6 * area;
-      s.fields.push({ id: ++s.seq, x: p.x, z: p.z, r, t: 0, life: 8, next: 0, tech: tc, every: 0.5, mul: mul * 0.3, color: 0xff9ad8, fx: 'flower', healK: 0.03 });
+      s.fields.push({ id: ++s.seq, x: p.x, z: p.z, r, t: 0, life: 8 * holyMods(s).field, next: 0, tech: tc, every: 0.5, mul: mul * 0.3, color: 0xff9ad8, fx: 'flower', healK: 0.03 * holyMods(s).heal });
       ev('field', r, 0, p.x, p.z);
       break;
     }
@@ -1450,6 +1454,23 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // 僧侶: まわりを 回る 光の 玉(ふれた 敵に 0.4秒 ごと)
+  if (s.orbits) {
+    const ob = s.orbits;
+    if (s.t >= ob.until || p.act === 'dead') s.orbits = null;
+    else
+      for (let i = 0; i < ob.n; i++) {
+        const a = s.t * 4 + (i / ob.n) * Math.PI * 2;
+        const ox = p.x + Math.cos(a) * ob.r;
+        const oz = p.z + Math.sin(a) * ob.r;
+        for (const m of inCircle(s, ox, oz, 0.55)) {
+          if ((ob.hit[m.id] ?? 0) > s.t) continue;
+          ob.hit[m.id] = s.t + 0.4;
+          m.awake = true;
+          damage(s, p, m, ob.mul, MAGIC_JAB);
+        }
+      }
+  }
   // 僧侶: 回復の 玉(self = 自分へ・float = 投げた 先に 漂って、だれかが ふれると 回復)
   if (s.healOrbs?.length) {
     for (const o of s.healOrbs) {
@@ -1849,6 +1870,21 @@ function inField(f: Field, x: number, z: number): boolean {
     return (Math.abs(dx) < w && Math.abs(dz) < f.r) || (Math.abs(dz) < w && Math.abs(dx) < f.r);
   }
   return Math.hypot(dx, dz) < f.r;
+}
+
+/** 僧侶の 杖の ちがい(ランク: 光が 広がる / 種類: ランタン 遠く・クリスタル 回復・時計塔 場が 長い・ほうき星 広く 強い) */
+function holyMods(s: AdvState): { range: number; arc: number; add: number; mul: number; heal: number; field: number } {
+  const w = s.gear.weapon;
+  const R = ADV.gear.holyRank[w?.rank ?? 'D'];
+  const n = w?.name ?? '';
+  return {
+    range: R,
+    arc: R,
+    add: n === 'ランタンロッド' ? 1.2 : 0,
+    mul: n === 'ほうき星の杖' ? 1.3 : 1,
+    heal: n === 'クリスタルロッド' ? 1.3 : 1,
+    field: n === '時計塔の杖' ? 1.5 : 1,
+  };
 }
 
 /** 魔法の 玉が はじける(まわりに 半分・深淵の杖は 引きこむ) */
@@ -2341,19 +2377,27 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       // 花嵐のゆりかごの 間: 通常攻撃の 届く 長さ 2倍(2026-11-30 企画者)
       const cradle = (s.cradleUntil ?? 0) > s.t;
       const J0 = s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch;
-      const J = cradle ? { range: J0.range * ADV.cradle.range, arc: J0.arc } : J0;
+      const J1 = cradle ? { range: J0.range * ADV.cradle.range, arc: J0.arc } : J0;
+      // 僧侶の 杖: ランクで 光が 広がる・種類で ちがう(2026-11-30 企画者)
+      const hm = s.jab === 'holy' ? holyMods(s) : null;
+      const J = hm ? { range: J1.range * hm.range + hm.add, arc: J1.arc * hm.arc } : J1;
       const ws = weaponStyle(s);
       const last = s.chain === (ws?.hits ?? 3);
       const mul = (last ? ADV.chain.last : 1) * (cradle ? ADV.cradle.mul : 1);
       if (s.jab === 'holy') {
         // 僧侶: 前に 聖なる 光(近く・弱い)。当たった 敵 1体ごとに 自分が 少し 回復
         const list = inCone(s, p.x, p.z, p.face, J.range, J.arc * (last ? 1.3 : 1), true);
+        const wsH = weaponStyle(s);
         for (const m of list) {
           m.awake = true;
-          damage(s, p, m, mul * 0.6, MAGIC_JAB);
-          drainHp(s, p.atk * mul * 0.08);
+          damage(s, p, m, mul * 0.6 * hm!.mul, wsH?.every === 'burn' ? FIRE_JAB : wsH?.every === 'drain' ? DARK_JAB : MAGIC_JAB);
+          drainHp(s, p.atk * mul * 0.08 * hm!.heal);
+          if (wsH?.every) weaponEvery(s, wsH.every, m, mul);
         }
         hitCrates(s, inConeAt(p.x, p.z, p.face, J.range, J.arc), mul * 0.6);
+        // 上位の 杖(時計塔の杖・ほうき星の杖): 3段めで 自分の まわりを ぐるぐる 回る 光の 玉(2026-11-30 企画者)
+        const wn = s.gear.weapon?.name ?? '';
+        if (last && (wn === '時計塔の杖' || wn === 'ほうき星の杖' || isGachaWeapon(wn))) s.orbits = { until: s.t + 4, n: 3, r: 1.7, mul: mul * 0.5, hit: {} };
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;

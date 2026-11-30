@@ -1205,6 +1205,7 @@ export class DungeonView {
   private trapObjs = new Map<number, THREE.Object3D>();
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
+  private orbitObjs: THREE.Object3D[] = [];
   private reviveRing: THREE.Mesh | null = null;
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
@@ -2849,6 +2850,25 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 僧侶の 上位の 杖: まわりを 回る 光の 玉
+    const ob = s.orbits && s.orbits.until > s.t ? s.orbits : null;
+    while (this.orbitObjs.length < (ob?.n ?? 0)) {
+      const g = new THREE.Group();
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0xfff0a0, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+      glow.scale.setScalar(1.2);
+      const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+      core.scale.setScalar(0.5);
+      g.add(glow, core);
+      this.scene.add(g);
+      this.orbitObjs.push(g);
+    }
+    this.orbitObjs.forEach((o, i) => {
+      o.visible = !!ob && i < ob.n;
+      if (!ob) return;
+      const a = s.t * 4 + (i / ob.n) * Math.PI * 2;
+      o.position.set(p.x + Math.cos(a) * ob.r, 1.0, p.z + Math.sin(a) * ob.r);
+      if (Math.random() < 0.3) this.fxBill('spark', 0xfff0a0, o.position.x, 1.0, o.position.z, 0.5, 0.25, 0.3);
+    });
     // 花嵐のゆりかごの 間: 自分の まわりに 花びらが 舞う
     if ((s.cradleUntil ?? 0) > s.t && Math.random() < 0.35) this.fxLeaf(p.x + (Math.random() - 0.5) * 1.4, p.z + (Math.random() - 0.5) * 1.4, Math.random() < 0.6 ? 0xff9ad8 : 0xffd0f0);
     // 眠って いる 敵: 頭の 上に Zzz が ふわっと のぼる(2026-11-30 企画者「相手 眠ってる 時 zzz 出して」)

@@ -558,6 +558,31 @@ describe('冒険の 動き', () => {
     }
     expect(texts).toEqual(['ATK↑', 'ASPD↑']);
   });
+  it('僧侶の 杖: ランクで 光が 広がる・時計塔の杖の 3段めで まわりを 回る 光の 玉', () => {
+    const run = (name: string, rank: 'D' | 'S') => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'mofu');
+      s.jab = 'holy';
+      s.jabBase = s.jabReach = rpgJabReach('僧侶', 1);
+      equipStartWeapon(s, 'ウッドスタッフ', WEAPON_LIST.僧侶);
+      s.gear.weapon!.name = name;
+      s.gear.weapon!.rank = rank;
+      equipStartWeapon(s, name);
+      for (const o of s.mobs) o.atk = 0;
+      let range = 0;
+      let orbits = false;
+      for (let i = 0; i < 400; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const e of s.events) if (e.kind === 'jab') range = e.range;
+        if (s.orbits) orbits = true;
+      }
+      return { range, orbits };
+    };
+    const d = run('ウッドスタッフ', 'D');
+    const sr = run('ウッドスタッフ', 'S');
+    expect(sr.range).toBeGreaterThan(d.range);
+    expect(d.orbits).toBe(false);
+    expect(run('時計塔の杖', 'D').orbits).toBe(true);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
