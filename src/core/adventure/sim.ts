@@ -858,6 +858,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'magnus': return circle(2.8 * area, at(8));
       case 'healorb': return dir != null ? circle(1.6, { cx: p.x + Math.cos(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)), cz: p.z + Math.sin(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)) }) : circle(1.4);
       case 'sanctuary': return circle(3.0 * area, at(6));
+      case 'sleepcloud': return circle(0.9, at(7));
       case 'revive': return circle(1.6);
       case 'flowerfield': return circle(3.6 * area);
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
@@ -1159,6 +1160,21 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
         const a = f + (i - 1) * 0.9;
         const sp = throwIt ? 9 : 6;
         (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / 3), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(a + Math.PI / 2) * (i - 1) * 0.7, tz: tz + Math.sin(a + Math.PI / 2) * (i - 1) * 0.7 });
+      }
+      ev('healorb', 1);
+      break;
+    }
+    case 'sleepcloud': {
+      // ねむりの綿雨(2026-11-30 企画者「ボスには 効かない・範囲 小さく・単体」): ねらった 敵 1体の 上に 小さな 雲 → 眠らせる(5秒)。ボスには 効かない
+      const m = s.aimed ? aimedMob(s, f, 7) : nearestMob(s, 7);
+      if (m && lineOfSight(s.floor, p.x, p.z, m.x, m.z)) {
+        m.awake = true;
+        if (!isBoss(m)) {
+          m.sleepUntil = s.t + 5;
+          m.vx = m.vz = 0;
+          s.events.push({ kind: 'status', target: m.id, x: m.x, z: m.z, effect: 'ねむり' });
+        }
+        s.events.push({ kind: 'mobFx', style: 'sleepcloud', x: m.x, z: m.z, dir: 0, r: 1, arc: isBoss(m) ? 1 : 0 });
       }
       ev('healorb', 1);
       break;

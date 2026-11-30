@@ -166,7 +166,7 @@ const RPG_DESC: Record<string, string> = {
   わたげだま: 'ふわふわの 綿毛の 玉を 撃つ。当たると はじけて まわりにも',
   もふガード: '毛を ふくらませて しばらく 受ける ダメージを 減らす',
   いやしのしずく: '緑の 光の 玉を 3つ 出す。その 場で はなすと 自分を 回復。方向を きめて 投げると その 方向の いちばん 近い 仲間へ（仲間が 遠い 時は その 先に しばらく 漂い、ふれた 人が 回復）',
-  ねむりの綿雨: 'ねらった 所に 綿毛の 雨。中の 敵を 眠らせる',
+  ねむりの綿雨: 'ねらった 敵 1体の 上に 小さな 雲。綿毛の 雨で 眠らせる（ボスには 効かない）',
   花嵐のゆりかご: '花びらの 渦で まわりの 敵を 眠らせる',
   生命樹の抱擁: '光の 大樹に つつまれ、HP を 大きく 回復',
   千花天幕: '自分の まわりに 花の 陣。しばらく 中に いると 回復し 続け、中の 敵には 少しずつ ダメージ',
@@ -188,7 +188,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -231,6 +231,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   マグヌス: { move: 'magnus', windup: 0.4 },
   いやしのしずく: { move: 'healorb', windup: 0.2 },
   サンクチュアリ: { move: 'sanctuary', windup: 0.35 },
+  ねむりの綿雨: { move: 'sleepcloud', windup: 0.25 },
   リザレクション: { move: 'revive', windup: 0.6, cd: 90 },
   生命樹の抱擁: { healK: 0.7 },
   千花天幕: { move: 'flowerfield', windup: 0.4 },
