@@ -1205,11 +1205,20 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       s.cradleUntil = s.t + ADV.cradle.time;
       ev('cradle', 1.6);
       break;
-    case 'revive':
-      // リザレクション: (ひとりの 時)60秒の 加護。倒れても 1回 だけ HP 半分で 起き上がる。仲間が いる 時は 倒れた 仲間を 生き返らせる【未実装: オンライン】
-      s.reviveUntil = s.t + 60;
-      ev('revive', 1.6);
+    case 'revive': {
+      // リザレクション(2026-11-30 企画者「自分には 使えない」「いちばん 近い 倒れた 仲間」):
+      // 届く 範囲で いちばん 近い 倒れた 仲間(方向を きめて はなすと その 方向の 仲間)を 生き返らせる。
+      // 仲間は オンラインで【未実装】→ 今は いつも 相手が いない ので MISS(待ち時間も もどす)
+      const fallen = fallenAllies(s).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 8);
+      const pick = s.aimed ? fallen.sort((a, b) => Math.abs(angDiff(Math.atan2(a.z - p.z, a.x - p.x), f)) - Math.abs(angDiff(Math.atan2(b.z - p.z, b.x - p.x), f)))[0] : fallen.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (!pick) {
+        s.events.push({ kind: 'mobFx', style: 'miss', x: p.x, z: p.z, dir: 0, r: 2.4, arc: 0 });
+        s.techCd[s.techSlot] = s.t;
+        break;
+      }
+      ev('revive', 1.6, 0, pick.x, pick.z);
       break;
+    }
     case 'magnus': {
       // マグヌス: ねらった 所に 聖なる 十字の 陣(4秒・0.4秒 ごとに 中の 敵に)
       const g = target(8);
@@ -1814,6 +1823,11 @@ function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?:
   const len = o.len ?? 6;
   s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home, onHit: o.onHit, boom: o.boom, pull: o.pull, homeK: o.homeK, split: o.split, echo: o.echo, pierce: o.pierce ? [] : undefined });
 }
+/** 倒れて いる 仲間(オンラインで【未実装】。今は ひとり なので いない) */
+function fallenAllies(_s: AdvState): { id: number; x: number; z: number }[] {
+  return [];
+}
+
 /** 場の 中か(十字の 場は 十字の 上 だけ) */
 function inField(f: Field, x: number, z: number): boolean {
   const dx = x - f.x;
