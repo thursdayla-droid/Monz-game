@@ -648,7 +648,8 @@ export class AdventureScene extends Phaser.Scene {
       const powShow = (p: number) => Math.max(5, Math.round(10 + ((p - 10.5) / (35.2 - 10.5)) * 140));
       const pow = (id: string) => {
         const t = getTech(id);
-        const self = SELF_KINDS.has(t.kind);
+        // 自分に かける・敵を 倒さない 技は「補助」
+        const self = SELF_KINDS.has(t.kind) || ['cradle', 'revive', 'healorb', 'sanctuary', 'sleepcloud', 'shadowstep', 'trap'].includes(RPG_SPECIAL[t.name]?.move ?? '');
         // 2026-11-29 企画者「威力の 場所 統一」「最初の 技が 98 とか 大きすぎ。表示は 10 とかで いい」→ 右上に そろえる・技の 強さの 数字 そのまま(四捨五入)
         return `<b style="position:absolute;right:5px;top:4px;padding:0 6px;border-radius:6px;font-size:11px;line-height:17px;background:${self ? '#2a6a4a' : '#6a2a3a'};color:#fff">${self ? '補助' : `威力 ${powShow(t.power ?? 0)}`}</b>`;
       };

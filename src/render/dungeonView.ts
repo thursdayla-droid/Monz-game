@@ -2846,6 +2846,8 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 花嵐のゆりかごの 間: 自分の まわりに 花びらが 舞う
+    if ((s.cradleUntil ?? 0) > s.t && Math.random() < 0.35) this.fxLeaf(p.x + (Math.random() - 0.5) * 1.4, p.z + (Math.random() - 0.5) * 1.4, Math.random() < 0.6 ? 0xff9ad8 : 0xffd0f0);
     // 眠って いる 敵: 頭の 上に Zzz が ふわっと のぼる(2026-11-30 企画者「相手 眠ってる 時 zzz 出して」)
     for (const m of s.mobs) {
       if (m.act === 'dead' || (m.sleepUntil ?? 0) <= s.t) continue;
@@ -3471,6 +3473,11 @@ export class DungeonView {
       // ===== 僧侶の 技(2026-11-29 MOFU) =====
       case 'healorb':
         this.fxBill('burst', 0x5aff8a, e.x, 1.4, e.z, 1.6, 0.3, 0.6);
+        break;
+      case 'cradle':
+        // 花嵐のゆりかご: 花びらの 渦が まとわりつく
+        this.fxGround('ring', 0xff9ad8, e.x, e.z, 3, 0.5, 0.8, 2);
+        for (let i = 0; i < 10; i++) this.fxLeaf(e.x + (Math.random() - 0.5) * 1.2, e.z + (Math.random() - 0.5) * 1.2, 0xff9ad8);
         break;
       case 'revive':
         // 天から 金の 光の 柱・金の 輪

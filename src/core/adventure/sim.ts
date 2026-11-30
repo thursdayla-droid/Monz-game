@@ -172,6 +172,8 @@ export const ADV = {
   type: { powerMul: 1.25, toughHeal: 0.06, toughCut: 0.85, speedCd: 0.75, speedShot: 1.3, techArea: 1.25, techStatus: 0.2 },
   /** 回復の実: 最大HP の 割合 */
   herbHeal: 0.4,
+  /** 花嵐のゆりかご(自分を 強化)【仮】: 通常攻撃の 届く 長さの 倍・強さの 倍・続く 秒 */
+  cradle: { range: 2, mul: 1.3, time: 12 },
   /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
   magicJab: 0.55,
   /** 魔法使いの 通常攻撃の 待ち時間の 倍【仮】(2026-11-29 企画者「杖は 攻撃 スピード もっと 遅くて いい」) */
@@ -498,6 +500,8 @@ export interface AdvState {
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
   healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
+  /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
+  cradleUntil?: number;
   /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
   reviveUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
@@ -860,6 +864,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'sanctuary': return circle(3.0 * area, at(6));
       case 'sleepcloud': return circle(0.9, at(7));
       case 'revive': return circle(1.6);
+      case 'cradle': return { ...circle(1.4), self: true };
       case 'flowerfield': return circle(3.6 * area);
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
@@ -1195,6 +1200,11 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('field', r, 0, g.x, g.z);
       break;
     }
+    case 'cradle':
+      // 花嵐のゆりかご(2026-11-30 企画者「自分を 強化して 通常攻撃の 範囲 2倍・攻撃力 1.3倍」)
+      s.cradleUntil = s.t + ADV.cradle.time;
+      ev('cradle', 1.6);
+      break;
     case 'revive':
       // リザレクション: (ひとりの 時)60秒の 加護。倒れても 1回 だけ HP 半分で 起き上がる。仲間が いる 時は 倒れた 仲間を 生き返らせる【未実装: オンライン】
       s.reviveUntil = s.t + 60;
@@ -2302,10 +2312,13 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     if (p.act === 'attack' && !p.struck && p.actT >= P.windup) {
       p.struck = true;
       // 種族ごとの 通常攻撃(MONZ RUMBLE と 同じ 考え): ムチ = 遠くまで 細く・水の玉 = 飛ばす・電撃ダッシュ = 少し 前へ・ほかは 目の前
-      const J = s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch;
+      // 花嵐のゆりかごの 間: 通常攻撃の 届く 長さ 2倍(2026-11-30 企画者)
+      const cradle = (s.cradleUntil ?? 0) > s.t;
+      const J0 = s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch;
+      const J = cradle ? { range: J0.range * ADV.cradle.range, arc: J0.arc } : J0;
       const ws = weaponStyle(s);
       const last = s.chain === (ws?.hits ?? 3);
-      const mul = last ? ADV.chain.last : 1;
+      const mul = (last ? ADV.chain.last : 1) * (cradle ? ADV.cradle.mul : 1);
       if (s.jab === 'holy') {
         // 僧侶: 前に 聖なる 光(近く・弱い)。当たった 敵 1体ごとに 自分が 少し 回復
         const list = inCone(s, p.x, p.z, p.face, J.range, J.arc * (last ? 1.3 : 1), true);
