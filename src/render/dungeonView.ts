@@ -2641,8 +2641,8 @@ export class DungeonView {
         this.fxBill('burst', 0x9a4aff, e.x, 1.0, e.z, 1.6, 0.3, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'reward') {
         // 倒した 敵の ごほうび(2026-11-30 企画者): 経験値(水色)と コイン(金)が 小さく 上へ
-        this.pop(`+${e.r} EXP`, '#8ae8ff', e.x, 2.3, e.z, 0.5);
-        this.pop(`+${e.arc} COIN`, '#ffd23a', e.x, 2.85, e.z, 0.5);
+        this.pop(`+${e.r} EXP`, '#8ae8ff', e.x, 3.0, e.z, 0.62);
+        this.pop(`+${e.arc} COIN`, '#ffd23a', e.x, 3.65, e.z, 0.62);
       } else if (e.kind === 'mobFx' && e.style === 'minionheal') {
         this.pop(`+${e.r}`, '#7aff9a', e.x, 2.0, e.z, 0.5);
         this.fxBill('burst', 0x5aff8a, e.x, 1.0, e.z, 1.8, 0.35, 0.6);
