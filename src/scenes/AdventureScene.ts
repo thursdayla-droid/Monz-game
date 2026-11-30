@@ -586,7 +586,7 @@ export class AdventureScene extends Phaser.Scene {
     if (s.place) {
       const sp = nearSpot(s);
       const b = this.root.querySelector('.act') as HTMLElement;
-      b.style.display = sp && !this.root.querySelector('.ov,.story') ? 'block' : 'none';
+      b.style.display = sp && !this.root.querySelector('.ov,.story,.gpo') ? 'block' : 'none';
       if (sp) b.textContent = SPOT_LABEL[sp.id];
     }
   }

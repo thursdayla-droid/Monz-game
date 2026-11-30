@@ -30,6 +30,38 @@ export const TOWN_CSS = `
 .adv .wallet{position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);font:900 15px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:6px 12px;display:flex;gap:12px;align-items:center}
 .adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv.inplace .atk,.adv.inplace .tb,.adv.inplace .ib,.adv.inplace .goal{display:none!important}
+.adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:5vw;font-family:${UI_FONT};color:#fff}
+.adv .gp{position:relative;width:min(240px,52vh);height:min(340px,76vh);flex:none}
+.adv .gp .globe{position:absolute;left:6%;width:88%;top:0;height:0;padding-bottom:88%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffb0,#ffffff20 18%,#bfe8ff22 55%,#7ad0ff55);border:5px solid #e8f4ff;box-shadow:inset 0 -10px 24px #00000040;overflow:hidden}
+.adv .gp .globe i{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;box-shadow:inset -4px -6px 0 #00000030}
+.adv .gp .globe i::after{content:'';position:absolute;left:0;right:0;top:50%;height:3px;background:#00000040}
+.adv .gp.spin .globe i{animation:gpJig .18s linear infinite alternate}
+@keyframes gpJig{from{transform:translate(-3px,2px) rotate(-12deg)}to{transform:translate(3px,-2px) rotate(12deg)}}
+.adv .gp .body{position:absolute;left:0;right:0;top:50%;bottom:0;border-radius:18px 18px 10px 10px;border:5px solid #16101c;box-shadow:inset 0 -14px 0 #00000030}
+.adv .gp .lab{position:absolute;left:8%;right:8%;top:8%;text-align:center;font:900 17px ${UI_FONT};background:#16101c;color:#ffd23a;border-radius:8px;padding:3px}
+.adv .gp .knob{position:absolute;left:50%;top:26%;width:28%;aspect-ratio:1;margin-left:-14%;border-radius:50%;background:#f4f4f8;border:5px solid #16101c;transition:transform .9s cubic-bezier(.5,0,.3,1)}
+.adv .gp .knob::before,.adv .gp .knob::after{content:'';position:absolute;left:44%;top:6%;width:12%;height:88%;background:#16101c;border-radius:6px}
+.adv .gp .knob::after{transform:rotate(90deg)}
+.adv .gp .chute{position:absolute;left:30%;right:30%;bottom:8%;height:18%;background:#16101c;border-radius:10px 10px 4px 4px}
+.adv .gp .coin{position:absolute;right:10%;top:36%;width:7%;height:16%;background:#16101c;border-radius:4px}
+.adv .gcap{position:absolute;width:64px;height:64px;border-radius:50%;left:50%;margin-left:-32px;top:calc(100% - 60px);cursor:pointer;animation:gcDrop .9s cubic-bezier(.3,0,.5,1) forwards;z-index:3}
+.adv .gcap .t,.adv .gcap .b{position:absolute;left:0;right:0;height:50%;transition:transform .5s ease-out,opacity .5s}
+.adv .gcap .t{top:0;border-radius:32px 32px 0 0;border:4px solid #16101c;border-bottom:none}
+.adv .gcap .b{bottom:0;border-radius:0 0 32px 32px;background:#f4f4f8;border:4px solid #16101c;border-top:3px solid #16101c}
+.adv .gcap.open .t{transform:translate(-30px,-70px) rotate(-50deg);opacity:0}
+.adv .gcap.open .b{transform:translate(30px,60px) rotate(40deg);opacity:0}
+@keyframes gcDrop{0%{transform:translateY(-40px) scale(.5)}50%{transform:translateY(0) scale(1)}65%{transform:translateY(-18px)}80%{transform:translateY(0)}90%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+.adv .gside{width:min(330px,42vw);text-align:center}
+.adv .gside h2{margin:0 0 6px;color:#ffd23a;font-size:24px}
+.adv .gside .say{font-size:17px;font-weight:900;min-height:52px;line-height:1.5}
+.adv .gside .bt{display:block;width:100%;margin:8px 0;font:900 18px ${UI_FONT};padding:10px 14px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 4px 0 #16101c}
+.adv .gside .bt[disabled]{background:#5a5068;color:#c8bcd8}
+.adv .gside .bt small{display:block;font-size:12px}
+.adv .gprize{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:4;background:#1e1430;border:4px solid #ffd23a;border-radius:16px;padding:14px 22px;font:900 22px ${UI_FONT};white-space:nowrap;transition:transform .45s cubic-bezier(.2,1.6,.4,1),opacity .3s}
+.adv .gprize.on{transform:translate(-50%,-50%) scale(1);opacity:1}
+.adv .gprize.S,.adv .gprize.A{box-shadow:0 0 0 6px #ffd23a55,0 0 40px 10px #ffe08a}
+.adv .gstar{position:absolute;left:50%;top:22%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
+@keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 .adv .fusuma{position:absolute;inset:0;z-index:40;pointer-events:none;display:flex}
 .adv .fusuma i{flex:1;background:#f3ead2;border:8px solid #5a3a1a;transition:transform .9s ease-in}
 .adv .fusuma.open i:first-child{transform:translateX(-100%)}
@@ -132,39 +164,101 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
   draw();
 }
 
-/** ガチャ(ジェム だけ)。kind = 武器 か 装備 */
+/** ガチャ(ジェム だけ)。ガシャポン(2026-11-30 企画者「ガチャは ガシャポン みたいな 感じで」):
+ * ハンドルを 回す → 中の カプセルが ゆれる → カプセルが 転がり 出る → タップで ぱかっと あいて 中身 */
 export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gear', dev: boolean): void {
-  const ov = panel(root, '');
-  const pn = ov.querySelector('.pn') as HTMLElement;
-  const draw = (msg: string) => {
-    pn.innerHTML = `<button class="close">とじる</button><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2>
-      <div class="say">${msg}</div>
-      <button class="bt go1" ${ctx.gems() < SHOP.gachaCost ? 'disabled' : ''}>1回 まわす<small>${SHOP.gachaCost} ジェム</small></button>
-      <div style="margin-top:8px;font-weight:900">もっている ジェム ${ctx.gems()}</div>
-      ${dev ? '<button class="bt dev" style="background:#7ad8ff">確認用：ジェム +1000</button>' : ''}`;
-    pn.querySelector('.close')!.addEventListener('click', () => {
-      audio.se('back');
-      ov.remove();
-    });
-    pn.querySelector('.go1')!.addEventListener('click', () => {
-      if (!ctx.spendGems(SHOP.gachaCost)) return;
-      const got = gachaPull(ctx.rng, kind, ctx.weapons, kind === 'weapon' ? ctx.special : []);
-      if (!ctx.give(got)) {
-        ctx.spendGems(-SHOP.gachaCost);
-        draw('持ち物が いっぱいです。');
-        return;
-      }
-      audio.se(got.kind === 'gear' && (got.rank === 'S' || got.rank === 'A') ? 'cheer' : 'select');
-      ctx.refresh();
-      draw(`ガシャン…ポン！<br>${itemLabel(got)} が 出た！`);
-    });
-    pn.querySelector('.dev')?.addEventListener('click', () => {
-      ctx.spendGems(-1000);
-      ctx.refresh();
-      draw('確認用: ジェムを 1000 ふやした');
-    });
+  const RANK_CAP: Record<string, string> = { D: '#9aa0aa', C: '#5ad05a', B: '#4a9aff', A: '#c060ff', S: 'linear-gradient(90deg,#ff5a5a,#ffd23a,#5ad05a,#4a9aff,#c060ff)' };
+  const body = kind === 'weapon' ? '#d83a3a' : '#3a7ad8';
+  const ov = document.createElement('div');
+  ov.className = 'gpo';
+  const caps = Array.from({ length: 14 }, (_, i) => {
+    const c = ['#ff5a5a', '#ffd23a', '#5ad0ff', '#9aff5a', '#d88aff', '#ffffff', '#ff9a3a'][i % 7];
+    return `<i style="background:${c};left:${8 + ((i * 37) % 70)}%;top:${34 + ((i * 29) % 50)}%;animation-delay:${(i % 5) * 0.03}s"></i>`;
+  }).join('');
+  ov.innerHTML = `<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
+    <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
+    <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
+    <div class="gem" style="font-weight:900;margin:6px 0"></div>
+    ${dev ? '<button class="bt dev" style="background:#7ad8ff">確認用：ジェム +1000</button>' : ''}
+    <button class="bt close" style="background:#2a2040;color:#fff;border-color:#ffffff60">とじる</button></div>`;
+  root.appendChild(ov);
+  const gp = ov.querySelector('.gp') as HTMLElement;
+  const knob = ov.querySelector('.knob') as HTMLElement;
+  const say = ov.querySelector('.say') as HTMLElement;
+  const go1 = ov.querySelector('.go1') as HTMLButtonElement;
+  let turn = 0;
+  let busy = false;
+  const upd = (msg?: string) => {
+    if (msg !== undefined) say.innerHTML = msg;
+    (ov.querySelector('.gem') as HTMLElement).textContent = `もっている ジェム 💎 ${ctx.gems()}`;
+    go1.disabled = busy || ctx.gems() < SHOP.gachaCost;
   };
-  draw(kind === 'weapon' ? '武器が 出る ガチャ。A・S ランクや、ガチャ だけの 武器も 出る！' : '頭・体・お守りが 出る ガチャ。A・S ランクも 出る！');
+  upd(kind === 'weapon' ? '武器が 出る ガシャポン。A・S ランクや、ガチャ だけの 武器も 出る！' : '頭・体・お守りが 出る ガシャポン。A・S ランクも 出る！');
+  ov.querySelector('.close')!.addEventListener('click', () => {
+    if (busy) return;
+    audio.se('back');
+    ov.remove();
+  });
+  ov.querySelector('.dev')?.addEventListener('click', () => {
+    ctx.spendGems(-1000);
+    ctx.refresh();
+    upd();
+  });
+  go1.addEventListener('click', () => {
+    if (busy || !ctx.spendGems(SHOP.gachaCost)) return;
+    const got = gachaPull(ctx.rng, kind, ctx.weapons, kind === 'weapon' ? ctx.special : []);
+    if (!ctx.give(got)) {
+      ctx.spendGems(-SHOP.gachaCost);
+      upd('持ち物が いっぱいです。');
+      return;
+    }
+    ctx.refresh();
+    busy = true;
+    ov.querySelectorAll('.gcap,.gprize,.gstar').forEach((e) => e.remove());
+    upd('ガリ… ガリ… ガリ…');
+    // ハンドルを ぐるっと 回す・中の カプセルが ゆれる
+    turn += 360;
+    knob.style.transform = `rotate(${turn}deg)`;
+    gp.classList.add('spin');
+    audio.se('select');
+    window.setTimeout(() => {
+      gp.classList.remove('spin');
+      // カプセルが 転がり 出る(色は ランク)
+      const rank = got.kind === 'gear' ? got.rank : 'D';
+      const cap = document.createElement('div');
+      cap.className = 'gcap';
+      cap.innerHTML = `<div class="t" style="background:${RANK_CAP[rank]}"></div><div class="b"></div>`;
+      gp.appendChild(cap);
+      audio.se('tap');
+      upd('ポン！ カプセルが 出た！<br><small>タップで あける</small>');
+      cap.addEventListener(
+        'click',
+        () => {
+          cap.classList.add('open');
+          const pr = document.createElement('div');
+          pr.className = `gprize ${rank}`;
+          pr.innerHTML = itemLabel(got);
+          gp.appendChild(pr);
+          requestAnimationFrame(() => pr.classList.add('on'));
+          if (rank === 'S' || rank === 'A') {
+            audio.se('cheer');
+            for (let i = 0; i < 18; i++) {
+              const st = document.createElement('div');
+              st.className = 'gstar';
+              const a = (i / 18) * Math.PI * 2;
+              st.style.setProperty('--dx', `${Math.cos(a) * 180}px`);
+              st.style.setProperty('--dy', `${Math.sin(a) * 140}px`);
+              st.style.background = i % 2 ? '#ffd23a' : '#ffffff';
+              gp.appendChild(st);
+            }
+          } else audio.se('select');
+          busy = false;
+          upd(`${itemLabel(got)} が 出た！`);
+        },
+        { once: true },
+      );
+    }, 950);
+  });
 }
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
