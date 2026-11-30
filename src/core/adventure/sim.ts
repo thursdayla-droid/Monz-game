@@ -531,6 +531,9 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** 攻撃の 速さ アップ(電気のリズム): 待ち時間に かける 数 */
+  aspdUntil?: number;
+  aspd?: number;
   /** VYBE: スライドショットの 向き(左右 交互) */
   slideSide?: number;
   /** RIOT の 強み: HP 半分 以下で 怒り(攻撃 アップ)・今 怒って いるか */
@@ -1146,7 +1149,7 @@ function fireTech(s: AdvState, slot: number): void {
       buffText(s, ['DEF↑']);
       break;
     case 'buff':
-      s.atkUpUntil = s.t + T.buff.time;
+      if (!RPG_SPECIAL[techName(tc.id)]?.noAtk) s.atkUpUntil = s.t + T.buff.time;
       {
         const h = RPG_SPECIAL[techName(tc.id)]?.haste;
         if (h) {
@@ -1154,7 +1157,9 @@ function fireTech(s: AdvState, slot: number): void {
           s.haste = h;
         }
         const SPb = RPG_SPECIAL[techName(tc.id)];
-        buffText(s, ['ATK↑', ...(h ? ['SPD↑'] : []), ...(SPb?.hawk ? ['ASPD↑'] : []), ...(SPb?.bless ? ['DEF↑'] : []), ...(SPb?.mana ? ['CT↓'] : [])]);
+        // 攻撃の 速さだけ 少し 上げる(電気のリズム)
+        if (SPb?.aspd) (s.aspdUntil = s.t + T.buff.time), (s.aspd = SPb.aspd);
+        buffText(s, [...(SPb?.noAtk ? [] : ['ATK↑']), ...(h ? ['SPD↑'] : []), ...(SPb?.hawk || SPb?.aspd ? ['ASPD↑'] : []), ...(SPb?.bless ? ['DEF↑'] : []), ...(SPb?.mana ? ['CT↓'] : [])]);
       }
       ev('buff', 1.6);
       break;
@@ -2688,7 +2693,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
       // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
-      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' || s.jab === 'necro' ? ADV.magicCool : 1) * ((s.cradleUntil ?? 0) > s.t ? ADV.cradle.cool : 1);
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' || s.jab === 'necro' ? ADV.magicCool : 1) * ((s.cradleUntil ?? 0) > s.t ? ADV.cradle.cool : 1) * ((s.aspdUntil ?? 0) > s.t ? s.aspd ?? 1 : 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)

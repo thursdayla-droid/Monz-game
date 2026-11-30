@@ -997,6 +997,17 @@ describe('冒険の 動き', () => {
       for (const e of s.events) if (e.kind === 'mobFx' && e.style === 'chainzap') zaps++;
     }
     expect(zaps).toBeGreaterThanOrEqual(2);
+    // 電気のリズム: 足が 速く なる・攻撃の 速さ 少し・威力は 上がらない
+    const r = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('電気のリズム')], null, 'vybe');
+    let tx: string[] = [];
+    stepAdventure(r, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+    for (let i = 0; i < 40; i++) {
+      stepAdventure(r, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      for (const e of r.events) if (e.kind === 'buffText') tx = e.texts;
+    }
+    expect(tx).toEqual(['SPD↑', 'ASPD↑']);
+    expect(r.atkUpUntil).toBeLessThan(r.t);
+    expect((r.hasteUntil ?? 0) > r.t).toBe(true);
     expect(ms.every((m) => m.hp < 99999)).toBe(true);
   });
   it('ガチャの 武器は 落ちない', () => {
@@ -1172,7 +1183,7 @@ describe('冒険の 技: 全部の 種族の 全部の 技が 動く', () => {
         const hit = s.mobs.reduce((a, x) => a + x.hp, 0) < hp0;
         const st2 = s.mobs.some((x) => (x.atkDownUntil ?? 0) > 0 || (x.slowUntil ?? 0) > 0 || (x.stunUntil ?? 0) > 0 || (x.sleepUntil ?? 0) > 0 || (x.defDownUntil ?? 0) > 0);
         // 移動の 技(見切りの影): 移動して 攻撃を うけない 時間が ある
-        const moved = (s.dodgeUntil ?? 0) > 0 || (s.cradleUntil ?? 0) > 0;
+        const moved = (s.dodgeUntil ?? 0) > 0 || (s.cradleUntil ?? 0) > 0 || (s.hasteUntil ?? 0) > 0;
         const self = s.shieldUntil > 0 || s.atkUpUntil > 0 || s.player.hp > 50 || moved;
         expect(hit || st2 || ((SELF_KINDS.has(tc.kind) || moved) && self), `${sp} ${row.name} ${tc.kind}`).toBe(true);
       }

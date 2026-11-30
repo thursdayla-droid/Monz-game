@@ -254,7 +254,7 @@ const RPG_DESC: Record<string, string> = {
   // VYBE(弓矢)
   雷紋: '雷の 矢を 1本。当たると しびれさせる',
   連鎖いなずま: '雷の 矢が 当たると、まわりの 敵へ いなずまが 次々 とびうつる',
-  電気のリズム: 'しばらく 攻撃と 攻撃の 速さが 上がる',
+  電気のリズム: 'しばらく 足が 速く なり、攻撃の 速さも 少し 上がる',
   雷撃ダイブ: '高く 跳んで、いなずまに なって 敵の 上へ 落ちる',
   ヴァイガルドライブ: 'ねらった 所に いなずまの 雨を 降らせる',
   光狼のキバ: '光の 狼の 矢を はなつ。敵を 追いかけて つらぬき、まわりへ いなずまが とびうつる',
@@ -326,7 +326,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
 export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'summon' | 'curse' | 'sleeporb';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean }> = {
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean; noAtk?: boolean; aspd?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -371,7 +371,8 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   スライドショット: { move: 'slideshot', windup: 0.05 },
   雷紋: { move: 'arrow1', windup: 0.12 },
   連鎖いなずま: { move: 'chainbolt', windup: 0.15 },
-  電気のリズム: { hawk: true },
+  // 2026-11-30 企画者「電気のリズムを 移動 スピード 上げて。攻撃 スピード そこまで 上げなくて 良い。威力は 上げないで」
+  電気のリズム: { haste: 1.45, aspd: 0.85, noAtk: true },
   電光スライド: { move: 'through', windup: 0.1 },
   ヴァイガルドライブ: { move: 'thunderrain', windup: 0.35 },
   光狼のキバ: { move: 'lightwolf', windup: 0.35 },
