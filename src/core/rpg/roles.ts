@@ -70,6 +70,7 @@ const RPG_ROWS: TechRow[] = [
   { species: 'puni_rpg', name: 'サモン・シャドウドラゴン', type: '強化', element: '闇', strength: '大技', level: 70, condition: 'なし', effect: 'なし', memo: '体力を 使って ドラゴンの 影を 呼ぶ。遠くから 炎の 玉を 吐く' },
   { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 大きな 王さま ぷにを 呼ぶ。しばらく いっしょに 戦う' },
   // GRIT(拳闘士)の 専用技(2026-11-30 企画者「自分のみ 体力 回復の スキル」)【案】
+  { species: 'grit_rpg', name: '巨拳三連弾', type: '連射', element: '無', strength: '大技', level: 70, condition: 'なし', effect: 'ふらつき', memo: 'でかい 拳を 3発 続けて 飛ばす。敵を つらぬいて ふき飛ばす' },
   { species: 'grit_rpg', name: 'ど根性', type: '回復', element: '無', strength: '中', level: 25, condition: 'なし', effect: 'なし', memo: '歯を くいしばって、自分の 体力を 回復（自分 だけ）' },
   // RIOT(剣士)の 専用技(2026-11-30 企画者「次は RIOT 作ろう」)【案】。強み = 炎の 重い 一撃・ピンチに 強い(HP 半分 以下で 怒り)
   { species: 'riot_rpg', name: '炎の大振り', type: '連続攻撃', element: '炎', strength: '弱', level: 1, condition: 'なし', effect: 'やけど', memo: '炎を まとった 剣を 大きく 振って、前の 敵を まとめて 斬る。やけど' },
@@ -152,7 +153,8 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['岩鉄ボディ', 40],
     ['ラッシュ・ザ・キング', 50],
     ['グリットタイタン', 60],
-    ['煉獄崩拳', 70],
+    // 2026-11-30 企画者「煉獄崩拳は やめよう。でかい 拳を 3発 連続で 飛ばそう」(名前【仮】)
+    ['巨拳三連弾', 70],
   ],
   // 2026-11-30 Claude の 案【案】: 剣士の 専用技 1 ＋ 剣で 使える RIOT の 技 10(炎と 重い 一撃・ZIPP の 雷・速さと ちがう 強み)
   riot: [
@@ -230,7 +232,7 @@ export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
 /** 擬人化での 説明(MONZ の 技を 擬人化で 使う ときの 中身) */
 /** パンチ系の 技(GRIT は 1発ずつ 遅いけど 大きい 拳で 強い。2026-11-30 企画者) */
-export const PUNCH_TECHS = new Set(['ジャブジャブ', 'アッパーカット', '跳ねつき連撃', '瞬速スピン', '剛力クラッシュ', 'ブロウクラッシュ', 'ラッシュ・ザ・キング', '煉獄崩拳']);
+export const PUNCH_TECHS = new Set(['巨拳三連弾', 'ジャブジャブ', 'アッパーカット', '跳ねつき連撃', '瞬速スピン', '剛力クラッシュ', 'ブロウクラッシュ', 'ラッシュ・ザ・キング', '煉獄崩拳']);
 const RPG_DESC: Record<string, string> = {
   // GRIT(拳闘士)
   ドスンヘッド: '低く ふみこみ、ひたいを ぶつける。敵を ふき飛ばす',
@@ -299,7 +301,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number } }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -346,6 +348,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   押し出し: { move: 'tackle', windup: 0.25 },
   // 2026-11-30 企画者「グリットプレスは ラリアット みたいに クルクル 回って、3回 ぐらいの 範囲 攻撃に」
   グリットプレス: { move: 'lariat', windup: 0.2 },
+  巨拳三連弾: { move: 'fist3', windup: 0.3 },
   頑固ガード: { guard: { time: 5, cut: 0.4 } },
   岩鉄ボディ: { guard: { time: 8, cut: 0.65 } },
   ど根性: { healK: 0.35, cd: 25 },

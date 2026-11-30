@@ -562,7 +562,7 @@ export interface AdvState {
   /** 魔法使い: 続けて 撃つ 魔法の 玉(照準ライン) */
   orbQ?: { next: number; left: number; mul: number; tech: AdvTech } | null;
   /** 王者の爪(RIOT): 続けて 放つ 炎の 斬撃 */
-  clawQ?: { next: number; left: number; mul: number; tech: AdvTech; n: number } | null;
+  clawQ?: { next: number; left: number; mul: number; tech: AdvTech; n: number; fist?: boolean } | null;
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
@@ -938,6 +938,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'orb': return band(7, 1.4);
       case 'fireball': return band(9.5, 2);
       case 'kingclaw': return band(11, 2.8);
+      case 'fist3': return band(10, 2.2);
       case 'missile': return fan(9, 1.2);
       case 'meteor': return circle(2.0 * area, at(8));
       case 'firefield': return circle(1.9 * area, at(8));
@@ -1242,6 +1243,11 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('fireball', 1);
       break;
     }
+    case 'fist3':
+      // 巨拳三連弾(GRIT・2026-11-30 企画者「でかい 拳を 3発 連続で 飛ばそう」): でかい 拳が 3発 続けて 飛ぶ(つらぬく・ふき飛ばす)
+      s.clawQ = { next: s.t, left: 3, mul: mul * 0.9, tech: tc, n: 0, fist: true };
+      ev('fist3', 1);
+      break;
     case 'kingclaw':
       // 王者の爪(2026-11-30 企画者「炎の 剣の 斬撃を 3発 連続で 放つ。70レベルに ふさわしい エフェクト」): 巨大な 炎の 斬撃が 3発 続けて 走る(つらぬく・やけど)
       s.clawQ = { next: s.t, left: 3, mul: mul * 0.9, tech: tc, n: 0 };
@@ -1776,12 +1782,21 @@ function stepTechs(s: AdvState, dt: number): void {
     if (p.act !== 'dead') {
       const sp = 14;
       const f = p.face;
-      s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 1.1, z: p.z + Math.sin(f) * 1.1, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.4, life: 11 / sp, mul: q.mul, tech: q.tech, pierce: [], art: 'firewave', onHit: 'burn' });
-      s.events.push({ kind: 'mobFx', style: 'clawcast', x: p.x, z: p.z, dir: f, r: 1.4, arc: q.n });
+      if (q.fist) {
+        // でかい 拳: 左右 交互に 少し ずらして 飛ぶ
+        const off = q.n % 2 ? -0.5 : q.n ? 0.5 : 0;
+        const ox = -Math.sin(f) * off;
+        const oz = Math.cos(f) * off;
+        s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 1.0 + ox, z: p.z + Math.sin(f) * 1.0 + oz, vx: Math.cos(f) * 13, vz: Math.sin(f) * 13, r: 1.0, life: 10 / 13, mul: q.mul, tech: q.tech, pierce: [], art: 'gritfist' });
+        s.events.push({ kind: 'mobFx', style: 'fistcast', x: p.x, z: p.z, dir: f, r: 1, arc: q.n });
+      } else {
+        s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 1.1, z: p.z + Math.sin(f) * 1.1, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.4, life: 11 / sp, mul: q.mul, tech: q.tech, pierce: [], art: 'firewave', onHit: 'burn' });
+        s.events.push({ kind: 'mobFx', style: 'clawcast', x: p.x, z: p.z, dir: f, r: 1.4, arc: q.n });
+      }
     }
     q.n++;
     q.left--;
-    q.next = s.t + 0.22;
+    q.next = s.t + (q.fist ? 0.3 : 0.22) * (q.fist && s.heavyFist ? ADV.heavyFist.every : 1);
     if (q.left <= 0) s.clawQ = null;
   }
   // 魔法使い: 続けて 撃つ 魔法の 玉
@@ -1976,6 +1991,11 @@ function stepTechs(s: AdvState, dt: number): void {
         m.awake = true;
         damage(s, p, m, sh.mul, sh.tech);
         if (sh.onHit) weaponEvery(s, sh.onHit, m, sh.mul);
+        // でかい 拳(巨拳三連弾): 大きく ふき飛ばす(ボスは ほぼ 動かない)
+        if (sh.art === 'gritfist') {
+          if (!isBoss(m)) (m.vx += sh.vx * 0.7), (m.vz += sh.vz * 0.7);
+          s.events.push({ kind: 'mobFx', style: 'fisthit', x: m.x, z: m.z, dir: Math.atan2(sh.vz, sh.vx), r: 1.4, arc: 0 });
+        }
       }
       // つらぬく 魔法の 玉は 届いた 先で はじける
       if (sh.splash && sh.life <= 0) orbPop(s, sh);

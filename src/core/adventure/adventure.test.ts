@@ -917,6 +917,21 @@ describe('冒険の 動き', () => {
       expect(hits).toBe(3);
       expect(ms[0].hp).toBeLessThan(99999);
     }
+    // 巨拳三連弾: でかい 拳が 3発
+    {
+      const s3 = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('巨拳三連弾')], null, 'grit');
+      s3.heavyFist = true;
+      let fists = 0;
+      for (const o of s3.mobs) (o.hp = 0), (o.act = 'dead');
+      s3.player.face = 0;
+      stepAdventure(s3, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+      const seen = new Set<number>();
+      for (let i = 0; i < 150; i++) {
+        stepAdventure(s3, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+        for (const x of s3.shots) if (x.art === 'gritfist' && !seen.has(x.id)) (seen.add(x.id), fists++);
+      }
+      expect(fists).toBe(3);
+    }
     // 岩鉄ボディ: 受ける ダメージを 大きく 減らす・ど根性: 自分を 回復
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('岩鉄ボディ'), mk('ど根性')], null, 'grit');
     for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
