@@ -367,6 +367,8 @@ export interface Shot {
   splash?: number;
   /** 近くの 敵を 追いかける(マジックミサイル) */
   home?: boolean;
+  /** はじけた まわりの 雑魚を 眠らせる(万象ねむりぷに玉) */
+  sleep?: boolean;
   /** 当たった 時の おまけ(ガチャの 弓) */
   onHit?: 'burn' | 'blast' | 'drain' | 'heal';
   /** はじける 時に 炎の 大爆発の 見た目 */
@@ -504,6 +506,8 @@ export interface AdvState {
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
   healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
+  /** ネクロマンサー: 呼び出した 手下(ちびぷに・王さま ぷに) */
+  minions?: { id: number; x: number; z: number; until: number; big: boolean; next: number; mul: number; tech: AdvTech }[];
   /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
   orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number>; color?: number } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
@@ -872,6 +876,9 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'revive': return circle(1.6);
       case 'cradle': return { ...circle(1.4), self: true };
       case 'flowerfield': return circle(3.6 * area);
+      case 'summon': return { ...circle(1.6), self: true };
+      case 'curse': return circle(4 * area);
+      case 'sleeporb': return band(8, 2);
       case 'poisonfield': return circle(ADV.tech.field.r * 0.8 * area, at(ADV.tech.field.reach));
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
@@ -1246,6 +1253,42 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('field', r, 0, p.x, p.z);
       break;
     }
+    // ===== ネクロマンサー(2026-11-30 PUNI)【案】 =====
+    case 'summon': {
+      // 手下を 呼ぶ: ぷに分裂弾 = ちびぷに 2つ(4つ まで)・サモン・ぷにキング = 王さま ぷに 1つ
+      const big = techName(tc.id) === 'サモン・ぷにキング';
+      const n = RPG_SPECIAL[techName(tc.id)]?.shots ?? 2;
+      const list = (s.minions ??= []);
+      for (let i = 0; i < n; i++) {
+        const a = f + (i - (n - 1) / 2) * 1.2;
+        list.push({ id: ++s.seq, x: p.x + Math.cos(a) * 1.2, z: p.z + Math.sin(a) * 1.2, until: s.t + (big ? 20 : 15), big, next: s.t + 0.5, mul: mul * (big ? 1.1 : 0.45), tech: tc });
+      }
+      // ちびぷには 4つ・王さまは 1つ まで(古い 方から 消える)
+      const small = list.filter((m) => !m.big);
+      const kings = list.filter((m) => m.big);
+      s.minions = [...kings.slice(-1), ...small.slice(-4)];
+      ev('summon', big ? 2 : 1.2);
+      break;
+    }
+    case 'curse': {
+      // カース: まわりの 敵の 攻撃と 守りを 下げる(必ず)
+      const r = 4 * area;
+      for (const m of inCircle(s, p.x, p.z, r)) {
+        m.awake = true;
+        m.atkDownUntil = s.t + ADV.status.atkDown;
+        m.defDownUntil = s.t + ADV.status.defDown;
+        s.events.push({ kind: 'status', target: m.id, x: m.x, z: m.z, effect: '攻撃ダウン' });
+      }
+      ev('curse', r);
+      break;
+    }
+    case 'sleeporb': {
+      // 万象ねむりぷに玉: 大きな ゆっくりの 玉。はじけた まわりの 雑魚を 眠らせる
+      shootOrb(s, f, mul * 1.2, tc, { len: 8, speed: 7, big: true, splash: 2.6 });
+      s.shots[s.shots.length - 1].sleep = true;
+      ev('orb', 1);
+      break;
+    }
     case 'poisonfield': {
       // 毒のしずく(2026-11-30 企画者「もっと 毒っぽい エフェクト」): ねらった 所に 毒の 沼(ふつうの 場と 同じ 強さ・どくに しやすい)
       const g = target(ADV.tech.field.reach);
@@ -1463,6 +1506,38 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
+  // ネクロマンサー: 手下は 近くの 敵へ 向かって 攻撃(敵が いない 時は 自分の そばへ)
+  if (s.minions?.length) {
+    const buff = s.t < s.atkUpUntil ? ADV.tech.buff.up : 1;
+    for (const mi of s.minions) {
+      const t = nearestMobFrom(s, mi.x, mi.z, 8);
+      const reach = mi.big ? 1.7 : 1.1;
+      const sp = mi.big ? 3.6 : 4.6;
+      let tx = p.x - Math.cos(p.face) * 1.4;
+      let tz = p.z - Math.sin(p.face) * 1.4;
+      if (t) {
+        tx = t.x;
+        tz = t.z;
+      }
+      const d = Math.hypot(tx - mi.x, tz - mi.z);
+      if (d > (t ? reach * 0.8 : 0.6)) {
+        const k = Math.min(1, (sp * dt) / d);
+        const nx = mi.x + (tx - mi.x) * k;
+        const nz = mi.z + (tz - mi.z) * k;
+        if (fits(s.floor, nx, nz, 0.3)) {
+          mi.x = nx;
+          mi.z = nz;
+        }
+      }
+      if (t && d < reach + mobR(t) && s.t >= mi.next) {
+        mi.next = s.t + (mi.big ? 0.9 : 0.7);
+        t.awake = true;
+        damage(s, p, t, mi.mul * buff, mi.tech);
+        s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: 0, r: mi.big ? 1.6 : 0.9, arc: 0 });
+      }
+    }
+    s.minions = s.minions.filter((mi) => mi.until > s.t && p.act !== 'dead');
+  }
   // 僧侶: まわりを 回る 光の 玉(ふれた 敵に 0.4秒 ごと)
   if (s.orbits) {
     const ob = s.orbits;
@@ -1840,7 +1915,7 @@ export function rpgJabReach(role: string, form: number): { range: number; arc: n
   // 同じ日「1番 下は 一マス 前 ぐらい」→ 剣士 1.45 → 1.1(敵の 大きさを 足して 約 1マス)
   // 弓矢: 矢が 遠くまで 飛ぶ(range = 飛ぶ 長さ)【仮】
   // 僧侶: 2.2/0.75 → 1.0/0.45(2026-11-30 企画者「通常攻撃 デカすぎ。僧侶は サポート。範囲 半分 以下」)
-  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 }, 僧侶: { range: 1.0, arc: 0.45 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
+  const base = ({ 拳闘士: { range: 1.4, arc: 0.6 }, 剣士: { range: 1.1, arc: 0.5 }, 弓矢: { range: 6.5, arc: 0.2 }, 魔法使い: { range: 5, arc: 0.3 }, ネクロマンサー: { range: 4.5, arc: 0.3 }, 僧侶: { range: 1.0, arc: 0.45 } } as Record<string, { range: number; arc: number }>)[role] ?? { range: 1.4, arc: 0.6 };
   return { range: base.range + (form - 1) * 0.4, arc: base.arc };
 }
 
@@ -1914,7 +1989,11 @@ function orbPop(s: AdvState, sh: Shot, skip?: Actor): void {
       o.stunUntil = Math.max(o.stunUntil ?? 0, s.t + 0.5);
     }
   }
-  s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : sh.pull ? 'wabyss' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash!, arc: 0 });
+  if (sh.sleep) for (const o of inCircle(s, sh.x, sh.z, sh.splash!)) if (!isBoss(o) && o.act !== 'dead') {
+    o.sleepUntil = s.t + 5;
+    s.events.push({ kind: 'status', target: o.id, x: o.x, z: o.z, effect: 'ねむり' });
+  }
+  s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : sh.pull ? 'wabyss' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash!, arc: sh.sleep ? 0x9a8aff : 0 });
   // クリスタルロッド: 小さな 玉 3つに 割れて 飛ぶ
   if (sh.split) {
     const a0 = Math.atan2(sh.vz, sh.vx);
@@ -2335,7 +2414,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
       // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
-      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' ? ADV.magicCool : 1);
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' || s.jab === 'necro' ? ADV.magicCool : 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)
@@ -2414,6 +2493,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const wr = s.gear.weapon?.rank ?? 'D';
         const maxOrb = (wn === '時計塔の杖' || wn === 'ほうき星の杖') && RANKS.indexOf(wr) >= RANKS.indexOf('B') ? 2 : wn === '業火の杖' || wn === '深淵の杖' ? 3 : 0;
         if (last && maxOrb > 0) s.orbits = { until: s.t + 30, n: Math.min(maxOrb, (s.orbits?.n ?? 0) + 1), r: 1.7, mul: mul * 1.0, hit: {}, color: wsH?.color };
+      } else if (s.jab === 'necro') {
+        // ネクロマンサー: 闇の 玉(ゆっくり・弱め・当たると はじける)
+        shootOrb(s, p.face, mul * ADV.magicJab, DARK_JAB, { len: J.range, big: last, splash: last ? 1.6 : 1.0 });
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;

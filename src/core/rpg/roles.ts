@@ -64,6 +64,9 @@ const RPG_ROWS: TechRow[] = [
   { species: 'mofu_rpg', name: 'サンクチュアリ', type: '設置', element: '光', strength: '中', level: 30, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 緑の 十字架の 陣。十字の 上に いる 仲間と 自分は 回復し 続ける（敵は 回復 しない）' },
   { species: 'mofu_rpg', name: 'リザレクション', type: '回復', element: '光', strength: '大技', level: 50, condition: 'なし', effect: 'なし', memo: 'いちばん 近い 倒れた 仲間を 生き返らせる（方向を きめると その 方向の 仲間）。自分には 使えない' },
   { species: 'mofu_rpg', name: 'マグヌス', type: '設置', element: '光', strength: '強', level: 40, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 聖なる 十字の 陣。しばらく 中の 敵に 何度も 当たる' },
+  // PUNI(ネクロマンサー)の 専用技(2026-11-30 企画者「ネクロマンサーの プニ 作って いこう」)【案】。強み = 手下(ちびぷに)を 呼んで いっしょに 戦う・呪いで 弱らせる
+  { species: 'puni_rpg', name: 'カース', type: '弱体', element: '闇', strength: '中', level: 20, condition: 'なし', effect: '攻撃ダウン', memo: 'まわりの 敵に 呪い。攻撃と 守りが 下がる' },
+  { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '大きな 王さま ぷにを 呼び出す。しばらく いっしょに 戦う' },
 ];
 addTechRows(RPG_ROWS);
 
@@ -125,6 +128,19 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['魔力解放', 45],
     ['終端狙撃陣', 70],
   ],
+  // 2026-11-30 Claude の 案【案】: ネクロマンサーの 専用技 2 ＋ しぼった PUNI の 技 8
+  puni: [
+    ['ぽよん玉', 1],
+    ['ぷに分裂弾', 1],
+    ['ぷるんガード', 10],
+    ['ぽよぽよ連弾', 15],
+    ['カース', 20],
+    ['ぷにトラップ', 25],
+    ['ぷに触手ドレイン', 45],
+    ['超弾性チャージ', 50],
+    ['サモン・ぷにキング', 60],
+    ['万象ねむりぷに玉', 70],
+  ],
   // 2026-11-29 Claude の 案【案】: 僧侶の 専用技 3 ＋ しぼった MOFU の 技 7
   mofu: [
     ['ホーリーライト', 1],
@@ -145,7 +161,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
@@ -163,6 +179,15 @@ const RPG_DESC: Record<string, string> = {
   毒のしずく: '毒の 矢を 地面に 撃ちこみ、しばらく 毒の 場を つくる',
   見切りの影: '影に なって 向いて いる 方へ すばやく 移動 する。移動 中は 攻撃を うけない',
   とぐろの罠: '足もとに 罠を しかける。ふんだ 敵と まわりの 敵を しばらく 動けなく する（ボスには 効かない）。次に 使える までが 長い',
+  // PUNI(ネクロマンサー)
+  ぽよん玉: 'ぷにの 玉を 投げる。当たると はじけて まわりにも',
+  ぷに分裂弾: '体から ちびぷにを 2つ 分けて 呼び出す。しばらく 近くの 敵を 攻撃 する',
+  ぷるんガード: '体を 広げた 膜で、しばらく 受ける ダメージを 減らす',
+  ぽよぽよ連弾: '敵を 追いかける ぷに玉を 3つ',
+  ぷにトラップ: 'ねらった 所に ぷにぷにの 水たまり。敵の 足を 遅く する',
+  ぷに触手ドレイン: '触手を のばして 前の 敵から 力を 吸う',
+  超弾性チャージ: 'しばらく 自分と 手下の 攻撃が 上がる',
+  万象ねむりぷに玉: '大きな ねむりの ぷに玉。はじけた まわりの 敵を 眠らせる（ボスには 効かない）',
   // MOFU(僧侶)
   わたげだま: 'ふわふわの 綿毛の 玉を 撃つ。当たると はじけて まわりにも',
   もふガード: '毛を ふくらませて しばらく 受ける ダメージを 減らす',
@@ -190,7 +215,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -224,6 +249,13 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   // 2026-11-29 企画者「クールタイム 長い けど トラップの スキル ほしい。ボスには 効かない けど 雑魚 一定時間 止められる」
   とぐろの罠: { move: 'trap', windup: 0.2, cd: 20 },
   毒のしずく: { move: 'poisonfield', windup: 0.3 },
+  // ネクロマンサー(PUNI)【案】
+  ぽよん玉: { move: 'orb', windup: 0.15 },
+  ぷに分裂弾: { move: 'summon', shots: 2, windup: 0.3 },
+  ぽよぽよ連弾: { move: 'missile', shots: 3, windup: 0.15 },
+  カース: { move: 'curse', windup: 0.3 },
+  'サモン・ぷにキング': { move: 'summon', shots: 1, windup: 0.6, cd: 40 },
+  万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },
   鷹の目: { hawk: true },
   千本矢: { move: 'volley', shots: 9, windup: 0.35 },
   蛇行黒閃: { move: 'snake', windup: 0.35 },

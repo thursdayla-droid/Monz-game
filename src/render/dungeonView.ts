@@ -1206,6 +1206,7 @@ export class DungeonView {
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
   private orbitObjs: THREE.Object3D[] = [];
+  private minionObjs = new Map<number, THREE.Object3D>();
   private reviveRing: THREE.Mesh | null = null;
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
@@ -2341,6 +2342,9 @@ export class DungeonView {
       } else if (e.kind === 'buffText') {
         // 強化の 文字: 頭の 上に 小さく 1つずつ 上へ ならべて(2026-11-30)
         e.texts.forEach((t, i) => this.pop(t, t.includes('DEF') ? '#8ad8ff' : t.includes('SPD') || t.includes('ASPD') ? '#9aff8a' : t.includes('RANGE') || t.includes('CT') ? '#d8a0ff' : '#ffb04a', s.player.x, 2.5 + i * 0.45, s.player.z, 0.55));
+      } else if (e.kind === 'mobFx' && e.style === 'minionhit') {
+        // 手下の 攻撃: 紫の はじける 光
+        this.fxBill('burst', 0xc08aff, e.x, 0.8, e.z, e.r * 1.4, 0.2, 0.6);
       } else if (e.kind === 'mobFx' && e.style === 'miss') {
         this.pop('MISS', '#c8c8d8', e.x, e.r, e.z, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'sleepcloud') {
@@ -2501,7 +2505,7 @@ export class DungeonView {
     this.rig.setGear(gearLook);
     this.rig.jabThrust = !!(s.weapons && WEAPON_STYLE[s.gear.weapon?.name ?? '']?.thrust);
     this.rig.jabBow = s.jab === 'arrow';
-    this.rig.jabMagic = s.jab === 'magic' || s.jab === 'holy';
+    this.rig.jabMagic = s.jab === 'magic' || s.jab === 'holy' || s.jab === 'necro';
     // 武器(擬人化RPG): 装備している 武器を 手に 持つ(3D の ある 武器だけ)
     const wName = s.gear.weapon?.name ?? '';
     if (wName !== this.weaponName && this.ready) {
@@ -2876,6 +2880,50 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // ネクロマンサーの 手下(ちびぷに・王さま ぷに): 半とうめいの 紫の ぷに・白い 目・ぽよぽよ はねる
+    const liveMi = new Set<number>();
+    for (const mi of s.minions ?? []) {
+      liveMi.add(mi.id);
+      let o = this.minionObjs.get(mi.id);
+      if (!o) {
+        const g = new THREE.Group();
+        const R = mi.big ? 0.95 : 0.45;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), new THREE.MeshStandardMaterial({ color: 0x9a5aff, emissive: 0x5a2a9a, emissiveIntensity: 0.6, transparent: true, opacity: 0.85, roughness: 0.3 }));
+        body.scale.set(1, 0.75, 1);
+        body.position.y = R * 0.75;
+        g.add(body);
+        for (const sd of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(R * 0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          eye.position.set(R * 0.75, R * 0.95, sd * R * 0.32);
+          g.add(eye);
+        }
+        if (mi.big) {
+          // 王さま: 金の かんむり
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.45, R * 0.55, R * 0.35, 6, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xaa8800, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+          crown.position.y = R * 1.55;
+          g.add(crown);
+        }
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xb06aff, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+        glow.scale.setScalar(R * 3.2);
+        glow.position.y = R * 0.7;
+        g.add(glow);
+        this.scene.add(g);
+        this.minionObjs.set(mi.id, g);
+        o = g;
+        this.fxBill('smoke', 0x6a3aaa, mi.x, 0.6, mi.z, R * 3, 0.5, 0.6);
+      }
+      const t = mi.big ? now * 4 : now * 7 + mi.id;
+      o.position.set(mi.x, Math.abs(Math.sin(t)) * (mi.big ? 0.25 : 0.35), mi.z);
+      const tgt = s.mobs.filter((m) => m.act !== 'dead').sort((a, b) => Math.hypot(a.x - mi.x, a.z - mi.z) - Math.hypot(b.x - mi.x, b.z - mi.z))[0];
+      if (tgt) o.rotation.y = -Math.atan2(tgt.z - mi.z, tgt.x - mi.x);
+      o.scale.set(1, 0.85 + Math.abs(Math.cos(t)) * 0.2, 1);
+    }
+    for (const [id, o] of this.minionObjs)
+      if (!liveMi.has(id)) {
+        this.fxBill('smoke', 0x6a3aaa, o.position.x, 0.6, o.position.z, 1.4, 0.5, 0.6);
+        this.scene.remove(o);
+        this.minionObjs.delete(id);
+      }
     // 僧侶の 上位の 杖: まわりを 回る 光の 玉
     const ob = s.orbits && s.orbits.until > s.t ? s.orbits : null;
     while (this.orbitObjs.length < (ob?.n ?? 0)) {
@@ -3124,6 +3172,10 @@ export class DungeonView {
       this.fxSector(e.x, e.z, e.dir, e.range, e.arc, hc, 0.2);
       this.fxArc(e.x, e.z, e.dir, e.range, e.arc, hc, e.chain === 2 ? -1 : 1, 0.18);
       this.fxBill('star', 0xffffff, e.x + Math.cos(e.dir) * e.range * 0.6, 1.0, e.z + Math.sin(e.dir) * e.range * 0.6, 1.2, 0.2, 0.5);
+      return;
+    }
+    if (e.style === 'necro') {
+      this.fxBill('burst', 0xb06aff, e.x + Math.cos(e.dir) * 0.7, 1.0, e.z + Math.sin(e.dir) * 0.7, 0.9, 0.14, 0.5);
       return;
     }
     if (e.style === 'magic') {
@@ -3524,6 +3576,19 @@ export class DungeonView {
     const exC = this.exColor(e.element);
     const dir = e.dir;
     switch (e.fx) {
+      // ===== ネクロマンサーの 技(2026-11-30 PUNI) =====
+      case 'summon':
+        // 地面に 紫の 魔法陣 → 手下が わき出る
+        this.fxGround('circle_atk', 0x9a5aff, e.x, e.z, 3.2 * e.r, 0.7, 0.3, 2, 0, 0.8);
+        this.fxBill('smoke', 0x5a2a8a, e.x, 0.7, e.z, 2.2 * e.r, 0.6, 0.6);
+        break;
+      case 'curse':
+        // 呪い: 黒紫の 輪が 広がり、敵の 上に どくろ色の けむり
+        this.fxGround('ring', 0x8a3aff, e.x, e.z, e.r * 2, 0.6, 0.9);
+        this.fxGround('circle_atk', 0x5a1a8a, e.x, e.z, e.r * 2, 0.7, 0.2, -1.5, 0, 0.7);
+        for (let i = 0; i < 6; i++) this.fxBill('smoke', 0x2a0a3a, e.x + (Math.random() - 0.5) * e.r * 1.4, 0.8, e.z + (Math.random() - 0.5) * e.r * 1.4, 1.6, 0.7, 0.5, i * 0.05);
+        this.shake = Math.max(this.shake, 0.15);
+        break;
       // ===== 僧侶の 技(2026-11-29 MOFU) =====
       case 'healorb':
         this.fxBill('burst', 0x5aff8a, e.x, 1.4, e.z, 1.6, 0.3, 0.6);

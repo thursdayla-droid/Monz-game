@@ -586,6 +586,28 @@ describe('冒険の 動き', () => {
     expect(run('時計塔の杖', 'S').orbits).toBe(true);
     expect(run('業火の杖', 'D').orbits).toBe(true);
   });
+  it('擬人化RPG: PUNI(ネクロマンサー)の 技は 10こ・手下が 敵を 攻撃・カースで 弱る', () => {
+    expect(RPG_LEARN.puni.length).toBe(10);
+    for (const [n] of RPG_LEARN.puni) expect(getTech(n).name).toBe(n);
+    const mk = (name: string) => {
+      const t = getTech(name);
+      return { id: name, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+    };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('ぷに分裂弾'), mk('カース')], null, 'puni');
+    const m = s.mobs.find((x) => x.act !== 'dead')!;
+    for (const o of s.mobs) o.atk = 0;
+    m.hp = m.maxHp = 9999;
+    s.player.x = m.x - 2.5;
+    s.player.z = m.z;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.minions?.length).toBe(2);
+    for (let i = 0; i < 180; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(m.hp).toBeLessThan(9999);
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: null }, 1 / 60);
+    for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect((m.defDownUntil ?? 0) > s.t).toBe(true);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
