@@ -2100,7 +2100,7 @@ function holyMods(s: AdvState): { range: number; arc: number; add: number; mul: 
   return {
     range: R,
     arc: R,
-    add: n === 'ランタンロッド' ? 1.2 : 0,
+    add: n === 'ランタンロッド' ? 0.5 : 0,
     mul: n === 'ほうき星の杖' ? 1.3 : 1,
     heal: n === 'クリスタルロッド' ? 1.3 : 1,
     field: n === '時計塔の杖' ? 1.5 : 1,
@@ -2608,7 +2608,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       // 種族ごとの 通常攻撃(MONZ RUMBLE と 同じ 考え): ムチ = 遠くまで 細く・水の玉 = 飛ばす・電撃ダッシュ = 少し 前へ・ほかは 目の前
       // 花嵐のゆりかごの 間: 威力 アップ(攻撃の 速さは 待ち時間の ところ)(2026-11-30 企画者)
       const cradle = (s.cradleUntil ?? 0) > s.t;
-      const J0 = s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch;
+      // 僧侶は 杖の 届く 長さを 足さず、僧侶の 広がり(ランク・ランタン)だけ(2026-11-30 企画者「ランクの 高い 杖、特に ランタンと クリスタル 広すぎ」→ 二重に 足して いたのを 直した)
+      const J0 = (s.jab === 'holy' ? s.jabBase : s.jabReach) ?? ADV.jab[s.jab] ?? ADV.jab.punch;
       const J1 = J0;
       // 僧侶の 杖: ランクで 光が 広がる・種類で ちがう(2026-11-30 企画者)
       const hm = s.jab === 'holy' ? holyMods(s) : null;
