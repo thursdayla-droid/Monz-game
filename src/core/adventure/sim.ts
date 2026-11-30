@@ -216,6 +216,8 @@ export const ADV = {
     holyRank: { D: 1, C: 1.12, B: 1.25, A: 1.4, S: 1.55 } as Record<Rank, number>,
     /** ネクロマンサーの 杖の ランク: 手下の 体力(呼ぶ 時に 使う 自分の 体力は 同じ)(2026-11-30 企画者)【仮】 */
     necroRank: { D: 1, C: 1.12, B: 1.25, A: 1.4, S: 1.5 } as Record<Rank, number>,
+    /** ネクロマンサーの 杖の 種類【仮】: ランタン = 手下の 足・ドラゴンの 届く 長さ／時計塔 = 呼ぶ 技の 待ち時間／ほうき星 = 手下の 攻撃 */
+    necroStaff: { lanternSpeed: 1.35, lanternReach: 1.4, clockCd: 0.7, cometMul: 1.3 },
     /** 武器の ランクで 通常攻撃の 光を 大きく(D = 1 倍) */
     fxFist: { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 } as Record<Rank, number>,
   },
@@ -369,6 +371,11 @@ export interface Minion {
   hp: number;
   maxHp: number;
   face: number;
+  /** 杖の 強み(ネクロマンサー): 足の 速さ・届く 長さ(ドラゴン)・当てた 時の おまけ・見た目の 色 */
+  spd?: number;
+  reachK?: number;
+  onHit?: 'burn' | 'curse';
+  tint?: number;
 }
 /** 手下の 中身【仮】: 使う 体力(最大HP の 割合)・いる 時間・大きさ・速さ・届く 長さ・攻撃の 間・強さ・かたさ(自分の 守りの 何倍) */
 export const MINION: Record<MinionKind, { cost: number; life: number; r: number; speed: number; reach: number; every: number; mul: number; tough: number; tech: string }> = {
@@ -410,6 +417,8 @@ export interface Shot {
   echo?: boolean;
   /** くねくね 進む(蛇行黒閃): 進む 向きの まん中・ふれ はば・速さ・経った 時間 */
   wave?: { dir: number; amp: number; freq: number; t: number; speed: number };
+  /** 見た目の 色(杖の 色。ない 時は 属性の 色) */
+  color?: number;
 }
 
 /** 床に 残る 場(魔法陣 など) */
@@ -1309,7 +1318,10 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // 杖の ランクで 手下の 体力が 増える(2026-11-30 企画者)
       const w = s.gear.weapon;
       const hp = Math.round(cost * (w && isStaff(w.name ?? '') ? ADV.gear.necroRank[w.rank] : 1));
-      list.push({ id: ++s.seq, x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, until: s.t + K.life, kind, big: kind === 'king', next: s.t + 0.5, mul: mul * K.mul, tech: tc, hp, maxHp: hp, face: f });
+      // 杖の 種類(2026-11-30 企画者): ランタン = 足が 速い・ドラゴンの 炎が 遠くまで／ほうき星 = 攻撃が 強い／業火 = やけど・赤い 炎／深淵 = 当てた 敵の 守りが 下がる(吸収は なし)
+      const wn = w?.name ?? '';
+      const N = ADV.gear.necroStaff;
+      list.push({ id: ++s.seq, x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, until: s.t + K.life, kind, big: kind === 'king', next: s.t + 0.5, mul: mul * K.mul * (wn === 'ほうき星の杖' ? N.cometMul : 1), tech: tc, hp, maxHp: hp, face: f, spd: wn === 'ランタンロッド' ? N.lanternSpeed : 1, reachK: wn === 'ランタンロッド' ? N.lanternReach : 1, onHit: wn === '業火の杖' ? 'burn' : wn === '深淵の杖' ? 'curse' : undefined, tint: wn === '業火の杖' ? 0xff4a1a : undefined });
       s.minions = list;
       ev('summon', K.r * 2.4, 0, p.x + Math.cos(f) * d0, p.z + Math.sin(f) * d0);
       break;
@@ -1575,7 +1587,7 @@ function stepTechs(s: AdvState, dt: number): void {
       }
       const d = Math.hypot(tx - mi.x, tz - mi.z);
       if (d > stop) {
-        const k = Math.min(1, (K.speed * dt) / d);
+        const k = Math.min(1, (K.speed * (mi.spd ?? 1) * dt) / d);
         const nx = mi.x + (tx - mi.x) * k;
         const nz = mi.z + (tz - mi.z) * k;
         if (fits(s.floor, nx, nz, 0.3)) {
@@ -1587,17 +1599,19 @@ function stepTechs(s: AdvState, dt: number): void {
       if (!t || s.t < mi.next) continue;
       const td = Math.hypot(t.x - mi.x, t.z - mi.z);
       if (mi.kind === 'dragon') {
-        if (td < K.reach + mobR(t) && lineOfSight(s.floor, mi.x, mi.z, t.x, t.z)) {
+        const reachD = K.reach * (mi.reachK ?? 1);
+        if (td < reachD + mobR(t) && lineOfSight(s.floor, mi.x, mi.z, t.x, t.z)) {
           mi.next = s.t + K.every;
           const a = mi.face;
           const sp = 10;
-          s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (K.reach + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true });
+          s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true, onHit: mi.onHit === 'burn' ? 'burn' : undefined });
           s.events.push({ kind: 'mobFx', style: 'dragonbreath', x: mi.x, z: mi.z, dir: a, r: 1, arc: 0 });
         }
       } else if (td < K.reach + mobR(t)) {
         mi.next = s.t + K.every;
         t.awake = true;
         damage(s, p, t, mi.mul * buff, mi.tech);
+        minionExtra(s, mi, t);
         s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: mi.face, r: mi.kind === 'golem' ? 1.6 : mi.kind === 'king' ? 1.6 : 0.9, arc: mi.kind === 'golem' ? 1 : 0 });
       }
     }
@@ -2085,7 +2099,7 @@ function orbPop(s: AdvState, sh: Shot, skip?: Actor): void {
     o.sleepUntil = s.t + 5;
     s.events.push({ kind: 'status', target: o.id, x: o.x, z: o.z, effect: 'ねむり' });
   }
-  s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : sh.pull ? 'wabyss' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash!, arc: sh.sleep ? 0x9a8aff : 0 });
+  s.events.push({ kind: 'mobFx', style: sh.boom ? 'weruption' : sh.pull ? 'wabyss' : 'orbpop', x: sh.x, z: sh.z, dir: 0, r: sh.splash!, arc: sh.sleep ? 0x9a8aff : (sh.color ?? 0) });
   // クリスタルロッド: 小さな 玉 3つに 割れて 飛ぶ
   if (sh.split) {
     const a0 = Math.atan2(sh.vz, sh.vx);
@@ -2535,7 +2549,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const d = Math.min(T.drop.move, m ? Math.max(0, Math.hypot(m.x - p.x, m.z - p.z) - 1) : T.drop.move);
         s.jumpTo = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, sx: p.x, sz: p.z };
       }
-      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1) * (s.gear.weapon && isStaff(s.gear.weapon.name ?? '') ? ADV.gear.staffCd[s.gear.weapon.rank] : 1);
+      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1) * (s.gear.weapon && isStaff(s.gear.weapon.name ?? '') ? ADV.gear.staffCd[s.gear.weapon.rank] : 1) * (s.gear.weapon?.name === '時計塔の杖' && RPG_SPECIAL[techName(tc.id)]?.minion ? ADV.gear.necroStaff.clockCd : 1);
     }
     if (p.act === 'tech') {
       const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id);
@@ -2588,6 +2602,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       } else if (s.jab === 'necro') {
         // ネクロマンサー: 闇の 玉(ゆっくり・弱め・当たると はじける)
         shootOrb(s, p.face, mul * ADV.magicJab, DARK_JAB, { len: J.range, big: last, splash: last ? 1.6 : 1.0 });
+        // 2026-11-30 企画者「攻撃 エフェクトも 色に 合わせて」→ 闇の 玉・はじける 光・コウモリの 色は 杖の 色
+        const jc = ws?.color;
+        s.shots[s.shots.length - 1].color = jc;
         // 上位の 杖: 3段めで 影の コウモリが 近くの 敵へ 飛ぶ(2026-11-30 企画者)【仮】
         // 時計塔の杖・ほうき星の杖 = B ランク 以上で 1匹・ガチャの 杖 = いつでも 2匹(業火の杖は 炎の コウモリ・やけど)
         const wn = s.gear.weapon?.name ?? '';
@@ -2597,8 +2614,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
           for (let i = 0; i < bats; i++) {
             const a = p.face + (bats > 1 ? (i ? 0.7 : -0.7) : 0.5);
             const fire = wn === '業火の杖';
-            shootOrb(s, a, mul * 0.8, fire ? FIRE_JAB : DARK_JAB, { len: 9, speed: 8, home: true, homeK: 7, onHit: fire ? 'burn' : wn === '深淵の杖' ? 'drain' : undefined });
+            // 2026-11-30 企画者「HP 吸収系は やめよう」→ 深淵の杖の コウモリは 吸収 なし
+            shootOrb(s, a, mul * 0.8, fire ? FIRE_JAB : DARK_JAB, { len: 9, speed: 8, home: true, homeK: 7, onHit: fire ? 'burn' : undefined });
             s.shots[s.shots.length - 1].art = 'bat';
+            s.shots[s.shots.length - 1].color = jc;
           }
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
@@ -3173,6 +3192,12 @@ function minionFoe(s: AdvState, m: Actor, dPlayer: number): Minion | null {
     }
   }
   return best;
+}
+/** 杖の おまけ: 業火の杖 = やけど・深淵の杖 = 守りが 下がる */
+function minionExtra(s: AdvState, mi: Minion, t: Actor): void {
+  if (t.hp <= 0) return;
+  if (mi.onHit === 'burn' && (t.dotUntil ?? 0) <= s.t) setStatus(s, t, 'やけど', Math.round(s.player.atk * mi.mul));
+  if (mi.onHit === 'curse' && (t.defDownUntil ?? 0) <= s.t) setStatus(s, t, '防御ダウン', 0);
 }
 /** 影の 手下を 回復(最大は 呼んだ 時の 体力) */
 function healMinion(s: AdvState, mi: Minion, amt: number): void {

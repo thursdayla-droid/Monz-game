@@ -706,6 +706,25 @@ describe('冒険の 動き', () => {
     expect(bats('時計塔の杖', 'D')).toBe(0);
     expect(bats('時計塔の杖', 'B')).toBeGreaterThan(0);
     expect(bats('深淵の杖', 'D')).toBeGreaterThan(0);
+    // 種類: ランタン = 足が 速い・ほうき星 = 攻撃が 強い・時計塔 = 待ち時間が 短い・業火 = やけど・深淵 = 守りダウン(吸収 なし)
+    const one = (name: string) => {
+      const s = mk(name, 'D');
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+      const cd = s.techCd[0] - s.t;
+      for (let i = 0; i < 30; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      return { mi: s.minions![0], cd };
+    };
+    const wood = one('ウッドスタッフ');
+    expect(one('ランタンロッド').mi.spd).toBeGreaterThan(1);
+    expect(one('ほうき星の杖').mi.mul).toBeGreaterThan(wood.mi.mul);
+    expect(one('時計塔の杖').cd).toBeLessThan(wood.cd);
+    expect(one('業火の杖').mi.onHit).toBe('burn');
+    expect(one('深淵の杖').mi.onHit).toBe('curse');
+    const ab = mk('深淵の杖', 'D');
+    for (let i = 0; i < 400; i++) {
+      stepAdventure(ab, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+      for (const x of ab.shots) if (x.art === 'bat') expect(x.onHit).toBeUndefined();
+    }
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

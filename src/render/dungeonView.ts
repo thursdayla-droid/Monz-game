@@ -648,13 +648,14 @@ function taperTube(pts: THREE.Vector3[], r0: number, r1: number, seg = 14, rad =
 }
 /** ネクロマンサーの 影の 手下の 形(2026-11-30 企画者「狼・ゴーレム・ドラゴンの 影」)。+x が 前 */
 type ShadowParts = { kind: string; body: THREE.Group; legs: THREE.Object3D[]; arms: THREE.Object3D[]; wings: THREE.Object3D[]; tail: THREE.Object3D[]; flames: THREE.Sprite[]; wisps: THREE.Sprite[]; eyes: THREE.Sprite; ring: THREE.Mesh; hpFg: THREE.Sprite; hpBg: THREE.Sprite; top: number; hover: number; size: number; mouth?: THREE.Sprite; core?: THREE.Sprite };
-function buildShadowMinion(kind: string): THREE.Group {
+function buildShadowMinion(kind: string, tint?: number): THREE.Group {
   const add = THREE.AdditiveBlending;
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
   const dark = new THREE.MeshStandardMaterial({ color: 0x120a1c, emissive: 0x2a0c50, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide });
-  const rimC = kind === 'golem' ? 0x6a7aff : kind === 'dragon' ? 0xb04aff : 0x9a4aff;
+  // 業火の杖で 呼ぶと 赤い 炎の 影(2026-11-30)
+  const rimC = tint ?? (kind === 'golem' ? 0x6a7aff : kind === 'dragon' ? 0xb04aff : 0x9a4aff);
   const rimM = new THREE.MeshBasicMaterial({ color: rimC, transparent: true, opacity: 0.6, side: THREE.BackSide, blending: add, depthWrite: false });
   // 形の 部品: 黒い 体 + うしろ側の ふち光
   const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, parent: THREE.Object3D = body, rim = true): THREE.Group => {
@@ -860,7 +861,7 @@ function buildShadowMinion(kind: string): THREE.Group {
   body.add(eyes);
   const flames: THREE.Sprite[] = [];
   for (const [i, at] of flameAt.entries()) {
-    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: i % 2 ? 0x6a1aff : 0xb04aff, transparent: true, opacity: 0.8, depthWrite: false, blending: add }));
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: tint ? (i % 2 ? 0xff7a1a : tint) : i % 2 ? 0x6a1aff : 0xb04aff, transparent: true, opacity: 0.8, depthWrite: false, blending: add }));
     f.userData.at = at;
     f.userData.ph = i / flameAt.length;
     body.add(f);
@@ -2876,7 +2877,7 @@ export class DungeonView {
         if (sh.art === 'bat') {
           // 影の コウモリ(ネクロマンサーの 上位の 杖): 黒い 体・はばたく つばさ・光る 目・うしろに 紫(炎は 赤)の 光
           const fire = sh.tech.element === '炎';
-          const col = fire ? 0xff5a1a : 0xa04aff;
+          const col = sh.color ?? (fire ? 0xff5a1a : 0xa04aff);
           const dark = new THREE.MeshBasicMaterial({ color: fire ? 0x2a0a04 : 0x10061c, side: THREE.DoubleSide });
           const bat = new THREE.Group();
           bat.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), dark));
@@ -2941,7 +2942,7 @@ export class DungeonView {
         if (sh.art === 'orb' || sh.art === 'orbbig') {
           // 魔法の 玉(光): 色の 光の 玉 + 白い 芯 + まわる 輪(2026-11-29 KLAK)
           const big = sh.art === 'orbbig';
-          const col = sh.tech.element === '無' ? 0xc8e0ff : c;
+          const col = sh.color ?? (sh.tech.element === '無' ? 0xc8e0ff : c);
           const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: col, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
           glow.scale.setScalar(big ? 2.2 : 1.3);
           const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
@@ -3321,7 +3322,7 @@ export class DungeonView {
       liveMi.add(mi.id);
       let o = this.minionObjs.get(mi.id);
       if (!o) {
-        o = buildShadowMinion(mi.kind);
+        o = buildShadowMinion(mi.kind, mi.tint);
         o.position.set(mi.x, 0, mi.z);
         o.userData.px = mi.x;
         o.userData.pz = mi.z;
@@ -3643,7 +3644,8 @@ export class DungeonView {
       return;
     }
     if (e.style === 'necro') {
-      this.fxBill('burst', 0xb06aff, e.x + Math.cos(e.dir) * 0.7, 1.0, e.z + Math.sin(e.dir) * 0.7, 0.9, 0.14, 0.5);
+      // 杖の 色で(2026-11-30 企画者「攻撃 エフェクトも 色に 合わせて」)
+      this.fxBill('burst', e.color ?? 0xb06aff, e.x + Math.cos(e.dir) * 0.7, 1.0, e.z + Math.sin(e.dir) * 0.7, 0.9, 0.14, 0.5);
       return;
     }
     if (e.style === 'magic') {
