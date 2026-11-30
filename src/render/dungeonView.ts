@@ -2354,9 +2354,10 @@ export class DungeonView {
         for (let i = 0; i < 6; i++) this.fxBill('star', 0xffffff, e.x + (Math.random() - 0.5) * 2, 0.6 + Math.random() * 2, e.z + (Math.random() - 0.5) * 2, 1.0, 0.6, 0.5, i * 0.05);
         this.shake = Math.max(this.shake, 0.3);
       } else if (e.kind === 'mobFx' && e.style === 'orbpop') {
-        // 魔法の 玉が はじける
-        this.fxBill('burst', 0xfff0a0, e.x, 0.9, e.z, e.r * 1.3, 0.25, 0.6);
-        this.fxGround('ring', 0xfff0a0, e.x, e.z, e.r * 2, 0.3, 0.8);
+        // 魔法の 玉が はじける(arc に 色が ある 時は その 色)
+        const pc = e.arc > 255 ? e.arc : 0xfff0a0;
+        this.fxBill('burst', pc, e.x, 0.9, e.z, e.r * 1.3, 0.25, 0.6);
+        this.fxGround('ring', pc, e.x, e.z, e.r * 2, 0.3, 0.8);
       } else if (e.kind === 'mobFx' && e.style === 'blastwarn') {
         // 時間差の 爆発の 予告: 赤い 輪が ちぢみ ながら 光る(当たる 広さ)
         this.fxGround('ring', 0xff5a4a, e.x, e.z, e.r * 2, e.arc, -0.5, 1.5, 0, 0.9);
@@ -2865,9 +2866,12 @@ export class DungeonView {
     this.orbitObjs.forEach((o, i) => {
       o.visible = !!ob && i < ob.n;
       if (!ob) return;
+      // 杖の 色
+      const oc = ob.color ?? 0xfff0a0;
+      ((o.children[0] as THREE.Sprite).material as THREE.SpriteMaterial).color.setHex(oc);
       const a = s.t * 4 + (i / ob.n) * Math.PI * 2;
       o.position.set(p.x + Math.cos(a) * ob.r, 1.0, p.z + Math.sin(a) * ob.r);
-      if (Math.random() < 0.3) this.fxBill('spark', 0xfff0a0, o.position.x, 1.0, o.position.z, 0.5, 0.25, 0.3);
+      if (Math.random() < 0.3) this.fxBill('spark', oc, o.position.x, 1.0, o.position.z, 0.5, 0.25, 0.3);
     });
     // 花嵐のゆりかごの 間: 自分の まわりに 花びらが 舞う
     if ((s.cradleUntil ?? 0) > s.t && Math.random() < 0.35) this.fxLeaf(p.x + (Math.random() - 0.5) * 1.4, p.z + (Math.random() - 0.5) * 1.4, Math.random() < 0.6 ? 0xff9ad8 : 0xffd0f0);
@@ -3090,8 +3094,10 @@ export class DungeonView {
     // 弓矢: 矢 そのものが 見える ので 手もとに 小さな 光 だけ
     if (e.style === 'holy') {
       // 僧侶: 前に 聖なる 光が 扇に 広がる(当たる 範囲と 同じ)・金の 星
-      this.fxSector(e.x, e.z, e.dir, e.range, e.arc, 0xfff0b0, 0.2);
-      this.fxArc(e.x, e.z, e.dir, e.range, e.arc, 0xffe8a0, e.chain === 2 ? -1 : 1, 0.18);
+      // 杖の 色で(2026-11-30 企画者「攻撃の エフェクトと 球の 色は 杖に 合わせて」)
+      const hc = e.color ?? 0xfff0b0;
+      this.fxSector(e.x, e.z, e.dir, e.range, e.arc, hc, 0.2);
+      this.fxArc(e.x, e.z, e.dir, e.range, e.arc, hc, e.chain === 2 ? -1 : 1, 0.18);
       this.fxBill('star', 0xffffff, e.x + Math.cos(e.dir) * e.range * 0.6, 1.0, e.z + Math.sin(e.dir) * e.range * 0.6, 1.2, 0.2, 0.5);
       return;
     }

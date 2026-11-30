@@ -505,7 +505,7 @@ export interface AdvState {
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
   healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
   /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
-  orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number> } | null;
+  orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number>; color?: number } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
   cradleUntil?: number;
   /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
@@ -1468,7 +1468,7 @@ function stepTechs(s: AdvState, dt: number): void {
         // 当たったら ダメージを 与えて 消える(のこりは また 等間隔に)
         m.awake = true;
         damage(s, p, m, ob.mul, MAGIC_JAB);
-        s.events.push({ kind: 'mobFx', style: 'orbpop', x: ox, z: oz, dir: 0, r: 0.8, arc: 0 });
+        s.events.push({ kind: 'mobFx', style: 'orbpop', x: ox, z: oz, dir: 0, r: 0.8, arc: ob.color ?? 0 });
         ob.n--;
         if (ob.n <= 0) s.orbits = null;
         break;
@@ -2400,7 +2400,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         // 上位の 杖(時計塔の杖・ほうき星の杖): 3段めで 自分の まわりを ぐるぐる 回る 光の 玉(2026-11-30 企画者)
         const wn = s.gear.weapon?.name ?? '';
         // 2026-11-30 企画者「当たると ダメージを 与えて 消える。最大 3個 まで 出せて 等間隔で 回る」→ 3段め ごとに 1つ ふえる(3つ まで)
-        if (last && (wn === '時計塔の杖' || wn === 'ほうき星の杖')) s.orbits = { until: s.t + 30, n: Math.min(3, (s.orbits?.n ?? 0) + 1), r: 1.7, mul: mul * 1.0, hit: {} };
+        // 2026-11-30 企画者「時計塔・ほうき星は B 以上 のみ・最大 2個。ガチャの 杖は 最大 3個。色は 杖に 合わせて」
+        const wr = s.gear.weapon?.rank ?? 'D';
+        const maxOrb = (wn === '時計塔の杖' || wn === 'ほうき星の杖') && RANKS.indexOf(wr) >= RANKS.indexOf('B') ? 2 : wn === '業火の杖' || wn === '深淵の杖' ? 3 : 0;
+        if (last && maxOrb > 0) s.orbits = { until: s.t + 30, n: Math.min(maxOrb, (s.orbits?.n ?? 0) + 1), r: 1.7, mul: mul * 1.0, hit: {}, color: wsH?.color };
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;
