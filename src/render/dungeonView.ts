@@ -2806,9 +2806,9 @@ export class DungeonView {
       if (!o) {
         const g = new THREE.Group();
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0x5aff8a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-        glow.scale.setScalar(1.3);
+        glow.scale.setScalar(ho.big ? 2.0 : 1.3);
         const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-        core.scale.setScalar(0.5);
+        core.scale.setScalar(ho.big ? 0.8 : 0.5);
         g.add(glow, core);
         this.scene.add(g);
         this.healObjs.set(ho.id, g);

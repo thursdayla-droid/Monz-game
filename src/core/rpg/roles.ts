@@ -168,7 +168,7 @@ const RPG_DESC: Record<string, string> = {
   いやしのしずく: '緑の 光の 玉を 3つ 出す。その 場で はなすと 自分を 回復。方向を きめて 投げると その 方向の いちばん 近い 仲間へ（仲間が 遠い 時は その 先に しばらく 漂い、ふれた 人が 回復）',
   ねむりの綿雨: 'ねらった 敵 1体の 上に 小さな 雲。綿毛の 雨で 眠らせる（ボスには 効かない）',
   花嵐のゆりかご: '花びらの 渦で まわりの 敵を 眠らせる',
-  生命樹の抱擁: '光の 大樹に つつまれ、HP を 大きく 回復',
+  生命樹の抱擁: 'いやしのしずくの 強い 版。大きな 緑の 光の 玉を 5つ 出して 大きく 回復（その 場で はなす = 自分・投げる = 仲間へ／その 先に 漂う）',
   千花天幕: '自分の まわりに 花の 陣。しばらく 中に いると 回復し 続け、中の 敵には 少しずつ ダメージ',
   // KLAK(魔法使い)
   カチンショット: 'はさみを 打ち鳴らして 大きな 音の 玉を 撃つ。当たると はじけて まわりの 敵にも',
@@ -229,11 +229,12 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   わたげだま: { move: 'orb', windup: 0.15 },
   ブレッシング: { bless: true },
   マグヌス: { move: 'magnus', windup: 0.4 },
-  いやしのしずく: { move: 'healorb', windup: 0.2 },
+  いやしのしずく: { move: 'healorb', healK: 0.15, shots: 3, windup: 0.2 },
   サンクチュアリ: { move: 'sanctuary', windup: 0.35 },
   ねむりの綿雨: { move: 'sleepcloud', windup: 0.25 },
   リザレクション: { move: 'revive', windup: 0.6, cd: 90 },
-  生命樹の抱擁: { healK: 0.7 },
+  // 2026-11-30 企画者「生命樹の抱擁は いやしと 一緒で 強化版」「いやしは 回復 少し」
+  生命樹の抱擁: { move: 'healorb', healK: 0.6, shots: 5, windup: 0.45 },
   千花天幕: { move: 'flowerfield', windup: 0.4 },
   // 魔法使い(KLAK)【案】
   カチンショット: { move: 'orb', windup: 0.15 },

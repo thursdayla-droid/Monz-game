@@ -497,7 +497,7 @@ export interface AdvState {
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
-  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number }[];
+  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
   /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
   reviveUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
@@ -1151,15 +1151,18 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // いやしのしずく(2026-11-30 企画者): その 場で はなす = 自分を 回復。
       // 方向を きめて 投げる = その 方向で いちばん 近い 仲間へ(仲間が 遠い・いない 時は その 先に 漂って、だれが とっても 回復)
       // 仲間は オンラインで【未実装】→ 今は 投げると その 先に 漂う
-      const total = Math.round(p.maxHp * ADV.tech.heal);
+      const SPh = RPG_SPECIAL[techName(tc.id)];
+      const total = Math.round(p.maxHp * (SPh?.healK ?? ADV.tech.heal));
+      const n = SPh?.shots ?? 3;
       const throwIt = s.aimed;
       const d = throwIt ? Math.min(4.5, wallDist(s, p.x, p.z, f, 4.5)) : 0;
       const tx = p.x + Math.cos(f) * d;
       const tz = p.z + Math.sin(f) * d;
-      for (let i = 0; i < 3; i++) {
-        const a = f + (i - 1) * 0.9;
+      for (let i = 0; i < n; i++) {
+        const k = i - (n - 1) / 2;
+        const a = f + k * (n > 3 ? 0.6 : 0.9);
         const sp = throwIt ? 9 : 6;
-        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / 3), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(a + Math.PI / 2) * (i - 1) * 0.7, tz: tz + Math.sin(a + Math.PI / 2) * (i - 1) * 0.7 });
+        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / n), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(f + Math.PI / 2) * k * 0.7, tz: tz + Math.sin(f + Math.PI / 2) * k * 0.7, big: n > 3 });
       }
       ev('healorb', 1);
       break;

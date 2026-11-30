@@ -513,7 +513,7 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 30; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
     expect((s.healOrbs ?? []).length).toBe(3);
     for (let i = 0; i < 200; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
-    expect(p.hp).toBeGreaterThan(1 + p.maxHp * 0.25);
+    expect(p.hp).toBeGreaterThan(1 + p.maxHp * 0.1);
     // 投げると 先に 漂い、ふれると 回復
     s.techCd[0] = 0;
     p.hp = 1;
