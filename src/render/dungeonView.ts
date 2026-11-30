@@ -655,7 +655,7 @@ function buildShadowMinion(kind: string, tint?: number): THREE.Group {
   g.add(body);
   const dark = new THREE.MeshStandardMaterial({ color: 0x120a1c, emissive: 0x2a0c50, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide });
   // 業火の杖で 呼ぶと 赤い 炎の 影(2026-11-30)
-  const rimC = tint ?? (kind === 'golem' ? 0x6a7aff : kind === 'dragon' ? 0xb04aff : kind === 'demon' ? 0xe03a7a : 0x9a4aff);
+  const rimC = tint ?? (kind === 'golem' ? 0x6a7aff : kind === 'dragon' ? 0xb04aff : kind === 'knight' ? 0x8a6aff : 0x9a4aff);
   const rimM = new THREE.MeshBasicMaterial({ color: rimC, transparent: true, opacity: 0.6, side: THREE.BackSide, blending: add, depthWrite: false });
   // 形の 部品: 黒い 体 + うしろ側の ふち光
   const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, parent: THREE.Object3D = body, rim = true): THREE.Group => {
@@ -828,67 +828,78 @@ function buildShadowMinion(kind: string, tint?: number): THREE.Group {
     eyeS = 0.42;
     top = 2.15;
     flameAt.push(new THREE.Vector3(0.02, 1.4, 0), new THREE.Vector3(-0.3, 1.3, 0), new THREE.Vector3(0.6, 1.68, 0));
-  } else if (kind === 'demon') {
-    // 悪魔の 影(2026-11-30 企画者「オリジナル技の 悪魔の 手下」): 曲がった 2本の 角・コウモリの つばさ・長い 爪・先が とがった しっぽ。少し 浮く
+  } else if (kind === 'knight') {
+    // 影の 剣士(2026-11-30 企画者「悪魔 じゃなくて 影の 鎧を 着た 影の 剣士」): かぶとの すきまから 光る 目・とがった かざり・大きな 肩当て・胸当て・マント・長い 影の 剣
     size = 1.3;
-    hover = 0.3;
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-    part(sph(0.3), 0, 1.08, 0, 0.85, 1.25, 1.0);
-    part(sph(0.27), 0.05, 1.32, 0, 0.9, 0.85, 1.3);
-    part(sph(0.17), 0.1, 1.72, 0, 1.05, 1, 0.95);
-    part(sph(0.08), 0.24, 1.66, 0, 1.3, 0.7, 1, body, false);
+    const armor = new THREE.MeshStandardMaterial({ color: 0x1a1426, emissive: 0x2a1a50, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.8 });
+    const plate = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, parent: THREE.Object3D = body): THREE.Mesh => {
+      const m = new THREE.Mesh(geo, armor);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      parent.add(m);
+      const r = new THREE.Mesh(geo, rimM);
+      r.position.copy(m.position);
+      r.scale.set(sx * 1.1, sy * 1.1, sz * 1.1);
+      parent.add(r);
+      return m;
+    };
+    // 足: すね当て と 鉄の くつ
     for (const sd of [-1, 1]) {
-      // 角: 外へ 出て うしろへ 反り、先が 前へ 少し 曲がる
-      part(taperTube([V(0.04, 1.84, sd * 0.09), V(-0.04, 2.02, sd * 0.26), V(-0.22, 2.2, sd * 0.32), V(-0.14, 2.36, sd * 0.26)], 0.06, 0.006), 0, 0, 0);
-      // 足: 逆に 曲がる ひざ・ひづめ
-      part(taperTube([V(-0.02, 0.86, sd * 0.15), V(0.12, 0.52, sd * 0.17), V(-0.06, 0.24, sd * 0.17), V(0.02, 0.05, sd * 0.17)], 0.11, 0.05), 0, 0, 0);
-      part(sph(0.07), 0.07, 0.05, sd * 0.17, 1.5, 0.6, 1);
-      // うで: 肩から ひじ・手首、手に 長い 爪 3本
+      part(taperTube([V(0, 0.92, sd * 0.15), V(0.04, 0.5, sd * 0.16), V(0, 0.12, sd * 0.16)], 0.1, 0.08), 0, 0, 0);
+      plate(new THREE.BoxGeometry(0.16, 0.3, 0.14), 0.05, 0.32, sd * 0.16);
+      plate(new THREE.BoxGeometry(0.26, 0.09, 0.14), 0.05, 0.05, sd * 0.16);
+      plate(sph(0.09), 0.06, 0.55, sd * 0.16, 1, 0.8, 1);
+    }
+    // こし の よろい と 胴
+    plate(new THREE.CylinderGeometry(0.27, 0.3, 0.2, 10), 0, 0.92, 0);
+    part(sph(0.28), 0, 1.2, 0, 0.85, 1.05, 1.05);
+    plate(new THREE.BoxGeometry(0.2, 0.42, 0.5), 0.12, 1.24, 0);
+    plate(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 8), 0.24, 1.3, 0, 1, 1, 1).rotation.z = Math.PI / 2;
+    // マント(うしろに たれて ゆれる)
+    const cape = new THREE.Group();
+    cape.position.set(-0.2, 1.48, 0);
+    const capeG = new THREE.PlaneGeometry(1.05, 0.62, 6, 6).translate(0, -0.52, 0);
+    const cm = new THREE.Mesh(capeG, new THREE.MeshStandardMaterial({ color: 0x120818, emissive: 0x3a0a5a, emissiveIntensity: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }));
+    cm.rotation.set(0, Math.PI / 2, 0);
+    cm.rotation.x = 0;
+    cape.add(cm);
+    cape.rotation.z = -0.18;
+    body.add(cape);
+    tail.push(cape);
+    // かぶと: まるい かぶと・顔の 前に すきま・上に 長い かざり
+    plate(sph(0.19), 0.04, 1.74, 0, 1.05, 1.05, 0.95);
+    plate(new THREE.BoxGeometry(0.1, 0.22, 0.3), 0.18, 1.7, 0);
+    part(taperTube([V(0.02, 1.9, 0), V(-0.12, 2.12, 0), V(-0.42, 2.2, 0)], 0.05, 0.01), 0, 0, 0);
+    // うで: 大きな 肩当て・こて。右手(+z)に 長い 剣
+    for (const sd of [-1, 1]) {
+      plate(sph(0.17), 0, 1.5, sd * 0.36, 1.25, 0.8, 1.15);
       const arm = new THREE.Group();
-      arm.position.set(0, 1.45, sd * 0.34);
-      part(taperTube([V(0, 0, 0), V(0.12, -0.3, sd * 0.08), V(0.36, -0.42, sd * 0.04)], 0.085, 0.05), 0, 0, 0, 1, 1, 1, arm);
-      for (const k of [-1, 0, 1]) {
-        const claw = part(new THREE.ConeGeometry(0.025, 0.24, 6), 0.5, -0.44 + k * 0.03, sd * 0.04 + k * 0.04, 1, 1, 1, arm, false);
-        claw.rotation.z = -Math.PI / 2 - 0.25;
+      arm.position.set(0, 1.45, sd * 0.37);
+      part(taperTube([V(0, 0, 0), V(0.06, -0.3, sd * 0.04), V(0.28, -0.42, 0)], 0.075, 0.06), 0, 0, 0, 1, 1, 1, arm);
+      plate(new THREE.BoxGeometry(0.2, 0.12, 0.13), 0.3, -0.43, 0, 1, 1, 1, arm);
+      if (sd > 0) {
+        // 影の 剣: 黒い 刃に 紫の 光る ふち・つば・柄
+        const sw = new THREE.Group();
+        sw.position.set(0.34, -0.43, 0);
+        sw.rotation.z = -0.25;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.11, 0.03).translate(0.62, 0, 0), new THREE.MeshStandardMaterial({ color: 0x0a0612, emissive: 0x3a1080, emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.2 }));
+        const edgeB = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.16, 0.015).translate(0.62, 0, 0), new THREE.MeshBasicMaterial({ color: 0xb06aff, transparent: true, opacity: 0.55, blending: add, depthWrite: false }));
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.07), armor);
+        guard.position.x = 0.08;
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6).rotateZ(Math.PI / 2), armor);
+        grip.position.x = -0.04;
+        sw.add(blade, edgeB, guard, grip);
+        arm.add(sw);
       }
       body.add(arm);
       arms.push(arm);
-      // コウモリの つばさ
-      const sh = new THREE.Shape();
-      sh.moveTo(0.05, 0);
-      sh.lineTo(0.2, 0.5);
-      sh.lineTo(0.0, 1.0);
-      sh.quadraticCurveTo(-0.12, 0.82, -0.3, 0.88);
-      sh.quadraticCurveTo(-0.32, 0.62, -0.52, 0.58);
-      sh.quadraticCurveTo(-0.38, 0.36, -0.46, 0.2);
-      sh.quadraticCurveTo(-0.24, 0.12, -0.26, 0);
-      sh.lineTo(0.05, 0);
-      const w = new THREE.Group();
-      w.position.set(-0.18, 1.5, sd * 0.14);
-      const inner = new THREE.Group();
-      inner.rotation.x = (sd * Math.PI) / 2;
-      inner.rotation.y = -0.35;
-      inner.scale.setScalar(1.15);
-      w.add(inner);
-      inner.add(new THREE.Mesh(new THREE.ShapeGeometry(sh, 12), new THREE.MeshStandardMaterial({ color: 0x1a0812, emissive: 0x4a0a2a, emissiveIntensity: 0.75, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })));
-      part(taperTube([V(0.05, 0, 0), V(0.2, 0.5, 0), V(0.0, 1.0, 0)], 0.04, 0.02), 0, 0, 0, 1, 1, 1, inner);
-      for (const tip of [V(-0.3, 0.88, 0), V(-0.52, 0.58, 0), V(-0.46, 0.2, 0)]) part(taperTube([V(0, 1.0, 0), tip], 0.02, 0.006), 0, 0, 0, 1, 1, 1, inner);
-      body.add(w);
-      wings.push(w);
     }
-    // しっぽ: 下へ たれて 先で はねあがる・先は とがった 形
-    const tl = new THREE.Group();
-    tl.position.set(-0.22, 0.85, 0);
-    part(taperTube([V(0, 0, 0), V(-0.4, -0.25, 0), V(-0.75, -0.2, 0), V(-0.95, 0.08, 0)], 0.07, 0.02), 0, 0, 0, 1, 1, 1, tl);
-    const spade = part(new THREE.OctahedronGeometry(0.1, 0), -1.0, 0.16, 0, 0.8, 1.5, 0.3, tl);
-    spade.rotation.z = 0.5;
-    body.add(tl);
-    tail.push(tl);
-    eyeAt = new THREE.Vector3(0.24, 1.77, 0);
-    eyeCol = 0xff2030;
-    eyeS = 0.36;
-    top = 2.45;
-    flameAt.push(new THREE.Vector3(-0.14, 2.38, 0.26), new THREE.Vector3(-0.14, 2.38, -0.26), new THREE.Vector3(0, 1.5, 0));
+    eyeAt = new THREE.Vector3(0.24, 1.75, 0);
+    eyeCol = 0x9ae8ff;
+    eyeS = 0.3;
+    top = 2.35;
+    flameAt.push(new THREE.Vector3(-0.08, 1.62, 0.36), new THREE.Vector3(-0.08, 1.62, -0.36), new THREE.Vector3(-0.42, 2.22, 0));
   } else {
     // 王さま ぷに の 影
     size = 1.6;
@@ -2691,11 +2702,14 @@ export class DungeonView {
         // 強化の 文字: 頭の 上に 小さく 1つずつ 上へ ならべて(2026-11-30)
         e.texts.forEach((t, i) => this.pop(t, t.includes('DEF') ? '#8ad8ff' : t.includes('SPD') || t.includes('ASPD') ? '#9aff8a' : t.includes('RANGE') || t.includes('CT') ? '#d8a0ff' : '#ffb04a', s.player.x, 2.5 + i * 0.45, s.player.z, 0.55));
       } else if (e.kind === 'mobFx' && e.style === 'minionhit') {
-        // 悪魔: 赤紫の 爪あと 3本が まとめて 走る(当たる 広さ)
+        // 影の 剣士: 影の 剣で 大きく なぎはらう(紫の 弧 2重・当たる 広さの 輪)。剣を ふる 動き
         if (e.arc === 2) {
-          for (let i = 0; i < 3; i++) this.fxSlash(e.x, e.z, e.dir + Math.PI / 2 + (i - 1) * 0.12, e.r * 1.2, i === 1 ? 0xff4a8a : 0xb02a6a, 1, 0.2, i * 0.03);
-          this.fxGround('ring', 0xe03a7a, e.x, e.z, e.r * 2, 0.3, 0.8);
-          this.fxBill('burst', 0xff3a7a, e.x, 0.9, e.z, e.r * 1.3, 0.22, 0.6);
+          const side = Math.random() < 0.5 ? 1 : -1;
+          this.fxArc(e.x - Math.cos(e.dir) * e.r * 0.6, e.z - Math.sin(e.dir) * e.r * 0.6, e.dir, e.r * 1.6, 1.4, 0xb06aff, side, 0.22);
+          this.fxArc(e.x - Math.cos(e.dir) * e.r * 0.6, e.z - Math.sin(e.dir) * e.r * 0.6, e.dir, e.r * 1.3, 1.3, 0x5a2aff, side, 0.2, 0.04);
+          this.fxGround('ring', 0x8a6aff, e.x, e.z, e.r * 2, 0.3, 0.8);
+          this.fxBill('burst', 0xc08aff, e.x, 0.9, e.z, e.r * 1.2, 0.2, 0.6);
+          for (const o of this.minionObjs.values()) if ((o.userData as ShadowParts).kind === 'knight') o.userData.swing = 1;
         } else {
           // 手下の 攻撃: 影の 爪(紫の 斬り 2本)と 黒紫の はじける 光
           const d = Math.random() * Math.PI;
@@ -3422,6 +3436,12 @@ export class DungeonView {
       ud.body.position.y = ud.hover + Math.sin(t * (ud.hover ? 1.3 : 2)) * (ud.hover ? 0.12 : 0.03);
       for (const [i, l] of ud.legs.entries()) l.rotation.z = Math.sin(now * 12 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6 * run;
       for (const [i, a] of ud.arms.entries()) a.rotation.z = Math.sin(now * 5 + (i ? Math.PI : 0)) * 0.35 * run;
+      // 影の 剣士: 攻撃の 時に 剣を 横に 大きく ふる
+      const swing = (o.userData.swing as number | undefined) ?? 0;
+      if (ud.kind === 'knight' && ud.arms[1]) {
+        ud.arms[1].rotation.y = swing > 0 ? 1.2 - (1 - swing) * 2.4 : 0;
+        o.userData.swing = Math.max(0, swing - 0.09);
+      }
       // つばさ: ゆっくり 大きく はばたく(打ち下ろしは 速く)
       for (const [i, w] of ud.wings.entries()) w.rotation.x = (i ? -1 : 1) * (0.25 + Math.pow(Math.sin(now * 3.2) * 0.5 + 0.5, 1.6) * 0.75);
       for (const [i, tp] of ud.tail.entries()) {

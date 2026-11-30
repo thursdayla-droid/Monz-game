@@ -69,8 +69,8 @@ const RPG_ROWS: TechRow[] = [
   { species: 'puni_rpg', name: 'カース', type: '強化', element: '闇', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '体力を 使って ゴーレムの 影を 呼ぶ。かたくて 敵を 引きつける 盾' },
   { species: 'puni_rpg', name: 'サモン・シャドウドラゴン', type: '強化', element: '闇', strength: '大技', level: 70, condition: 'なし', effect: 'なし', memo: '体力を 使って ドラゴンの 影を 呼ぶ。遠くから 炎の 玉を 吐く' },
   { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 大きな 王さま ぷにを 呼ぶ。しばらく いっしょに 戦う' },
-  // CROWNIE の オリジナル技(2026-11-30 企画者「オリジナル技の 悪魔の 手下を 出そう。ネクロマンサーと 同じく 体力を 使って 召喚。ドラゴンと 同じ 強さ ぐらい」)。名前・レベル【仮】
-  { species: 'crownie_rpg', name: 'サモン・デーモン', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 悪魔の 影を 呼ぶ。するどい 爪で 敵を まとめて 切りさく' },
+  // CROWNIE の オリジナル技(2026-11-30 企画者「悪魔 じゃなくて 影の 鎧を 着た 影の 剣士」←「オリジナル技の 悪魔の 手下を 出そう。ネクロマンサーと 同じく 体力を 使って 召喚。ドラゴンと 同じ 強さ ぐらい」)。名前・レベル【仮】
+  { species: 'crownie_rpg', name: 'サモン・シャドウナイト', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 影の 鎧を 着た 影の 剣士を 呼ぶ。影の 剣で まわりの 敵を まとめて なぎはらう' },
   // 2026-11-30 企画者「サモン ぷにキング やめて 自己回復に。癒しの 綿毛 みたいな 感じ」(名前【仮】)
   { species: 'puni_rpg', name: 'ぷにぷに再生', type: '回復', element: '闇', strength: '中', level: 60, condition: 'なし', effect: 'なし', memo: '回復の 玉を 出して 自分を 回復' },
 ];
@@ -156,7 +156,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['いやしのしずく', 10],
     ['照準ライン', 20],
     ['リザレクション', 50],
-    ['サモン・デーモン', 60],
+    ['サモン・シャドウナイト', 60],
     ['終端狙撃陣', 70],
   ],
   puni: [
@@ -247,7 +247,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
 export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'summon' | 'curse' | 'sleeporb';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'demon'; selfOnly?: boolean }> = {
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -287,7 +287,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   ぽよぽよ連弾: { move: 'missile', shots: 3, windup: 0.15 },
   カース: { move: 'summon', minion: 'golem', windup: 0.4, cd: 25 },
   'サモン・シャドウドラゴン': { move: 'summon', minion: 'dragon', windup: 0.6, cd: 35 },
-  'サモン・デーモン': { move: 'summon', minion: 'demon', windup: 0.6, cd: 35 },
+  'サモン・シャドウナイト': { move: 'summon', minion: 'knight', windup: 0.6, cd: 35 },
   'サモン・ぷにキング': { move: 'summon', minion: 'king', windup: 0.6, cd: 40 },
   ぷにぷに再生: { move: 'healorb', healK: 0.35, shots: 4, windup: 0.3, cd: 20 },
   万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },

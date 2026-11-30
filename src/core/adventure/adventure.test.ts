@@ -823,9 +823,9 @@ describe('冒険の 動き', () => {
       expect(b.n).toBe(a.n);
     }
   });
-  it('クラウニーの サモン・デーモン: 体力を 使って 悪魔を 呼ぶ・まわりの 敵も 切る', () => {
-    const t = getTech('サモン・デーモン');
-    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'サモン・デーモン', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'crownie');
+  it('クラウニーの サモン・シャドウナイト: 体力を 使って 影の 剣士を 呼ぶ・まわりの 敵も 切る', () => {
+    const t = getTech('サモン・シャドウナイト');
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'サモン・シャドウナイト', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'crownie');
     const live = s.mobs.filter((x) => x.act !== 'dead');
     const [a, b] = live;
     for (const o of s.mobs) if (o !== a && o !== b) (o.hp = 0), (o.act = 'dead');
@@ -838,7 +838,7 @@ describe('冒険の 動き', () => {
     const h0 = s.player.hp;
     stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
     for (let i = 0; i < 300; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
-    expect(s.minions?.[0]?.kind).toBe('demon');
+    expect(s.minions?.[0]?.kind).toBe('knight');
     expect(s.player.hp).toBeLessThan(h0);
     expect(a.hp).toBeLessThan(9999);
     expect(b.hp).toBeLessThan(9999);
