@@ -898,7 +898,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'triple': return band(8, 1.2);
       case 'holy': return band(6, 1.2);
       case 'magnus': return circle(2.8 * area, at(8));
-      case 'healorb': return dir != null ? circle(1.6, { cx: p.x + Math.cos(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)), cz: p.z + Math.sin(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)) }) : circle(1.4);
+      case 'healorb': return dir != null && !RPG_SPECIAL[techName(tc.id)]?.selfOnly ? circle(1.6, { cx: p.x + Math.cos(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)), cz: p.z + Math.sin(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)) }) : circle(1.4);
       case 'sanctuary': return circle(3.0 * area, at(6));
       case 'sleepcloud': return circle(0.9, at(7));
       case 'revive': return circle(1.6);
@@ -1205,7 +1205,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const SPh = RPG_SPECIAL[techName(tc.id)];
       const total = Math.round(p.maxHp * (SPh?.healK ?? ADV.tech.heal) * holyMods(s).heal);
       const n = SPh?.shots ?? 3;
-      const throwIt = s.aimed;
+      const throwIt = s.aimed && !SPh?.selfOnly;
       const d = throwIt ? Math.min(4.5, wallDist(s, p.x, p.z, f, 4.5)) : 0;
       const tx = p.x + Math.cos(f) * d;
       const tz = p.z + Math.sin(f) * d;

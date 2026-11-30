@@ -69,6 +69,8 @@ const RPG_ROWS: TechRow[] = [
   { species: 'puni_rpg', name: 'カース', type: '強化', element: '闇', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '体力を 使って ゴーレムの 影を 呼ぶ。かたくて 敵を 引きつける 盾' },
   { species: 'puni_rpg', name: 'サモン・シャドウドラゴン', type: '強化', element: '闇', strength: '大技', level: 70, condition: 'なし', effect: 'なし', memo: '体力を 使って ドラゴンの 影を 呼ぶ。遠くから 炎の 玉を 吐く' },
   { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 大きな 王さま ぷにを 呼ぶ。しばらく いっしょに 戦う' },
+  // 2026-11-30 企画者「サモン ぷにキング やめて 自己回復に。癒しの 綿毛 みたいな 感じ」(名前【仮】)
+  { species: 'puni_rpg', name: 'ぷにぷに再生', type: '回復', element: '闇', strength: '中', level: 60, condition: 'なし', effect: 'なし', memo: '回復の 玉を 出して 自分を 回復' },
 ];
 addTechRows(RPG_ROWS);
 
@@ -140,7 +142,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['ぷにトラップ', 25],
     ['ぷに触手ドレイン', 45],
     ['超弾性チャージ', 50],
-    ['サモン・ぷにキング', 60],
+    ['ぷにぷに再生', 60],
     ['サモン・シャドウドラゴン', 70],
   ],
   // 2026-11-29 Claude の 案【案】: 僧侶の 専用技 3 ＋ しぼった MOFU の 技 7
@@ -187,6 +189,7 @@ const RPG_DESC: Record<string, string> = {
   ぷるんガード: '体を 広げた 膜で、しばらく 受ける ダメージを 減らす',
   ぽよぽよ連弾: '敵を 追いかける ぷに玉を 3つ',
   ぷにトラップ: 'ねらった 所に ぷにぷにの 水たまり。敵の 足を 遅く する',
+  ぷにぷに再生: '体の 中の 回復の 玉を 4つ 出して、自分を 大きく 回復（自分 だけ）',
   ぷに触手ドレイン: '触手を のばして 前の 敵から 力を 吸う',
   超弾性チャージ: 'しばらく 自分と 手下の 攻撃が 上がる',
   万象ねむりぷに玉: '大きな ねむりの ぷに玉。はじけた まわりの 敵を 眠らせる（ボスには 効かない）',
@@ -218,7 +221,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
 export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'summon' | 'curse' | 'sleeporb';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' }> = {
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king'; selfOnly?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -258,6 +261,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   カース: { move: 'summon', minion: 'golem', windup: 0.4, cd: 25 },
   'サモン・シャドウドラゴン': { move: 'summon', minion: 'dragon', windup: 0.6, cd: 35 },
   'サモン・ぷにキング': { move: 'summon', minion: 'king', windup: 0.6, cd: 40 },
+  ぷにぷに再生: { move: 'healorb', healK: 0.35, shots: 4, windup: 0.3, cd: 20, selfOnly: true },
   万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },
   鷹の目: { hawk: true },
   千本矢: { move: 'volley', shots: 9, windup: 0.35 },

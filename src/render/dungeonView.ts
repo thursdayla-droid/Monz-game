@@ -627,6 +627,25 @@ function shadowEyeTexture(): THREE.CanvasTexture {
   shadowEyeTex.colorSpace = THREE.SRGBColorSpace;
   return shadowEyeTex;
 }
+/** 先に いくほど 細く なる 管(首・しっぽ・角・つばさの 骨) */
+function taperTube(pts: THREE.Vector3[], r0: number, r1: number, seg = 14, rad = 10): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo = new THREE.TubeGeometry(curve, seg, 1, rad, false);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    curve.getPointAt(i / seg, c);
+    const r = r0 + (r1 - r0) * (i / seg);
+    for (let j = 0; j <= rad; j++) {
+      const k = i * (rad + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 /** ネクロマンサーの 影の 手下の 形(2026-11-30 企画者「狼・ゴーレム・ドラゴンの 影」)。+x が 前 */
 type ShadowParts = { kind: string; body: THREE.Group; legs: THREE.Object3D[]; arms: THREE.Object3D[]; wings: THREE.Object3D[]; tail: THREE.Object3D[]; flames: THREE.Sprite[]; wisps: THREE.Sprite[]; eyes: THREE.Sprite; ring: THREE.Mesh; hpFg: THREE.Sprite; hpBg: THREE.Sprite; top: number; hover: number; size: number; mouth?: THREE.Sprite; core?: THREE.Sprite };
 function buildShadowMinion(kind: string): THREE.Group {
@@ -724,52 +743,90 @@ function buildShadowMinion(kind: string): THREE.Group {
     top = 2.25;
     flameAt.push(new THREE.Vector3(0, 1.85, 0.78), new THREE.Vector3(0, 1.85, -0.78), new THREE.Vector3(-0.1, 2.0, 0));
   } else if (kind === 'dragon') {
-    // ドラゴンの 影: 宙に 浮く・長い 首と しっぽ・大きな つばさ
-    size = 1.3;
-    hover = 0.7;
-    part(sph(0.36), 0, 0.9, 0, 1.55, 1, 1);
-    const neck = [[0.42, 1.05, 0.2], [0.62, 1.25, 0.16], [0.78, 1.45, 0.14]];
-    for (const [x, y, r] of neck) part(sph(r), x, y, 0);
-    part(sph(0.2), 1.0, 1.55, 0, 1.55, 0.85, 0.9);
+    // ドラゴンの 影(2026-11-30 企画者「ドラゴンの 見た目 ダサい」→ 作りなおし):
+    // 長く しなる 首・角の ある 頭と あご・背中の とげ・骨の ある 大きな つばさ・先が とがった しっぽ。宙に 浮く
+    size = 1.35;
+    hover = 0.75;
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    part(sph(0.36), 0, 1.0, 0, 1.45, 0.95, 0.9);
+    part(sph(0.26), 0.32, 1.06, 0, 1, 1.05, 1);
+    part(taperTube([V(0.38, 1.08, 0), V(0.6, 1.36, 0), V(0.72, 1.62, 0), V(0.88, 1.76, 0)], 0.2, 0.1), 0, 0, 0);
+    const head = new THREE.Group();
+    head.position.set(0.92, 1.76, 0);
+    body.add(head);
+    part(sph(0.15), 0, 0, 0, 1.25, 0.95, 1, head);
+    const snout = part(new THREE.CylinderGeometry(0.055, 0.1, 0.34, 12), 0.22, -0.01, 0, 1, 1, 1, head);
+    snout.rotation.z = -Math.PI / 2;
+    const jaw = part(new THREE.CylinderGeometry(0.035, 0.07, 0.3, 10), 0.18, -0.09, 0, 1, 1, 1, head);
+    jaw.rotation.z = -Math.PI / 2 - 0.18;
     for (const sd of [-1, 1]) {
-      const horn = part(new THREE.ConeGeometry(0.05, 0.3, 8), 0.88, 1.75, sd * 0.1);
-      horn.rotation.z = 1.1;
+      part(taperTube([V(-0.04, 0.08, sd * 0.07), V(-0.2, 0.2, sd * 0.11), V(-0.4, 0.24, sd * 0.14)], 0.045, 0.006), 0, 0, 0, 1, 1, 1, head);
+      part(sph(0.05), 0.08, 0.08, sd * 0.08, 1.6, 0.6, 1, head, false);
     }
-    for (let i = 0; i < 5; i++) {
-      const tp = part(sph(0.2 - i * 0.03), -0.55 - i * 0.24, 0.85 - i * 0.05, 0);
-      tail.push(tp);
+    // 背中の とげ(首から しっぽの 付け根まで)
+    for (const [x, y, k] of [[0.62, 1.55, 0.8], [0.48, 1.38, 0.9], [0.25, 1.32, 1.1], [0.02, 1.34, 1.2], [-0.22, 1.3, 1.1], [-0.42, 1.2, 0.9]]) {
+      const sp = part(new THREE.ConeGeometry(0.045 * k, 0.17 * k, 8), x, y, 0);
+      sp.rotation.z = 0.35;
     }
-    // つばさ: 骨の ふち + まくの 形(下の ふちが ぎざぎざに たれる)
+    // しっぽ: 4つの 節が つながって しなる・先は ひし形
+    let parent: THREE.Object3D = body;
+    const radii = [0.17, 0.13, 0.095, 0.065, 0.035];
+    for (let i = 0; i < 4; i++) {
+      const seg = new THREE.Group();
+      if (i === 0) seg.position.set(-0.45, 0.95, 0);
+      else seg.position.set(-0.32, 0, 0);
+      seg.rotation.z = 0.14;
+      part(taperTube([V(0.02, 0, 0), V(-0.34, 0, 0)], radii[i], radii[i + 1]), 0, 0, 0, 1, 1, 1, seg);
+      parent.add(seg);
+      tail.push(seg);
+      parent = seg;
+    }
+    part(new THREE.OctahedronGeometry(0.13, 0), -0.4, 0, 0, 1.5, 0.35, 1, parent);
+    // 足と うで(浮いて いるので たたむ)
+    for (const sd of [-1, 1]) {
+      part(sph(0.15), -0.22, 0.82, sd * 0.24, 1.2, 1, 0.8);
+      part(taperTube([V(-0.2, 0.74, sd * 0.27), V(-0.12, 0.52, sd * 0.28), V(-0.28, 0.42, sd * 0.28)], 0.075, 0.035), 0, 0, 0);
+      part(taperTube([V(0.32, 0.9, sd * 0.18), V(0.44, 0.72, sd * 0.2), V(0.52, 0.68, sd * 0.2)], 0.055, 0.025), 0, 0, 0);
+    }
+    // つばさ: うでの 骨 → 指の 骨 3本、その 間に まく(ふちが 弓なりに へこむ)
+    const memM = new THREE.MeshStandardMaterial({ color: 0x1c0a2e, emissive: 0x3a0c6a, emissiveIntensity: 0.75, transparent: true, opacity: 0.9, side: THREE.DoubleSide, roughness: 0.6, depthWrite: false });
     for (const sd of [-1, 1]) {
       const sh = new THREE.Shape();
-      sh.moveTo(0, 0);
-      sh.lineTo(0.15, 1.25);
-      sh.quadraticCurveTo(-0.1, 0.95, -0.35, 1.05);
-      sh.quadraticCurveTo(-0.45, 0.7, -0.7, 0.75);
-      sh.quadraticCurveTo(-0.65, 0.35, -0.85, 0.3);
-      sh.quadraticCurveTo(-0.45, 0.1, -0.4, 0);
-      sh.lineTo(0, 0);
+      sh.moveTo(0.1, 0);
+      sh.lineTo(0.25, 0.55);
+      sh.lineTo(0.05, 1.15);
+      sh.quadraticCurveTo(-0.12, 0.98, -0.36, 1.0);
+      sh.quadraticCurveTo(-0.38, 0.78, -0.62, 0.7);
+      sh.quadraticCurveTo(-0.46, 0.5, -0.58, 0.34);
+      sh.quadraticCurveTo(-0.36, 0.18, -0.42, 0);
+      sh.lineTo(0.1, 0);
       const w = new THREE.Group();
-      w.position.set(0.05, 1.08, sd * 0.25);
-      const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh), dark);
-      wm.rotation.x = sd * Math.PI / 2;
-      w.add(wm);
-      const wr = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: add, depthWrite: false }));
-      wr.rotation.x = sd * Math.PI / 2;
-      wr.scale.setScalar(1.06);
-      w.add(wr);
+      w.position.set(0.08, 1.24, sd * 0.2);
+      const inner = new THREE.Group();
+      inner.rotation.x = (sd * Math.PI) / 2;
+      inner.scale.setScalar(1.35);
+      w.add(inner);
+      inner.add(new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), memM));
+      const edge = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), new THREE.MeshBasicMaterial({ color: 0x9a3aff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: add, depthWrite: false }));
+      edge.scale.setScalar(1.04);
+      inner.add(edge);
+      const bone = (pts: THREE.Vector3[], r0: number, r1: number) => part(taperTube(pts, r0, r1), 0, 0, 0, 1, 1, 1, inner);
+      bone([V(0.1, 0, 0), V(0.25, 0.55, 0), V(0.05, 1.15, 0)], 0.05, 0.028);
+      for (const tip of [V(-0.36, 1.0, 0), V(-0.62, 0.7, 0), V(-0.58, 0.34, 0)]) bone([V(0.05, 1.15, 0), V((0.05 + tip.x) / 2 + 0.02, (1.15 + tip.y) / 2 + 0.03, 0), tip], 0.026, 0.008);
+      const claw = part(new THREE.ConeGeometry(0.03, 0.12, 6), 0.09, 1.22, 0, 1, 1, 1, inner, false);
+      claw.rotation.z = -0.4;
       body.add(w);
       wings.push(w);
     }
-    mouth = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, opacity: 0.6, depthWrite: false, blending: add }));
+    mouth = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, opacity: 0.7, depthWrite: false, blending: add }));
     mouth.scale.setScalar(0.4);
-    mouth.position.set(1.28, 1.5, 0);
+    mouth.position.set(1.32, 1.72, 0);
     body.add(mouth);
-    eyeAt = new THREE.Vector3(1.08, 1.66, 0);
+    eyeAt = new THREE.Vector3(1.0, 1.84, 0);
     eyeCol = 0xff8a1a;
-    eyeS = 0.48;
-    top = 2.1;
-    flameAt.push(new THREE.Vector3(-0.1, 1.2, 0), new THREE.Vector3(-0.6, 1.05, 0), new THREE.Vector3(0.7, 1.6, 0));
+    eyeS = 0.42;
+    top = 2.15;
+    flameAt.push(new THREE.Vector3(0.02, 1.4, 0), new THREE.Vector3(-0.3, 1.3, 0), new THREE.Vector3(0.6, 1.68, 0));
   } else {
     // 王さま ぷに の 影
     size = 1.6;
@@ -3178,10 +3235,11 @@ export class DungeonView {
       ud.body.position.y = ud.hover + Math.sin(t * (ud.hover ? 1.3 : 2)) * (ud.hover ? 0.12 : 0.03);
       for (const [i, l] of ud.legs.entries()) l.rotation.z = Math.sin(now * 12 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6 * run;
       for (const [i, a] of ud.arms.entries()) a.rotation.z = Math.sin(now * 5 + (i ? Math.PI : 0)) * 0.35 * run;
-      for (const [i, w] of ud.wings.entries()) w.rotation.x = (i ? -1 : 1) * (0.35 + Math.sin(now * 6) * 0.45);
+      // つばさ: ゆっくり 大きく はばたく(打ち下ろしは 速く)
+      for (const [i, w] of ud.wings.entries()) w.rotation.x = (i ? -1 : 1) * (0.25 + Math.pow(Math.sin(now * 3.2) * 0.5 + 0.5, 1.6) * 0.75);
       for (const [i, tp] of ud.tail.entries()) {
         if (ud.kind === 'wolf') tp.rotation.y = Math.sin(now * 6) * 0.4;
-        else tp.position.z = Math.sin(now * 3 - i * 0.7) * 0.1 * i;
+        else tp.rotation.y = Math.sin(now * 2.4 - i * 0.8) * 0.28;
       }
       ud.ring.rotation.z = now * 1.5;
       if (ud.core) ud.core.material.opacity = 0.7 + Math.sin(now * 4) * 0.3;

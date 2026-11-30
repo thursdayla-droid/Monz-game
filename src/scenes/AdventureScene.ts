@@ -64,6 +64,7 @@ const CSS = `
 .adv .tb .cd{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .adv .tb .lb,.adv .ib .lb{position:relative}
 .adv .tb.sup{background:#2a8a5acc}
+.adv .tb.summon{background:#7a3ac8cc}
 .adv .tb:disabled{opacity:.35}
 .adv .ib{width:50px;height:50px;background:#2a8a3acc;font-size:12px;line-height:1.05}
 .adv .ib b{display:block;font-size:15px}
@@ -287,6 +288,8 @@ export class AdventureScene extends Phaser.Scene {
       const t = this.state.techs[i];
       b.disabled = !t;
       if (t && SELF_KINDS.has(t.kind)) b.classList.add('sup');
+      // 2026-11-30 企画者「手下を 出す 技の ボタンは 緑 じゃなくて 紫」
+      if (t && RPG_SPECIAL[getTech(t.id).name]?.minion) b.classList.add('summon');
       b.title = this.techNames[i];
       // 2026-11-07 企画者「技は 長押し しながら 打つ 方向 決めたい。離すと 発動」:
       // ボタンを おさえて 指を ずらすと その向きを ねらう(床に 矢印)。はなすと 発動。ずらさずに はなすと いちばん 近い 敵へ
@@ -823,6 +826,7 @@ export class AdventureScene extends Phaser.Scene {
       const t = s.techs[Number(b.dataset.i)];
       b.disabled = !t;
       b.classList.toggle('sup', !!t && SELF_KINDS.has(t.kind));
+      b.classList.toggle('summon', !!t && !!RPG_SPECIAL[getTech(t.id).name]?.minion);
       b.title = this.techNames[Number(b.dataset.i)];
     });
     if (!this.devTechs) new LifeRecord(loadLife()).setTechs(eq.filter(Boolean));

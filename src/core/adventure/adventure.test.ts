@@ -648,6 +648,16 @@ describe('冒険の 動き', () => {
     expect(s.minions.length).toBe(0);
     expect(s.player.hp).toBe(1);
   });
+  it('擬人化RPG: PUNI の ぷにぷに再生は 投げても 自分を 回復', () => {
+    const t = getTech('ぷにぷに再生');
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'ぷにぷに再生', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'puni');
+    for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
+    s.player.hp = Math.round(s.player.maxHp * 0.3);
+    const h0 = s.player.hp;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 240; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.player.hp).toBeGreaterThan(h0 + s.player.maxHp * 0.25);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
