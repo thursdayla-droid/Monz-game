@@ -642,6 +642,34 @@ function lightTexture(name: string): THREE.CanvasTexture {
     }
     g.restore();
   };
+  if (name === 'leaf') {
+    // 光の 葉っぱ(2026-11-30 企画者「千花天幕 光の 葉っぱが 舞う」): アーモンド形 + まん中の すじ・ふちは ぼかし
+    g.save();
+    g.translate(W / 2, H / 2);
+    g.rotate(-0.6);
+    g.shadowColor = 'rgba(255,255,255,0.9)';
+    g.shadowBlur = 10;
+    const gr = g.createLinearGradient(0, -H * 0.4, 0, H * 0.4);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,0.55)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(0, -H * 0.4);
+    g.quadraticCurveTo(W * 0.3, 0, 0, H * 0.4);
+    g.quadraticCurveTo(-W * 0.3, 0, 0, -H * 0.4);
+    g.fill();
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, -H * 0.36);
+    g.lineTo(0, H * 0.38);
+    g.stroke();
+    g.restore();
+    const t = new THREE.CanvasTexture(c);
+    lightTexs.set(name, t);
+    return t;
+  }
   if (name === 'flame') {
     // 炎の 形(2026-11-29 企画者「三角は やめよう。燃えてる みたいに」): 下が 丸く、上が ゆらいで 細く なる しずく形。外は ぼかし、中は 明るい 芯
     const flame = (sc: number, a: number, blur: number) => {
@@ -2751,12 +2779,29 @@ export class DungeonView {
           this.fxBill('star', 0xfff6d0, f.x + Math.cos(a) * d, 0.4 + Math.random() * 1.6, f.z + Math.sin(a) * d, 0.6, 0.5, 0.3);
         }
       }
-      // 千花天幕: 花びらが 舞い、ときどき 緑の 回復の 光
-      if (f.fx === 'flower' && Math.random() < 0.5) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * f.r * 0.95;
-        this.fxBill('spark', Math.random() < 0.5 ? 0xff9ad8 : 0xffd0f0, f.x + Math.cos(a) * d, 0.3 + Math.random() * 1.4, f.z + Math.sin(a) * d, 0.55, 0.6, 0.3);
-        if (Math.random() < 0.15) this.fxBill('star', 0x9affc0, f.x + Math.cos(a) * d, 0.5, f.z + Math.sin(a) * d, 0.8, 0.4, 0.4);
+      // 千花天幕(2026-11-30 企画者「エフェクト もっと わかりやすく。光の 葉っぱが 舞う」):
+      // 地面に 花の 魔法陣(回る)と 緑の やわらかい 光・光の 葉っぱが うずを 巻いて 舞い上がる・ときどき 回復の 光
+      if (f.fx === 'flower') {
+        if (!o.userData.flower) {
+          o.userData.flower = true;
+          const rune = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2.2, f.r * 2.2), this.fxMat('circle_sup', 0x7aff9a, 0.5));
+          rune.rotation.x = -Math.PI / 2;
+          rune.position.y = 0.03;
+          rune.userData.k = 'rune';
+          const glowD = new THREE.Mesh(new THREE.CircleGeometry(f.r, 40), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x3aff7a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+          glowD.rotation.x = -Math.PI / 2;
+          glowD.position.y = 0.02;
+          o.add(rune, glowD);
+        }
+        for (const ch of o.children) if (ch.userData.k === 'rune') ch.rotation.z = -now * 0.5;
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.95;
+          const lx = f.x + Math.cos(a) * d;
+          const lz = f.z + Math.sin(a) * d;
+          this.fxLeaf(lx, lz, Math.random() < 0.7 ? 0x8aff9a : 0xffe08a);
+        }
+        if (Math.random() < 0.08) this.fxBill('star', 0xffffff, f.x + (Math.random() - 0.5) * f.r, 0.6, f.z + (Math.random() - 0.5) * f.r, 1.0, 0.4, 0.5);
       }
       // 雷の 嵐(終端狙撃陣): 雷雲から 太い いなずまが 次々 落ちる(2026-11-29 企画者「もう少し エフェクト カッコよく。チープすぎる」)
       if (f.fx === 'thunder') {
@@ -3171,6 +3216,24 @@ export class DungeonView {
     this.addFx(g, life, (k) => {
       g.scale.set(Math.min(1, 0.2 + k * 4), 1 - k * 0.6, 1);
       g.children.forEach((o, i) => (((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (i ? 1 : 0.9) * (1 - k)));
+    });
+  }
+
+  /** 光の 葉っぱが 1枚 くるくる 回り ながら うずを 巻いて 舞い上がる */
+  private fxLeaf(x: number, z: number, color: number): void {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), this.fxMat('leaf', color));
+    m.renderOrder = 6;
+    const life = 1.4 + Math.random() * 0.6;
+    const ph = Math.random() * Math.PI * 2;
+    const rad = 0.3 + Math.random() * 0.4;
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 4);
+    this.addFx(m, life, (k) => {
+      const t = k * life;
+      m.position.set(x + Math.cos(ph + t * 3) * rad, 0.2 + t * 1.6, z + Math.sin(ph + t * 3) * rad);
+      m.quaternion.copy(this.camera.quaternion);
+      m.rotateZ(t * spin);
+      m.scale.setScalar(0.8 + 0.4 * Math.sin(t * 6));
+      (m.material as THREE.MeshBasicMaterial).opacity = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.15) / 0.85);
     });
   }
 
