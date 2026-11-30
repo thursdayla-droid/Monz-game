@@ -4627,8 +4627,65 @@ export class DungeonView {
         this.fxBill('burst', 0xd8f4ff, e.tx, 0.6, e.tz, e.r * 1.6, 0.35, 0.6);
         if (e.fx === 'blizzard') this.shake = Math.max(this.shake, 0.2);
         break;
-      case 'abszero':
-        // アブソリュートゼロ: 足もとから 冷気が 一気に 広がる(白い 輪 2重・氷の 光・画面が ゆれる)
+      case 'abszero': {
+        // アブソリュートゼロ(2026-11-30 企画者「もう少し 氷っぽい エフェクト」):
+        // 足もとから 白い 霜が 一気に 広がり、氷の とげが 内から 外へ 3重に 突き出して くだける・まん中に 大きな 氷の 結晶・雪と 氷の かけらが 舞う
+        const R = e.r;
+        const frost = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xeefaff, transparent: true, opacity: 0.85, depthWrite: false }));
+        frost.rotation.x = -Math.PI / 2;
+        frost.position.set(e.x, 0.04, e.z);
+        this.addFx(frost, 1.8, (k) => {
+          frost.scale.setScalar(R * Math.min(1, k * 6));
+          (frost.material as THREE.MeshBasicMaterial).opacity = 0.85 * (k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1);
+        });
+        const im = new THREE.MeshStandardMaterial({ color: 0xd8f6ff, emissive: 0x6ac8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.9, roughness: 0.05, metalness: 0.3, flatShading: true });
+        for (const [ring, n, h] of [[0.3, 7, 1.3], [0.62, 11, 1.0], [0.92, 16, 0.75]] as const) {
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+            const d = R * ring;
+            const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), im.clone());
+            const hh = h * (0.8 + Math.random() * 0.5);
+            const tilt = 0.25 + Math.random() * 0.25;
+            const delay = ring * 0.22;
+            const sx = e.x + Math.cos(a) * d;
+            const sz = e.z + Math.sin(a) * d;
+            sp.visible = false;
+            const life = 1.3;
+            this.addFx(sp, life + delay, (k) => {
+              const t = k * (life + delay) - delay;
+              sp.visible = t > 0;
+              if (t <= 0) return;
+              const q = t / life;
+              const up = Math.min(1, q * 7);
+              sp.scale.set(1, hh * 4 * up, 1);
+              sp.position.set(sx, hh * 0.4 * up, sz);
+              sp.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
+              (sp.material as THREE.MeshStandardMaterial).opacity = q > 0.7 ? 0.9 * (1 - (q - 0.7) / 0.3) : 0.9;
+            });
+            // とげが くだける 時の 氷の かけら
+            if (Math.random() < 0.5) this.fxBill('spark', 0xe0f8ff, sx, 0.6 + Math.random() * 0.8, sz, 0.5, 0.35, 0.3, delay + 0.9);
+          }
+        }
+        // まん中の 大きな 氷の 結晶
+        for (let i = 0; i < 4; i++) {
+          const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), im.clone());
+          const a = (i / 4) * Math.PI * 2;
+          const life = 1.5;
+          this.addFx(c, life, (k) => {
+            const up = Math.min(1, k * 6);
+            c.scale.set(1, 3.2 * up, 1);
+            c.position.set(e.x + Math.cos(a) * 0.35, 1.1 * up, e.z + Math.sin(a) * 0.35);
+            c.rotation.set(Math.sin(a) * 0.3, a, -Math.cos(a) * 0.3);
+            (c.material as THREE.MeshStandardMaterial).opacity = k > 0.75 ? 0.9 * (1 - (k - 0.75) / 0.25) : 0.9;
+          });
+        }
+        // 雪と 冷たい きり
+        for (let i = 0; i < 24; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * R;
+          this.fxBill('spark', 0xffffff, e.x + Math.cos(a) * d, 0.5 + Math.random() * 2.5, e.z + Math.sin(a) * d, 0.35, 0.9, 0.2, Math.random() * 0.5);
+        }
+        this.fxBill('burst', 0xffffff, e.x, 1.2, e.z, R * 1.2, 0.25, 0.6);
         this.fxGround('circle_atk', 0xbfefff, e.x, e.z, e.r * 2.2, 1.0, 0.1, 1);
         this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 2, 0.5, 0.95);
         this.fxGround('ring', 0x7ad8ff, e.x, e.z, e.r * 1.6, 0.6, 0.95, 0, 0, 0.8);
@@ -4639,6 +4696,7 @@ export class DungeonView {
         }
         this.shake = Math.max(this.shake, 0.45);
         break;
+      }
       case 'slideshot':
         // スライドショット: すべり 出す 所に 雷の 火花
         this.fxBill('ex_thunder', 0xffe24a, e.x, 0.8, e.z, 1.6, 0.25, 0.5);
