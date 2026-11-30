@@ -220,10 +220,10 @@ const RPG_DESC: Record<string, string> = {
   獣性ブースト: 'ほえて、しばらく 攻撃が 上がる',
   牙王クラッシュ: '少し 身を 引いて、肩から 速い 体当たり。敵を ふき飛ばす',
   ライオファング: '下から 炎の 剣で 切り上げる。敵を 浮かせて しばらく 動けなく する',
-  爆炎ブレス: '炎の かたまりを 吐く。当たると はじけて まわりにも',
+  爆炎ブレス: '大きな 火の玉を 吐く。当たると 大爆発',
   爆走牙: '炎を 引いて 走りぬけ、通った 敵を ぜんぶ 斬る',
   轟炎牙王: '炎の 獣を まとって 跳び、落ちた 所で 大爆発',
-  王者の爪: '剣を 振って、炎の 斬撃を 前へ 3つ 飛ばす',
+  王者の爪: '炎の 剣で 巨大な 炎の 斬撃を 3発 連続で 放つ。敵を つらぬいて やけど',
   バンクバッシュ: '肩から 体当たり。ぶつかった 敵を 大きく ふき飛ばす',
   ドスンパクト: '跳び上がって 地面を 踏みつけ、まわりの 敵を ふらつかせる',
   跳ねつき連撃: '前へ 跳ねながら 3回 なぐる。1回ごとに 前へ 進む',
@@ -273,7 +273,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -321,9 +321,9 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   炎環走り: { move: 'firefield', windup: 0.25 },
   牙王クラッシュ: { move: 'tackle', windup: 0.25 },
   ライオファング: { move: 'upper', windup: 0.25 },
-  爆炎ブレス: { move: 'orb', windup: 0.3 },
+  爆炎ブレス: { move: 'fireball', windup: 0.3 },
   爆走牙: { move: 'through', windup: 0.2 },
-  王者の爪: { shots: 3, windup: 0.3 },
+  王者の爪: { move: 'kingclaw', windup: 0.35 },
   'サモン・ぷにキング': { move: 'summon', minion: 'king', windup: 0.6, cd: 40 },
   ぷにぷに再生: { move: 'healorb', healK: 0.35, shots: 4, windup: 0.3, cd: 20 },
   万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },

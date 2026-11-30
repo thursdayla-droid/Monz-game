@@ -2721,6 +2721,14 @@ export class DungeonView {
         // 召喚に 使った 体力: 自分の 上に 紫の 数字・体から 紫の 光が 手下へ
         this.pop(`-${e.r}`, '#c890ff', e.x, 2.3, e.z, 0.6);
         this.fxBill('burst', 0x9a4aff, e.x, 1.0, e.z, 1.6, 0.3, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'clawcast') {
+        // 王者の爪: 1発ごとに 炎の 弧を 大きく ふる(左右 交互)・手もとで 爆ぜる・画面が ゆれる
+        const sd = e.arc % 2 ? -1 : 1;
+        this.fxArc(e.x, e.z, e.dir, 2.8, 1.5, 0xff5a1a, sd, 0.22);
+        this.fxArc(e.x, e.z, e.dir, 2.4, 1.4, 0xffe08a, sd, 0.18, 0.03);
+        this.fxBill('burst', 0xff7a1a, e.x + Math.cos(e.dir) * 1.3, 0.8, e.z + Math.sin(e.dir) * 1.3, 2.6, 0.22, 0.6);
+        this.fxGround('ring', 0xff6a1a, e.x + Math.cos(e.dir) * 1.3, e.z + Math.sin(e.dir) * 1.3, 3.2, 0.3, 0.85);
+        this.shake = Math.max(this.shake, e.arc >= 2 ? 0.55 : 0.35);
       } else if (e.kind === 'mobFx' && e.style === 'reward') {
         // 倒した 敵の ごほうび(2026-11-30 企画者): 経験値(水色)と コイン(金)が 小さく 上へ
         this.pop(`+${e.r} EXP`, '#8ae8ff', e.x, 3.0, e.z, 0.62);
@@ -2962,6 +2970,49 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
+        if (sh.art === 'fireball') {
+          // 爆炎ブレスの 大きな 火の玉: 赤い 外炎・オレンジ・白い 芯・まわりで ゆれる 炎
+          const add = THREE.AdditiveBlending;
+          const outer = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0xff3a0a, transparent: true, depthWrite: false, depthTest: false, blending: add }));
+          outer.scale.setScalar(3.0);
+          const mid = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, depthWrite: false, depthTest: false, blending: add }));
+          mid.scale.setScalar(2.0);
+          const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff0b0, transparent: true, depthWrite: false, depthTest: false, blending: add }));
+          core.scale.setScalar(1.0);
+          g.add(outer, mid, core);
+          for (let i = 0; i < 6; i++) {
+            const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: i % 2 ? 0xff5a1a : 0xffa03a, transparent: true, depthWrite: false, depthTest: false, blending: add }));
+            fl.userData.fire = i;
+            g.add(fl);
+          }
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 1.0, sh.z);
+          continue;
+        }
+        if (sh.art === 'firewave') {
+          // 王者の爪の 炎の 斬撃: 巨大な 三日月(赤 → オレンジ → 白い 芯)・まわりの 光
+          const dir = Math.atan2(sh.vz, sh.vx);
+          for (const [col, rr, wd] of [[0xff2a0a, 3.2, 1.9], [0xff7a1a, 3.0, 1.2], [0xffe08a, 2.9, 0.55], [0xffffff, 2.85, 0.22]] as const) {
+            const mat = new THREE.MeshBasicMaterial({ map: slashTexture(), color: col, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+            mat.color.multiplyScalar(1.5);
+            const m = new THREE.Mesh(crescentGeometry(rr, wd, 2.4), mat);
+            m.rotation.set(-Math.PI / 2, 0, -dir);
+            m.position.x = -Math.cos(dir) * rr * 0.6;
+            m.position.z = -Math.sin(dir) * rr * 0.6;
+            g.add(m);
+          }
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff5a1a, transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          glow.scale.setScalar(5);
+          g.add(glow);
+          g.userData.wave = true;
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 0.5, sh.z);
+          continue;
+        }
         if (sh.art === 'bat') {
           // 影の コウモリ(ネクロマンサーの 上位の 杖): 黒い 体・はばたく つばさ・光る 目・うしろに 紫(炎は 赤)の 光
           const fire = sh.tech.element === '炎';
@@ -3122,6 +3173,31 @@ export class DungeonView {
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
       // 魔法の 玉の 輪は まわる
       if (sh.art === 'orb' || sh.art === 'orbbig') for (const ch of o.children) if (ch.userData.spin) ch.rotation.set(now * 3, now * 4, 0);
+      // 爆炎ブレス: 炎が まわりで ゆれ、うしろに 火の 粉と 炎の 尾
+      if (sh.art === 'fireball') {
+        o.position.y = 1.0;
+        for (const ch of o.children)
+          if (ch.userData.fire != null) {
+            const a = now * 7 + ch.userData.fire * 1.05;
+            (ch as THREE.Sprite).position.set(Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.35 + 0.1, Math.sin(a) * 0.5);
+            ch.scale.set(0.9, 1.4 + Math.sin(a * 2) * 0.3, 1);
+          }
+        const bd = Math.atan2(sh.vz, sh.vx) + Math.PI;
+        this.fxBill('flame', Math.random() < 0.5 ? 0xff4a1a : 0xff9a2a, sh.x + Math.cos(bd) * 0.6, 1.0, sh.z + Math.sin(bd) * 0.6, 1.3, 0.3, 0.3, 0, 0.7);
+        if (Math.random() < 0.6) this.fxBill('spark', 0xffc060, sh.x + Math.cos(bd) * 0.9 + (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.6, sh.z + Math.sin(bd) * 0.9 + (Math.random() - 0.5) * 0.6, 0.5, 0.35, 0.3);
+      }
+      // 王者の爪: 斬撃の 通った あとに 炎が 立つ・火の 粉
+      if (sh.art === 'firewave') {
+        o.position.y = 0.5;
+        const dir = Math.atan2(sh.vz, sh.vx);
+        for (let i = 0; i < 2; i++) {
+          const side = (Math.random() - 0.5) * 2.6;
+          const px = sh.x - Math.cos(dir) * 0.6 - Math.sin(dir) * side;
+          const pz = sh.z - Math.sin(dir) * 0.6 + Math.cos(dir) * side;
+          this.fxBill('flame', Math.random() < 0.5 ? 0xff3a0a : 0xff8a1a, px, 0.6, pz, 1.4 + Math.random() * 0.6, 0.35, 0.3, 0, 0.6);
+        }
+        if (Math.random() < 0.7) this.fxBill('spark', 0xffe08a, sh.x + (Math.random() - 0.5) * 2, 0.6 + Math.random(), sh.z + (Math.random() - 0.5) * 2, 0.5, 0.3, 0.3);
+      }
       // 影の コウモリ: 進む 向きを 向いて はばたく・少し 上下に ゆれる
       if (sh.art === 'bat')
         for (const ch of o.children)
@@ -4279,6 +4355,18 @@ export class DungeonView {
         });
         break;
       }
+      case 'fireball':
+        // 爆炎ブレス: 口もとで 炎が はじける
+        this.fxBill('burst', 0xff7a1a, e.x + Math.cos(dir) * 1.0, 1.0, e.z + Math.sin(dir) * 1.0, 2.4, 0.25, 0.6);
+        this.fxBill('flame', 0xff4a1a, e.x + Math.cos(dir) * 1.2, 1.0, e.z + Math.sin(dir) * 1.2, 1.6, 0.3, 0.5, 0, 0.7);
+        this.shake = Math.max(this.shake, 0.15);
+        break;
+      case 'kingclaw':
+        // 王者の爪: 剣に 炎が 宿る(足もとに 炎の 陣・炎の 柱)
+        this.fxGround('circle_atk', 0xff5a1a, e.x, e.z, 3.6, 1.0, 0.25, 2);
+        this.fxColumn(e.x, e.z, 0.7, 4, 0xff6a1a, 0.6);
+        for (let i = 0; i < 6; i++) this.fxBill('flame', i % 2 ? 0xff3a0a : 0xffa03a, e.x + (Math.random() - 0.5) * 1.4, 0.6 + Math.random() * 0.8, e.z + (Math.random() - 0.5) * 1.4, 1.3, 0.5, 0.4, i * 0.05, 0.6);
+        break;
       case 'poisondrop':
         // 毒の しずくが 空から 落ちて はじける
         this.fxBill('flame', 0x7aff3a, e.tx, 2.2, e.tz, 1.2, 0.25, 0.2, 0, 0.6);

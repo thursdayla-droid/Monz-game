@@ -559,6 +559,8 @@ export interface AdvState {
   blasts?: { at: number; x: number; z: number; r: number; mul: number; tech: AdvTech; fx: string; stun?: number }[];
   /** 魔法使い: 続けて 撃つ 魔法の 玉(照準ライン) */
   orbQ?: { next: number; left: number; mul: number; tech: AdvTech } | null;
+  /** 王者の爪(RIOT): 続けて 放つ 炎の 斬撃 */
+  clawQ?: { next: number; left: number; mul: number; tech: AdvTech; n: number } | null;
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
@@ -924,6 +926,8 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
       case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
+      case 'fireball': return band(9.5, 2);
+      case 'kingclaw': return band(11, 2.8);
       case 'missile': return fan(9, 1.2);
       case 'meteor': return circle(2.0 * area, at(8));
       case 'firefield': return circle(1.9 * area, at(8));
@@ -1215,6 +1219,19 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       break;
     }
     // ===== 魔法使い(2026-11-29 KLAK)【案】 =====
+    case 'fireball': {
+      // 爆炎ブレス(2026-11-30 企画者「もう少し 大きく 火の玉 みたいに。距離も 少し だけ 伸ばして」): 大きな 火の玉 → 大爆発
+      shootOrb(s, f, mul * 1.2, tc, { len: 9.5, big: true, splash: 2.6, speed: 11, boom: true });
+      s.shots[s.shots.length - 1].art = 'fireball';
+      s.shots[s.shots.length - 1].r = 0.7;
+      ev('fireball', 1);
+      break;
+    }
+    case 'kingclaw':
+      // 王者の爪(2026-11-30 企画者「炎の 剣の 斬撃を 3発 連続で 放つ。70レベルに ふさわしい エフェクト」): 巨大な 炎の 斬撃が 3発 続けて 走る(つらぬく・やけど)
+      s.clawQ = { next: s.t, left: 3, mul: mul * 0.9, tech: tc, n: 0 };
+      ev('kingclaw', 1);
+      break;
     case 'orb':
       // 大きな 音の 玉(はじけて まわりにも)
       shootOrb(s, f, mul * 1.2, tc, { len: 7, big: true, splash: 2.2, speed: 12 });
@@ -1731,6 +1748,20 @@ function stepTechs(s: AdvState, dt: number): void {
       }
     }
     s.healOrbs = s.healOrbs.filter((o) => o.t < 99);
+  }
+  // RIOT 王者の爪: 炎の 斬撃を 0.22秒 ごとに 3発(1発ごとに 振る 向きが 変わる)
+  if (s.clawQ && s.t >= s.clawQ.next) {
+    const q = s.clawQ;
+    if (p.act !== 'dead') {
+      const sp = 14;
+      const f = p.face;
+      s.shots.push({ id: ++s.seq, x: p.x + Math.cos(f) * 1.1, z: p.z + Math.sin(f) * 1.1, vx: Math.cos(f) * sp, vz: Math.sin(f) * sp, r: 1.4, life: 11 / sp, mul: q.mul, tech: q.tech, pierce: [], art: 'firewave', onHit: 'burn' });
+      s.events.push({ kind: 'mobFx', style: 'clawcast', x: p.x, z: p.z, dir: f, r: 1.4, arc: q.n });
+    }
+    q.n++;
+    q.left--;
+    q.next = s.t + 0.22;
+    if (q.left <= 0) s.clawQ = null;
   }
   // 魔法使い: 続けて 撃つ 魔法の 玉
   if (s.orbQ && s.t >= s.orbQ.next) {
