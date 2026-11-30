@@ -347,7 +347,34 @@ export interface Actor {
   /** 攻撃の 回数・2つめの 技を 出して いるか */
   atkN?: number;
   altNow?: boolean;
+  /** ネクロマンサーの 手下を ねらって 攻撃 中(手下の id) */
+  foeId?: number;
 }
+
+/** ネクロマンサーの 影の 手下: 狼(はやい)・ゴーレム(かたい 盾)・ドラゴン(遠くから 炎の 玉)・ぷにキング */
+export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king';
+export interface Minion {
+  id: number;
+  x: number;
+  z: number;
+  until: number;
+  kind: MinionKind;
+  /** 王さま(見た目 用・古い 形) */
+  big: boolean;
+  next: number;
+  mul: number;
+  tech: AdvTech;
+  hp: number;
+  maxHp: number;
+  face: number;
+}
+/** 手下の 中身【仮】: 使う 体力(最大HP の 割合)・いる 時間・大きさ・速さ・届く 長さ・攻撃の 間・強さ・かたさ(自分の 守りの 何倍) */
+export const MINION: Record<MinionKind, { cost: number; life: number; r: number; speed: number; reach: number; every: number; mul: number; tough: number; tech: string }> = {
+  wolf: { cost: 0.15, life: 25, r: 0.45, speed: 5.5, reach: 1.1, every: 0.6, mul: 0.55, tough: 0.6, tech: 'ぷに分裂弾' },
+  golem: { cost: 0.25, life: 20, r: 0.7, speed: 2.8, reach: 1.4, every: 1.4, mul: 0.3, tough: 3, tech: 'カース' },
+  dragon: { cost: 0.3, life: 20, r: 0.6, speed: 4, reach: 6.5, every: 1.5, mul: 0.9, tough: 0.8, tech: 'サモン・シャドウドラゴン' },
+  king: { cost: 0.2, life: 20, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
+};
 
 /** 飛ぶ 弾(自分の 技) */
 export interface Shot {
@@ -507,7 +534,8 @@ export interface AdvState {
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
   healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
   /** ネクロマンサー: 呼び出した 手下(ちびぷに・王さま ぷに) */
-  minions?: { id: number; x: number; z: number; until: number; big: boolean; next: number; mul: number; tech: AdvTech }[];
+  /** ネクロマンサーの 影の 手下(2026-11-30 企画者「体力を 使って 召喚」): 種類・体力(呼ぶ 時に 使った 自分の 体力) */
+  minions?: Minion[];
   /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
   orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number>; color?: number } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
@@ -876,7 +904,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'revive': return circle(1.6);
       case 'cradle': return { ...circle(1.4), self: true };
       case 'flowerfield': return circle(3.6 * area);
-      case 'summon': return { ...circle(1.6), self: true };
+      case 'summon': return circle(1.2, { cx: p.x + Math.cos(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)), cz: p.z + Math.sin(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)) });
       case 'curse': return circle(4 * area);
       case 'sleeporb': return band(8, 2);
       case 'poisonfield': return circle(ADV.tech.field.r * 0.8 * area, at(ADV.tech.field.reach));
@@ -1255,31 +1283,23 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
     }
     // ===== ネクロマンサー(2026-11-30 PUNI)【案】 =====
     case 'summon': {
-      // 手下を 呼ぶ: ぷに分裂弾 = ちびぷに 2つ(4つ まで)・サモン・ぷにキング = 王さま ぷに 1つ
-      const big = techName(tc.id) === 'サモン・ぷにキング';
-      const n = RPG_SPECIAL[techName(tc.id)]?.shots ?? 2;
-      const list = (s.minions ??= []);
-      for (let i = 0; i < n; i++) {
-        const a = f + (i - (n - 1) / 2) * 1.2;
-        list.push({ id: ++s.seq, x: p.x + Math.cos(a) * 1.2, z: p.z + Math.sin(a) * 1.2, until: s.t + (big ? 20 : 15), big, next: s.t + 0.5, mul: mul * (big ? 1.1 : 0.45), tech: tc });
+      // 影の 手下を 呼ぶ(2026-11-30 企画者): 自分の 体力を 使って 呼ぶ・使った 体力が 手下の 体力。前に 出る・同じ 種類は 1体 まで(古い 方は 消える)
+      const kind = (RPG_SPECIAL[techName(tc.id)]?.minion ?? 'wolf') as MinionKind;
+      const K = MINION[kind];
+      const cost = Math.max(1, Math.round(p.maxHp * K.cost));
+      if (p.hp <= cost) {
+        // 体力が 足りない: 呼べない(待ち時間は もどす)
+        s.events.push({ kind: 'mobFx', style: 'miss', x: p.x, z: p.z, dir: 0, r: 2.4, arc: 0 });
+        s.techCd[s.techSlot] = s.t;
+        break;
       }
-      // ちびぷには 4つ・王さまは 1つ まで(古い 方から 消える)
-      const small = list.filter((m) => !m.big);
-      const kings = list.filter((m) => m.big);
-      s.minions = [...kings.slice(-1), ...small.slice(-4)];
-      ev('summon', big ? 2 : 1.2);
-      break;
-    }
-    case 'curse': {
-      // カース: まわりの 敵の 攻撃と 守りを 下げる(必ず)
-      const r = 4 * area;
-      for (const m of inCircle(s, p.x, p.z, r)) {
-        m.awake = true;
-        m.atkDownUntil = s.t + ADV.status.atkDown;
-        m.defDownUntil = s.t + ADV.status.defDown;
-        s.events.push({ kind: 'status', target: m.id, x: m.x, z: m.z, effect: '攻撃ダウン' });
-      }
-      ev('curse', r);
+      p.hp -= cost;
+      s.events.push({ kind: 'mobFx', style: 'hpcost', x: p.x, z: p.z, dir: 0, r: cost, arc: 0 });
+      const d0 = Math.min(1.8, wallDist(s, p.x, p.z, f, 1.8));
+      const list = (s.minions ?? []).filter((m) => m.kind !== kind);
+      list.push({ id: ++s.seq, x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, until: s.t + K.life, kind, big: kind === 'king', next: s.t + 0.5, mul: mul * K.mul, tech: tc, hp: cost, maxHp: cost, face: f });
+      s.minions = list;
+      ev('summon', K.r * 2.4, 0, p.x + Math.cos(f) * d0, p.z + Math.sin(f) * d0);
       break;
     }
     case 'sleeporb': {
@@ -1506,37 +1526,62 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
-  // ネクロマンサー: 手下は 近くの 敵へ 向かって 攻撃(敵が いない 時は 自分の そばへ)
+  // ネクロマンサー: 影の 手下は 近くの 敵へ 向かって 攻撃(敵が いない 時は 自分の 前へ)
   if (s.minions?.length) {
     const buff = s.t < s.atkUpUntil ? ADV.tech.buff.up : 1;
     for (const mi of s.minions) {
-      const t = nearestMobFrom(s, mi.x, mi.z, 8);
-      const reach = mi.big ? 1.7 : 1.1;
-      const sp = mi.big ? 3.6 : 4.6;
-      let tx = p.x - Math.cos(p.face) * 1.4;
-      let tz = p.z - Math.sin(p.face) * 1.4;
+      const K = MINION[mi.kind];
+      const t = nearestMobFrom(s, mi.x, mi.z, mi.kind === 'dragon' ? 9 : 8);
+      // ふだんの 場所: ゴーレム = 自分の 前・狼 = 前の 左・キング = 前の 右・ドラゴン = うしろ
+      const side = mi.kind === 'wolf' ? 0.9 : mi.kind === 'king' ? -0.9 : 0;
+      const fw = mi.kind === 'dragon' ? -1.4 : 1.5;
+      let tx = p.x + Math.cos(p.face) * fw + Math.cos(p.face + Math.PI / 2) * side;
+      let tz = p.z + Math.sin(p.face) * fw + Math.sin(p.face + Math.PI / 2) * side;
+      let stop = 0.6;
       if (t) {
-        tx = t.x;
-        tz = t.z;
+        mi.face = Math.atan2(t.z - mi.z, t.x - mi.x);
+        if (mi.kind === 'dragon') {
+          // ドラゴン: 少し はなれて 炎の 玉
+          const dd = Math.hypot(t.x - mi.x, t.z - mi.z);
+          const keep = 4.5;
+          tx = t.x - Math.cos(mi.face) * keep;
+          tz = t.z - Math.sin(mi.face) * keep;
+          stop = dd > 3 && dd < 6 ? 99 : 0.4;
+        } else {
+          tx = t.x;
+          tz = t.z;
+          stop = K.reach * 0.8;
+        }
       }
       const d = Math.hypot(tx - mi.x, tz - mi.z);
-      if (d > (t ? reach * 0.8 : 0.6)) {
-        const k = Math.min(1, (sp * dt) / d);
+      if (d > stop) {
+        const k = Math.min(1, (K.speed * dt) / d);
         const nx = mi.x + (tx - mi.x) * k;
         const nz = mi.z + (tz - mi.z) * k;
         if (fits(s.floor, nx, nz, 0.3)) {
           mi.x = nx;
           mi.z = nz;
         }
-      }
-      if (t && d < reach + mobR(t) && s.t >= mi.next) {
-        mi.next = s.t + (mi.big ? 0.9 : 0.7);
+        if (!t) mi.face = Math.atan2(tz - mi.z, tx - mi.x);
+      } else if (!t) mi.face = p.face;
+      if (!t || s.t < mi.next) continue;
+      const td = Math.hypot(t.x - mi.x, t.z - mi.z);
+      if (mi.kind === 'dragon') {
+        if (td < K.reach + mobR(t) && lineOfSight(s.floor, mi.x, mi.z, t.x, t.z)) {
+          mi.next = s.t + K.every;
+          const a = mi.face;
+          const sp = 10;
+          s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (K.reach + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true });
+          s.events.push({ kind: 'mobFx', style: 'dragonbreath', x: mi.x, z: mi.z, dir: a, r: 1, arc: 0 });
+        }
+      } else if (td < K.reach + mobR(t)) {
+        mi.next = s.t + K.every;
         t.awake = true;
         damage(s, p, t, mi.mul * buff, mi.tech);
-        s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: 0, r: mi.big ? 1.6 : 0.9, arc: 0 });
+        s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: mi.face, r: mi.kind === 'golem' ? 1.6 : mi.kind === 'king' ? 1.6 : 0.9, arc: mi.kind === 'golem' ? 1 : 0 });
       }
     }
-    s.minions = s.minions.filter((mi) => mi.until > s.t && p.act !== 'dead');
+    s.minions = s.minions.filter((mi) => mi.until > s.t && mi.hp > 0 && p.act !== 'dead');
   }
   // 僧侶: まわりを 回る 光の 玉(ふれた 敵に 0.4秒 ごと)
   if (s.orbits) {
@@ -2609,6 +2654,28 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const K0 = mobSpec(m);
     // 2つめの 技を 出して いる 間は その 技の 中身で
     const K: MobSpec = m.altNow && K0.alt ? { ...K0, style: K0.alt.style as MobSpec['style'], range: K0.alt.range, windup: K0.alt.windup, arc: Math.PI } : K0;
+    if (m.act === 'attack' && m.foeId) {
+      // 影の 手下を 攻撃 中
+      if (!m.struck && m.actT >= K0.windup) {
+        m.struck = true;
+        const mi = s.minions?.find((x) => x.id === m.foeId && x.hp > 0);
+        if (mi) {
+          if (K0.style === 'shot' || K0.style === 'web') {
+            const sp = K0.style === 'web' ? 7 : 9;
+            s.mobShots.push({ id: ++s.seq, kind: m.mobKind ?? 'slime', x: m.x + Math.cos(m.face) * 0.6, z: m.z + Math.sin(m.face) * 0.6, vx: Math.cos(m.face) * sp, vz: Math.sin(m.face) * sp, r: 0.3, life: K0.range / sp + 0.3, from: m, slow: false });
+          } else if (Math.hypot(mi.x - m.x, mi.z - m.z) < K0.range + MINION[mi.kind].r + 0.5) {
+            s.events.push({ kind: 'mobFx', style: 'smash', x: m.x, z: m.z, dir: m.face, r: K0.range, arc: K0.arc });
+            hurtMinion(s, mi, m);
+          }
+        }
+      }
+      if (m.actT > K0.windup + 0.35) {
+        m.act = 'free';
+        m.hop = undefined;
+        m.foeId = undefined;
+      }
+      continue;
+    }
     if (m.act === 'attack') {
       const W = K.style === 'boss' ? bossWindup(m) : K.windup;
       if (m.hop) {
@@ -2634,6 +2701,26 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       }
       continue;
     }
+    // 影の 手下を ねらう(ボスは 自分 だけを ねらう): ゴーレムは まわりの 敵を 引きつける(盾)
+    const foe = K.style === 'boss' ? null : minionFoe(s, m, d);
+    if (foe) {
+      const fd = Math.hypot(foe.x - m.x, foe.z - m.z);
+      const fg = Math.atan2(foe.z - m.z, foe.x - m.x);
+      m.face = fg;
+      const rng = K0.keep !== undefined;
+      const reach = rng ? K0.range : K0.range + MINION[foe.kind].r;
+      if (fd < reach && s.t >= m.coolUntil && (!rng || lineOfSight(s.floor, m.x, m.z, foe.x, foe.z))) {
+        m.act = 'attack';
+        m.actT = 0;
+        m.struck = false;
+        m.altNow = false;
+        m.foeId = foe.id;
+        m.coolUntil = s.t + K0.cool;
+        s.events.push({ kind: 'attack', id: m.id });
+      } else if (fd > (rng ? K0.keep! : K0.range * 0.7)) moveBy(s, m, Math.cos(fg) * m.speed * slow * dt, Math.sin(fg) * m.speed * slow * dt, mobR(m));
+      continue;
+    }
+    m.foeId = undefined;
     m.face = g;
     if (K.style === 'boss') {
       // ボス: 近づきながら 順番に 技(技の 前に ねらう 場所が 出る)
@@ -2996,14 +3083,46 @@ function stepMobShots(s: AdvState, dt: number): void {
     sh.x += sh.vx * dt;
     sh.z += sh.vz * dt;
     sh.life -= dt;
+    const mi = s.minions?.find((x) => x.hp > 0 && Math.hypot(x.x - sh.x, x.z - sh.z) < sh.r + MINION[x.kind].r);
     if (!walkable(s.floor, sh.x, sh.z)) sh.life = 0;
-    else if (p.act !== 'dead' && Math.hypot(p.x - sh.x, p.z - sh.z) < sh.r + ADV.player.r) {
+    else if (mi) {
+      // 影の 手下が 弾を 受ける(ゴーレムは 盾に なる)
+      hurtMinion(s, mi, sh.from, sh.slow ? 0.6 : 1);
+      sh.life = 0;
+    } else if (p.act !== 'dead' && Math.hypot(p.x - sh.x, p.z - sh.z) < sh.r + ADV.player.r) {
       damage(s, sh.from, p, sh.slow ? 0.6 : 1);
       if (sh.slow) p.slowUntil = s.t + ADV.webTime;
       sh.life = 0;
     }
   }
   s.mobShots = s.mobShots.filter((x) => x.life > 0);
+}
+
+/** 敵が ねらう 影の 手下: ゴーレムは 近く(5)の 敵を 引きつける。ほかの 手下は 自分より 近くて すぐ そば(2.5)なら */
+function minionFoe(s: AdvState, m: Actor, dPlayer: number): Minion | null {
+  if (!s.minions?.length) return null;
+  let best: Minion | null = null;
+  let bd = 99;
+  for (const mi of s.minions) {
+    if (mi.hp <= 0) continue;
+    const d = Math.hypot(mi.x - m.x, mi.z - m.z);
+    const ok = mi.kind === 'golem' ? d < 5 : d < 2.5 && d < dPlayer;
+    const score = mi.kind === 'golem' ? d - 3 : d;
+    if (ok && score < bd) {
+      bd = score;
+      best = mi;
+    }
+  }
+  return best;
+}
+/** 影の 手下が ダメージを 受ける(かたさは 自分の 守りの 何倍か) */
+function hurtMinion(s: AdvState, mi: Minion, from: Actor, mul = 1): void {
+  const K = MINION[mi.kind];
+  const m = (from.atkDownUntil ?? 0) > s.t ? mul * ADV.status.atkDownMul : mul;
+  const tough = s.player.tough * K.tough;
+  const dmg = Math.max(1, Math.round(from.atk * m * (ADV.defK / (ADV.defK + tough)) * (0.9 + s.rng() * 0.2)));
+  mi.hp = Math.max(0, mi.hp - dmg);
+  s.events.push({ kind: 'mobFx', style: 'minionhurt', x: mi.x, z: mi.z, dir: 0, r: dmg, arc: 0 });
 }
 
 /** 今 いる 部屋(部屋の 外は -1) */

@@ -627,6 +627,209 @@ function shadowEyeTexture(): THREE.CanvasTexture {
   shadowEyeTex.colorSpace = THREE.SRGBColorSpace;
   return shadowEyeTex;
 }
+/** ネクロマンサーの 影の 手下の 形(2026-11-30 企画者「狼・ゴーレム・ドラゴンの 影」)。+x が 前 */
+type ShadowParts = { kind: string; body: THREE.Group; legs: THREE.Object3D[]; arms: THREE.Object3D[]; wings: THREE.Object3D[]; tail: THREE.Object3D[]; flames: THREE.Sprite[]; wisps: THREE.Sprite[]; eyes: THREE.Sprite; ring: THREE.Mesh; hpFg: THREE.Sprite; hpBg: THREE.Sprite; top: number; hover: number; size: number; mouth?: THREE.Sprite; core?: THREE.Sprite };
+function buildShadowMinion(kind: string): THREE.Group {
+  const add = THREE.AdditiveBlending;
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x120a1c, emissive: 0x2a0c50, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide });
+  const rimC = kind === 'golem' ? 0x6a7aff : kind === 'dragon' ? 0xb04aff : 0x9a4aff;
+  const rimM = new THREE.MeshBasicMaterial({ color: rimC, transparent: true, opacity: 0.6, side: THREE.BackSide, blending: add, depthWrite: false });
+  // 形の 部品: 黒い 体 + うしろ側の ふち光
+  const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, parent: THREE.Object3D = body, rim = true): THREE.Group => {
+    const h = new THREE.Group();
+    h.position.set(x, y, z);
+    const m = new THREE.Mesh(geo, dark);
+    m.scale.set(sx, sy, sz);
+    h.add(m);
+    if (rim) {
+      const r = new THREE.Mesh(geo, rimM);
+      r.scale.set(sx * 1.12, sy * 1.12, sz * 1.12);
+      h.add(r);
+    }
+    parent.add(h);
+    return h;
+  };
+  const sph = (r: number) => new THREE.SphereGeometry(r, 16, 12);
+  const legs: THREE.Object3D[] = [];
+  const arms: THREE.Object3D[] = [];
+  const wings: THREE.Object3D[] = [];
+  const tail: THREE.Object3D[] = [];
+  let eyeAt = new THREE.Vector3();
+  let eyeCol = 0xff2a6a;
+  let eyeS = 0.5;
+  let top = 1.2;
+  let hover = 0;
+  let size = 1;
+  let mouth: THREE.Sprite | undefined;
+  let core: THREE.Sprite | undefined;
+  const flameAt: THREE.Vector3[] = [];
+  if (kind === 'wolf') {
+    // 狼の 影: 低い 体・長い 鼻・とがった 耳・ふさふさの しっぽ
+    part(sph(0.34), -0.05, 0.6, 0, 1.7, 0.85, 0.85);
+    part(sph(0.3), 0.36, 0.68, 0, 1, 1.05, 1);
+    part(sph(0.23), 0.68, 0.9, 0, 1.25, 1, 1);
+    part(sph(0.13), 0.92, 0.84, 0, 1.7, 0.75, 0.85);
+    for (const sd of [-1, 1]) {
+      const ear = part(new THREE.ConeGeometry(0.075, 0.24, 8), 0.6, 1.12, sd * 0.11);
+      ear.rotation.z = 0.25;
+    }
+    for (const [x, z] of [[0.32, 0.14], [0.32, -0.14], [-0.38, 0.14], [-0.38, -0.14]]) {
+      const leg = new THREE.Group();
+      leg.position.set(x, 0.5, z);
+      part(new THREE.CylinderGeometry(0.075, 0.05, 0.48, 8), 0, -0.24, 0, 1, 1, 1, leg, false);
+      body.add(leg);
+      legs.push(leg);
+    }
+    const tl = new THREE.Group();
+    tl.position.set(-0.6, 0.72, 0);
+    part(sph(0.14), -0.22, 0.1, 0, 2.3, 0.75, 0.75, tl);
+    tl.rotation.z = 0.5;
+    body.add(tl);
+    tail.push(tl);
+    eyeAt = new THREE.Vector3(0.82, 0.98, 0);
+    eyeS = 0.5;
+    top = 1.35;
+    flameAt.push(new THREE.Vector3(-0.2, 0.92, 0), new THREE.Vector3(0.2, 0.98, 0), new THREE.Vector3(0.55, 1.15, 0));
+  } else if (kind === 'golem') {
+    // ゴーレムの 影: 大きな 岩の 体・太い うで・胸に 光る 核
+    size = 1.5;
+    const torso = part(new THREE.BoxGeometry(0.9, 0.95, 1.05), 0, 1.15, 0);
+    torso.rotation.z = -0.12;
+    part(new THREE.BoxGeometry(0.55, 0.3, 0.75), -0.05, 0.62, 0);
+    part(new THREE.BoxGeometry(0.4, 0.36, 0.42), 0.2, 1.78, 0);
+    for (const sd of [-1, 1]) {
+      part(sph(0.4), 0, 1.5, sd * 0.78, 1, 0.85, 1);
+      const arm = new THREE.Group();
+      arm.position.set(0, 1.45, sd * 0.86);
+      part(new THREE.BoxGeometry(0.38, 0.8, 0.38), 0.05, -0.45, 0, 1, 1, 1, arm);
+      part(sph(0.33), 0.1, -0.95, 0, 1, 0.9, 1, arm);
+      body.add(arm);
+      arms.push(arm);
+      const leg = new THREE.Group();
+      leg.position.set(0, 0.72, sd * 0.26);
+      part(new THREE.BoxGeometry(0.4, 0.62, 0.4), 0, -0.36, 0, 1, 1, 1, leg);
+      body.add(leg);
+      legs.push(leg);
+    }
+    core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x6a8aff, transparent: true, opacity: 0.95, depthWrite: false, blending: add }));
+    core.scale.setScalar(0.6);
+    core.position.set(0.5, 1.2, 0);
+    body.add(core);
+    eyeAt = new THREE.Vector3(0.44, 1.82, 0);
+    eyeCol = 0x7ad8ff;
+    eyeS = 0.55;
+    top = 2.25;
+    flameAt.push(new THREE.Vector3(0, 1.85, 0.78), new THREE.Vector3(0, 1.85, -0.78), new THREE.Vector3(-0.1, 2.0, 0));
+  } else if (kind === 'dragon') {
+    // ドラゴンの 影: 宙に 浮く・長い 首と しっぽ・大きな つばさ
+    size = 1.3;
+    hover = 0.7;
+    part(sph(0.36), 0, 0.9, 0, 1.55, 1, 1);
+    const neck = [[0.42, 1.05, 0.2], [0.62, 1.25, 0.16], [0.78, 1.45, 0.14]];
+    for (const [x, y, r] of neck) part(sph(r), x, y, 0);
+    part(sph(0.2), 1.0, 1.55, 0, 1.55, 0.85, 0.9);
+    for (const sd of [-1, 1]) {
+      const horn = part(new THREE.ConeGeometry(0.05, 0.3, 8), 0.88, 1.75, sd * 0.1);
+      horn.rotation.z = 1.1;
+    }
+    for (let i = 0; i < 5; i++) {
+      const tp = part(sph(0.2 - i * 0.03), -0.55 - i * 0.24, 0.85 - i * 0.05, 0);
+      tail.push(tp);
+    }
+    // つばさ: 骨の ふち + まくの 形(下の ふちが ぎざぎざに たれる)
+    for (const sd of [-1, 1]) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(0.15, 1.25);
+      sh.quadraticCurveTo(-0.1, 0.95, -0.35, 1.05);
+      sh.quadraticCurveTo(-0.45, 0.7, -0.7, 0.75);
+      sh.quadraticCurveTo(-0.65, 0.35, -0.85, 0.3);
+      sh.quadraticCurveTo(-0.45, 0.1, -0.4, 0);
+      sh.lineTo(0, 0);
+      const w = new THREE.Group();
+      w.position.set(0.05, 1.08, sd * 0.25);
+      const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh), dark);
+      wm.rotation.x = sd * Math.PI / 2;
+      w.add(wm);
+      const wr = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: add, depthWrite: false }));
+      wr.rotation.x = sd * Math.PI / 2;
+      wr.scale.setScalar(1.06);
+      w.add(wr);
+      body.add(w);
+      wings.push(w);
+    }
+    mouth = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, opacity: 0.6, depthWrite: false, blending: add }));
+    mouth.scale.setScalar(0.4);
+    mouth.position.set(1.28, 1.5, 0);
+    body.add(mouth);
+    eyeAt = new THREE.Vector3(1.08, 1.66, 0);
+    eyeCol = 0xff8a1a;
+    eyeS = 0.48;
+    top = 2.1;
+    flameAt.push(new THREE.Vector3(-0.1, 1.2, 0), new THREE.Vector3(-0.6, 1.05, 0), new THREE.Vector3(0.7, 1.6, 0));
+  } else {
+    // 王さま ぷに の 影
+    size = 1.6;
+    part(sph(0.8), 0, 0.64, 0, 1, 0.8, 1);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      part(sph(0.3), Math.cos(a) * 0.62, 0.15, Math.sin(a) * 0.62, 1, 0.45, 1, body, false);
+    }
+    eyeAt = new THREE.Vector3(0.45, 0.85, 0);
+    eyeCol = 0xffc23a;
+    eyeS = 0.8;
+    top = 1.75;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      flameAt.push(new THREE.Vector3(Math.cos(a) * 0.35, 1.3, Math.sin(a) * 0.35));
+    }
+  }
+  // 足もと: 黒い 影だまり + 回る 紫の 輪
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.9 * size, 1.9 * size), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.03;
+  g.add(pool);
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.6 * size, 1.6 * size), new THREE.MeshBasicMaterial({ map: lightTexture('ring'), color: rimC, transparent: true, opacity: 0.6, depthWrite: false, blending: add }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+  const eyes = new THREE.Sprite(new THREE.SpriteMaterial({ map: shadowEyeTexture(), color: eyeCol, transparent: true, depthWrite: false, depthTest: false, blending: add }));
+  eyes.scale.set(eyeS * 1.6, eyeS * 0.8, 1);
+  eyes.position.copy(eyeAt);
+  eyes.renderOrder = 7;
+  body.add(eyes);
+  const flames: THREE.Sprite[] = [];
+  for (const [i, at] of flameAt.entries()) {
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: i % 2 ? 0x6a1aff : 0xb04aff, transparent: true, opacity: 0.8, depthWrite: false, blending: add }));
+    f.userData.at = at;
+    f.userData.ph = i / flameAt.length;
+    body.add(f);
+    flames.push(f);
+  }
+  const wisps: THREE.Sprite[] = [];
+  for (let i = 0; i < 4; i++) {
+    const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x2a0a4a, transparent: true, opacity: 0.8, depthWrite: false }));
+    w.userData.ph = i / 4;
+    g.add(w);
+    wisps.push(w);
+  }
+  // 体力の 棒(紫)
+  const hpBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
+  hpBg.center.set(0, 0.5);
+  hpBg.scale.set(0.9 * Math.min(1.3, size), 0.09, 1);
+  hpBg.renderOrder = 8;
+  const hpFg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xb06aff, depthWrite: false, depthTest: false }));
+  hpFg.center.set(0, 0.5);
+  hpFg.renderOrder = 9;
+  hpBg.position.set(-hpBg.scale.x / 2, top + 0.35 + hover, 0);
+  hpFg.position.copy(hpBg.position);
+  g.add(hpBg, hpFg);
+  g.userData = { kind, body, legs, arms, wings, tail, flames, wisps, eyes, ring, hpFg, hpBg, top, hover, size, mouth, core } satisfies ShadowParts;
+  return g;
+}
 const lightTexs = new Map<string, THREE.CanvasTexture>();
 function lightTexture(name: string): THREE.CanvasTexture {
   const hit = lightTexs.get(name);
@@ -2374,6 +2577,20 @@ export class DungeonView {
         this.fxSlash(e.x, e.z, d, e.r * 1.3, 0xb04aff, 1, 0.18);
         this.fxSlash(e.x, e.z, d + 0.5, e.r * 1.1, 0x6a1aff, -1, 0.18, 0.04);
         this.fxBill('burst', 0x8a3aff, e.x, 0.8, e.z, e.r * 1.4, 0.2, 0.6);
+      } else if (e.kind === 'mobFx' && e.style === 'hpcost') {
+        // 召喚に 使った 体力: 自分の 上に 紫の 数字・体から 紫の 光が 手下へ
+        this.pop(`-${e.r}`, '#c890ff', e.x, 2.3, e.z, 0.6);
+        this.fxBill('burst', 0x9a4aff, e.x, 1.0, e.z, 1.6, 0.3, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'minionhurt') {
+        this.pop(`${e.r}`, '#e0c0ff', e.x, 1.8, e.z, 0.45);
+      } else if (e.kind === 'mobFx' && e.style === 'dragonbreath') {
+        // ドラゴンの 口に 炎が たまる
+        for (const [id, o] of this.minionObjs) {
+          const ud = o.userData as ShadowParts;
+          if (ud.mouth && Math.hypot(o.position.x - e.x, o.position.z - e.z) < 0.2) ud.mouth.userData.boost = 1;
+          void id;
+        }
+        this.fxBill('flame', 0xff7a1a, e.x + Math.cos(e.dir) * 1.2, 1.6, e.z + Math.sin(e.dir) * 1.2, 0.9, 0.25, 0.4, 0, 0.7);
       } else if (e.kind === 'mobFx' && e.style === 'miss') {
         this.pop('MISS', '#c8c8d8', e.x, e.r, e.z, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'sleepcloud') {
@@ -2596,6 +2813,26 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
+        if (sh.art === 'dragonfire') {
+          // 影の ドラゴンの 炎の 玉: オレンジの 芯 + 紫の 外炎 + うしろに 火の 尾
+          const outer = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0xa03aff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          outer.scale.setScalar(1.7);
+          const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          fire.scale.setScalar(1.0);
+          const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff0c0, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          core.scale.setScalar(0.45);
+          const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.7).translate(-0.8, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xff5a1a, transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+          trail.rotation.x = -Math.PI / 2;
+          const tg = new THREE.Group();
+          tg.add(trail);
+          tg.rotation.y = -Math.atan2(sh.vz, sh.vx);
+          g.add(outer, fire, core, tg);
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 1.3, sh.z);
+          continue;
+        }
         if (sh.art === 'orb' || sh.art === 'orbbig') {
           // 魔法の 玉(光): 色の 光の 玉 + 白い 芯 + まわる 輪(2026-11-29 KLAK)
           const big = sh.art === 'orbbig';
@@ -2909,112 +3146,73 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
-    // ネクロマンサーの 手下: 影の ぷに(2026-11-30 企画者「もっと 影の カッコいい やつ」)
-    // 黒い 体＋紫の ふち光・つり上がった 光る 目・体から 立ちのぼる 影の 炎・足もとの 影だまり
+    // ネクロマンサーの 影の 手下(2026-11-30 企画者「狼・ゴーレム・ドラゴンの 影」「影の カッコいい やつ」)
     const liveMi = new Set<number>();
     for (const mi of s.minions ?? []) {
       liveMi.add(mi.id);
       let o = this.minionObjs.get(mi.id);
       if (!o) {
-        const g = new THREE.Group();
-        const R = mi.big ? 0.8 : 0.45;
-        const add = THREE.AdditiveBlending;
-        // 足もとの 影だまり(黒)と 紫の ふち
-        const pool = new THREE.Mesh(new THREE.PlaneGeometry(R * 4, R * 4), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false }));
-        pool.rotation.x = -Math.PI / 2;
-        pool.position.y = 0.03;
-        g.add(pool);
-        const rim0 = new THREE.Mesh(new THREE.PlaneGeometry(R * 3.4, R * 3.4), new THREE.MeshBasicMaterial({ map: lightTexture('ring'), color: 0x8a3aff, transparent: true, opacity: 0.6, depthWrite: false, blending: add }));
-        rim0.rotation.x = -Math.PI / 2;
-        rim0.position.y = 0.05;
-        g.add(rim0);
-        const bodyG = new THREE.Group();
-        g.add(bodyG);
-        // 体: ほぼ 黒・うすく 紫に 光る
-        const body = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: 0x0c0612, emissive: 0x1e0838, emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.3 }));
-        body.scale.set(1, 0.8, 1);
-        body.position.y = R * 0.8;
-        bodyG.add(body);
-        // ふち光(うしろ側だけ 見える 少し 大きい 球)
-        const rim = new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 24, 16), new THREE.MeshBasicMaterial({ color: 0x9a4aff, transparent: true, opacity: 0.45, side: THREE.BackSide, blending: add, depthWrite: false }));
-        rim.scale.set(1, 0.8, 1);
-        rim.position.y = R * 0.8;
-        bodyG.add(rim);
-        // つり上がった 光る 目(カメラの 方を むく 板)
-        const eyes = new THREE.Sprite(new THREE.SpriteMaterial({ map: shadowEyeTexture(), color: mi.big ? 0xffc23a : 0xff2a6a, transparent: true, depthWrite: false, depthTest: false, blending: add }));
-        eyes.scale.set(R * 1.6, R * 0.8, 1);
-        eyes.renderOrder = 7;
-        bodyG.add(eyes);
-        // 足もとで とけて ゆれる 影の すそ
-        const drips: THREE.Mesh[] = [];
-        for (let i = 0; i < 6; i++) {
-          const d = new THREE.Mesh(new THREE.SphereGeometry(R * 0.38, 12, 8), body.material);
-          d.userData.ph = i / 6;
-          bodyG.add(d);
-          drips.push(d);
-        }
-        // 立ちのぼる 影(黒い けむり)と 紫の 影の 炎
-        const wisps: THREE.Sprite[] = [];
-        const nW = mi.big ? 7 : 4;
-        for (let i = 0; i < nW; i++) {
-          const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x2a0a4a, transparent: true, opacity: 0.8, depthWrite: false }));
-          w.userData.ph = i / nW;
-          g.add(w);
-          wisps.push(w);
-        }
-        const flames: THREE.Sprite[] = [];
-        const nF = mi.big ? 6 : 3;
-        for (let i = 0; i < nF; i++) {
-          const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: i % 2 ? 0x6a1aff : 0xb04aff, transparent: true, opacity: 0.8, depthWrite: false, blending: add }));
-          f.userData.ph = i / nF;
-          g.add(f);
-          flames.push(f);
-        }
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7a2aff, transparent: true, opacity: 0.35, depthWrite: false, blending: add }));
-        glow.scale.setScalar(R * 3.4);
-        glow.position.y = R * 0.8;
-        g.add(glow);
-        g.userData = { bodyG, wisps, flames, rim0, R, eyes, drips };
-        this.scene.add(g);
-        this.minionObjs.set(mi.id, g);
-        o = g;
+        o = buildShadowMinion(mi.kind);
+        o.position.set(mi.x, 0, mi.z);
+        o.userData.px = mi.x;
+        o.userData.pz = mi.z;
+        this.scene.add(o);
+        this.minionObjs.set(mi.id, o);
+        const sz = (o.userData as ShadowParts).size;
         // 出てくる: 地面から 影の 柱
-        this.fxColumn(mi.x, mi.z, R * 1.4, R * 5, 0x7a2aff, 0.5);
-        this.fxGround('ring', 0x9a4aff, mi.x, mi.z, R * 4.5, 0.5, 0.8);
+        this.fxColumn(mi.x, mi.z, 0.6 * sz, 3.5 * sz, 0x7a2aff, 0.5);
+        this.fxGround('ring', 0x9a4aff, mi.x, mi.z, 2.4 * sz, 0.5, 0.8);
       }
-      const ud = o.userData as { bodyG: THREE.Group; wisps: THREE.Sprite[]; flames: THREE.Sprite[]; rim0: THREE.Mesh; R: number; eyes: THREE.Sprite; drips: THREE.Mesh[] };
-      const R = ud.R;
-      const t = now * (mi.big ? 2.2 : 3.2) + mi.id;
-      // ふわっと 浮いて ゆれる(はねない)
+      const ud = o.userData as ShadowParts & { px: number; pz: number };
+      const moving = Math.hypot(mi.x - ud.px, mi.z - ud.pz) > 0.004;
+      ud.px = mi.x;
+      ud.pz = mi.z;
       o.position.set(mi.x, 0, mi.z);
-      ud.bodyG.position.y = 0.12 + Math.sin(t) * 0.08 * (R / 0.45);
-      ud.bodyG.scale.set(1 + Math.sin(t * 1.7) * 0.04, 1 - Math.sin(t * 1.7) * 0.04, 1);
-      ud.rim0.rotation.z = now * 1.5;
+      // 向き(なめらかに)
+      const want = -mi.face;
+      let dr = want - o.rotation.y;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      o.rotation.y += dr * 0.25;
+      const t = now * 3 + mi.id;
+      const run = moving ? 1 : 0.15;
+      ud.body.position.y = ud.hover + Math.sin(t * (ud.hover ? 1.3 : 2)) * (ud.hover ? 0.12 : 0.03);
+      for (const [i, l] of ud.legs.entries()) l.rotation.z = Math.sin(now * 12 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6 * run;
+      for (const [i, a] of ud.arms.entries()) a.rotation.z = Math.sin(now * 5 + (i ? Math.PI : 0)) * 0.35 * run;
+      for (const [i, w] of ud.wings.entries()) w.rotation.x = (i ? -1 : 1) * (0.35 + Math.sin(now * 6) * 0.45);
+      for (const [i, tp] of ud.tail.entries()) {
+        if (ud.kind === 'wolf') tp.rotation.y = Math.sin(now * 6) * 0.4;
+        else tp.position.z = Math.sin(now * 3 - i * 0.7) * 0.1 * i;
+      }
+      ud.ring.rotation.z = now * 1.5;
+      if (ud.core) ud.core.material.opacity = 0.7 + Math.sin(now * 4) * 0.3;
+      if (ud.mouth) ud.mouth.scale.setScalar(Math.max(0.4, (ud.mouth.userData.boost ?? 0) * 1.4) * (1 + Math.sin(now * 9) * 0.1));
+      if (ud.mouth) ud.mouth.userData.boost = Math.max(0, (ud.mouth.userData.boost ?? 0) - 0.04);
+      for (const f of ud.flames) {
+        const k = (now * 1.3 + f.userData.ph) % 1;
+        const at = f.userData.at as THREE.Vector3;
+        f.position.set(at.x, at.y + k * 0.35, at.z);
+        f.scale.set(0.35 * ud.size * (1 - k * 0.5), 0.8 * ud.size * (1 - k * 0.3), 1);
+        f.material.opacity = 0.9 * Math.sin(k * Math.PI);
+      }
       for (const w of ud.wisps) {
         const k = (now * 0.7 + w.userData.ph) % 1;
         const a = w.userData.ph * Math.PI * 2 + now * 0.8;
-        w.position.set(Math.cos(a) * R * 0.5 * (1 - k * 0.4), R * 1.1 + k * R * 2.4, Math.sin(a) * R * 0.5 * (1 - k * 0.4));
-        w.scale.setScalar(R * (1.1 + k * 0.9));
-        w.material.opacity = 0.75 * (1 - k);
+        w.position.set(Math.cos(a) * 0.3 * ud.size, ud.hover + ud.top * 0.6 + k * 1.2 * ud.size, Math.sin(a) * 0.3 * ud.size);
+        w.scale.setScalar(0.5 * ud.size * (1 + k));
+        w.material.opacity = 0.7 * (1 - k);
       }
-      for (const f of ud.flames) {
-        const k = (now * 1.3 + f.userData.ph) % 1;
-        const a = f.userData.ph * Math.PI * 2 + now * 0.5;
-        const rr = R * (mi.big ? 0.55 : 0.35);
-        f.position.set(Math.cos(a) * rr, R * 1.25 + k * R * 0.9, Math.sin(a) * rr);
-        f.scale.set(R * 0.9 * (1 - k * 0.5), R * 2.0 * (1 - k * 0.3), 1);
-        f.material.opacity = 0.95 * Math.sin(k * Math.PI);
-      }
-      for (const d of ud.drips) {
-        const a = d.userData.ph * Math.PI * 2 + now * 0.6;
-        d.position.set(Math.cos(a) * R * 0.78, R * 0.18, Math.sin(a) * R * 0.78);
-        d.scale.set(1, 0.45 + Math.sin(now * 3 + d.userData.ph * 9) * 0.15, 1);
-      }
-      // 目: 体の 前(カメラ側)の 上。ねらう 敵の 方へ 少し よる・ときどき まばたき
-      const tg0 = s.mobs.filter((m) => m.act !== 'dead').sort((a, b) => Math.hypot(a.x - mi.x, a.z - mi.z) - Math.hypot(b.x - mi.x, b.z - mi.z))[0];
-      const ea = tg0 ? Math.atan2(tg0.z - mi.z, tg0.x - mi.x) : Math.PI / 2;
-      ud.eyes.position.set(Math.cos(ea) * R * 0.35, R * 1.0, R * 0.75 + Math.sin(ea) * R * 0.2);
-      ud.eyes.scale.y = R * 0.8 * ((now + mi.id * 0.7) % 3.2 < 0.12 ? 0.15 : 1);
+      // 目: ときどき まばたき
+      ud.eyes.scale.y = ud.eyes.scale.x * 0.5 * ((now + mi.id * 0.7) % 3.2 < 0.12 ? 0.15 : 1);
+      // 体力の 棒(ワールドの 向きに 合わせる: 体の 回転を 打ち消す)
+      const k = Math.max(0, mi.hp / mi.maxHp);
+      const w0 = ud.hpBg.scale.x;
+      ud.hpFg.scale.set(w0 * k, 0.07, 1);
+      const c = Math.cos(o.rotation.y);
+      const sn = Math.sin(o.rotation.y);
+      // ローカルで (-w0/2, y, 0) を 世界の x の 左に 置く
+      ud.hpBg.position.set(-w0 / 2 * c, ud.hpBg.position.y, -w0 / 2 * sn);
+      ud.hpFg.position.set(ud.hpBg.position.x, ud.hpBg.position.y, ud.hpBg.position.z);
+      ud.hpFg.material.color.setHex(k < 0.3 ? 0xff5a8a : 0xb06aff);
     }
     for (const [id, o] of this.minionObjs)
       if (!liveMi.has(id)) {
@@ -3679,8 +3877,8 @@ export class DungeonView {
       // ===== ネクロマンサーの 技(2026-11-30 PUNI) =====
       case 'summon':
         // 地面に 紫の 魔法陣 → 手下が わき出る
-        this.fxGround('circle_atk', 0x9a5aff, e.x, e.z, 3.2 * e.r, 0.7, 0.3, 2, 0, 0.8);
-        this.fxBill('smoke', 0x5a2a8a, e.x, 0.7, e.z, 2.2 * e.r, 0.6, 0.6);
+        this.fxGround('circle_atk', 0x9a5aff, e.tx, e.tz, 1.6 * e.r, 0.7, 0.3, 2, 0, 0.8);
+        this.fxBill('smoke', 0x5a2a8a, e.tx, 0.7, e.tz, 1.2 * e.r, 0.6, 0.6);
         break;
       case 'curse':
         // 呪い: 黒紫の 輪が 広がり、敵の 上に どくろ色の けむり

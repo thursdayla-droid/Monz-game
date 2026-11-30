@@ -586,27 +586,67 @@ describe('冒険の 動き', () => {
     expect(run('時計塔の杖', 'S').orbits).toBe(true);
     expect(run('業火の杖', 'D').orbits).toBe(true);
   });
-  it('擬人化RPG: PUNI(ネクロマンサー)の 技は 10こ・手下が 敵を 攻撃・カースで 弱る', () => {
+  it('擬人化RPG: PUNI(ネクロマンサー)は 体力を 使って 影の 手下を 呼ぶ(狼・ゴーレム・ドラゴン 各 1体)', () => {
     expect(RPG_LEARN.puni.length).toBe(10);
     for (const [n] of RPG_LEARN.puni) expect(getTech(n).name).toBe(n);
     const mk = (name: string) => {
       const t = getTech(name);
       return { id: name, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
     };
-    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('ぷに分裂弾'), mk('カース')], null, 'puni');
+    const idle = { mx: 0, mz: 0, attack: false, tech: null, techDir: null };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('ぷに分裂弾'), mk('カース'), mk('サモン・シャドウドラゴン')], null, 'puni');
     const m = s.mobs.find((x) => x.act !== 'dead')!;
-    for (const o of s.mobs) o.atk = 0;
+    for (const o of s.mobs) if (o !== m) (o.hp = 0), (o.act = 'dead');
+    m.atk = 0;
     m.hp = m.maxHp = 9999;
-    s.player.x = m.x - 2.5;
+    s.player.x = m.x - 3;
     s.player.z = m.z;
-    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
-    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
-    expect(s.minions?.length).toBe(2);
-    for (let i = 0; i < 180; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    s.player.face = 0;
+    const hp0 = s.player.hp;
+    // 狼: 体力を 使う・使った 体力が 狼の 体力・前に 出る
+    stepAdventure(s, { ...idle, tech: 0 }, 1 / 60);
+    for (let i = 0; i < 30; i++) stepAdventure(s, idle, 1 / 60);
+    const wolf = s.minions!.find((x) => x.kind === 'wolf')!;
+    expect(s.player.hp).toBeLessThan(hp0);
+    expect(wolf.maxHp).toBe(hp0 - s.player.hp);
+    for (let i = 0; i < 180; i++) stepAdventure(s, idle, 1 / 60);
     expect(m.hp).toBeLessThan(9999);
-    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: null }, 1 / 60);
-    for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
-    expect((m.defDownUntil ?? 0) > s.t).toBe(true);
+    // 同じ 種類は 1体 まで
+    s.techCd[0] = 0;
+    stepAdventure(s, { ...idle, tech: 0 }, 1 / 60);
+    for (let i = 0; i < 30; i++) stepAdventure(s, idle, 1 / 60);
+    expect(s.minions!.filter((x) => x.kind === 'wolf').length).toBe(1);
+    // ゴーレム: 敵を 引きつけて 盾に なる(自分は 当たらない)
+    s.player.hp = s.player.maxHp;
+    for (let i = 0; i < 90; i++) stepAdventure(s, idle, 1 / 60);
+    stepAdventure(s, { ...idle, tech: 1 }, 1 / 60);
+    for (let i = 0; i < 40; i++) stepAdventure(s, idle, 1 / 60);
+    const golem = s.minions!.find((x) => x.kind === 'golem')!;
+    expect(golem).toBeTruthy();
+    m.atk = 5;
+    const php = s.player.hp;
+    for (let i = 0; i < 240; i++) stepAdventure(s, idle, 1 / 60);
+    expect(golem.hp).toBeLessThan(golem.maxHp);
+    expect(s.player.hp).toBe(php);
+    // ドラゴン: 炎の 玉を 吐く
+    m.atk = 0;
+    s.player.hp = s.player.maxHp;
+    stepAdventure(s, { ...idle, tech: 2 }, 1 / 60);
+    let fire = false;
+    for (let i = 0; i < 240; i++) {
+      stepAdventure(s, idle, 1 / 60);
+      if (s.shots.some((x) => x.art === 'dragonfire')) fire = true;
+    }
+    expect(s.minions!.some((x) => x.kind === 'dragon')).toBe(true);
+    expect(fire).toBe(true);
+    // 体力が 足りない 時は 呼べない
+    s.minions = [];
+    s.player.hp = 1;
+    s.techCd[0] = 0;
+    stepAdventure(s, { ...idle, tech: 0 }, 1 / 60);
+    for (let i = 0; i < 30; i++) stepAdventure(s, idle, 1 / 60);
+    expect(s.minions.length).toBe(0);
+    expect(s.player.hp).toBe(1);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
