@@ -548,6 +548,16 @@ describe('冒険の 動き', () => {
     s.mobs.forEach((x) => (x.awake = false));
     expect(s.reviveUntil).toBeGreaterThan(s.t);
   });
+  it('強化の 技を 使うと 頭の 上に 文字(鷹の目 = ATK↑ と ASPD↑)', () => {
+    const t = getTech('鷹の目');
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: '鷹の目', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'snek');
+    let texts: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: i === 0 ? 0 : null, techDir: null }, 1 / 60);
+      for (const e of s.events) if (e.kind === 'buffText') texts = e.texts;
+    }
+    expect(texts).toEqual(['ATK↑', 'ASPD↑']);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

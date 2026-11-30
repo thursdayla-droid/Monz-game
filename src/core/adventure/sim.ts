@@ -404,6 +404,8 @@ export interface Field {
 
 export type AdvEvent =
   | { kind: 'attack'; id: number }
+  /** 強化の 文字(頭の 上に 小さく。2026-11-30 企画者「バフ 何が 起きたか 分からない。ATK↑ みたいに」) */
+  | { kind: 'buffText'; texts: string[]; x: number; z: number }
   | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean }
   | { kind: 'die'; id: number; x: number; z: number }
   | { kind: 'open'; x: number; z: number }
@@ -1037,10 +1039,12 @@ function fireTech(s: AdvState, slot: number): void {
         // 構えて 反撃(擬人化RPG 拳闘士): 少しの 間、攻撃されたら よけて 反撃
         s.counterUntil = s.t + ADV.tech.counter.time;
         ev('counter', 1.6);
+        buffText(s, ['COUNTER']);
         break;
       }
       s.shieldUntil = s.t + T.barrier.time;
       ev('barrier', 1.6);
+      buffText(s, ['DEF↑']);
       break;
     case 'buff':
       s.atkUpUntil = s.t + T.buff.time;
@@ -1050,6 +1054,8 @@ function fireTech(s: AdvState, slot: number): void {
           s.hasteUntil = s.t + T.buff.time;
           s.haste = h;
         }
+        const SPb = RPG_SPECIAL[techName(tc.id)];
+        buffText(s, ['ATK↑', ...(h ? ['SPD↑'] : []), ...(SPb?.hawk ? ['ASPD↑'] : []), ...(SPb?.bless ? ['DEF↑'] : []), ...(SPb?.mana ? ['CT↓'] : [])]);
       }
       ev('buff', 1.6);
       break;
@@ -1204,6 +1210,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // 花嵐のゆりかご(2026-11-30 企画者「自分を 強化して 通常攻撃の 範囲 2倍・攻撃力 1.3倍」)
       s.cradleUntil = s.t + ADV.cradle.time;
       ev('cradle', 1.6);
+      buffText(s, ['ATK↑', 'RANGE↑']);
       break;
     case 'revive': {
       // リザレクション(2026-11-30 企画者「自分には 使えない」「いちばん 近い 倒れた 仲間」):
@@ -1823,6 +1830,11 @@ function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?:
   const len = o.len ?? 6;
   s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.7 : 0.5, life: len / sp, mul, tech, art: o.big ? 'orbbig' : 'orb', splash: o.splash, home: o.home, onHit: o.onHit, boom: o.boom, pull: o.pull, homeK: o.homeK, split: o.split, echo: o.echo, pierce: o.pierce ? [] : undefined });
 }
+/** 強化の 文字を 頭の 上に(ATK↑ など) */
+function buffText(s: AdvState, texts: string[]): void {
+  s.events.push({ kind: 'buffText', texts, x: s.player.x, z: s.player.z });
+}
+
 /** 倒れて いる 仲間(オンラインで【未実装】。今は ひとり なので いない) */
 function fallenAllies(_s: AdvState): { id: number; x: number; z: number }[] {
   return [];

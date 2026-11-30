@@ -2337,6 +2337,9 @@ export class DungeonView {
         this.shake = Math.max(this.shake, 0.12);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
+      } else if (e.kind === 'buffText') {
+        // 強化の 文字: 頭の 上に 小さく 1つずつ 上へ ならべて(2026-11-30)
+        e.texts.forEach((t, i) => this.pop(t, t.includes('DEF') ? '#8ad8ff' : t.includes('SPD') || t.includes('ASPD') ? '#9aff8a' : t.includes('RANGE') || t.includes('CT') ? '#d8a0ff' : '#ffb04a', s.player.x, 2.5 + i * 0.45, s.player.z, 0.55));
       } else if (e.kind === 'mobFx' && e.style === 'miss') {
         this.pop('MISS', '#c8c8d8', e.x, e.r, e.z, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'sleepcloud') {
