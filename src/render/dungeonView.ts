@@ -2308,6 +2308,8 @@ export class DungeonView {
         this.shake = Math.max(this.shake, 0.12);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
+      } else if (e.kind === 'mobFx' && e.style === 'miss') {
+        this.pop('MISS', '#c8c8d8', e.x, e.r, e.z, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'sleepcloud') {
         // 敵の 上に 小さな 雲 → 綿毛の 雨(ボスは 雲が すぐ 消える)
         for (let i = 0; i < 3; i++) this.fxBill('smoke', 0xf0f0ff, e.x + (i - 1) * 0.4, 2.6, e.z, 1.2, e.arc ? 0.4 : 1.4, 0.2, i * 0.04);

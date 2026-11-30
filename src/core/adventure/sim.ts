@@ -1178,6 +1178,11 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
           s.events.push({ kind: 'status', target: m.id, x: m.x, z: m.z, effect: 'ねむり' });
         }
         s.events.push({ kind: 'mobFx', style: 'sleepcloud', x: m.x, z: m.z, dir: 0, r: 1, arc: isBoss(m) ? 1 : 0 });
+        // ボスには 効かない → 頭の 上に 小さく MISS
+        if (isBoss(m)) s.events.push({ kind: 'mobFx', style: 'miss', x: m.x, z: m.z, dir: 0, r: 3.2, arc: 0 });
+      } else {
+        // 当たる 敵が いない → 自分の 頭の 上に 小さく MISS(2026-11-30 企画者)
+        s.events.push({ kind: 'mobFx', style: 'miss', x: p.x, z: p.z, dir: 0, r: 2.4, arc: 0 });
       }
       ev('healorb', 1);
       break;
