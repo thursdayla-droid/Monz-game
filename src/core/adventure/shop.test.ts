@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { mulberry32 } from '../rng';
+import { buyItem, gachaPull, shopStock } from './shop';
+import { newPlace, nearSpot, stepAdventure } from './sim';
+import { WEAPON_LIST, GACHA_WEAPONS } from '../rpg/roles';
+
+describe('冒険の 街(2026-11-30 企画者)', () => {
+  it('装備屋: はじめは 下位 2種類・Lv30 で 3・Lv50 で 4。いちばん 上は ない。ランクは 最高 B', () => {
+    const w = (lv: number) => shopStock(lv, WEAPON_LIST.剣士).filter((x) => x.kind === 'weapon').length;
+    expect(w(1)).toBe(2);
+    expect(w(30)).toBe(3);
+    expect(w(50)).toBe(4);
+    expect(shopStock(1, WEAPON_LIST.剣士).some((x) => x.kind === 'use' && x.use === 'potion')).toBe(false);
+    expect(shopStock(30, WEAPON_LIST.剣士).some((x) => x.kind === 'use' && x.use === 'potion')).toBe(true);
+    const rng = mulberry32(1);
+    const it = shopStock(50, WEAPON_LIST.剣士)[0];
+    for (let i = 0; i < 500; i++) {
+      const got = buyItem(rng, 50, it);
+      expect(got.kind === 'gear' && ['D', 'C', 'B'].includes(got.rank)).toBe(true);
+    }
+  });
+  it('ガチャ: A・S も 出る・武器ガチャは ときどき ガチャ だけの 武器', () => {
+    const rng = mulberry32(2);
+    const ranks = new Set<string>();
+    let special = 0;
+    for (let i = 0; i < 2000; i++) {
+      const g = gachaPull(rng, 'weapon', WEAPON_LIST.弓矢, GACHA_WEAPONS.弓矢);
+      if (g.kind === 'gear') {
+        ranks.add(g.rank);
+        if (GACHA_WEAPONS.弓矢.includes(g.name!)) special++;
+      }
+    }
+    expect(ranks.has('S')).toBe(true);
+    expect(special).toBeGreaterThan(30);
+    const g = gachaPull(rng, 'gear', [], []);
+    expect(g.kind === 'gear' && g.slot !== 'weapon').toBe(true);
+  });
+  it('街を 歩ける・建物の 前で ボタンの 場所', () => {
+    const s = newPlace('town', { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 });
+    expect(s.mobs.length).toBe(0);
+    for (let i = 0; i < 120; i++) stepAdventure(s, { mx: 0, mz: -1, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.result).toBe('play');
+    const sp = s.spots!.find((x) => x.id === 'shop')!;
+    s.player.x = sp.x;
+    s.player.z = sp.z;
+    expect(nearSpot(s)?.id).toBe('shop');
+  });
+});

@@ -208,3 +208,5 @@
     - カードを足したら MYTHCLASH のページを更新する（ゲームのページは、ほかが変わったときだけ）
 - カード一覧（確認用。企画者 2026-10-28。**今は使わない**＝上のとおり iPhone で絵が出なかった）：`python3 -I tools/build_cards_page.py <出力フォルダ>` → `index.html`（カードの文字のデータだけ・約35KB）と `cards/NNN.webp`・`cards/thumb/NNN.webp`。Artifact https://claude.ai/artifact/DDYFhbpxPaEZV8H3ZxX8hR を `root`＝出力フォルダ、`files`＝cards/ の全部で更新。10枚ずつのページ切りかえ（001–010…）、番号・名前・レアの検索、見ているページの小さい絵だけ読み、さわったカードの大きい絵を読む。ゲーム本体のデータ（`tools/card_index.ts` で読むだけ）と絵は変えない
 - 決まったことは `docs/VISION.md`（全体）か `docs/ROOM_PLAN.md`（部屋・家具）に日付つきで足す。このファイルの表も合わせて直す
+
+- 2026-11-30 冒険（擬人化）に 街・アジト・装備屋・ガチャ・はじめの 一枚絵（仮）を 追加（`docs/ADVENTURE.md` の 2026-11-30。`src/core/adventure/shop.ts`・`src/scenes/advTown.ts`・保存は `monz:life` の `adv`）

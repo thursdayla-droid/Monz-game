@@ -1,0 +1,81 @@
+/**
+ * 冒険の 街の 装備屋と ガチャ(2026-11-30 企画者)。Phaser に 依存しない。
+ * - 装備屋: 武器・防具・道具を MONZ コインで 買う。はじめは 下位 2種類、Lv30・Lv50 で 増える。ランクは 買うまで 分からない。最高 B
+ * - ガチャ: 武器 と 装備(頭・体・お守り)。課金の ジェム だけで 回す。A・S は ガチャか ドロップ だけ
+ * 値段・確率は【仮】
+ */
+import type { Rng } from '../rng';
+import type { AdvItem, GearSlot, Rank, UseKind } from './sim';
+import { WEAPON_LIST } from '../rpg/roles';
+
+/** 店の 品物 */
+export type ShopItem =
+  | { kind: 'weapon'; name: string; price: number }
+  | { kind: 'armor'; slot: Exclude<GearSlot, 'weapon'>; price: number }
+  | { kind: 'use'; use: UseKind; price: number };
+
+export const SHOP = {
+  /** 武器の 値段(下から 1・2・3・4番め)【仮】 */
+  weaponPrice: [150, 300, 600, 1200],
+  /** 防具の 値段(頭・体・お守り)【仮】 */
+  armorPrice: 200,
+  usePrice: { berry: 20, potion: 60, kit: 150 } as Record<UseKind, number>,
+  /** 買える 武器の 数: はじめ 2・Lv30 で 3・Lv50 で 4(いちばん 上の 武器は 店に ない) */
+  weaponCount: (level: number) => (level >= 50 ? 4 : level >= 30 ? 3 : 2),
+  /** 店の ランクの 出やすさ(D・C・B)。Lv が 上がると 少し 良く なる【仮】 */
+  rankOdds: (level: number): [number, number, number] => (level >= 50 ? [40, 40, 20] : level >= 30 ? [50, 35, 15] : [60, 32, 8]),
+  /** ガチャ 1回の ジェム【仮】 */
+  gachaCost: 100,
+  /** ガチャの ランクの 出やすさ(D・C・B・A・S)【仮】 */
+  gachaOdds: [30, 30, 25, 11, 4],
+  /** 武器ガチャで ガチャ だけの 武器(炎・闇)が 出る 割合【仮】 */
+  gachaSpecial: 0.06,
+};
+
+const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
+
+/** 店の 品ぞろえ。weapons = その キャラが 持てる 武器(ロールの 順。全部 持てる キャラは 全ロール) */
+export function shopStock(level: number, weapons: string[]): ShopItem[] {
+  const n = SHOP.weaponCount(level);
+  const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
+  const seen = new Set<string>();
+  const out: ShopItem[] = [];
+  for (const l of lists)
+    for (const [i, w] of l.slice(0, n).entries())
+      if (!seen.has(w)) {
+        seen.add(w);
+        out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
+      }
+  for (const slot of ARMOR) out.push({ kind: 'armor', slot, price: SHOP.armorPrice });
+  out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
+  if (level >= 30) out.push({ kind: 'use', use: 'potion', price: SHOP.usePrice.potion });
+  if (level >= 50) out.push({ kind: 'use', use: 'kit', price: SHOP.usePrice.kit });
+  return out;
+}
+
+const pick = <T,>(rng: Rng, list: readonly T[], weights: readonly number[]): T => {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let r = rng() * sum;
+  for (let i = 0; i < list.length; i++) {
+    r -= weights[i];
+    if (r < 0) return list[i];
+  }
+  return list[list.length - 1];
+};
+
+/** 店で 買った 物(ランクは ここで 決まる・最高 B) */
+export function buyItem(rng: Rng, level: number, it: ShopItem): AdvItem {
+  if (it.kind === 'use') return { kind: 'herb', use: it.use };
+  const rank = pick<Rank>(rng, ['D', 'C', 'B'], SHOP.rankOdds(level));
+  if (it.kind === 'weapon') return { kind: 'gear', slot: 'weapon', rank, name: it.name };
+  return { kind: 'gear', slot: it.slot, rank };
+}
+
+/** ガチャ 1回。weapon = 武器ガチャ(持てる 武器 ＋ ガチャ だけの 武器)・gear = 装備ガチャ(頭・体・お守り) */
+export function gachaPull(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], special: string[]): AdvItem {
+  const rank = pick<Rank>(rng, ['D', 'C', 'B', 'A', 'S'], SHOP.gachaOdds);
+  if (kind === 'gear') return { kind: 'gear', slot: ARMOR[Math.floor(rng() * ARMOR.length)], rank };
+  const sp = special.length && rng() < SHOP.gachaSpecial;
+  const pool = sp ? special : weapons;
+  return { kind: 'gear', slot: 'weapon', rank, name: pool[Math.floor(rng() * pool.length)] };
+}

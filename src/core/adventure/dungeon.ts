@@ -376,3 +376,48 @@ export function lineOfSight(f: Floor, ax: number, az: number, bx: number, bz: nu
   for (let i = 1; i < n; i++) if (!walkable(f, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
   return true;
 }
+
+/** 街・アジト・装備屋(2026-11-30 企画者「ドラクエの 街 みたいな 感じ」)。歩ける 場所 */
+export type PlaceKind = 'town' | 'hideout' | 'shop';
+/** 近づくと ボタンが 出る 場所(入る・話す・回す) */
+export interface PlaceSpot {
+  id: 'shop' | 'hideout' | 'gachaW' | 'gachaG' | 'npc' | 'clerk' | 'out';
+  x: number;
+  z: number;
+  r: number;
+}
+/** 街・アジト・装備屋の 地図。建物は 壁の かたまり・ガチャの 機械と カウンターは 置き物(歩けない) */
+export function placeFloor(kind: PlaceKind): { floor: Floor; spots: PlaceSpot[] } {
+  const W = kind === 'town' ? 20 : kind === 'hideout' ? 9 : 12;
+  const H = kind === 'town' ? 16 : kind === 'hideout' ? 16 : 11;
+  const tiles = new Uint8Array(W * H);
+  const set = (x0: number, y0: number, x1: number, y1: number, t: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * W + x] = t;
+  };
+  const C = (cx: number, cy: number) => cellToWorld(cx, cy);
+  const spots: PlaceSpot[] = [];
+  let start = C(Math.floor(W / 2), H - 3);
+  if (kind === 'town') {
+    // 広場。北に 装備屋(左)と アジト(右)。2つの 間に ガチャの 機械 2台
+    set(1, 1, W - 2, H - 2, FLOOR);
+    set(1, 1, 6, 5, WALL);
+    set(12, 1, 18, 6, WALL);
+    tiles[4 * W + 8] = PROP;
+    tiles[4 * W + 10] = PROP;
+    spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 7), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
+    start = C(9.5, 11);
+  } else if (kind === 'hideout') {
+    // 短い 通路。いちばん 奥(北)に 襖、その 前に 人
+    set(3, 1, 5, H - 2, FLOOR);
+    spots.push({ id: 'npc', ...C(4, 3.2), r: 1.8 }, { id: 'out', ...C(4, H - 2), r: 1.2 });
+    start = C(4, H - 4);
+  } else {
+    // 装備屋: 部屋の まん中に カウンター(その うしろに 店の 人)
+    set(1, 1, W - 2, H - 2, FLOOR);
+    set(3, 3, 8, 3, PROP);
+    spots.push({ id: 'clerk', ...C(5.5, 4.6), r: 1.8 }, { id: 'out', ...C(5.5, H - 2), r: 1.2 });
+    start = C(5.5, H - 4);
+  }
+  const room: Room = { x: 1, y: 1, w: W - 2, h: H - 2 };
+  return { floor: { w: W, h: H, tiles, rooms: [room], doors: [], start, exit: { x: -999, z: -999 }, props: [], decals: [], signs: [], sides: [] }, spots };
+}

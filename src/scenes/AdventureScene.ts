@@ -1,5 +1,8 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
+import { nearSpot, toPlace } from '../core/adventure/sim';
+import { showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
+import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, discardBagItem, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
@@ -123,6 +126,10 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
  * 【仮】クリアで 次の 階へ(HP は 満タンに もどる・持ち物と 装備は 持ちこす)。負けたら 同じ 階から。もどるで 1階から
  */
 const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null } = { floor: 1, carry: null };
+/** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
+const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string } = { kind: 'town', from: '' };
+/** 建物の 前の ボタンの 文字 */
+const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
 const USE_ICON: Record<UseKind, string> = { berry: '🍏', potion: '🧪', kit: '🩹' };
 const USE_CSS: Record<UseKind, string> = { berry: '#5ad05a', potion: '#ff6ab0', kit: '#ff4a4a' };
@@ -231,8 +238,31 @@ export class AdventureScene extends Phaser.Scene {
       this.state.quick = advRun.carry.quick;
     }
     // 擬人化RPG: ロールの 初めの 武器
-    if (rpgTest()) equipStartWeapon(this.state, START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
+    if (rpgTest()) {
+      // 擬人化の 冒険: 持ち物・装備は 保存(キャラごと)。街の 店や ガチャで 手に 入れた 物も
+      const inv = loadLife().adv?.inv?.[rpgSp()];
+      if (inv) {
+        this.state.bag = inv.bag as AdvItem[];
+        this.state.gear = inv.gear as AdvState['gear'];
+        this.state.quick = inv.quick as AdvState['quick'];
+      }
+    }
+    if (rpgTest()) equipStartWeapon(this.state, this.state.gear.weapon?.name ?? START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
+    // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
+    if (rpgTest() && advPlace.kind !== 'dungeon') {
+      toPlace(this.state, advPlace.kind);
+      const sp = this.state.spots?.find((x) => x.id === advPlace.from);
+      if (sp) {
+        this.state.player.x = sp.x;
+        this.state.player.z = sp.z + 1.6;
+        this.state.player.face = Math.PI / 2;
+      }
+    }
     this.buildDom(me);
+    // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
+    if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
+      showIntro(this.root!, me.name, () => new LifeRecord(loadLife()).setAdv({ intro: true }));
+    }
     audio.playBgm('battle');
     window.addEventListener('resize', this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -242,13 +272,13 @@ export class AdventureScene extends Phaser.Scene {
     const root = document.createElement('div');
     root.className = 'adv';
     const style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = CSS + TOWN_CSS;
     root.appendChild(style);
     const canvas = document.createElement('canvas');
     root.appendChild(canvas);
     root.insertAdjacentHTML(
       'beforeend',
-      `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${advRun.floor}F</b></div><div class="bar"><i></i></div><div class="num"></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
+      `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `${advRun.floor}F`}</b></div><div class="bar"><i></i></div><div class="num"></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
@@ -259,12 +289,25 @@ export class AdventureScene extends Phaser.Scene {
        <button class="ib" data-q="1"><span class="ic" style="position:absolute;left:6px;top:4px;width:34px;height:34px;display:block;pointer-events:none"></span><span class="lb" style="position:absolute;right:2px;bottom:0;text-shadow:0 0 3px #000,0 0 3px #000"><b>0</b></span></button>
        <div class="bag"><div class="box"></div></div>
        <div class="msg"></div>
+       <button class="act"></button>
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span>${isPreview() ? '<button class="devGem">+1000 ジェム</button>' : ''}${isPreview() ? '<button class="devStory">はじめの話</button>' : ''}</div>` : ''}
        <div class="result"><h1></h1><p class="prize"></p><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
     document.body.appendChild(root);
     this.root = root;
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    if (this.state.place) {
+      root.classList.add('inplace');
+      $('.act').addEventListener('click', () => this.useSpot());
+      root.querySelector('.devGem')?.addEventListener('click', () => {
+        const rec = new LifeRecord(loadLife());
+        rec.setAdv({ gems: (rec.adv.gems ?? 0) + 1000 });
+        this.wallet();
+      });
+      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => undefined));
+      this.wallet();
+    }
     $('.back').addEventListener('click', () => this.leave());
     // 2026-11-09 企画者「横から 縦に すると 戻る 押せない」→「横にしてね」の 上にも もどる
     $('.rback').addEventListener('click', () => this.leave());
@@ -539,6 +582,78 @@ export class AdventureScene extends Phaser.Scene {
     this.view.render(s, s.events, dt);
     this.hud();
     if (s.result !== 'play' && !this.done) this.finish();
+    // 街: 近くの 建物・人・ガチャの ボタン
+    if (s.place) {
+      const sp = nearSpot(s);
+      const b = this.root.querySelector('.act') as HTMLElement;
+      b.style.display = sp && !this.root.querySelector('.ov,.story') ? 'block' : 'none';
+      if (sp) b.textContent = SPOT_LABEL[sp.id];
+    }
+  }
+
+  /** 財布(コイン・ジェム) */
+  private wallet(): void {
+    const life = loadLife();
+    const w = this.root?.querySelector('.wallet');
+    if (!w) return;
+    (w.querySelector('.wc') as HTMLElement).textContent = `コイン ${life.coins}`;
+    (w.querySelector('.wg') as HTMLElement).textContent = `💎 ${life.adv?.gems ?? 0}`;
+  }
+
+  /** 持ち物・装備を 保存(擬人化の 冒険・キャラごと) */
+  private saveInv(): void {
+    if (!rpgTest() || !this.state) return;
+    const rec = new LifeRecord(loadLife());
+    rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
+  }
+
+  /** 街の ボタン(入る・話す・ガチャ) */
+  private useSpot(): void {
+    const sp = nearSpot(this.state);
+    if (!sp || !this.root) return;
+    audio.se('tap');
+    const go = (kind: typeof advPlace.kind, from: string) => {
+      this.saveInv();
+      advPlace.kind = kind;
+      advPlace.from = from;
+      this.scene.restart();
+    };
+    const ctx: TownCtx = {
+      level: this.level,
+      weapons: this.state.weapons ?? [],
+      special: ANY_WEAPON.has(rpgSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'],
+      coins: () => loadLife().coins,
+      gems: () => loadLife().adv?.gems ?? 0,
+      spendCoins: (n) => {
+        const rec = new LifeRecord(loadLife());
+        if (n < 0) return rec.add(-n), true;
+        return rec.spend(n);
+      },
+      spendGems: (n) => {
+        const rec = new LifeRecord(loadLife());
+        if (n < 0) return rec.setAdv({ gems: (rec.adv.gems ?? 0) - n }), true;
+        return rec.spendGems(n);
+      },
+      give: (it) => {
+        if (this.state.bag.length >= bagCap(this.state)) return false;
+        this.state.bag.push(it);
+        this.saveInv();
+        return true;
+      },
+      rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
+      refresh: () => this.wallet(),
+    };
+    if (sp.id === 'shop') go('shop', '');
+    else if (sp.id === 'hideout') go('hideout', '');
+    else if (sp.id === 'out') go('town', this.state.place === 'shop' ? 'shop' : 'hideout');
+    else if (sp.id === 'gachaW' || sp.id === 'gachaG') showGacha(this.root, ctx, sp.id === 'gachaW' ? 'weapon' : 'gear', isPreview());
+    else if (sp.id === 'clerk') showShop(this.root, ctx);
+    else if (sp.id === 'npc')
+      showHideout(this.root, loadLife().adv?.reach ?? 0, (f) => {
+        advRun.floor = f;
+        advRun.carry = null;
+        go('dungeon', '');
+      });
   }
 
   private hud(): void {
@@ -853,6 +968,12 @@ export class AdventureScene extends Phaser.Scene {
     this.done = true;
     const s = this.state;
     const got = this.grantEarned();
+    // ボスの 階を クリア: 次から その 先の 階を えらべる(中ボス 5階 → 6階から・ボス 10階 → 11階から)
+    if (rpgTest() && s.result === 'clear' && (advRun.floor === 5 || advRun.floor === 10)) {
+      const rec = new LifeRecord(loadLife());
+      if ((rec.adv.reach ?? 0) < advRun.floor) rec.setAdv({ reach: advRun.floor });
+    }
+    this.saveInv();
     const res = this.root!.querySelector('.result') as HTMLElement;
     res.classList.toggle('lose', s.result === 'lose');
     (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor >= ALLEY_TOP ? '路地裏 CLEAR' : `${advRun.floor}F CLEAR`) : 'LOSE';
@@ -873,6 +994,17 @@ export class AdventureScene extends Phaser.Scene {
   private leave(): void {
     if (this.state) this.grantEarned();
     audio.se('back');
+    // 擬人化の 冒険: ダンジョン・建物の 中 → 街へ。街 → お世話の 画面へ
+    if (rpgTest() && advPlace.kind !== 'town') {
+      this.saveInv();
+      const from = advPlace.kind === 'shop' ? 'shop' : 'hideout';
+      advPlace.kind = 'town';
+      advPlace.from = from;
+      advRun.floor = 1;
+      advRun.carry = null;
+      this.scene.restart();
+      return;
+    }
     advRun.floor = 1;
     advRun.carry = null;
     // 確認用ページ(MONZ RUMBLE から 入った)は MONZ RUMBLE へ もどる。冒険の 確認用ページは 1階から やりなおし
@@ -882,6 +1014,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.saveInv();
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.msgT);
     this.view?.dispose();

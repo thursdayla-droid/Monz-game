@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
+import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -531,6 +531,9 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** 街・アジト・装備屋(戦わない 場所)と 近づくと ボタンが 出る 場所 */
+  place?: PlaceKind;
+  spots?: PlaceSpot[];
   /** 潮の壁(SHELLZ): 前に 立てた 水の 柱(当たると 消える) */
   tideWall?: { x: number; z: number; r: number; until: number; mul: number; tech: AdvTech } | null;
   /** 攻撃の 速さ アップ(電気のリズム): 待ち時間に かける 数 */
@@ -714,6 +717,38 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
 /** わき道の 部屋の モブの 部屋番号(-100, -101, …)・モンスター部屋で 出た モブ(-50) */
 const SIDE_ROOM = -100;
 const HOUSE_ROOM = -50;
+
+/** 街・アジト・装備屋を 歩く(戦わない。2026-11-30 企画者) */
+export function newPlace(kind: PlaceKind, stats: StatBlock, level = 1, species = 'bunk'): AdvState {
+  return toPlace(newAdventure(1, stats, level, [], null, species), kind);
+}
+/** 冒険の 状態を 街・アジト・装備屋に する(持ち物・装備・技は そのまま) */
+export function toPlace(s: AdvState, kind: PlaceKind): AdvState {
+  const { floor, spots } = placeFloor(kind);
+  s.floor = floor;
+  s.place = kind;
+  s.spots = spots;
+  s.mobs = [];
+  s.mobRoom = [];
+  s.puzzles = [];
+  s.crates = [];
+  s.house = null;
+  s.exitOpen = false;
+  s.player.x = floor.start.x;
+  s.player.z = floor.start.z;
+  s.player.face = -Math.PI / 2;
+  return s;
+}
+/** いちばん 近い ボタンの 場所(はなれて いれば null) */
+export function nearSpot(s: AdvState): PlaceSpot | null {
+  let best: PlaceSpot | null = null;
+  let bd = 99;
+  for (const sp of s.spots ?? []) {
+    const d = Math.hypot(sp.x - s.player.x, sp.z - s.player.z);
+    if (d < sp.r && d < bd) (bd = d), (best = sp);
+  }
+  return best;
+}
 
 export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk'): AdvState {
   const floor = generateFloor(seed, { level });

@@ -1640,6 +1640,7 @@ export class DungeonView {
     this.exit.position.set(s.floor.exit.x, 0.03, s.floor.exit.z);
     this.scene.add(this.exit);
     this.buildPuzzles(s);
+    if (s.place) this.buildPlace(s);
     // 自分の MONZ(MONZ RUMBLE と 同じ 体と 動き)
     this.rig = new MonsterRig(0x8fb4e8, 0xe8f0ff, 0xffd23a, this.grad);
     // 擬人化RPG の 試作: 人の 形の 体(人の 歩き方)
@@ -2141,6 +2142,160 @@ export class DungeonView {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.3, color: 0xe8e4f0 }));
     m.rotation.x = -Math.PI / 4;
     return m;
+  }
+
+  /** 看板(文字の 板) */
+  private signBoard(text: string, w: number, h: number, bg: string, fg: string): THREE.Mesh {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = Math.round((512 * h) / w);
+    const g = c.getContext('2d')!;
+    g.fillStyle = bg;
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = 'rgba(0,0,0,.55)';
+    g.lineWidth = 14;
+    g.strokeRect(7, 7, c.width - 14, c.height - 14);
+    g.fillStyle = fg;
+    g.font = `900 ${Math.round(c.height * 0.55)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + 4);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  }
+  /** 街の 人(仮の 形): 服・頭・帽子 */
+  private npcFigure(coat: number, hat: number): THREE.Group {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.5, 1.3, 14), new THREE.MeshStandardMaterial({ color: coat, roughness: 0.7 }));
+    body.position.y = 0.65;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 }));
+    head.position.y = 1.55;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.2, 14), new THREE.MeshStandardMaterial({ color: hat, roughness: 0.6 }));
+    cap.position.y = 1.78;
+    g.add(body, head, cap);
+    for (const sd of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), new THREE.MeshBasicMaterial({ color: 0x1a1420 }));
+      eye.position.set(sd * 0.1, 1.58, 0.27);
+      g.add(eye);
+    }
+    return g;
+  }
+  /** ガチャの 機械: 台・すき通った 丸い 窓・中の カプセル・ハンドル・看板 */
+  private gachaMachine(color: number, label: string): THREE.Group {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.1), new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 }));
+    base.position.y = 0.55;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.2 }));
+    dome.position.y = 1.55;
+    g.add(base, dome);
+    const cols = [0xff5a5a, 0xffd23a, 0x5ad0ff, 0x9aff5a, 0xd88aff, 0xffffff];
+    for (let i = 0; i < 9; i++) {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.3 }));
+      cap.position.set((Math.random() - 0.5) * 0.7, 1.25 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
+      g.add(cap);
+    }
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 8, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.3 }));
+    handle.position.set(0, 0.7, 0.57);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.05), new THREE.MeshStandardMaterial({ color: 0x1a1420 }));
+    slot.position.set(0, 0.3, 0.56);
+    const sign = this.signBoard(label, 1.4, 0.45, '#1a1030', '#ffd23a');
+    sign.position.set(0, 2.45, 0);
+    sign.rotation.x = -0.5;
+    g.add(handle, slot, sign);
+    return g;
+  }
+  /** 街・アジト・装備屋の 見た目(2026-11-30 企画者) */
+  private buildPlace(s: AdvState): void {
+    const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
+    const add = (o: THREE.Object3D) => this.scene.add(o);
+    if (s.place === 'town') {
+      // 装備屋: 木の ドア・ひさし・看板
+      const shopZ = 6 * CELL + 0.02;
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 }));
+      door.position.set(C(3.5, 0).x, 1.2, shopZ);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, 1.4), new THREE.MeshStandardMaterial({ color: 0xc83a3a, roughness: 0.6 }));
+      awning.position.set(C(3.5, 0).x, 2.8, shopZ + 0.65);
+      awning.rotation.x = 0.25;
+      const sign = this.signBoard('装備屋', 3.4, 1.0, '#6a3a1a', '#ffe08a');
+      sign.position.set(C(3.5, 0).x, 3.6, shopZ + 0.05);
+      add(door);
+      add(awning);
+      add(sign);
+      // アジト: マンションの 窓・入口・看板
+      const hideZ = 7 * CELL + 0.02;
+      for (let r = 0; r < 2; r++)
+        for (let c = 0; c < 4; c++) {
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), new THREE.MeshBasicMaterial({ color: (r + c) % 3 ? 0xffd88a : 0x3a4a6a }));
+          win.position.set(12 * CELL + 1.8 + c * 3.0, 2.2 + r * 1.6, hideZ);
+          add(win);
+        }
+      const hd = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.6), new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.5, metalness: 0.4 }));
+      hd.position.set(C(15, 0).x, 1.3, hideZ + 0.01);
+      const hs = this.signBoard('アジト', 3.0, 0.95, '#1a1030', '#ff6ab0');
+      hs.position.set(C(15, 0).x, 5.6, hideZ + 0.05);
+      add(hd);
+      add(hs);
+      // ガチャの 機械 2台
+      const gw = this.gachaMachine(0xd83a3a, '武器ガチャ');
+      gw.position.set(C(8, 4).x, 0, C(8, 4).z);
+      const gg = this.gachaMachine(0x3a7ad8, '装備ガチャ');
+      gg.position.set(C(10, 4).x, 0, C(10, 4).z);
+      add(gw);
+      add(gg);
+    } else if (s.place === 'hideout') {
+      // いちばん 奥の 襖(2枚)・その 前に 立つ 人
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 384;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#f3ead2';
+      g.fillRect(0, 0, 256, 384);
+      g.strokeStyle = '#5a3a1a';
+      g.lineWidth = 16;
+      g.strokeRect(8, 8, 240, 368);
+      g.fillStyle = '#c8b890';
+      for (let i = 0; i < 5; i++) g.fillRect(30 + i * 45, 120, 22, 6);
+      g.fillStyle = '#3a2a1a';
+      g.beginPath();
+      g.arc(200, 200, 12, 0, Math.PI * 2);
+      g.fill();
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      for (const sd of [-1, 1]) {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
+        p.position.set(C(4, 0).x + sd * 1.45, 1.7, 1 * CELL + 0.03);
+        if (sd > 0) p.scale.x = -1;
+        add(p);
+      }
+      const npc = this.npcFigure(0x2a2a3a, 0x1a1a1a);
+      npc.position.set(C(4, 2.2).x, 0, C(4, 2.2).z);
+      add(npc);
+    } else if (s.place === 'shop') {
+      // カウンターと 店の 人・うしろの 棚
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(6 * CELL - 0.2, 1.1, CELL - 0.3), new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.7 }));
+      counter.position.set(C(5.5, 3).x, 0.55, C(5.5, 3).z);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(6 * CELL, 0.12, CELL), new THREE.MeshStandardMaterial({ color: 0xb07a4a, roughness: 0.5 }));
+      top.position.set(C(5.5, 3).x, 1.15, C(5.5, 3).z);
+      add(counter);
+      add(top);
+      const clerk = this.npcFigure(0x2a6a3a, 0xc8a03a);
+      clerk.position.set(C(5.5, 1.9).x, 0, C(5.5, 1.9).z);
+      add(clerk);
+      for (let i = 0; i < 4; i++) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.6), new THREE.MeshStandardMaterial({ color: 0x6a4a2a }));
+        shelf.position.set(4 + (i % 2) * 14, 1.0 + Math.floor(i / 2) * 1.2, CELL + 0.4);
+        add(shelf);
+        for (let k = 0; k < 3; k++) {
+          const it = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.4), new THREE.MeshStandardMaterial({ color: [0xc8c8d8, 0xd83a3a, 0x5ad05a][k], metalness: 0.4, roughness: 0.4 }));
+          it.position.set(shelf.position.x - 1 + k, shelf.position.y + 0.32, CELL + 0.4);
+          add(it);
+        }
+      }
+      const sign = this.signBoard('装備屋', 3.4, 1.0, '#6a3a1a', '#ffe08a');
+      sign.position.set(C(5.5, 0).x, 3.4, CELL + 0.05);
+      add(sign);
+    }
   }
 
   private buildPuzzles(s: AdvState): void {
@@ -3943,7 +4098,8 @@ export class DungeonView {
     this.moon.position.set(p.x - 4, 20, p.z + 8);
     this.moon.target.position.set(p.x, 0, p.z);
     const cx = p.x + (Math.random() - 0.5) * this.shake;
-    const cz = p.z + (Math.random() - 0.5) * this.shake;
+    // 街・建物の 中: 少し 奥(北の 建物の 方)を 見る
+    const cz = p.z + (Math.random() - 0.5) * this.shake - (s.place ? 4 : 0);
     this.shake *= Math.exp(-dt * 12);
     // 角度は 最初の 試作と 同じ(約58度。2026-11-07 企画者「真上からは嫌・角度は最初のぐらい」)
     this.camera.position.set(cx, 17, cz + 17); // 同じ日「若干 真上っぽい」→ 45度に

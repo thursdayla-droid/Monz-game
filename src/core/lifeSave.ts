@@ -119,6 +119,28 @@ export interface LifeData {
   catDay?: string;
   /** 冒険の 持ち物の 枠(2026-11-28 企画者「20 だけど 課金で 10ずつ 増やせて 100 まで」)。古い データには 無い = 20。買う 画面は まだ【未確定】 */
   advBag?: number;
+  /** 擬人化の 冒険の 記録(2026-11-30 企画者「はじめの ストーリー・街・アジト・装備屋・ガチャ」)。古い データには 無い */
+  adv?: AdvSave;
+}
+
+/** 冒険の 記録: はじめの ストーリーを 見たか・倒した ボスの いちばん 上の 階・ジェム(課金)・持ち物(キャラごと) */
+export interface AdvSave {
+  intro?: boolean;
+  reach?: number;
+  gems?: number;
+  /** キャラごとの 持ち物・装備・すぐ 使う 枠(形は 冒険の まま。冒険の 中で たしかめる) */
+  inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[] }>;
+}
+function fixAdv(raw: unknown): AdvSave {
+  const d = (raw ?? {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : undefined);
+  const inv: AdvSave['inv'] = {};
+  if (d.inv && typeof d.inv === 'object')
+    for (const [k, v] of Object.entries(d.inv as Record<string, unknown>)) {
+      const o = v as { bag?: unknown; gear?: unknown; quick?: unknown };
+      if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? o.bag : [], gear: o.gear && typeof o.gear === 'object' ? (o.gear as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [] };
+    }
+  return { ...(d.intro === true ? { intro: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */
@@ -277,6 +299,8 @@ export function migrateLife(raw: unknown, now = Date.now()): LifeData | null {
     ...(d.mythclash ? { mythclash: fixCollection(d.mythclash) } : {}),
     ...(d.rumble && typeof d.rumble === 'object' ? { rumble: fixRumble(d.rumble as { cleared?: unknown; cpuWon?: unknown }) } : {}),
     ...(typeof d.catDay === 'string' && /^\d+-\d+-\d+$/.test(d.catDay) ? { catDay: d.catDay } : {}),
+    ...(typeof d.advBag === 'number' ? { advBag: Math.floor(d.advBag) } : {}),
+    ...(d.adv && typeof d.adv === 'object' ? { adv: fixAdv(d.adv) } : {}),
   };
 }
 
@@ -458,6 +482,22 @@ export class LifeRecord {
     }
     this.data = { ...this.data, ...patch, monz: monzPatch ? this.data.monz.map((m) => (m.uid === uid ? { ...m, ...monzPatch } : m)) : (patch.monz ?? this.data.monz) };
     return save ? saveLife(this.data, this.store) : true;
+  }
+
+  /** 冒険の 記録 */
+  get adv(): Readonly<AdvSave> {
+    return this.data.adv ?? {};
+  }
+  /** 冒険の 記録を 変える(足りない ところは そのまま) */
+  setAdv(patch: Partial<AdvSave>): void {
+    this.update({ adv: { ...(this.data.adv ?? {}), ...patch } });
+  }
+  /** ジェム(課金)を 使う。足りなければ 使わずに false */
+  spendGems(n: number): boolean {
+    const g = this.data.adv?.gems ?? 0;
+    if (n > g) return false;
+    this.setAdv({ gems: g - Math.floor(n) });
+    return true;
   }
 
   add(n: number): void {
