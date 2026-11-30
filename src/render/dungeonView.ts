@@ -1176,6 +1176,7 @@ export class DungeonView {
   private fieldObjs = new Map<number, THREE.Object3D>();
   private trapObjs = new Map<number, THREE.Object3D>();
   private healObjs = new Map<number, THREE.Object3D>();
+  private zzzAt = new Map<number, number>();
   private reviveRing: THREE.Mesh | null = null;
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
@@ -2800,6 +2801,14 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 眠って いる 敵: 頭の 上に Zzz が ふわっと のぼる(2026-11-30 企画者「相手 眠ってる 時 zzz 出して」)
+    for (const m of s.mobs) {
+      if (m.act === 'dead' || (m.sleepUntil ?? 0) <= s.t) continue;
+      const next = this.zzzAt.get(m.id) ?? 0;
+      if (now < next) continue;
+      this.zzzAt.set(m.id, now + 0.75);
+      this.pop('Zzz', '#bfe0ff', m.x + 0.4, 2.4, m.z, 0.62);
+    }
     // 回復の 玉(僧侶 いやしのしずく): 緑に 光る 玉 + 光の つぶの あと
     const liveH = new Set<number>();
     for (const ho of s.healOrbs ?? []) {
