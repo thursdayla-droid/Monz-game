@@ -3139,6 +3139,61 @@ export class DungeonView {
         }
         if (Math.random() < 0.15) this.fxBill('smoke', Math.random() < 0.5 ? 0x7a3aaa : 0x4a8a2a, f.x + (Math.random() - 0.5) * f.r * 1.4, 0.7, f.z + (Math.random() - 0.5) * f.r * 1.4, 1.6, 1.2, 0.5);
       }
+      // ぷにトラップ(2026-11-30 企画者「水に しよう。水っぽい エフェクトで」):
+      // 青く すき通った 水たまり(ふちが 光る)・ゆれる 光の 反射・広がる 波紋・ぴちゃっと はねる 水しぶき
+      if (f.fx === 'water') {
+        if (!o.userData.water) {
+          o.userData.water = true;
+          for (const ch of o.children) ch.visible = false;
+          const deep = new THREE.Mesh(new THREE.CircleGeometry(f.r, 48), new THREE.MeshBasicMaterial({ color: 0x0a3a6a, transparent: true, opacity: 0.5, depthWrite: false }));
+          deep.rotation.x = -Math.PI / 2;
+          deep.position.y = 0.02;
+          const water = new THREE.Mesh(new THREE.CircleGeometry(f.r, 48), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x3ab8ff, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
+          water.rotation.x = -Math.PI / 2;
+          water.position.y = 0.03;
+          const rim = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2.15, f.r * 2.15), new THREE.MeshBasicMaterial({ map: lightTexture('ring'), color: 0x9ae8ff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.y = 0.04;
+          rim.userData.k = 'wrim';
+          // 水面の 光の 反射(ゆらゆら)
+          const glints = new THREE.Group();
+          glints.userData.k = 'glint';
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2 + Math.random();
+            const d = (0.25 + Math.random() * 0.6) * f.r;
+            const gm = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + Math.random() * 0.4, 0.12), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xe0f8ff, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+            gm.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI);
+            gm.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d);
+            gm.userData.ph = Math.random() * 6;
+            glints.add(gm);
+          }
+          o.add(deep, water, rim, glints);
+        }
+        for (const ch of o.children) {
+          if (ch.userData.k === 'wrim') ch.scale.setScalar(1 + Math.sin(now * 2.4) * 0.03);
+          if (ch.userData.k === 'glint')
+            for (const gm of ch.children) {
+              const mat = (gm as THREE.Mesh).material as THREE.MeshBasicMaterial;
+              mat.opacity = 0.25 + 0.55 * Math.max(0, Math.sin(now * 2.2 + gm.userData.ph));
+              gm.position.x += Math.sin(now * 1.3 + gm.userData.ph) * 0.002;
+            }
+        }
+        if (Math.random() < 0.12) {
+          // 波紋
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.7;
+          this.fxGround('ring', 0xb0ecff, f.x + Math.cos(a) * d, f.z + Math.sin(a) * d, 0.9 + Math.random() * 0.8, 0.9, 1.4, 0, 0, 0.7);
+        }
+        if (Math.random() < 0.06) {
+          // ぴちゃっと 水しぶき
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.8;
+          this.fxSplash(f.x + Math.cos(a) * d, f.z + Math.sin(a) * d, 4, 0.7);
+        }
+        // 敵が 中で もがくと 水が はねる
+        for (const m of s.mobs)
+          if (m.act !== 'dead' && Math.random() < 0.05 && Math.hypot(m.x - f.x, m.z - f.z) < f.r) this.fxSplash(m.x, m.z, 5, 0.9);
+      }
       // 千花天幕(2026-11-30 企画者「エフェクト もっと わかりやすく。光の 葉っぱが 舞う」):
       // 地面に 花の 魔法陣(回る)と 緑の やわらかい 光・光の 葉っぱが うずを 巻いて 舞い上がる・ときどき 回復の 光
       if (f.fx === 'flower') {
@@ -3704,6 +3759,24 @@ export class DungeonView {
     });
   }
 
+  /** 水しぶき: 水の つぶが 放物線で はねて 落ちる */
+  private fxSplash(x: number, z: number, n: number, power: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.8 + Math.random() * 1.4) * power;
+      const up = (2.5 + Math.random() * 2.5) * power;
+      const life = 0.45 + Math.random() * 0.25;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.06, 8, 6), new THREE.MeshBasicMaterial({ color: Math.random() < 0.6 ? 0x8ad8ff : 0xe8f8ff, transparent: true, opacity: 0.9, depthWrite: false }));
+      m.renderOrder = 6;
+      this.addFx(m, life, (k) => {
+        const t = k * life;
+        m.position.set(x + Math.cos(a) * sp * t, 0.15 + up * t - 9 * t * t, z + Math.sin(a) * sp * t);
+        m.scale.set(1, 1.4, 1);
+        if (m.position.y < 0.05) m.visible = false;
+      });
+    }
+  }
+
   /** 雷が 1本 落ちる: 太い いなずま(黄)＋白い 芯＋光の 柱・地面で はじける 輪と 火花 */
   private thunderStrike(x: number, z: number): void {
     const y = 3.4;
@@ -4004,6 +4077,31 @@ export class DungeonView {
         this.fxBill('smoke', 0x2a1040, e.x, 0.8, e.z, 1.8, 0.45, 0.4);
         for (let i = 1; i <= 4; i++) this.fxBill('smoke', 0x5a2a8a, e.x + Math.cos(dir) * i * 1.2, 0.8, e.z + Math.sin(dir) * i * 1.2, 1.1, 0.3, 0.3, i * 0.04);
         break;
+      case 'waterdrop': {
+        // 大きな 水の かたまりが 落ちて ばしゃっと はじける: 水しぶき・大きな 波紋 2重・水けむり
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshBasicMaterial({ color: 0x5ac8ff, transparent: true, opacity: 0.75, depthWrite: false }));
+        const shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xe0f8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        shine.scale.setScalar(0.5);
+        shine.position.set(-0.18, 0.2, 0.25);
+        const bg = new THREE.Group();
+        bg.add(ball, shine);
+        const tx = e.tx;
+        const tz = e.tz;
+        const rr = e.r;
+        let done = false;
+        this.addFx(bg, 0.28, (k) => {
+          bg.position.set(tx, 4 * (1 - k * k), tz);
+          bg.scale.set(1 - k * 0.2, 1 + k * 0.4, 1 - k * 0.2);
+          if (k >= 1 && !done) {
+            done = true;
+            this.fxSplash(tx, tz, 14, 1.6);
+            this.fxGround('ring', 0x9ae8ff, tx, tz, rr * 2.2, 0.5, 0.9);
+            this.fxGround('ring', 0x3ab8ff, tx, tz, rr * 1.4, 0.6, 1.0, 0, 0, 0.8);
+            this.fxBill('smoke', 0xc8f0ff, tx, 0.5, tz, rr * 1.6, 0.5, 0.6);
+          }
+        });
+        break;
+      }
       case 'poisondrop':
         // 毒の しずくが 空から 落ちて はじける
         this.fxBill('flame', 0x7aff3a, e.tx, 2.2, e.tz, 1.2, 0.25, 0.2, 0, 0.6);

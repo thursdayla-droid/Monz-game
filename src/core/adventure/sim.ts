@@ -426,7 +426,7 @@ export interface Field {
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
   /** 見た目: thunder = 中に 雷が 次々 落ちる・cross = 聖なる 十字・flower = 花の 陣 */
-  fx?: 'thunder' | 'cross' | 'flower' | 'sanct' | 'poison';
+  fx?: 'thunder' | 'cross' | 'flower' | 'sanct' | 'poison' | 'water';
   /** 回復する 形: cross = 十字の 上 だけ */
   shape?: 'cross';
   /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
@@ -907,6 +907,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'summon': return circle(1.2, { cx: p.x + Math.cos(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)), cz: p.z + Math.sin(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)) });
       case 'curse': return circle(4 * area);
       case 'sleeporb': return band(8, 2);
+      case 'waterfield': return circle(ADV.tech.field.r * area, at(ADV.tech.field.reach));
       case 'poisonfield': return circle(ADV.tech.field.r * 0.8 * area, at(ADV.tech.field.reach));
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
@@ -1313,6 +1314,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       shootOrb(s, f, mul * 1.2, tc, { len: 8, speed: 7, big: true, splash: 2.6 });
       s.shots[s.shots.length - 1].sleep = true;
       ev('orb', 1);
+      break;
+    }
+    case 'waterfield': {
+      // ぷにトラップ(2026-11-30 企画者「水に しよう。水っぽい エフェクトで」): ねらった 所に ぷにぷにの 水たまり。ふんだ 敵は 足が 遅く なる
+      const g = target(ADV.tech.field.reach);
+      const r = ADV.tech.field.r * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: ADV.tech.field.life, next: 0, tech: { ...tc, element: '水', effect: '遅くする' }, color: 0x3ab8ff, fx: 'water' });
+      ev('waterdrop', r, 0, g.x, g.z);
       break;
     }
     case 'poisonfield': {

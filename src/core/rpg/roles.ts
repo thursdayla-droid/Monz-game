@@ -188,7 +188,7 @@ const RPG_DESC: Record<string, string> = {
   ぷに分裂弾: '体力を 使って 狼の 影を 呼ぶ。すばやく 近くの 敵に かみつく',
   ぷるんガード: '体を 広げた 膜で、しばらく 受ける ダメージを 減らす',
   ぽよぽよ連弾: '敵を 追いかける ぷに玉を 3つ',
-  ぷにトラップ: 'ねらった 所に ぷにぷにの 水たまり。敵の 足を 遅く する',
+  ぷにトラップ: 'ねらった 所に 大きな 水の かたまりを 落として、ぷにぷにの 水たまりを 作る。ふんだ 敵は 足が 遅く なる',
   ぷにぷに再生: '回復の 玉を 4つ 出す。その 場で はなすと 自分を 回復。方向を きめて 投げると その 方向の 手下を 回復（手下が いない 時は その 先に しばらく 漂う）',
   ぷに触手ドレイン: '触手を のばして 前の 敵から 力を 吸う',
   超弾性チャージ: 'しばらく 自分と 手下の 攻撃が 上がる',
@@ -220,7 +220,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king'; selfOnly?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -254,6 +254,7 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   // 2026-11-29 企画者「クールタイム 長い けど トラップの スキル ほしい。ボスには 効かない けど 雑魚 一定時間 止められる」
   とぐろの罠: { move: 'trap', windup: 0.2, cd: 20 },
   毒のしずく: { move: 'poisonfield', windup: 0.3 },
+  ぷにトラップ: { move: 'waterfield', windup: 0.3 },
   // ネクロマンサー(PUNI)【案】
   ぽよん玉: { move: 'orb', windup: 0.15 },
   ぷに分裂弾: { move: 'summon', minion: 'wolf', windup: 0.3, cd: 12 },
