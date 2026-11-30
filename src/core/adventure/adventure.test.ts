@@ -790,6 +790,39 @@ describe('冒険の 動き', () => {
     expect([...names].some((n) => WEAPON_LIST.弓矢.includes(n))).toBe(true);
     expect([...names].some((n) => WEAPON_LIST.拳闘士.includes(n))).toBe(true);
   });
+  it('クラウニーが 杖を 持つと 通常攻撃は 魔法使いと 同じ', () => {
+    const run = (sp: string, w: string) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, sp);
+      if (sp === 'crownie') {
+        s.anyWeapon = true;
+        s.jabForm = 1;
+        s.jabBase = s.jabReach = rpgJabReach('剣士', 1);
+        equipStartWeapon(s, 'ストリートソード', ALL_WEAPONS);
+        s.gear.weapon!.name = w;
+        equipStartWeapon(s, w);
+      } else {
+        s.jab = 'magic';
+        s.jabBase = s.jabReach = rpgJabReach('魔法使い', 1);
+        equipStartWeapon(s, w, WEAPON_LIST.魔法使い);
+        s.gear.weapon!.name = w;
+        equipStartWeapon(s, w);
+      }
+      for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
+      const out: string[] = [];
+      for (let i = 0; i < 400; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const sh of s.shots) if (!out.includes(`${sh.id}`)) out.push(`${sh.id}`);
+      }
+      return { n: out.length, reach: s.jabReach, jab: s.jab };
+    };
+    for (const w of ['ウッドスタッフ', 'クリスタルロッド', '業火の杖']) {
+      const a = run('klak', w);
+      const b = run('crownie', w);
+      expect(b.jab).toBe('magic');
+      expect(b.reach).toEqual(a.reach);
+      expect(b.n).toBe(a.n);
+    }
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
