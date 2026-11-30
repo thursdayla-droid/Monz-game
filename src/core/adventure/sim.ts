@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { isBow, isStaff, RPG_SPECIAL, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE } from '../rpg/roles';
+import { isBow, isStaff, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
 
@@ -524,6 +524,9 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** 全部の 武器を 持てる(クラウニー): 持った 武器で 通常攻撃が 変わる・進化の 段階 */
+  anyWeapon?: boolean;
+  jabForm?: number;
   /** 倒した 敵で もらった 経験値・コイン(この 階) */
   earnExp?: number;
   earnCoins?: number;
@@ -1991,7 +1994,9 @@ function gearItem(s: AdvState, rank: Rank): AdvItem {
   const item: AdvItem & { kind: 'gear' } = { kind: 'gear', slot, rank };
   if (slot === 'weapon') {
     // 10階 までは 下位の 武器 だけ(2026-11-28 企画者)。ガチャの 武器は 落ちない
-    const pool = s.floorNo <= WEAPON_LOW.untilFloor ? s.weapons!.slice(0, WEAPON_LOW.count) : s.weapons!;
+    // 下の 階は 下の 武器 だけ(全部 持てる キャラは ロールごとに 下の 武器)
+    const low = (n: string) => Object.values(WEAPON_LIST).some((l) => l.includes(n) && l.indexOf(n) < WEAPON_LOW.count);
+    const pool = s.floorNo <= WEAPON_LOW.untilFloor ? (s.anyWeapon ? s.weapons!.filter(low) : s.weapons!.slice(0, WEAPON_LOW.count)) : s.weapons!;
     item.name = pool[Math.floor(s.rng() * pool.length)];
   }
   return item;
@@ -2317,6 +2322,12 @@ function applyGear(s: AdvState): void {
   p.tough = s.base.tough + G.armor * m('armor');
   p.maxHp = s.base.maxHp + G.charm * m('charm');
   p.hp = Math.max(1, Math.round(p.maxHp * rate));
+  // 全部の 武器を 持てる キャラ(クラウニー): 持った 武器で 通常攻撃が 変わる(剣 = 斬る・グローブ = なぐる・弓 = 矢・杖 = 魔法の 玉)
+  if (s.anyWeapon && s.gear.weapon?.name) {
+    const r = weaponRole(s.gear.weapon.name);
+    s.jab = r === '弓矢' ? 'arrow' : r === '魔法使い' ? 'magic' : 'punch';
+    s.jabBase = rpgJabReach(r, s.jabForm ?? 1);
+  }
   // 通常攻撃の 範囲: 武器の 種類 ＋ ランク(2026-11-28 企画者「ストリートソード なのに 範囲 広すぎ。ランクに よって 広さを 変えたい」)
   if (s.jabBase) {
     const w = s.gear.weapon;

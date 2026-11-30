@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, DOOR, FLOOR, generateFloor, type Floor } from './dungeon';
-import { GACHA_WEAPONS, isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
+import { ALL_WEAPONS, GACHA_WEAPONS, isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
 import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, type Shot, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
 
 /** マス(x,y)から 歩いて 行ける マスの 距離(BFS)。doors = しまった 扉も 通れる ことに する */
@@ -765,6 +765,28 @@ describe('冒険の 動き', () => {
     const on = run(true);
     expect(on.n).toBeGreaterThan(off.n);
     expect(on.range).toBeCloseTo(off.range, 5);
+  });
+  it('クラウニーは 全部の 武器を 持てる・持った 武器で 通常攻撃が 変わる', () => {
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'crownie');
+    s.anyWeapon = true;
+    s.jabForm = 1;
+    s.jabBase = s.jabReach = rpgJabReach('剣士', 1);
+    equipStartWeapon(s, 'ストリートソード', ALL_WEAPONS);
+    expect(s.jab).toBe('punch');
+    const swap = (n: string) => {
+      s.gear.weapon!.name = n;
+      equipStartWeapon(s, n);
+      return s.jab;
+    };
+    expect(swap('ショートボウ')).toBe('arrow');
+    expect(swap('ウッドスタッフ')).toBe('magic');
+    expect(swap('レザーグローブ')).toBe('punch');
+    // 下の 階は ロールごとに 下の 武器(剣・グローブ・弓・杖)
+    const names = new Set<string>();
+    for (let i = 0; i < 4000; i++) dropAt(s, 0, 0, 1, 0);
+    for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') names.add(d.item.name!);
+    expect([...names].some((n) => WEAPON_LIST.弓矢.includes(n))).toBe(true);
+    expect([...names].some((n) => WEAPON_LIST.拳闘士.includes(n))).toBe(true);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

@@ -165,7 +165,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
@@ -331,6 +331,14 @@ export const GACHA_WEAPONS: Record<Role, string[]> = {
 /** ガチャで 特別な 武器が 出る 確率【仮】(ガチャの 画面は まだ ない) */
 export const GACHA_WEAPON_RATE = 0.01;
 /** グローブ(拳闘士の 武器)か */
+/** 全部の 武器を 持てる キャラ(2026-11-30 企画者「クラウニーは 全ての 武器が 持てる」) */
+export const ANY_WEAPON = new Set(['crownie']);
+/** 全部の 武器(ロールの 武器を ならべた もの。杖は 1回 だけ) */
+export const ALL_WEAPONS: string[] = [...new Set([...WEAPON_LIST.剣士, ...WEAPON_LIST.拳闘士, ...WEAPON_LIST.弓矢, ...STAFFS])];
+/** ガチャの 武器 ぜんぶ */
+export const ALL_GACHA: string[] = [...new Set(Object.values(GACHA_WEAPONS).flat())];
+/** 武器の 種類 → 通常攻撃の ロール(剣 = 剣士・グローブ = 拳闘士・弓 = 弓矢・杖 = 魔法使い) */
+export const weaponRole = (name: string): Role => (isGlove(name) ? '拳闘士' : isBow(name) ? '弓矢' : isStaff(name) ? '魔法使い' : '剣士');
 export const isGlove = (name: string): boolean => WEAPON_LIST.拳闘士.includes(name) || GACHA_WEAPONS.拳闘士.includes(name);
 /** 弓(弓矢の 武器)か */
 export const isBow = (name: string): boolean => WEAPON_LIST.弓矢.includes(name) || GACHA_WEAPONS.弓矢.includes(name);

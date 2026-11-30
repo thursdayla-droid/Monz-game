@@ -2821,6 +2821,8 @@ export class DungeonView {
     const wName = s.gear.weapon?.name ?? '';
     if (wName !== this.weaponName && this.ready) {
       this.weaponName = wName;
+      // 全部の 武器を 持てる キャラ(クラウニー): グローブの 時だけ こぶしの 見た目
+      if (s.anyWeapon) this.fist = isGlove(wName);
       // 拳闘士は 両手に グローブ(仮の 形)
       this.rig.setGloves(s.weapons && isGlove(wName) ? wName : '');
       // 3D が まだ ない 剣は ストリートソードの 形で 代わりに 持つ【仮】(トリポで 作るまで)

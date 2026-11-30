@@ -11,7 +11,7 @@ import { addStats, autoGrowthAt, speciesStats, STAT_LABELS, type StatBlock, type
 import type { SpeciesId } from '../core/species';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { modelFor } from '../core/roster';
-import { isChargeTech, RPG_SPECIAL, GEAR_ICON, ROLE_OF, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc } from '../core/rpg/roles';
+import { isChargeTech, RPG_SPECIAL, GEAR_ICON, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc } from '../core/rpg/roles';
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
@@ -20,6 +20,8 @@ const rpgTest = () => !!(window as { __MONZ_RPG?: boolean }).__MONZ_RPG || RPG_S
 const rpgPixel = { on: false };
 /** 試作で 動かす 擬人化の 種族 */
 const rpgPick = { i: -1 };
+/** ロールの 名前(画面用)。クラウニーは 全部の 武器【仮】 */
+const roleLabel = (sp: string): string => (ANY_WEAPON.has(sp) ? 'オールラウンダー' : ROLE_OF[sp] ?? '');
 const rpgSp = (): string => {
   // はじめは 自分の MONZ の 種族(擬人化の モデルが あれば)
   if (rpgPick.i < 0) rpgPick.i = Math.max(0, RPG_SPECIES.indexOf(partnerEntrant().entrant.species));
@@ -210,7 +212,12 @@ export class AdventureScene extends Phaser.Scene {
     // 弓矢は 矢を 飛ばす(2026-11-28 SNEK)
     // 魔法使いは 魔法の 玉(2026-11-29 KLAK)
     if (rpgTest()) this.state.jab = ROLE_OF[rpgSp()] === '弓矢' ? 'arrow' : ROLE_OF[rpgSp()] === '魔法使い' ? 'magic' : ROLE_OF[rpgSp()] === '僧侶' ? 'holy' : ROLE_OF[rpgSp()] === 'ネクロマンサー' ? 'necro' : 'punch';
-    if (rpgTest()) this.state.brawler = ROLE_OF[rpgSp()] === '拳闘士';
+    if (rpgTest()) this.state.brawler = ROLE_OF[rpgSp()] === '拳闘士' && !ANY_WEAPON.has(rpgSp());
+    // クラウニー: 全部の 武器を 持てる。持った 武器で 通常攻撃が 変わる(2026-11-30 企画者)
+    if (rpgTest() && ANY_WEAPON.has(rpgSp())) {
+      this.state.anyWeapon = true;
+      this.state.jabForm = formAt(this.level);
+    }
     if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(ROLE_OF[rpgSp()] ?? '拳闘士', formAt(this.level));
     if (advRun.carry) {
       this.state.bag = advRun.carry.bag;
@@ -218,7 +225,7 @@ export class AdventureScene extends Phaser.Scene {
       this.state.quick = advRun.carry.quick;
     }
     // 擬人化RPG: ロールの 初めの 武器
-    if (rpgTest()) equipStartWeapon(this.state, START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
+    if (rpgTest()) equipStartWeapon(this.state, START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
     this.buildDom(me);
     audio.playBgm('battle');
     window.addEventListener('resize', this.onResize);
@@ -236,7 +243,7 @@ export class AdventureScene extends Phaser.Scene {
     root.insertAdjacentHTML(
       'beforeend',
       `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${advRun.floor}F</b></div><div class="bar"><i></i></div><div class="num"></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${ROLE_OF[rpgSp()]}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -392,7 +399,7 @@ export class AdventureScene extends Phaser.Scene {
         $('.devWn').addEventListener('click', () => {
           const w = this.state.gear.weapon;
           // ガチャの 武器も ためせる(確認用だけ。落ちは しない)
-          const list = [...(this.state.weapons ?? []), ...GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士']];
+          const list = [...(this.state.weapons ?? []), ...(ANY_WEAPON.has(rpgSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'])];
           if (!w || !list.length) return;
           w.name = list[(list.indexOf(w.name ?? '') + 1) % list.length];
           equipStartWeapon(this.state, w.name);
