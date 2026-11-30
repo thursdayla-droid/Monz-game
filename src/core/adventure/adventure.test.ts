@@ -669,6 +669,44 @@ describe('冒険の 動き', () => {
     expect(s.minions[0].hp).toBeGreaterThan(5);
     expect(p.hp).toBe(h1);
   });
+  it('ネクロマンサーの 杖: ランクで 手下の 体力が 増える・上位の 杖の 3段めで 影の コウモリ', () => {
+    const t = getTech('ぷに分裂弾');
+    const mk = (name: string, rank: 'D' | 'B' | 'S') => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'ぷに分裂弾', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'puni');
+      s.jab = 'necro';
+      s.jabBase = s.jabReach = rpgJabReach('ネクロマンサー', 1);
+      equipStartWeapon(s, 'ウッドスタッフ', WEAPON_LIST.ネクロマンサー);
+      s.gear.weapon!.name = name;
+      s.gear.weapon!.rank = rank;
+      equipStartWeapon(s, name);
+      for (const o of s.mobs) o.atk = 0;
+      return s;
+    };
+    const summonHp = (rank: 'D' | 'S') => {
+      const s = mk('ウッドスタッフ', rank);
+      const h0 = s.player.hp;
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+      for (let i = 0; i < 30; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      return { cost: h0 - s.player.hp, hp: s.minions![0].maxHp };
+    };
+    const d = summonHp('D');
+    const sr = summonHp('S');
+    expect(sr.cost).toBe(d.cost);
+    expect(sr.hp).toBeGreaterThan(d.hp);
+    const bats = (name: string, rank: 'D' | 'B' | 'S') => {
+      const s = mk(name, rank);
+      let n = 0;
+      for (let i = 0; i < 400; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        n = Math.max(n, s.shots.filter((x) => x.art === 'bat').length);
+      }
+      return n;
+    };
+    expect(bats('ウッドスタッフ', 'S')).toBe(0);
+    expect(bats('時計塔の杖', 'D')).toBe(0);
+    expect(bats('時計塔の杖', 'B')).toBeGreaterThan(0);
+    expect(bats('深淵の杖', 'D')).toBeGreaterThan(0);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

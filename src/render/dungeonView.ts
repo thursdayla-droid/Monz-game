@@ -2873,6 +2873,51 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
+        if (sh.art === 'bat') {
+          // 影の コウモリ(ネクロマンサーの 上位の 杖): 黒い 体・はばたく つばさ・光る 目・うしろに 紫(炎は 赤)の 光
+          const fire = sh.tech.element === '炎';
+          const col = fire ? 0xff5a1a : 0xa04aff;
+          const dark = new THREE.MeshBasicMaterial({ color: fire ? 0x2a0a04 : 0x10061c, side: THREE.DoubleSide });
+          const bat = new THREE.Group();
+          bat.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), dark));
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), dark);
+          head.position.set(0.16, 0.04, 0);
+          bat.add(head);
+          for (const sd of [-1, 1]) {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6), dark);
+            ear.position.set(0.17, 0.14, sd * 0.05);
+            bat.add(ear);
+            const sh2 = new THREE.Shape();
+            sh2.moveTo(0.08, 0);
+            sh2.lineTo(0.2, 0.45);
+            sh2.lineTo(0.05, 0.85);
+            sh2.quadraticCurveTo(-0.04, 0.68, -0.16, 0.72);
+            sh2.quadraticCurveTo(-0.16, 0.5, -0.3, 0.46);
+            sh2.quadraticCurveTo(-0.2, 0.26, -0.26, 0.12);
+            sh2.quadraticCurveTo(-0.12, 0.08, -0.12, 0);
+            sh2.lineTo(0.08, 0);
+            const wing = new THREE.Group();
+            const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh2, 8), dark);
+            wm.rotation.x = (sd * Math.PI) / 2;
+            wing.add(wm);
+            wing.userData.wing = sd;
+            bat.add(wing);
+          }
+          const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: shadowEyeTexture(), color: fire ? 0xffd040 : 0xff2a6a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          eye.scale.set(0.3, 0.15, 1);
+          eye.position.set(0.24, 0.08, 0);
+          bat.add(eye);
+          bat.scale.setScalar(1.9);
+          bat.userData.bat = true;
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          glow.scale.setScalar(1.9);
+          g.add(glow, bat);
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 1.2, sh.z);
+          continue;
+        }
         if (sh.art === 'dragonfire') {
           // 影の ドラゴンの 炎の 玉: オレンジの 芯 + 紫の 外炎 + うしろに 火の 尾
           const outer = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0xa03aff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
@@ -2988,6 +3033,15 @@ export class DungeonView {
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
       // 魔法の 玉の 輪は まわる
       if (sh.art === 'orb' || sh.art === 'orbbig') for (const ch of o.children) if (ch.userData.spin) ch.rotation.set(now * 3, now * 4, 0);
+      // 影の コウモリ: 進む 向きを 向いて はばたく・少し 上下に ゆれる
+      if (sh.art === 'bat')
+        for (const ch of o.children)
+          if (ch.userData.bat) {
+            ch.rotation.y = -Math.atan2(sh.vz, sh.vx);
+            ch.position.y = Math.sin(now * 14 + sh.id) * 0.12;
+            for (const w of ch.children) if (w.userData.wing) w.rotation.x = w.userData.wing * (0.15 + Math.sin(now * 22 + sh.id) * 0.5);
+            if (Math.random() < 0.3) this.fxBill('smoke', sh.tech.element === '炎' ? 0x8a2a0a : 0x3a1060, sh.x, 1.2, sh.z, 0.6, 0.35, 0.4);
+          }
       // 矢は 進む 向きを 向く(くねる 矢も)
       if (sh.art === 'arrow' || sh.art === 'arrowbig' || sh.art === 'arrowsnake') o.rotation.y = -Math.atan2(sh.vz, sh.vx);
       // 蛇行黒閃: 通った あとに 闇の けむり

@@ -214,6 +214,8 @@ export const ADV = {
     staffCd: { D: 1, C: 0.92, B: 0.85, A: 0.78, S: 0.7 } as Record<Rank, number>,
     /** 僧侶の 杖の ランク(2026-11-30 企画者「通常攻撃の 光が 広がる」)【仮】 */
     holyRank: { D: 1, C: 1.12, B: 1.25, A: 1.4, S: 1.55 } as Record<Rank, number>,
+    /** ネクロマンサーの 杖の ランク: 手下の 体力(呼ぶ 時に 使う 自分の 体力は 同じ)(2026-11-30 企画者)【仮】 */
+    necroRank: { D: 1, C: 1.12, B: 1.25, A: 1.4, S: 1.5 } as Record<Rank, number>,
     /** 武器の ランクで 通常攻撃の 光を 大きく(D = 1 倍) */
     fxFist: { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 } as Record<Rank, number>,
   },
@@ -1304,7 +1306,10 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       s.events.push({ kind: 'mobFx', style: 'hpcost', x: p.x, z: p.z, dir: 0, r: cost, arc: 0 });
       const d0 = Math.min(1.8, wallDist(s, p.x, p.z, f, 1.8));
       const list = (s.minions ?? []).filter((m) => m.kind !== kind);
-      list.push({ id: ++s.seq, x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, until: s.t + K.life, kind, big: kind === 'king', next: s.t + 0.5, mul: mul * K.mul, tech: tc, hp: cost, maxHp: cost, face: f });
+      // 杖の ランクで 手下の 体力が 増える(2026-11-30 企画者)
+      const w = s.gear.weapon;
+      const hp = Math.round(cost * (w && isStaff(w.name ?? '') ? ADV.gear.necroRank[w.rank] : 1));
+      list.push({ id: ++s.seq, x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, until: s.t + K.life, kind, big: kind === 'king', next: s.t + 0.5, mul: mul * K.mul, tech: tc, hp, maxHp: hp, face: f });
       s.minions = list;
       ev('summon', K.r * 2.4, 0, p.x + Math.cos(f) * d0, p.z + Math.sin(f) * d0);
       break;
@@ -2583,6 +2588,18 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       } else if (s.jab === 'necro') {
         // ネクロマンサー: 闇の 玉(ゆっくり・弱め・当たると はじける)
         shootOrb(s, p.face, mul * ADV.magicJab, DARK_JAB, { len: J.range, big: last, splash: last ? 1.6 : 1.0 });
+        // 上位の 杖: 3段めで 影の コウモリが 近くの 敵へ 飛ぶ(2026-11-30 企画者)【仮】
+        // 時計塔の杖・ほうき星の杖 = B ランク 以上で 1匹・ガチャの 杖 = いつでも 2匹(業火の杖は 炎の コウモリ・やけど)
+        const wn = s.gear.weapon?.name ?? '';
+        const wr = s.gear.weapon?.rank ?? 'D';
+        const bats = (wn === '時計塔の杖' || wn === 'ほうき星の杖') && RANKS.indexOf(wr) >= RANKS.indexOf('B') ? 1 : wn === '業火の杖' || wn === '深淵の杖' ? 2 : 0;
+        if (last)
+          for (let i = 0; i < bats; i++) {
+            const a = p.face + (bats > 1 ? (i ? 0.7 : -0.7) : 0.5);
+            const fire = wn === '業火の杖';
+            shootOrb(s, a, mul * 0.8, fire ? FIRE_JAB : DARK_JAB, { len: 9, speed: 8, home: true, homeK: 7, onHit: fire ? 'burn' : wn === '深淵の杖' ? 'drain' : undefined });
+            s.shots[s.shots.length - 1].art = 'bat';
+          }
       } else if (s.jab === 'magic') {
         // 魔法使い: 魔法の 玉(ゆっくり・当たると はじけて まわりにも)。3段めは 大きい。魔力解放の 間は 大きい
         const big = last || (s.manaUntil ?? 0) > s.t;
