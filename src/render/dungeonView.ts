@@ -2784,6 +2784,31 @@ export class DungeonView {
           this.fxBill('star', 0xfff6d0, f.x + Math.cos(a) * d, 0.4 + Math.random() * 1.6, f.z + Math.sin(a) * d, 0.6, 0.5, 0.3);
         }
       }
+      // 毒のしずく: 緑の 毒の 沼。ぶくぶく 泡が わき、紫の 毒の きりが ただよう
+      if (f.fx === 'poison') {
+        if (!o.userData.poison) {
+          o.userData.poison = true;
+          // 六角の 模様は 消して 沼 らしく
+          o.children[2].visible = false;
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(f.r, 40), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x5aff2a, transparent: true, opacity: 0.45, depthWrite: false }));
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.y = 0.025;
+          const dark = new THREE.Mesh(new THREE.CircleGeometry(f.r * 0.95, 40), new THREE.MeshBasicMaterial({ color: 0x1a3a10, transparent: true, opacity: 0.45, depthWrite: false }));
+          dark.rotation.x = -Math.PI / 2;
+          dark.position.y = 0.02;
+          o.add(dark, pool);
+        }
+        if (Math.random() < 0.7) {
+          // 泡: 下から ぷくっと 出て はじける
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r * 0.9;
+          const bx = f.x + Math.cos(a) * d;
+          const bz = f.z + Math.sin(a) * d;
+          this.fxBill('ring', 0x9aff5a, bx, 0.15 + Math.random() * 0.3, bz, 0.35 + Math.random() * 0.3, 0.45, 0.6);
+          if (Math.random() < 0.3) this.fxBill('spark', 0xc8ff8a, bx, 0.5, bz, 0.5, 0.3, 0.5);
+        }
+        if (Math.random() < 0.15) this.fxBill('smoke', Math.random() < 0.5 ? 0x7a3aaa : 0x4a8a2a, f.x + (Math.random() - 0.5) * f.r * 1.4, 0.7, f.z + (Math.random() - 0.5) * f.r * 1.4, 1.6, 1.2, 0.5);
+      }
       // 千花天幕(2026-11-30 企画者「エフェクト もっと わかりやすく。光の 葉っぱが 舞う」):
       // 地面に 花の 魔法陣(回る)と 緑の やわらかい 光・光の 葉っぱが うずを 巻いて 舞い上がる・ときどき 回復の 光
       if (f.fx === 'flower') {
@@ -3554,6 +3579,12 @@ export class DungeonView {
         // 見切りの影: 立って いた 所に 黒い 影と けむり・進む 先へ 紫の すじ
         this.fxBill('smoke', 0x2a1040, e.x, 0.8, e.z, 1.8, 0.45, 0.4);
         for (let i = 1; i <= 4; i++) this.fxBill('smoke', 0x5a2a8a, e.x + Math.cos(dir) * i * 1.2, 0.8, e.z + Math.sin(dir) * i * 1.2, 1.1, 0.3, 0.3, i * 0.04);
+        break;
+      case 'poisondrop':
+        // 毒の しずくが 空から 落ちて はじける
+        this.fxBill('flame', 0x7aff3a, e.tx, 2.2, e.tz, 1.2, 0.25, 0.2, 0, 0.6);
+        this.fxBill('burst', 0x9aff5a, e.tx, 0.4, e.tz, e.r * 1.2, 0.35, 0.7, 0.2);
+        this.fxGround('ring', 0x7aff3a, e.tx, e.tz, e.r * 2.1, 0.45, 0.85, 0, 0, 0.9);
         break;
       case 'trap':
         // 罠を しかける: 置いた 所に 光

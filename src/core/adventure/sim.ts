@@ -397,7 +397,7 @@ export interface Field {
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
   /** 見た目: thunder = 中に 雷が 次々 落ちる・cross = 聖なる 十字・flower = 花の 陣 */
-  fx?: 'thunder' | 'cross' | 'flower' | 'sanct';
+  fx?: 'thunder' | 'cross' | 'flower' | 'sanct' | 'poison';
   /** 回復する 形: cross = 十字の 上 だけ */
   shape?: 'cross';
   /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
@@ -872,6 +872,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'revive': return circle(1.6);
       case 'cradle': return { ...circle(1.4), self: true };
       case 'flowerfield': return circle(3.6 * area);
+      case 'poisonfield': return circle(ADV.tech.field.r * 0.8 * area, at(ADV.tech.field.reach));
       case 'wire': return circle(2.3 * area, at(ADV.tech.field.reach));
       case 'burst': return circle((2.4 + 2.2 * (s.charge ?? 0)) * area);
       case 'bomb': return circle(3.0 * area, { cx: p.x + Math.cos(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)), cz: p.z + Math.sin(d) * Math.min(2.4, wallDist(s, p.x, p.z, d, 2.4)) });
@@ -1243,6 +1244,14 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const r = 3.6 * area;
       s.fields.push({ id: ++s.seq, x: p.x, z: p.z, r, t: 0, life: 8 * holyMods(s).field, next: 0, tech: tc, every: 0.5, mul: mul * 0.3, color: 0xff9ad8, fx: 'flower', healK: 0.03 * holyMods(s).heal });
       ev('field', r, 0, p.x, p.z);
+      break;
+    }
+    case 'poisonfield': {
+      // 毒のしずく(2026-11-30 企画者「もっと 毒っぽい エフェクト」): ねらった 所に 毒の 沼(ふつうの 場と 同じ 強さ・どくに しやすい)
+      const g = target(ADV.tech.field.reach);
+      const r = ADV.tech.field.r * 0.8 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: ADV.tech.field.life, next: 0, tech: tc, color: 0x7aff3a, fx: 'poison' });
+      ev('poisondrop', r, 0, g.x, g.z);
       break;
     }
     case 'wire': {
