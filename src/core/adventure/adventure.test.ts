@@ -726,14 +726,15 @@ describe('冒険の 動き', () => {
       for (const x of ab.shots) if (x.art === 'bat') expect(x.onHit).toBeUndefined();
     }
   });
-  it('能力ダウン(攻撃・守り)は ボスには 効かない', () => {
+  it('能力ダウン(攻撃・守り)は ボスには 効かない・中ボスには 効く', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'bunk');
     equipStartWeapon(s, '冥王の拳', WEAPON_LIST.拳闘士);
     s.gear.weapon!.name = '冥王の拳';
     equipStartWeapon(s, '冥王の拳');
     const mob = s.mobs.find((x) => x.act !== 'dead')!;
-    const boss = { ...mob, id: 9999, mobKind: 'kingslime' as MobKind, hp: 9e9, maxHp: 9e9, atkDownUntil: 0, defDownUntil: 0 };
-    s.mobs = [mob, boss];
+    const boss = { ...mob, id: 9999, mobKind: 'troll' as MobKind, hp: 9e9, maxHp: 9e9, atkDownUntil: 0, defDownUntil: 0 };
+    const mid = { ...mob, id: 9998, mobKind: 'kingslime' as MobKind, hp: 9e9, maxHp: 9e9, atkDownUntil: 0, defDownUntil: 0 };
+    s.mobs = [mob, boss, mid];
     expect(isBoss(boss)).toBe(true);
     mob.hp = mob.maxHp = 9e9;
     for (let i = 0; i < 300; i++) {
@@ -743,6 +744,7 @@ describe('冒険の 動き', () => {
     }
     expect(mob.defDownUntil ?? 0).toBeGreaterThan(0);
     expect(boss.defDownUntil ?? 0).toBe(0);
+    expect(mid.defDownUntil ?? 0).toBeGreaterThan(0);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

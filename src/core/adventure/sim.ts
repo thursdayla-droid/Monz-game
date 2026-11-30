@@ -101,6 +101,8 @@ export const ALLEY_TOP = 10;
 /** 敵の 体の 大きさ */
 export const mobR = (m: Actor): number => mobSpec(m).size ?? ADV.mob.r;
 export const isBoss = (m: Actor): boolean => mobSpec(m).style === 'boss';
+/** 階の さいごの ボス(中ボスは ふくまない) */
+export const isTopBoss = (m: Actor): boolean => isBoss(m) && m.mobKind === BOSS_AT[ALLEY_TOP];
 /** 敵の 弾(羽・エネルギー弾・クモの 糸) */
 export interface MobShot {
   id: number;
@@ -774,8 +776,8 @@ function setStatus(s: AdvState, m: Actor, effect: string, dmg: number): void {
     m.dotTick = s.t + S.dotEvery;
     m.dotDmg = Math.max(1, Math.round(dmg * S.dotMul));
   } else if (effect === 'ねむり') m.sleepUntil = s.t + S.sleep;
-  // 能力ダウンは ボスには 効かない(2026-11-30 企画者)
-  else if ((effect === '攻撃ダウン' || effect === '防御ダウン') && isBoss(m)) return;
+  // 能力ダウンは ボスには 効かない・中ボスには 効く(2026-11-30 企画者)
+  else if ((effect === '攻撃ダウン' || effect === '防御ダウン') && isTopBoss(m)) return;
   else if (effect === '攻撃ダウン') m.atkDownUntil = s.t + S.atkDown;
   else if (effect === '防御ダウン') m.defDownUntil = s.t + S.defDown;
   else return;
@@ -1953,7 +1955,7 @@ function stepTechs(s: AdvState, dt: number): void {
  * 回復の実は 別の 抽選(今まで どおり)
  */
 function dropFrom(s: AdvState, m: Actor): void {
-  const tier: DropTier = !isBoss(m) ? 'mob' : m.mobKind === BOSS_AT[ALLEY_TOP] ? 'boss' : 'mid';
+  const tier: DropTier = !isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid';
   const rank = rollGearRank(s, ADV.drop.table[tier]);
   if (rank) putDrop(s, m.x, m.z, gearItem(s, rank));
   if (s.rng() < ADV.drop.herb) putDrop(s, m.x + (rank ? 0.6 : 0), m.z, { kind: 'herb', use: rollUse(s) });
