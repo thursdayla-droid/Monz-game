@@ -69,6 +69,8 @@ const RPG_ROWS: TechRow[] = [
   { species: 'puni_rpg', name: 'カース', type: '強化', element: '闇', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '体力を 使って ゴーレムの 影を 呼ぶ。かたくて 敵を 引きつける 盾' },
   { species: 'puni_rpg', name: 'サモン・シャドウドラゴン', type: '強化', element: '闇', strength: '大技', level: 70, condition: 'なし', effect: 'なし', memo: '体力を 使って ドラゴンの 影を 呼ぶ。遠くから 炎の 玉を 吐く' },
   { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 大きな 王さま ぷにを 呼ぶ。しばらく いっしょに 戦う' },
+  // RIOT(剣士)の 専用技(2026-11-30 企画者「次は RIOT 作ろう」)【案】。強み = 炎の 重い 一撃・ピンチに 強い(HP 半分 以下で 怒り)
+  { species: 'riot_rpg', name: '炎の大振り', type: '連続攻撃', element: '炎', strength: '弱', level: 1, condition: 'なし', effect: 'やけど', memo: '炎を まとった 剣を 大きく 振って、前の 敵を まとめて 斬る。やけど' },
   // CROWNIE の オリジナル技(2026-11-30 企画者「悪魔 じゃなくて 影の 鎧を 着た 影の 剣士」←「オリジナル技の 悪魔の 手下を 出そう。ネクロマンサーと 同じく 体力を 使って 召喚。ドラゴンと 同じ 強さ ぐらい」)。名前・レベル【仮】
   { species: 'crownie_rpg', name: 'サモン・シャドウナイト', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 影の 鎧を 着た 影の 剣士を 呼ぶ。影の 剣で まわりの 敵を まとめて なぎはらう' },
   // 2026-11-30 企画者「サモン ぷにキング やめて 自己回復に。癒しの 綿毛 みたいな 感じ」(名前【仮】)
@@ -135,6 +137,20 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['終端狙撃陣', 70],
   ],
   // 2026-11-30 Claude の 案【案】: ネクロマンサーの 専用技 2 ＋ しぼった PUNI の 技 8
+  // 2026-11-30 Claude の 案【案】: 剣士の 専用技 1 ＋ 剣で 使える RIOT の 技 10(炎と 重い 一撃・ZIPP の 雷・速さと ちがう 強み)
+  riot: [
+    ['炎の大振り', 1],
+    ['火花', 1],
+    ['噛みつきダイブ', 10],
+    ['炎環走り', 15],
+    ['獣性ブースト', 20],
+    ['牙王クラッシュ', 25],
+    ['ライオファング', 30],
+    ['爆炎ブレス', 35],
+    ['爆走牙', 50],
+    ['轟炎牙王', 60],
+    ['王者の爪', 70],
+  ],
   // 2026-11-30 企画者「クラウニーの 技は 拳闘士から 剛力クラッシュ・バンクバッシュ・闘魂チャージ・煉獄崩拳、剣士から 瞬歩斬り・残影連斬・居合・雷切・天裂き・千雷一刀」(覚える レベルは 元の まま)
   crownie: [
     // 2026-11-30 企画者「追加で 弓矢から アローレイン・見切りの影・チャージショット・千本矢」
@@ -191,12 +207,23 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', riot: 'assets/rpg/zipp_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
 /** 擬人化での 説明(MONZ の 技を 擬人化で 使う ときの 中身) */
 const RPG_DESC: Record<string, string> = {
+  // RIOT(剣士)
+  火花: '剣先から 炎の 玉を 山なりに 飛ばす。遠くの 敵にも 届く',
+  噛みつきダイブ: 'ねらった 敵の 前まで 跳びこんで、炎の 剣で 斬りつける',
+  炎環走り: 'ねらった 所に 炎の 輪。しばらく 燃えて、中の 敵に 当たり 続ける',
+  獣性ブースト: 'ほえて、しばらく 攻撃が 上がる',
+  牙王クラッシュ: '少し 身を 引いて、肩から 速い 体当たり。敵を ふき飛ばす',
+  ライオファング: '下から 炎の 剣で 切り上げる。敵を 浮かせて しばらく 動けなく する',
+  爆炎ブレス: '炎の かたまりを 吐く。当たると はじけて まわりにも',
+  爆走牙: '炎を 引いて 走りぬけ、通った 敵を ぜんぶ 斬る',
+  轟炎牙王: '炎の 獣を まとって 跳び、落ちた 所で 大爆発',
+  王者の爪: '剣を 振って、炎の 斬撃を 前へ 3つ 飛ばす',
   バンクバッシュ: '肩から 体当たり。ぶつかった 敵を 大きく ふき飛ばす',
   ドスンパクト: '跳び上がって 地面を 踏みつけ、まわりの 敵を ふらつかせる',
   跳ねつき連撃: '前へ 跳ねながら 3回 なぐる。1回ごとに 前へ 進む',
@@ -288,6 +315,15 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   カース: { move: 'summon', minion: 'golem', windup: 0.4, cd: 25 },
   'サモン・シャドウドラゴン': { move: 'summon', minion: 'dragon', windup: 0.6, cd: 35 },
   'サモン・シャドウナイト': { move: 'summon', minion: 'knight', windup: 0.6, cd: 35 },
+  // RIOT(剣士)【案】: 炎の 重い 一撃
+  炎の大振り: { move: 'arc', windup: 0.22 },
+  噛みつきダイブ: { move: 'dashcut', windup: 0.2 },
+  炎環走り: { move: 'firefield', windup: 0.25 },
+  牙王クラッシュ: { move: 'tackle', windup: 0.25 },
+  ライオファング: { move: 'upper', windup: 0.25 },
+  爆炎ブレス: { move: 'orb', windup: 0.3 },
+  爆走牙: { move: 'through', windup: 0.2 },
+  王者の爪: { shots: 3, windup: 0.3 },
   'サモン・ぷにキング': { move: 'summon', minion: 'king', windup: 0.6, cd: 40 },
   ぷにぷに再生: { move: 'healorb', healK: 0.35, shots: 4, windup: 0.3, cd: 20 },
   万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },

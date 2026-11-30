@@ -214,6 +214,8 @@ export class AdventureScene extends Phaser.Scene {
     if (rpgTest()) this.state.jab = ROLE_OF[rpgSp()] === '弓矢' ? 'arrow' : ROLE_OF[rpgSp()] === '魔法使い' ? 'magic' : ROLE_OF[rpgSp()] === '僧侶' ? 'holy' : ROLE_OF[rpgSp()] === 'ネクロマンサー' ? 'necro' : 'punch';
     if (rpgTest()) this.state.brawler = ROLE_OF[rpgSp()] === '拳闘士' && !ANY_WEAPON.has(rpgSp());
     // クラウニー: 全部の 武器を 持てる。持った 武器で 通常攻撃が 変わる(2026-11-30 企画者)
+    // RIOT: HP 半分 以下で 怒り(攻撃 アップ)【案】
+    if (rpgTest() && rpgSp() === 'riot') this.state.rage = true;
     if (rpgTest() && ANY_WEAPON.has(rpgSp())) {
       this.state.anyWeapon = true;
       this.state.jabForm = formAt(this.level);

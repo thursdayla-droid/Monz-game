@@ -843,6 +843,35 @@ describe('冒険の 動き', () => {
     expect(a.hp).toBeLessThan(9999);
     expect(b.hp).toBeLessThan(9999);
   });
+  it('擬人化RPG: RIOT(剣士)の 技は 11こ・HP 半分 以下で 怒り(攻撃 アップ・RAGE)', () => {
+    expect(RPG_LEARN.riot.length).toBe(11);
+    for (const [n] of RPG_LEARN.riot) expect(getTech(n).name).toBe(n);
+    const hit = (low: boolean) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'riot');
+      s.rage = true;
+      const m = s.mobs.find((x) => x.act !== 'dead')!;
+      for (const o of s.mobs) if (o !== m) (o.hp = 0), (o.act = 'dead');
+      m.atk = 0;
+      m.hp = m.maxHp = 99999;
+      m.x = s.player.x + 1;
+      m.z = s.player.z;
+      s.player.face = 0;
+      if (low) s.player.hp = Math.floor(s.player.maxHp * 0.4);
+      let texts: string[] = [];
+      for (let i = 0; i < 120; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const e of s.events) if (e.kind === 'buffText') texts = e.texts;
+        m.x = s.player.x + 1;
+        m.z = s.player.z;
+      }
+      return { dmg: 99999 - m.hp, texts };
+    };
+    const a = hit(false);
+    const b = hit(true);
+    expect(b.dmg).toBeGreaterThan(a.dmg);
+    expect(b.texts).toContain('RAGE');
+    expect(a.texts).not.toContain('RAGE');
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

@@ -178,6 +178,8 @@ export const ADV = {
   /** 花嵐のゆりかご(自分を 強化)【仮】: 通常攻撃の 届く 長さの 倍・強さの 倍・続く 秒 */
   // 2026-11-30 企画者「花嵐のゆりかごは 攻撃範囲は 広げなくて いい。威力と 攻撃 スピード 上がる 仕様に」→ 届く 長さは そのまま・威力 1.3倍・攻撃の 待ち時間 0.7倍【仮】
   cradle: { mul: 1.3, cool: 0.7, time: 12 },
+  /** RIOT の 怒り: HP が この 割合 以下で 攻撃 1.3倍【仮】 */
+  rage: { hp: 0.5, mul: 1.3 },
   /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
   magicJab: 0.55,
   /** 魔法使いの 通常攻撃の 待ち時間の 倍【仮】(2026-11-29 企画者「杖は 攻撃 スピード もっと 遅くて いい」) */
@@ -526,6 +528,9 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** RIOT の 強み: HP 半分 以下で 怒り(攻撃 アップ)・今 怒って いるか */
+  rage?: boolean;
+  rageOn?: boolean;
   /** 全部の 武器を 持てる(クラウニー): 持った 武器で 通常攻撃が 変わる・進化の 段階 */
   anyWeapon?: boolean;
   jabForm?: number;
@@ -2452,6 +2457,8 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
   let m = mul;
   if (from.id === 0) {
     if (s.t < s.atkUpUntil) m *= ADV.tech.buff.up;
+    // RIOT: HP 半分 以下で 怒り(2026-11-30 Claude の 案)【仮】
+    if (s.rage && from.hp <= from.maxHp * ADV.rage.hp) m *= ADV.rage.mul;
     if (tech && s.growType === 'power') m *= Y.powerMul;
     // 技コンボ: つなぐほど 重く(2つめ +20%・3つめ +40% … 5つめ以上 +80%)
     if (tech && s.brawler && s.tcombo && s.t < s.tcombo.until) m *= 1 + ADV.tcombo.up * Math.min(4, s.tcombo.n - 1);
@@ -2735,6 +2742,12 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     }
   }
   stepTechs(s, dt);
+  // RIOT の 怒り: HP が 半分を 切った 時に 頭の 上に RAGE
+  if (s.rage) {
+    const on = p.act !== 'dead' && p.hp <= p.maxHp * ADV.rage.hp;
+    if (on && !s.rageOn) buffText(s, ['RAGE', 'ATK↑']);
+    s.rageOn = on;
+  }
   // ---- モブ ----
   const M = ADV.mob;
   for (const m of s.mobs) {

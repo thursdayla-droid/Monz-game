@@ -3510,6 +3510,8 @@ export class DungeonView {
       if (Math.random() < 0.3) this.fxBill('spark', oc, o.position.x, 1.0, o.position.z, 0.5, 0.25, 0.3);
     });
     // 花嵐のゆりかごの 間: 自分の まわりに 花びらが 舞う
+    // RIOT の 怒り: 体から 赤い 炎が 立ちのぼる
+    if (s.rageOn && Math.random() < 0.4) this.fxBill('flame', Math.random() < 0.5 ? 0xff3a1a : 0xff8a2a, p.x + (Math.random() - 0.5) * 1.0, 0.6 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 1.0, 0.9, 0.4, 0.4, 0, 0.6);
     if ((s.cradleUntil ?? 0) > s.t && Math.random() < 0.35) this.fxLeaf(p.x + (Math.random() - 0.5) * 1.4, p.z + (Math.random() - 0.5) * 1.4, Math.random() < 0.6 ? 0xff9ad8 : 0xffd0f0);
     // 眠って いる 敵: 頭の 上に Zzz が ふわっと のぼる(2026-11-30 企画者「相手 眠ってる 時 zzz 出して」)
     for (const m of s.mobs) {
