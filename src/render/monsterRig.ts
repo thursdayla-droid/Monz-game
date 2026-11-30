@@ -451,6 +451,8 @@ export class MonsterRig {
     return out;
   }
 
+  /** グローブの 大きさ(GRIT は 大きい 拳。2026-11-30 企画者) */
+  gloveScale = 1;
   setGloves(name: string): void {
     if (name === this.gloveKey) return;
     this.gloveKey = name;
@@ -470,7 +472,7 @@ export class MonsterRig {
     if (!lk) return;
     this.bones?.resetBind();
     this.root.updateMatrixWorld(true);
-    const R = 0.19 * lk.r;
+    const R = 0.19 * lk.r * this.gloveScale;
     for (const side of ['R_Hand', 'L_Hand']) {
       const hand = this.model.getObjectByName(side);
       if (!hand) continue;

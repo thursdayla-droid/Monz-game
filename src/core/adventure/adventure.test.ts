@@ -872,6 +872,48 @@ describe('冒険の 動き', () => {
     expect(b.texts).toContain('RAGE');
     expect(a.texts).not.toContain('RAGE');
   });
+  it('擬人化RPG: GRIT(拳闘士)の 技は 12こ・パンチは 遅いけど 強い・固く なる・自分を 回復', () => {
+    expect(RPG_LEARN.grit.length).toBe(12);
+    for (const [n] of RPG_LEARN.grit) expect(getTech(n).name).toBe(n);
+    const mk = (n: string) => {
+      const t = getTech(n);
+      return { id: n, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+    };
+    const punch = (heavy: boolean) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('アッパーカット')], null, heavy ? 'grit' : 'bunk');
+      s.heavyFist = heavy;
+      const m = s.mobs.find((x) => x.act !== 'dead')!;
+      for (const o of s.mobs) if (o !== m) (o.hp = 0), (o.act = 'dead');
+      m.atk = 0;
+      m.hp = m.maxHp = 99999;
+      m.x = s.player.x + 1;
+      m.z = s.player.z;
+      s.player.face = 0;
+      let hitAt = -1;
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+      for (let i = 0; i < 90; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+        if (hitAt < 0 && m.hp < 99999) hitAt = s.t;
+      }
+      return { dmg: 99999 - m.hp, hitAt };
+    };
+    const b = punch(false);
+    const g = punch(true);
+    expect(g.dmg).toBeGreaterThan(b.dmg);
+    expect(g.hitAt).toBeGreaterThan(b.hitAt);
+    // 岩鉄ボディ: 受ける ダメージを 大きく 減らす・ど根性: 自分を 回復
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('岩鉄ボディ'), mk('ど根性')], null, 'grit');
+    for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+    for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.shieldUntil).toBeGreaterThan(s.t + 5);
+    expect(s.shieldCut).toBeGreaterThan(ADV.tech.barrier.cut);
+    s.player.hp = Math.round(s.player.maxHp * 0.3);
+    const h = s.player.hp;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: null }, 1 / 60);
+    for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.player.hp).toBeGreaterThan(h);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

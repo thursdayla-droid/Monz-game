@@ -216,6 +216,8 @@ export class AdventureScene extends Phaser.Scene {
     // クラウニー: 全部の 武器を 持てる。持った 武器で 通常攻撃が 変わる(2026-11-30 企画者)
     // RIOT: HP 半分 以下で 怒り(攻撃 アップ)【案】
     if (rpgTest() && rpgSp() === 'riot') this.state.rage = true;
+    // GRIT: パンチ系の 技は 遅いけど 大きい 拳で 強い(2026-11-30 企画者)
+    if (rpgTest() && rpgSp() === 'grit') this.state.heavyFist = true;
     if (rpgTest() && ANY_WEAPON.has(rpgSp())) {
       this.state.anyWeapon = true;
       this.state.jabForm = formAt(this.level);

@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { isBow, isStaff, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
+import { isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, roomAt, setDoor, walkable, type Floor, type Room } from './dungeon';
 
@@ -180,6 +180,8 @@ export const ADV = {
   cradle: { mul: 1.3, cool: 0.7, time: 12 },
   /** RIOT の 怒り: HP が この 割合 以下で 攻撃 1.3倍【仮】 */
   rage: { hp: 0.5, mul: 1.3 },
+  /** GRIT の パンチ: ため 1.5倍・連打の 間 1.5倍・ダメージ 1.4倍【仮】 */
+  heavyFist: { windup: 1.5, every: 1.5, mul: 1.4 },
   /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
   magicJab: 0.55,
   /** 魔法使いの 通常攻撃の 待ち時間の 倍【仮】(2026-11-29 企画者「杖は 攻撃 スピード もっと 遅くて いい」) */
@@ -596,6 +598,11 @@ export interface AdvState {
   fields: Field[];
   /** 自分の 守り・強化(時刻) */
   shieldUntil: number;
+  /** 守りの 技で 減らす 割合(ない 時は ふつう) */
+  shieldCut?: number;
+  /** GRIT: パンチ系の 技は 1発ずつ 遅いけど 大きい 拳で 強い・今 出して いる 技が パンチ系か */
+  heavyFist?: boolean;
+  punchNow?: boolean;
   atkUpUntil: number;
   /** とっしん 中(当てた モブは 1回だけ) */
   /** cut = 走り終わりに 斬る(瞬歩斬り。走っている 間は 当てない) */
@@ -998,6 +1005,7 @@ export const techWindup = (kind: string, id?: string): number => (id ? RPG_SPECI
 /** 技を 出す(ためが 終わった 時)。種類ごとに 効き方を 変える【仮】 */
 function fireTech(s: AdvState, slot: number): void {
   const tc = s.techs[slot]!;
+  s.punchNow = !!s.heavyFist && PUNCH_TECHS.has(techName(tc.id));
   const p = s.player;
   const T = ADV.tech;
   const Y = ADV.type;
@@ -1032,7 +1040,7 @@ function fireTech(s: AdvState, slot: number): void {
   if (SP?.hawk) s.hawkUntil = s.t + T.buff.time;
   if (SP?.mana) s.manaUntil = s.t + T.buff.time;
   // ブレッシング: 攻撃アップ(ふつうの 強化)に 加えて 受ける ダメージを 減らす
-  if (SP?.bless) s.shieldUntil = s.t + T.buff.time;
+  if (SP?.bless) (s.shieldUntil = s.t + T.buff.time), (s.shieldCut = ADV.tech.barrier.cut);
   if (SP?.fistShock) s.fistShockUntil = s.t + T.buff.time;
   switch (tc.kind) {
     case 'rush':
@@ -1119,7 +1127,11 @@ function fireTech(s: AdvState, slot: number): void {
         buffText(s, ['COUNTER']);
         break;
       }
-      s.shieldUntil = s.t + T.barrier.time;
+      {
+        const g = RPG_SPECIAL[techName(tc.id)]?.guard;
+        s.shieldUntil = s.t + (g?.time ?? T.barrier.time);
+        s.shieldCut = g?.cut ?? T.barrier.cut;
+      }
       ev('barrier', 1.6);
       buffText(s, ['DEF↑']);
       break;
@@ -1915,7 +1927,7 @@ function stepTechs(s: AdvState, dt: number): void {
     if (last) s.events.push({ kind: 'mobFx', style: 'finale', x: p.x, z: p.z, dir: p.face, r: T.combo.range, arc: T.combo.arc });
     hitCrates(s, inConeAt(p.x, p.z, p.face, T.combo.range, T.combo.arc), s.combo.mul * (last ? s.combo.finale! : 1));
     s.combo.left--;
-    s.combo.next = s.t + (s.combo.every ?? T.combo.every);
+    s.combo.next = s.t + (s.combo.every ?? T.combo.every) * (s.punchNow ? ADV.heavyFist.every : 1);
     if (s.combo.left <= 0) s.combo = null;
   }
   for (const sh of s.shots) {
@@ -2489,6 +2501,8 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
   let m = mul;
   if (from.id === 0) {
     if (s.t < s.atkUpUntil) m *= ADV.tech.buff.up;
+    // GRIT: パンチ系の 技は 大きい 拳で 強い【仮】
+    if (tech && s.heavyFist && PUNCH_TECHS.has(techName(tech.id))) m *= ADV.heavyFist.mul;
     // RIOT: HP 半分 以下で 怒り(2026-11-30 Claude の 案)【仮】
     if (s.rage && from.hp <= from.maxHp * ADV.rage.hp) m *= ADV.rage.mul;
     if (tech && s.growType === 'power') m *= Y.powerMul;
@@ -2505,7 +2519,7 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
       return;
     }
     if ((from.atkDownUntil ?? 0) > s.t) m *= S.atkDownMul;
-    if (s.t < s.shieldUntil) m *= 1 - ADV.tech.barrier.cut;
+    if (s.t < s.shieldUntil) m *= 1 - (s.shieldCut ?? ADV.tech.barrier.cut);
     if (s.growType === 'tough') m *= Y.toughCut;
   }
   const tough = to.tough * ((to.defDownUntil ?? 0) > s.t ? S.defDownMul : 1);
@@ -2625,7 +2639,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1) * (s.gear.weapon && isStaff(s.gear.weapon.name ?? '') ? ADV.gear.staffCd[s.gear.weapon.rank] : 1) * (s.gear.weapon?.name === '時計塔の杖' && RPG_SPECIAL[techName(tc.id)]?.minion ? ADV.gear.necroStaff.clockCd : 1);
     }
     if (p.act === 'tech') {
-      const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id);
+      const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id) * (s.heavyFist && PUNCH_TECHS.has(techName(s.techs[s.techSlot]!.id)) ? ADV.heavyFist.windup : 1);
       // とびおり: ため(空中)の 間に おちる ところへ 近づく(壁の 中には 入らない)
       if (s.jumpTo && !p.struck) {
         const k = Math.min(1, p.actT / wu);

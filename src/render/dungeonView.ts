@@ -2905,6 +2905,7 @@ export class DungeonView {
     }
     this.rig.setGear(gearLook);
     this.rig.jabThrust = !!(s.weapons && WEAPON_STYLE[s.gear.weapon?.name ?? '']?.thrust);
+    this.fistK = s.heavyFist ? 1.5 : 1;
     this.rig.jabBow = s.jab === 'arrow';
     this.rig.jabMagic = s.jab === 'magic' || s.jab === 'holy' || s.jab === 'necro';
     // 武器(擬人化RPG): 装備している 武器を 手に 持つ(3D の ある 武器だけ)
@@ -2914,6 +2915,7 @@ export class DungeonView {
       // 全部の 武器を 持てる キャラ(クラウニー): グローブの 時だけ こぶしの 見た目
       if (s.anyWeapon) this.fist = isGlove(wName);
       // 拳闘士は 両手に グローブ(仮の 形)
+      this.rig.gloveScale = s.heavyFist ? 1.5 : 1;
       this.rig.setGloves(s.weapons && isGlove(wName) ? wName : '');
       // 3D が まだ ない 剣は ストリートソードの 形で 代わりに 持つ【仮】(トリポで 作るまで)
       const file = WEAPON_MODEL[wName] ?? (WEAPON_LIST.剣士.includes(wName) || GACHA_WEAPONS.剣士.includes(wName) ? WEAPON_MODEL.ストリートソード : undefined);
@@ -3779,12 +3781,16 @@ export class DungeonView {
   /** 斬撃の 絵を 床に(弧の ふくらみを 前へ)。side = 振る 向き */
   /** 拳闘士(BUNK の 擬人化): 斬撃の 代わりに こぶしの 衝撃 */
   private fist = true;
+  /** GRIT の 大きい 拳(衝撃の 大きさ) */
+  private fistK = 1;
   private fxSlash(x: number, z: number, dir: number, r: number, color: number, side: number, life = 0.24, delay = 0): void {
     if (this.fist) {
       const d = r * 0.75;
       const off = side * 0.25;
       // 2026-11-28 企画者「拳闘の 通常攻撃の エフェクト 若干 大きく」0.9 → 1.2
-      this.fxBill('spark', color, x + Math.cos(dir + off * 0.3) * d, 0.9, z + Math.sin(dir + off * 0.3) * d, r * 1.2, life, 0.5, delay);
+      // GRIT は 大きい 拳: 衝撃も 大きく
+      this.fxBill('spark', color, x + Math.cos(dir + off * 0.3) * d, 0.9, z + Math.sin(dir + off * 0.3) * d, r * 1.2 * this.fistK, life, 0.5, delay);
+      if (this.fistK > 1) this.fxBill('burst', 0xffc070, x + Math.cos(dir) * d, 0.9, z + Math.sin(dir) * d, r * 0.9 * this.fistK, life, 0.5, delay);
       return;
     }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), this.fxMat('slash', color));
