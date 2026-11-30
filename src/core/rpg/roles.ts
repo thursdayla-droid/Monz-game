@@ -347,7 +347,8 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   ドスンヘッド: { move: 'tackle', windup: 0.2 },
   押し出し: { move: 'tackle', windup: 0.25 },
   // 2026-11-30 企画者「グリットプレスは ラリアット みたいに クルクル 回って、3回 ぐらいの 範囲 攻撃に」
-  グリットプレス: { move: 'lariat', windup: 0.2, rooted: true },
+  // 2026-11-30 企画者「グリットプレス 出してる 間は 動ける ように」→ 回り ながら ふつうに 歩ける(跳ばない)
+  グリットプレス: { move: 'lariat', windup: 0.2 },
   巨拳三連弾: { move: 'fist3', windup: 0.3 },
   頑固ガード: { guard: { time: 5, cut: 0.4 } },
   // 2026-11-30 企画者「剛力クラッシュ・ど根性・グリットプレス・岩鉄ボディは その場で 発動して 良い。移動 しなくて いい」→ rooted = 技の 間は 動かない

@@ -919,12 +919,23 @@ describe('冒険の 動き', () => {
     }
     // その場で 出す 技: 技の 間は スティックを 倒しても 動かない
     {
-      const s4 = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('グリットプレス')], null, 'grit');
+      const s4 = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('岩鉄ボディ')], null, 'grit');
       for (const o of s4.mobs) (o.hp = 0), (o.act = 'dead');
       const x0 = s4.player.x;
       stepAdventure(s4, { mx: 1, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
       for (let i = 0; i < 30; i++) stepAdventure(s4, { mx: 1, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
       expect(Math.abs(s4.player.x - x0)).toBeLessThan(0.2);
+    }
+    // グリットプレスは 回り ながら 歩ける(跳ばない)
+    {
+      const s5 = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('グリットプレス')], null, 'grit');
+      for (const o of s5.mobs) (o.hp = 0), (o.act = 'dead');
+      expect(s5.jumpTo ?? null).toBeNull();
+      const x0 = s5.player.x;
+      stepAdventure(s5, { mx: 1, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+      expect(s5.jumpTo ?? null).toBeNull();
+      for (let i = 0; i < 40; i++) stepAdventure(s5, { mx: 1, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      expect(s5.player.x - x0).toBeGreaterThan(0.8);
     }
     // 巨拳三連弾: でかい 拳が 3発
     {

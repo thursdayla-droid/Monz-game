@@ -2615,7 +2615,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const haste = (s.hasteUntil ?? 0) > s.t ? s.haste ?? 1 : 1;
     // その場で 出す 技(剛力クラッシュ など)の 間は 動かない(2026-11-30 企画者)
     const rooted = (p.act === 'tech' || !!s.combo) && !!RPG_SPECIAL[techName(s.techs[s.techSlot]?.id ?? '')]?.rooted;
-    const sp = rooted ? 0 : p.speed * len * run * webbed * haste * (p.act === 'attack' || p.act === 'tech' ? 0.35 : p.act === 'hurt' ? 0.4 : 1);
+    // グリットプレス(ラリアット)で 回って いる 間は ふつうに 歩ける(2026-11-30 企画者)
+    const spinning = (s.spinUntil ?? 0) > s.t;
+    const sp = rooted ? 0 : p.speed * len * run * webbed * haste * (spinning ? 1 : p.act === 'attack' || p.act === 'tech' ? 0.35 : p.act === 'hurt' ? 0.4 : 1);
     const mdir = len > 0.1 ? Math.atan2(inp.mz, inp.mx) : p.face;
     p.vx += (Math.cos(mdir) * sp * (len > 0.1 ? 1 : 0) - p.vx) * Math.min(1, dt * 12);
     p.vz += (Math.sin(mdir) * sp * (len > 0.1 ? 1 : 0) - p.vz) * Math.min(1, dt * 12);
@@ -2660,8 +2662,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       p.struck = false;
       s.techSlot = ti;
       s.charge = Math.min(1, ((inp.techHold ?? 0) * (weaponStyle(s)?.chargeMul ?? 1)) / ADV.charge.full);
-      // その場で 出す 技(グリットプレス など)は 跳ばない(2026-11-30 企画者「移動 しなくて いい」)
-      if (tc.kind === 'drop' && !RPG_SPECIAL[techName(tc.id)]?.rooted) {
+      // 別の 動きの 技(グリットプレスの ラリアット など)は 跳ばない(2026-11-30)
+      if (tc.kind === 'drop' && !RPG_SPECIAL[techName(tc.id)]?.move) {
         const m = s.aimed ? aimedMob(s, p.face, T.drop.reach) : nearestMob(s, T.drop.reach);
         // とぶ きょりは 短く(敵が 遠くても 2.8 まで。瞬間移動に 見えないように)
         const a = m ? Math.atan2(m.z - p.z, m.x - p.x) : p.face;
