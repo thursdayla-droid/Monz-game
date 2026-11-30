@@ -495,13 +495,14 @@ export class AdventureScene extends Phaser.Scene {
       else if (e.kind === 'hit') audio.se(e.target === 0 ? 'punch' : 'b3dPunchHit', e.crit ? { pitch: 0.8 } : undefined);
       else if (e.kind === 'die') audio.se('burst');
       else if (e.kind === 'crate') audio.se(e.broken ? 'punchHeavy' : 'b3dPunchHit');
-      else if (e.kind === 'open') this.message('ボスを たおした！ DOOR OPENED!');
+      // 2026-11-30 企画者「扉が 開く とか 嫌な 予感 とか 基本 日本語 いらない」→ 知らせは 短い 英語 だけ
+      else if (e.kind === 'open') this.message('DOOR OPENED!');
       else if (e.kind === 'house') {
-        if (e.state === 'wait') this.message('…なにか いやな 予感が する');
-        else if (e.state === 'locked') {
+        // 'wait'(部屋に 入った だけ)は 知らせ なし
+        if (e.state === 'locked') {
           audio.se('punchHeavy');
-          this.message('モンスターハウスだ！ 出られない！');
-        } else {
+          this.message('MONSTER HOUSE!');
+        } else if (e.state !== 'wait') {
           audio.se('cheer');
           this.message('DOOR OPENED!');
         }
@@ -512,12 +513,12 @@ export class AdventureScene extends Phaser.Scene {
       } else if (e.kind === 'press') audio.se('select');
       else if (e.kind === 'key') {
         audio.se('select');
-        this.message('カギを ひろった！ とびらへ');
-      } else if (e.kind === 'boxReset') this.message('箱が もとの 場所に もどった');
+        this.message('GOT THE KEY!');
+      }
       else if (e.kind === 'tech') {
         audio.se(e.fx === 'heal' || e.fx === 'barrier' || e.fx === 'buff' ? 'mcHeal' : e.fx === 'shot' ? 'whoosh' : 'punchHeavy');
       } else if (e.kind === 'pick') audio.se('select');
-      else if (e.kind === 'full') this.message(`もちものが いっぱい（${bagCap(this.state)}こ まで）`);
+      else if (e.kind === 'full') this.message('BAG FULL!');
     }
     this.view.render(s, s.events, dt);
     this.hud();
