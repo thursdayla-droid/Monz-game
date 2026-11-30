@@ -2822,6 +2822,28 @@ export class DungeonView {
         // 止められた 敵: 足もとに 紫の 輪(止まって いる 間 光る)
         this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
         this.fxBill('star', 0xe0c0ff, e.x, 1.4, e.z, 1.0, 0.4, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'freeze') {
+        // アブソリュートゼロ: 敵が 氷づけ(氷の かたまりが しばらく 残る)
+        const g = new THREE.Group();
+        const im = new THREE.MeshStandardMaterial({ color: 0xcff4ff, emissive: 0x6ac8ff, emissiveIntensity: 0.5, transparent: true, opacity: 0.6, roughness: 0.05, metalness: 0.3, flatShading: true, depthWrite: false });
+        for (let i = 0; i < 5; i++) {
+          const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + Math.random() * 0.2, 0), im);
+          c.scale.set(1, 1.8 + Math.random(), 1);
+          c.position.set((Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
+          c.rotation.set((Math.random() - 0.5) * 0.8, Math.random() * 3, (Math.random() - 0.5) * 0.8);
+          g.add(c);
+        }
+        g.position.set(e.x, 0, e.z);
+        const life = e.r;
+        const mob = s.mobs.find((m) => m.id === e.arc);
+        this.addFx(g, life, (k) => {
+          // 氷づけの 敵に ついて いく(ふき飛ばされても)
+          if (mob) g.position.set(mob.x, 0, mob.z);
+          g.visible = !mob || mob.act !== 'dead';
+          g.scale.setScalar(k < 0.08 ? k / 0.08 : 1);
+          im.opacity = k > 0.85 ? 0.6 * (1 - (k - 0.85) / 0.15) : 0.6;
+        });
+        this.fxBill('spark', 0xffffff, e.x, 1.0, e.z, 1.6, 0.3, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'chainzap') {
         // 連鎖いなずま: 前の 敵から 次の 敵へ いなずまが とびうつる
         this.zap(e.x - Math.cos(e.dir) * e.r, e.z - Math.sin(e.dir) * e.r, e.x, e.z);
@@ -3477,6 +3499,54 @@ export class DungeonView {
           if (Math.random() < 0.3) this.fxBill('spark', 0xc8ff8a, bx, 0.5, bz, 0.5, 0.3, 0.5);
         }
         if (Math.random() < 0.15) this.fxBill('smoke', Math.random() < 0.5 ? 0x7a3aaa : 0x4a8a2a, f.x + (Math.random() - 0.5) * f.r * 1.4, 0.7, f.z + (Math.random() - 0.5) * f.r * 1.4, 1.6, 1.2, 0.5);
+      }
+      // SHELLZ の 氷の 場: 白く 凍った 地面・氷の 結晶が 生える・冷たい きり・雪(ブリザードは 雪が 渦を 巻いて 吹きあれる)
+      if (f.fx === 'ice' || f.fx === 'blizzard') {
+        const bz = f.fx === 'blizzard';
+        if (!o.userData.ice) {
+          o.userData.ice = true;
+          for (const ch of o.children) ch.visible = false;
+          const frost = new THREE.Mesh(new THREE.CircleGeometry(f.r, 48), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xe8f8ff, transparent: true, opacity: 0.55, depthWrite: false }));
+          frost.rotation.x = -Math.PI / 2;
+          frost.position.y = 0.025;
+          const glowI = new THREE.Mesh(new THREE.CircleGeometry(f.r, 48), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x7ad8ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+          glowI.rotation.x = -Math.PI / 2;
+          glowI.position.y = 0.03;
+          const rim = new THREE.Mesh(new THREE.PlaneGeometry(f.r * 2.15, f.r * 2.15), new THREE.MeshBasicMaterial({ map: lightTexture('ring'), color: 0xbfefff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.y = 0.04;
+          o.add(frost, glowI, rim);
+          // 氷の 結晶(地面から 生える)
+          const im = new THREE.MeshStandardMaterial({ color: 0xcff4ff, emissive: 0x5ab8ff, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.1, metalness: 0.3, flatShading: true });
+          const n = bz ? 12 : 7;
+          for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const d = Math.sqrt(Math.random()) * f.r * 0.85;
+            const h = 0.3 + Math.random() * (bz ? 0.8 : 0.5);
+            const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), im);
+            c.scale.set(1, h * 3, 1);
+            c.position.set(Math.cos(a) * d, h * 0.4, Math.sin(a) * d);
+            c.rotation.set((Math.random() - 0.5) * 0.6, Math.random() * 3, (Math.random() - 0.5) * 0.6);
+            o.add(c);
+          }
+        }
+        // 雪と きり
+        const snow = bz ? 5 : 1;
+        for (let i = 0; i < snow; i++) {
+          if (Math.random() > (bz ? 1 : 0.5)) continue;
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * f.r;
+          const sx = f.x + Math.cos(a) * d;
+          const sz = f.z + Math.sin(a) * d;
+          this.fxBill('spark', 0xffffff, sx, 0.4 + Math.random() * (bz ? 2.4 : 1.2), sz, bz ? 0.45 : 0.35, 0.5, 0.2);
+        }
+        if (Math.random() < (bz ? 0.35 : 0.12)) this.fxBill('smoke', 0xd8f4ff, f.x + (Math.random() - 0.5) * f.r * 1.4, 0.5, f.z + (Math.random() - 0.5) * f.r * 1.4, bz ? 2.2 : 1.5, 0.8, 0.5);
+        if (bz && Math.random() < 0.5) {
+          // 吹雪: 雪が 渦を 巻いて 走る
+          const a = now * 3 + Math.random() * Math.PI * 2;
+          const d = f.r * (0.4 + Math.random() * 0.6);
+          this.fxStreak(f.x + Math.cos(a) * d, f.z + Math.sin(a) * d, a + Math.PI / 2, 1.2, 0xe8f8ff, 0.25);
+        }
       }
       // ぷにトラップ(2026-11-30 企画者「水に しよう。水っぽい エフェクトで」):
       // 青く すき通った 水たまり(ふちが 光る)・ゆれる 光の 反射・広がる 波紋・ぴちゃっと はねる 水しぶき
@@ -4497,6 +4567,28 @@ export class DungeonView {
         });
         break;
       }
+      case 'frostorb':
+        this.fxBill('spark', 0xbfefff, e.x + Math.cos(dir) * 0.8, 1.0, e.z + Math.sin(dir) * 0.8, 1.4, 0.22, 0.5);
+        break;
+      case 'icefield':
+      case 'blizzard':
+        // 氷の 魔法陣が 光る
+        this.fxGround('circle_atk', 0x9ae8ff, e.tx, e.tz, e.r * 2.3, 0.8, 0.2, 1.5);
+        this.fxBill('burst', 0xd8f4ff, e.tx, 0.6, e.tz, e.r * 1.6, 0.35, 0.6);
+        if (e.fx === 'blizzard') this.shake = Math.max(this.shake, 0.2);
+        break;
+      case 'abszero':
+        // アブソリュートゼロ: 足もとから 冷気が 一気に 広がる(白い 輪 2重・氷の 光・画面が ゆれる)
+        this.fxGround('circle_atk', 0xbfefff, e.x, e.z, e.r * 2.2, 1.0, 0.1, 1);
+        this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 2, 0.5, 0.95);
+        this.fxGround('ring', 0x7ad8ff, e.x, e.z, e.r * 1.6, 0.6, 0.95, 0, 0, 0.8);
+        this.fxBill('burst', 0xe8f8ff, e.x, 1.0, e.z, e.r * 1.4, 0.4, 0.6);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          this.fxBill('smoke', 0xe8f8ff, e.x + Math.cos(a) * e.r * 0.7, 0.4, e.z + Math.sin(a) * e.r * 0.7, 1.6, 0.6, 0.6, 0.05);
+        }
+        this.shake = Math.max(this.shake, 0.45);
+        break;
       case 'slideshot':
         // スライドショット: すべり 出す 所に 雷の 火花
         this.fxBill('ex_thunder', 0xffe24a, e.x, 0.8, e.z, 1.6, 0.25, 0.5);

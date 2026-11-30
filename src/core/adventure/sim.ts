@@ -418,7 +418,7 @@ export interface Shot {
   /** はじけた まわりの 雑魚を 眠らせる(万象ねむりぷに玉) */
   sleep?: boolean;
   /** 当たった 時の おまけ(ガチャの 弓) */
-  onHit?: 'burn' | 'blast' | 'curse' | 'heal' | 'chain';
+  onHit?: 'burn' | 'blast' | 'curse' | 'heal' | 'chain' | 'chill';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
   /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
@@ -449,7 +449,7 @@ export interface Field {
   /** 見た目の 色(ない 時は 属性の 色) */
   color?: number;
   /** 見た目: thunder = 中に 雷が 次々 落ちる・cross = 聖なる 十字・flower = 花の 陣 */
-  fx?: 'thunder' | 'cross' | 'flower' | 'sanct' | 'poison' | 'water';
+  fx?: 'thunder' | 'cross' | 'flower' | 'sanct' | 'poison' | 'water' | 'ice' | 'blizzard';
   /** 回復する 形: cross = 十字の 上 だけ */
   shape?: 'cross';
   /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
@@ -942,6 +942,10 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
       case 'slideshot': return band(8, 1.0);
+      case 'frostorb': return band(7, 1.4);
+      case 'icefield': return circle(2.2 * area, at(8));
+      case 'blizzard': return circle(3.4 * area, at(8));
+      case 'abszero': return circle(4.2 * area);
       case 'chainbolt': return band(9, 1.0);
       case 'thunderrain': return circle(2.8 * area, at(9));
       case 'lightwolf': return band(16, 1.8);
@@ -1209,6 +1213,42 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const spread = n <= 2 ? 0.12 : 0.75;
       for (let i = 0; i < n; i++) shootArrow(s, f + (n > 1 ? (i / (n - 1) - 0.5) * spread * 2 : 0), mul * (n <= 2 ? 0.75 : 0.5), tc, { len: 8 });
       ev('volley', spread);
+      break;
+    }
+    case 'frostorb':
+      // フロストボール(SHELLZ): 氷の 玉。はじけて まわりの 敵の 足を 遅く
+      shootOrb(s, f, mul * 1.0, tc, { len: 7, splash: 1.8, speed: 12, onHit: 'chill' });
+      s.shots[s.shots.length - 1].color = 0xbfefff;
+      ev('frostorb', 1);
+      break;
+    case 'icefield': {
+      // アイスフィールド(SHELLZ): ねらった 所を 5秒 凍らせる(0.4秒 ごと・足が 遅く なる)
+      const g = target(8);
+      const r = 2.2 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 5, next: 0, tech: tc, every: 0.4, mul: mul * 0.35, color: 0x9ae8ff, fx: 'ice' });
+      ev('icefield', r, 0, g.x, g.z);
+      break;
+    }
+    case 'blizzard': {
+      // ブリザード(SHELLZ): ねらった 所に 大きな 吹雪(4秒・0.3秒 ごと・足が 遅く なる)
+      const g = target(8);
+      const r = 3.4 * area;
+      s.fields.push({ id: ++s.seq, x: g.x, z: g.z, r, t: 0, life: 4, next: 0, tech: tc, every: 0.3, mul: mul * 0.4, color: 0xd8f4ff, fx: 'blizzard' });
+      ev('blizzard', r, 0, g.x, g.z);
+      break;
+    }
+    case 'abszero': {
+      // アブソリュートゼロ(SHELLZ): まわりを 一気に 凍らせる。雑魚・中ボスは 氷づけ(動けない)・ボスは 凍らない
+      const r = 4.2 * area;
+      for (const m of inCircle(s, p.x, p.z, r)) {
+        m.awake = true;
+        damage(s, p, m, mul * 1.3, tc);
+        if (!isTopBoss(m) && m.hp > 0) {
+          m.stunUntil = Math.max(m.stunUntil ?? 0, s.t + 2.5);
+          s.events.push({ kind: 'mobFx', style: 'freeze', x: m.x, z: m.z, dir: 0, r: 2.5, arc: m.id });
+        }
+      }
+      ev('abszero', r);
       break;
     }
     case 'slideshot': {
@@ -2278,8 +2318,13 @@ function drainHp(s: AdvState, amount: number): void {
 }
 
 /** ガチャの 武器の 1発ごとの おまけ【仮】 */
-function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'curse' | 'heal' | 'chain', m: Actor, mul: number): void {
+function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'curse' | 'heal' | 'chain' | 'chill', m: Actor, mul: number): void {
   const p = s.player;
+  if (kind === 'chill') {
+    // フロストボール(SHELLZ): 当たった 敵の 足を 遅く
+    if (m.act !== 'dead') setStatus(s, m, '遅くする', 0);
+    return;
+  }
   if (kind === 'chain') {
     // 連鎖いなずま(VYBE): 当たった 敵から まわりの 敵 3体まで いなずまが とびうつる
     const others = s.mobs.filter((o) => o !== m && o.act !== 'dead' && Math.hypot(o.x - m.x, o.z - m.z) < 4.5).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)).slice(0, 3);

@@ -1010,6 +1010,31 @@ describe('冒険の 動き', () => {
     expect((r.hasteUntil ?? 0) > r.t).toBe(true);
     expect(ms.every((m) => m.hp < 99999)).toBe(true);
   });
+  it('擬人化RPG: SHELLZ(僧侶)の 技は 11こ・氷で 足が 遅く なる・アブソリュートゼロで 氷づけ(ボスは 凍らない)', () => {
+    expect(RPG_LEARN.shellz.length).toBe(11);
+    for (const [n] of RPG_LEARN.shellz) expect(getTech(n).name).toBe(n);
+    const mk = (n: string) => {
+      const t = getTech(n);
+      return { id: n, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+    };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('アイスフィールド'), mk('アブソリュートゼロ')], null, 'shellz');
+    const m = s.mobs.find((x) => x.act !== 'dead')!;
+    for (const o of s.mobs) if (o !== m) (o.hp = 0), (o.act = 'dead');
+    m.atk = 0;
+    m.speed = 0;
+    m.hp = m.maxHp = 99999;
+    m.x = s.player.x + 3;
+    m.z = s.player.z;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect((m.slowUntil ?? 0) > s.t).toBe(true);
+    for (let i = 0; i < 200; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    m.x = s.player.x + 2;
+    m.z = s.player.z;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: null }, 1 / 60);
+    for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect((m.stunUntil ?? 0) > s.t + 1).toBe(true);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

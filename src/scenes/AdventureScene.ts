@@ -216,13 +216,15 @@ export class AdventureScene extends Phaser.Scene {
     // クラウニー: 全部の 武器を 持てる。持った 武器で 通常攻撃が 変わる(2026-11-30 企画者)
     // RIOT: HP 半分 以下で 怒り(攻撃 アップ)【案】
     if (rpgTest() && rpgSp() === 'riot') this.state.rage = true;
+    // SHELLZ: 魔法と 僧侶の ハーフ。通常攻撃は 魔法使いと 同じ(2026-11-30 企画者)
+    if (rpgTest() && rpgSp() === 'shellz') this.state.jab = 'magic';
     // GRIT: パンチ系の 技は 遅いけど 大きい 拳で 強い(2026-11-30 企画者)
     if (rpgTest() && rpgSp() === 'grit') this.state.heavyFist = true;
     if (rpgTest() && ANY_WEAPON.has(rpgSp())) {
       this.state.anyWeapon = true;
       this.state.jabForm = formAt(this.level);
     }
-    if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(ROLE_OF[rpgSp()] ?? '拳闘士', formAt(this.level));
+    if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(rpgSp() === 'shellz' ? '魔法使い' : ROLE_OF[rpgSp()] ?? '拳闘士', formAt(this.level));
     if (advRun.carry) {
       this.state.bag = advRun.carry.bag;
       this.state.gear = advRun.carry.gear;
