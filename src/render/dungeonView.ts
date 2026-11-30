@@ -2822,6 +2822,18 @@ export class DungeonView {
         // 止められた 敵: 足もとに 紫の 輪(止まって いる 間 光る)
         this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
         this.fxBill('star', 0xe0c0ff, e.x, 1.4, e.z, 1.0, 0.4, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'chainzap') {
+        // 連鎖いなずま: 前の 敵から 次の 敵へ いなずまが とびうつる
+        this.zap(e.x - Math.cos(e.dir) * e.r, e.z - Math.sin(e.dir) * e.r, e.x, e.z);
+        this.fxBill('ex_thunder', 0xffe24a, e.x, 0.9, e.z, 1.4, 0.22, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'thunderrain') {
+        // ヴァイガルドライブ: ねらった 所に いなずまが 2本ずつ 落ちる
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * e.r * 0.85;
+          this.thunderStrike(e.x + Math.cos(a) * d, e.z + Math.sin(a) * d);
+        }
+        this.shake = Math.max(this.shake, 0.18);
       } else if (e.kind === 'mobFx' && e.style === 'arrowrain') {
         // 矢の 雨の 1回(2026-11-29 企画者「もう少し カッコよく」): 空から 本物の 矢が ななめに 4本 ふって ささり、毒の しぶき
         for (let i = 0; i < 4; i++) {
@@ -2996,6 +3008,37 @@ export class DungeonView {
         const c = EL_HEX[sh.tech.element] ?? 0xffffff;
         // 属性に あった 絵(炎 = 火の玉・水 = しずく・雷 = いなずま・自然 = 葉・光 = 星・闇 = 闇の 玉・無 = 気の 弾)。うしろに うすい 光
         const g = new THREE.Group();
+        if (sh.art === 'lightwolf') {
+          // 光狼のキバ: 光の 狼の 頭(耳 2つ・鼻先)の 形の 大きな 光の 矢。まわりに 雷の 光・うしろに 光の すじ
+          const add = THREE.AdditiveBlending;
+          const wolf = new THREE.Group();
+          const lm = new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.9, depthWrite: false, blending: add });
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), lm);
+          head.scale.set(1.3, 0.8, 0.9);
+          const snout = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), lm);
+          snout.scale.set(1.6, 0.6, 0.7);
+          snout.position.x = 0.55;
+          wolf.add(head, snout);
+          for (const sd of [-1, 1]) {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.4, 8), lm);
+            ear.position.set(-0.15, 0.38, sd * 0.22);
+            ear.rotation.z = 0.35;
+            wolf.add(ear);
+          }
+          wolf.rotation.y = -Math.atan2(sh.vz, sh.vx);
+          wolf.userData.wolf = true;
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0x8ad8ff, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, blending: add }));
+          glow.scale.setScalar(3.2);
+          const trail = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.2).translate(-2.0, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xbfefff, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false, blending: add, side: THREE.DoubleSide }));
+          trail.rotation.set(-Math.PI / 2, 0, -Math.atan2(sh.vz, sh.vx));
+          trail.userData.trail = true;
+          g.add(glow, trail, wolf);
+          this.scene.add(g);
+          this.shotObjs.set(sh.id, g);
+          o = g;
+          o.position.set(sh.x, 1.0, sh.z);
+          continue;
+        }
         if (sh.art === 'gritfist') {
           // 巨拳三連弾: でかい 拳(グローブ・指の 関節・親指・手首の ふち)が 前を 向いて 飛ぶ。まわりに オレンジの 気・うしろに 光の すじ
           const add = THREE.AdditiveBlending;
@@ -3234,6 +3277,16 @@ export class DungeonView {
       o.position.set(sh.x, o.position.y === 0.5 ? 0.5 : 0.8, sh.z);
       // 魔法の 玉の 輪は まわる
       if (sh.art === 'orb' || sh.art === 'orbbig') for (const ch of o.children) if (ch.userData.spin) ch.rotation.set(now * 3, now * 4, 0);
+      // 光狼のキバ: 追いかけて 向きが 変わる・まわりに 雷の 火花
+      if (sh.art === 'lightwolf') {
+        o.position.y = 1.0;
+        const d = Math.atan2(sh.vz, sh.vx);
+        for (const ch of o.children) {
+          if (ch.userData.wolf) ch.rotation.y = -d;
+          if (ch.userData.trail) ch.rotation.set(-Math.PI / 2, 0, -d);
+        }
+        if (Math.random() < 0.5) this.zap(sh.x, sh.z, sh.x + (Math.random() - 0.5) * 2.4, sh.z + (Math.random() - 0.5) * 2.4, 0x9ae8ff, 0.12);
+      }
       // 巨拳三連弾: 拳が 少し ゆれ ながら 進み、うしろに 気の けむり
       if (sh.art === 'gritfist') {
         o.position.y = 1.0;
@@ -4024,6 +4077,24 @@ export class DungeonView {
   }
 
   /** 床と 平らな 長い 光の すじ(まん中が x,z・向き dir・長さ len)。すっと のびて 消える */
+  /** いなずま: a から b へ ぎざぎざの 光(VYBE の とびうつる 雷) */
+  private zap(ax: number, az: number, bx: number, bz: number, color = 0xffe24a, life = 0.22): void {
+    const n = 4;
+    const d = Math.atan2(bz - az, bx - ax);
+    let px = ax;
+    let pz = az;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      const off = i < n ? (Math.random() - 0.5) * 0.9 : 0;
+      const qx = ax + (bx - ax) * k - Math.sin(d) * off;
+      const qz = az + (bz - az) * k + Math.cos(d) * off;
+      this.fxStreak((px + qx) / 2, (pz + qz) / 2, Math.atan2(qz - pz, qx - px), Math.hypot(qx - px, qz - pz) + 0.15, color, life);
+      px = qx;
+      pz = qz;
+    }
+    this.fxBill('spark', 0xffffff, bx, 0.9, bz, 1.4, life, 0.5);
+  }
+
   private fxStreak(x: number, z: number, dir: number, len: number, color: number, life: number): void {
     const g = new THREE.Group();
     for (const [cc, w, op] of [[color, 0.55, 0.9], [0xffffff, 0.16, 1]] as const) {
@@ -4426,6 +4497,25 @@ export class DungeonView {
         });
         break;
       }
+      case 'slideshot':
+        // スライドショット: すべり 出す 所に 雷の 火花
+        this.fxBill('ex_thunder', 0xffe24a, e.x, 0.8, e.z, 1.6, 0.25, 0.5);
+        this.fxGround('ring', 0xffe24a, e.x, e.z, 1.8, 0.25, 0.8);
+        break;
+      case 'chainbolt':
+        this.fxBill('spark', 0xffe24a, e.x + Math.cos(dir) * 0.8, 1.0, e.z + Math.sin(dir) * 0.8, 1.6, 0.2, 0.5);
+        break;
+      case 'thunderrain':
+        // ヴァイガルドライブ: ねらった 所に 雷雲の 陣
+        this.fxGround('circle_atk', 0xffe24a, e.tx, e.tz, e.r * 2.2, 1.2, 0.2, 1.5);
+        this.fxGround('ring', 0xffe24a, e.tx, e.tz, e.r * 2, 1.0, 0.1, 0, 0, 0.7);
+        break;
+      case 'lightwolf':
+        // 光狼のキバ: 手もとで 光が はじけ、狼の 遠ぼえの ような 輪
+        this.fxBill('burst', 0xbfefff, e.x + Math.cos(dir) * 0.9, 1.0, e.z + Math.sin(dir) * 0.9, 2.6, 0.3, 0.6);
+        this.fxGround('ring', 0x9ae8ff, e.x, e.z, 3.4, 0.4, 0.85);
+        this.shake = Math.max(this.shake, 0.25);
+        break;
       case 'fist3':
         // 巨拳三連弾: 足を ふんばって 気を ためる(足もとに オレンジの 輪)
         this.fxGround('circle_atk', 0xff9a3a, e.x, e.z, 3.2, 0.9, 0.25, 1.5);

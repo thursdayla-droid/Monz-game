@@ -69,6 +69,9 @@ const RPG_ROWS: TechRow[] = [
   { species: 'puni_rpg', name: 'カース', type: '強化', element: '闇', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '体力を 使って ゴーレムの 影を 呼ぶ。かたくて 敵を 引きつける 盾' },
   { species: 'puni_rpg', name: 'サモン・シャドウドラゴン', type: '強化', element: '闇', strength: '大技', level: 70, condition: 'なし', effect: 'なし', memo: '体力を 使って ドラゴンの 影を 呼ぶ。遠くから 炎の 玉を 吐く' },
   { species: 'puni_rpg', name: 'サモン・ぷにキング', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 大きな 王さま ぷにを 呼ぶ。しばらく いっしょに 戦う' },
+  // VYBE(弓矢)の 専用技(2026-11-30 企画者「スライド しながら 矢を 撃ったり、雷系の 技を 入れよう」)【案】
+  { species: 'vybe_rpg', name: 'スライドショット', type: '連射', element: '雷', strength: '弱', level: 1, condition: 'なし', effect: 'まひ', memo: '横へ すべり ながら 雷の 矢を 2本 撃つ（使う たびに 左右 交互）' },
+  { species: 'vybe_rpg', name: '電光スライド', type: '突進', element: '雷', strength: '中', level: 25, condition: 'なし', effect: 'まひ', memo: '雷を まとって 前へ すべりぬけ、通った 敵を ぜんぶ しびれさせる' },
   // GRIT(拳闘士)の 専用技(2026-11-30 企画者「自分のみ 体力 回復の スキル」)【案】
   { species: 'grit_rpg', name: '巨拳三連弾', type: '連射', element: '無', strength: '大技', level: 70, condition: 'なし', effect: 'ふらつき', memo: 'でかい 拳を 3発 続けて 飛ばす。敵を つらぬいて ふき飛ばす' },
   { species: 'grit_rpg', name: 'ど根性', type: '回復', element: '無', strength: '中', level: 25, condition: 'なし', effect: 'なし', memo: '歯を くいしばって、自分の 体力を 回復（自分 だけ）' },
@@ -140,6 +143,20 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
     ['終端狙撃陣', 70],
   ],
   // 2026-11-30 Claude の 案【案】: ネクロマンサーの 専用技 2 ＋ しぼった PUNI の 技 8
+  // 2026-11-30 企画者「ヴァイブ 作ろう。スライド しながら 矢を 撃ったり、雷系の 技を 入れよう」【案】
+  vybe: [
+    ['スライドショット', 1],
+    ['ダブルショット', 1],
+    ['影すべり', 5],
+    ['雷紋', 10],
+    ['連鎖いなずま', 15],
+    ['電気のリズム', 20],
+    ['電光スライド', 25],
+    ['チャージショット', 30],
+    ['雷撃ダイブ', 40],
+    ['ヴァイガルドライブ', 60],
+    ['光狼のキバ', 70],
+  ],
   // 2026-11-30 企画者「グリットは 拳闘士の スキルも ありつつ、自分の 防御 上げて 固く する スキル、自分のみ 体力 回復の スキル、パンチ系の スキルは バンクより 遅いけど 大きい 拳で 強く」【案】
   grit: [
     ['ドスンヘッド', 1],
@@ -226,7 +243,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', riot: 'assets/rpg/zipp_rpg.glb', grit: 'assets/rpg/bunk_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/zipp_rpg.glb', klak: 'assets/rpg/bunk_rpg.glb', mofu: 'assets/rpg/zipp_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', riot: 'assets/rpg/zipp_rpg.glb', grit: 'assets/rpg/bunk_rpg.glb', vybe: 'assets/rpg/zipp_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
@@ -234,6 +251,13 @@ export const RPG_SPECIES = Object.keys(RPG_MODEL);
 /** パンチ系の 技(GRIT は 1発ずつ 遅いけど 大きい 拳で 強い。2026-11-30 企画者) */
 export const PUNCH_TECHS = new Set(['巨拳三連弾', 'ジャブジャブ', 'アッパーカット', '跳ねつき連撃', '瞬速スピン', '剛力クラッシュ', 'ブロウクラッシュ', 'ラッシュ・ザ・キング', '煉獄崩拳']);
 const RPG_DESC: Record<string, string> = {
+  // VYBE(弓矢)
+  雷紋: '雷の 矢を 1本。当たると しびれさせる',
+  連鎖いなずま: '雷の 矢が 当たると、まわりの 敵へ いなずまが 次々 とびうつる',
+  電気のリズム: 'しばらく 攻撃と 攻撃の 速さが 上がる',
+  雷撃ダイブ: '高く 跳んで、いなずまに なって 敵の 上へ 落ちる',
+  ヴァイガルドライブ: 'ねらった 所に いなずまの 雨を 降らせる',
+  光狼のキバ: '光の 狼の 矢を はなつ。敵を 追いかけて つらぬき、まわりへ いなずまが とびうつる',
   // GRIT(拳闘士)
   ドスンヘッド: '低く ふみこみ、ひたいを ぶつける。敵を ふき飛ばす',
   押し出し: '肩で ぶつかり、敵を 遠くまで 押しとばす',
@@ -301,7 +325,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -343,6 +367,14 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   カース: { move: 'summon', minion: 'golem', windup: 0.4, cd: 25 },
   'サモン・シャドウドラゴン': { move: 'summon', minion: 'dragon', windup: 0.6, cd: 35 },
   'サモン・シャドウナイト': { move: 'summon', minion: 'knight', windup: 0.6, cd: 35 },
+  // VYBE(弓矢)【案】: すべり ながら 撃つ・雷
+  スライドショット: { move: 'slideshot', windup: 0.05 },
+  雷紋: { move: 'arrow1', windup: 0.12 },
+  連鎖いなずま: { move: 'chainbolt', windup: 0.15 },
+  電気のリズム: { hawk: true },
+  電光スライド: { move: 'through', windup: 0.1 },
+  ヴァイガルドライブ: { move: 'thunderrain', windup: 0.35 },
+  光狼のキバ: { move: 'lightwolf', windup: 0.35 },
   // GRIT(拳闘士)【案】: 固く なる・自分を 回復
   ドスンヘッド: { move: 'tackle', windup: 0.2 },
   押し出し: { move: 'tackle', windup: 0.25 },

@@ -965,6 +965,40 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
     expect(s.player.hp).toBeGreaterThan(h);
   });
+  it('擬人化RPG: VYBE(弓矢)の 技は 11こ・横へ すべり ながら 撃つ・いなずまが とびうつる', () => {
+    expect(RPG_LEARN.vybe.length).toBe(11);
+    for (const [n] of RPG_LEARN.vybe) expect(getTech(n).name).toBe(n);
+    const mk = (n: string) => {
+      const t = getTech(n);
+      return { id: n, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+    };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('スライドショット'), mk('連鎖いなずま')], null, 'vybe');
+    const ms = s.mobs.filter((x) => x.act !== 'dead').slice(0, 3);
+    for (const o of s.mobs) if (!ms.includes(o)) (o.hp = 0), (o.act = 'dead');
+    const p = s.player;
+    ms.forEach((m, i) => ((m.atk = 0), (m.speed = 0), (m.hp = m.maxHp = 99999), (m.x = p.x + 4 + i * 1.5), (m.z = p.z)));
+    p.face = 0;
+    const z0 = p.z;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+    let arrows = 0;
+    for (let i = 0; i < 30; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      arrows = Math.max(arrows, s.shots.filter((x) => x.art === 'arrow').length);
+    }
+    expect(Math.abs(p.z - z0)).toBeGreaterThan(1.5);
+    expect(arrows).toBe(2);
+    // 連鎖いなずま: 1本の 矢で 3体 全部に 当たる
+    for (let i = 0; i < 60; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    ms.forEach((m, i) => ((m.hp = 99999), (m.x = p.x + 4 + i * 1.5), (m.z = p.z)));
+    let zaps = 0;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 60; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      for (const e of s.events) if (e.kind === 'mobFx' && e.style === 'chainzap') zaps++;
+    }
+    expect(zaps).toBeGreaterThanOrEqual(2);
+    expect(ms.every((m) => m.hp < 99999)).toBe(true);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);

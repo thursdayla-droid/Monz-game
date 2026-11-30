@@ -418,7 +418,7 @@ export interface Shot {
   /** はじけた まわりの 雑魚を 眠らせる(万象ねむりぷに玉) */
   sleep?: boolean;
   /** 当たった 時の おまけ(ガチャの 弓) */
-  onHit?: 'burn' | 'blast' | 'curse' | 'heal';
+  onHit?: 'burn' | 'blast' | 'curse' | 'heal' | 'chain';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
   /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
@@ -531,6 +531,8 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** VYBE: スライドショットの 向き(左右 交互) */
+  slideSide?: number;
   /** RIOT の 強み: HP 半分 以下で 怒り(攻撃 アップ)・今 怒って いるか */
   rage?: boolean;
   rageOn?: boolean;
@@ -556,7 +558,7 @@ export interface AdvState {
   /** 弓矢: 鷹の目の 間(ふつうの 矢が つらぬく) */
   hawkUntil?: number;
   /** 弓矢: 矢の 雨(のこりの 回数) */
-  rain?: { x: number; z: number; r: number; next: number; left: number; mul: number; tech: AdvTech } | null;
+  rain?: { x: number; z: number; r: number; next: number; left: number; mul: number; tech: AdvTech; zap?: boolean } | null;
   /** 魔法使い: 少し あとに 起きる 爆発(メテオ・時限ボム・終端狙撃陣) */
   blasts?: { at: number; x: number; z: number; r: number; mul: number; tech: AdvTech; fx: string; stun?: number }[];
   /** 魔法使い: 続けて 撃つ 魔法の 玉(照準ライン) */
@@ -936,6 +938,10 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'charged': return band(9 + (s.charge ?? 0) * 5, 1.2);
       case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
+      case 'slideshot': return band(8, 1.0);
+      case 'chainbolt': return band(9, 1.0);
+      case 'thunderrain': return circle(2.8 * area, at(9));
+      case 'lightwolf': return band(16, 1.8);
       case 'fireball': return band(9.5, 2);
       case 'kingclaw': return band(11, 2.8);
       case 'fist3': return band(10, 2.2);
@@ -1200,6 +1206,35 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('volley', spread);
       break;
     }
+    case 'slideshot': {
+      // スライドショット(VYBE): 横へ すべり ながら 雷の 矢を 2本(使う たびに 左右 交互)
+      s.slideSide = -(s.slideSide ?? -1);
+      const a = f + (Math.PI / 2) * s.slideSide;
+      const sp = 12;
+      s.slide = { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, until: s.t + 0.26 };
+      for (const k of [-0.06, 0.06]) shootArrow(s, f + k, mul * 0.7, tc, { len: 8.5 });
+      ev('slideshot', 1);
+      break;
+    }
+    case 'chainbolt':
+      // 連鎖いなずま(VYBE): 雷の 矢。当たると まわりへ いなずまが とびうつる
+      shootArrow(s, f, mul * 1.0, tc, { len: 9, onHit: 'chain' });
+      ev('chainbolt', 1);
+      break;
+    case 'thunderrain': {
+      // ヴァイガルドライブ(VYBE): ねらった 所に いなずまの 雨(8回)
+      const g = target(9);
+      const r = 2.8 * area;
+      s.rain = { x: g.x, z: g.z, r, next: s.t + 0.1, left: 8, mul: mul * 0.4, tech: tc, zap: true };
+      ev('thunderrain', r, 0, g.x, g.z);
+      break;
+    }
+    case 'lightwolf':
+      // 光狼のキバ(VYBE): 大きな 光の 狼の 矢。敵を 追いかけて つらぬき、当てた 敵から いなずまが とびうつる
+      shootArrow(s, f, mul * 1.3, tc, { len: 16, speed: 14, big: true, pierce: true, home: true, onHit: 'chain' });
+      s.shots[s.shots.length - 1].art = 'lightwolf';
+      ev('lightwolf', 1);
+      break;
     case 'backstep': {
       // 後ろへ すべり ながら 矢を 3本
       const sp = 11;
@@ -1847,7 +1882,7 @@ function stepTechs(s: AdvState, dt: number): void {
       m.awake = true;
       damage(s, p, m, rn.mul, rn.tech);
     }
-    s.events.push({ kind: 'mobFx', style: 'arrowrain', x: rn.x, z: rn.z, dir: 0, r: rn.r, arc: rn.left });
+    s.events.push({ kind: 'mobFx', style: rn.zap ? 'thunderrain' : 'arrowrain', x: rn.x, z: rn.z, dir: 0, r: rn.r, arc: rn.left });
     rn.left--;
     rn.next = s.t + 0.12;
     if (rn.left <= 0) s.rain = null;
@@ -2141,6 +2176,7 @@ function shootArrow(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len
   const len = o.len ?? 7;
   s.shots.push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.7, z: p.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: o.big ? 0.9 : 0.4, life: len / sp, mul, tech, pierce: o.pierce ? [] : undefined, art: o.big ? 'arrowbig' : 'arrow', home: o.home, onHit: o.onHit, splash: o.splash, boom: o.boom });
 }
+const ZAP_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '雷', effect: 'まひ', strength: '弱' };
 const MAGIC_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '光', effect: 'なし', strength: '弱' };
 /** 魔法の 玉を 1つ(魔法使い)。splash = 当たると はじける 広さ */
 function shootOrb(s: AdvState, a: number, mul: number, tech: AdvTech, o: { len?: number; speed?: number; big?: boolean; splash?: number; home?: boolean; onHit?: Shot['onHit']; boom?: boolean; pull?: boolean; homeK?: number; split?: boolean; echo?: boolean; pierce?: boolean } = {}): void {
@@ -2237,8 +2273,20 @@ function drainHp(s: AdvState, amount: number): void {
 }
 
 /** ガチャの 武器の 1発ごとの おまけ【仮】 */
-function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'curse' | 'heal', m: Actor, mul: number): void {
+function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'curse' | 'heal' | 'chain', m: Actor, mul: number): void {
   const p = s.player;
+  if (kind === 'chain') {
+    // 連鎖いなずま(VYBE): 当たった 敵から まわりの 敵 3体まで いなずまが とびうつる
+    const others = s.mobs.filter((o) => o !== m && o.act !== 'dead' && Math.hypot(o.x - m.x, o.z - m.z) < 4.5).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)).slice(0, 3);
+    let from = m;
+    for (const o of others) {
+      o.awake = true;
+      damage(s, p, o, mul * 0.55, ZAP_JAB);
+      s.events.push({ kind: 'mobFx', style: 'chainzap', x: o.x, z: o.z, dir: Math.atan2(o.z - from.z, o.x - from.x), r: Math.hypot(o.x - from.x, o.z - from.z), arc: 0 });
+      from = o;
+    }
+    return;
+  }
   if (kind === 'burn') {
     if (m.act !== 'dead' && s.rng() < 0.35) setStatus(s, m, 'やけど', p.atk * mul);
   } else if (kind === 'blast') {
