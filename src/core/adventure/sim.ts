@@ -774,6 +774,8 @@ function setStatus(s: AdvState, m: Actor, effect: string, dmg: number): void {
     m.dotTick = s.t + S.dotEvery;
     m.dotDmg = Math.max(1, Math.round(dmg * S.dotMul));
   } else if (effect === 'ねむり') m.sleepUntil = s.t + S.sleep;
+  // 能力ダウンは ボスには 効かない(2026-11-30 企画者)
+  else if ((effect === '攻撃ダウン' || effect === '防御ダウン') && isBoss(m)) return;
   else if (effect === '攻撃ダウン') m.atkDownUntil = s.t + S.atkDown;
   else if (effect === '防御ダウン') m.defDownUntil = s.t + S.defDown;
   else return;
