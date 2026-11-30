@@ -3759,6 +3759,31 @@ export class DungeonView {
     });
   }
 
+  /** 地面から 岩が 突き上がって くずれる(はば W の 中に 3つ・delay 秒 あとに) */
+  private fxRocks(x: number, z: number, W: number, delay: number, dir = 0): void {
+    const life = 0.55;
+    for (let j = 0; j < 3; j++) {
+      const off = (j - 1) * W * 0.32 + (Math.random() - 0.5) * 0.2;
+      const size = 0.22 + Math.random() * 0.16 + (j === 1 ? 0.1 : 0);
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), new THREE.MeshStandardMaterial({ color: 0x6a5a4a, emissive: 0x3a1a08, emissiveIntensity: 0.6, roughness: 0.9, flatShading: true, transparent: true }));
+      m.renderOrder = 5;
+      const rx = Math.random() * 3;
+      const rz = Math.random() * 3;
+      this.addFx(m, life + delay, (k) => {
+        const t = k * (life + delay) - delay;
+        m.visible = t > 0;
+        if (t <= 0) return;
+        const q = t / life;
+        // ぐっと 突き上がって(はやく) ゆっくり 沈む
+        const h = q < 0.25 ? q / 0.25 : 1 - (q - 0.25) / 0.75;
+        // はばの 向き(進む 向きに 直角)に ならべる
+        m.position.set(x - Math.sin(dir) * off, size * 0.3 + h * size * 1.6, z + Math.cos(dir) * off);
+        m.rotation.set(rx + q * 2, 0, rz + q);
+        (m.material as THREE.MeshStandardMaterial).opacity = q > 0.7 ? 1 - (q - 0.7) / 0.3 : 1;
+      });
+    }
+  }
+
   /** 水しぶき: 水の つぶが 放物線で はねて 落ちる */
   private fxSplash(x: number, z: number, n: number, power: number): void {
     for (let i = 0; i < n; i++) {
@@ -4280,18 +4305,61 @@ export class DungeonView {
         break;
       case 'beam':
         if (this.fist) {
-          // ブロウクラッシュ: 地面を なぐり、前へ 一直線に 衝撃(土けむりと 輪が 順に 走る)
-          const n = Math.max(2, Math.round(e.len / 1.3));
-          for (let i = 0; i <= n; i++) {
-            const d = 0.9 + (e.len * i) / n;
-            const px = e.x + Math.cos(dir) * d;
-            const pz = e.z + Math.sin(dir) * d;
-            this.fxGround('ring', c, px, pz, 1.8, 0.35, 0.7, 0, 0, 0.9);
-            this.fxBill('smoke', 0xa89cb8, px, 0.5, pz, 1.4, 0.5, 0.4, i * 0.04);
-            this.fxBill('spark', 0xffe8c0, px, 0.7, pz, 1.2, 0.25, 0.5, i * 0.04);
+          // ブロウクラッシュ(2026-11-30 企画者「分かりにくい」→ 作りなおし):
+          // こぶしで 地面を なぐる → 当たる はばの 光る 地割れが 前へ 走る → 走った 所から 順に 岩が ドドドと 突き上がる → 先で 大きく はじける
+          const sx = e.x + Math.cos(dir) * 0.9;
+          const sz = e.z + Math.sin(dir) * 0.9;
+          const W = e.r + 0.8;
+          const L = e.len;
+          const run = 0.32; // 先まで 走る 時間
+          // なぐった 所: 大きな 衝撃
+          this.fxBill('burst', 0xffe0a0, sx, 0.5, sz, 2.6, 0.25, 0.6);
+          this.fxGround('ring', 0xffc060, sx, sz, 3.2, 0.4, 0.9);
+          // 当たる はば: オレンジに 光る 道(前へ のびる)と まん中の 地割れ
+          const lane = new THREE.Group();
+          const glowM = new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xff9a3a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+          const band = new THREE.Mesh(new THREE.PlaneGeometry(1, W).translate(0.5, 0, 0), glowM);
+          band.rotation.x = -Math.PI / 2;
+          const crackM = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+          const crack = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16).translate(0.5, 0, 0), crackM);
+          crack.rotation.x = -Math.PI / 2;
+          crack.position.y = 0.01;
+          const edgeM = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+          for (const sd of [-1, 1]) {
+            const edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07).translate(0.5, 0, 0), edgeM);
+            edge.rotation.x = -Math.PI / 2;
+            edge.position.set(0, 0.012, (sd * W) / 2);
+            lane.add(edge);
           }
-          this.fxBill('spark', 0xffffff, e.x + Math.cos(dir) * 0.8, 0.6, e.z + Math.sin(dir) * 0.8, 2.0, 0.25, 0.6);
-          this.shake = Math.max(this.shake, 0.35);
+          lane.add(band, crack);
+          lane.position.set(sx, 0.06, sz);
+          lane.rotation.y = -dir;
+          const life = 0.75;
+          this.addFx(lane, life, (k) => {
+            const t = k * life;
+            lane.scale.x = Math.max(0.01, L * Math.min(1, t / run));
+            const fade = t < run ? 1 : Math.max(0, 1 - (t - run) / (life - run));
+            glowM.opacity = 0.55 * fade;
+            crackM.opacity = 0.95 * fade;
+            edgeM.opacity = 0.8 * fade;
+          });
+          // 走った 所から 順に 岩が 突き上がる・土けむり
+          const n = Math.max(3, Math.round(L / 1.1));
+          for (let i = 1; i <= n; i++) {
+            const d = (L * i) / n;
+            const px = sx + Math.cos(dir) * d;
+            const pz = sz + Math.sin(dir) * d;
+            const delay = run * (i / n);
+            this.fxRocks(px, pz, W, delay, dir);
+            this.fxBill('smoke', 0xb8a890, px, 0.5, pz, 1.6, 0.5, 0.5, delay);
+            this.fxBill('spark', 0xffd080, px, 0.6, pz, 1.3, 0.2, 0.5, delay);
+          }
+          // 先で 大きく はじける
+          const ex2 = sx + Math.cos(dir) * L;
+          const ez2 = sz + Math.sin(dir) * L;
+          this.fxBill('burst', 0xffc060, ex2, 0.8, ez2, 2.4, 0.3, 0.6, run);
+          this.fxBill('smoke', 0xc8b8a0, ex2, 0.8, ez2, 2.6, 0.6, 0.5, run);
+          this.shake = Math.max(this.shake, 0.45);
           break;
         }
         this.techFx(e);
