@@ -497,7 +497,7 @@ export interface AdvState {
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
-  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number }[];
+  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number }[];
   /** 僧侶: リザレクションの 加護(倒れても 1回 起き上がる) */
   reviveUntil?: number;
   /** 弓矢: しかけた 罠(ふまれる まで 残る・ボス 以外を 止める) */
@@ -856,7 +856,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'triple': return band(8, 1.2);
       case 'holy': return band(6, 1.2);
       case 'magnus': return circle(2.8 * area, at(8));
-      case 'healorb': return circle(1.4);
+      case 'healorb': return dir != null ? circle(1.6, { cx: p.x + Math.cos(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)), cz: p.z + Math.sin(d) * Math.min(4.5, wallDist(s, p.x, p.z, d, 4.5)) }) : circle(1.4);
       case 'sanctuary': return circle(3.0 * area, at(6));
       case 'revive': return circle(1.6);
       case 'flowerfield': return circle(3.6 * area);
@@ -1147,11 +1147,18 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('orb', 1);
       break;
     case 'healorb': {
-      // いやしのしずく: 緑の 玉 3つ。ふわっと 広がって から 近くの 仲間(今は 自分)を 追いかけて 回復
+      // いやしのしずく(2026-11-30 企画者): その 場で はなす = 自分を 回復。
+      // 方向を きめて 投げる = その 方向で いちばん 近い 仲間へ(仲間が 遠い・いない 時は その 先に 漂って、だれが とっても 回復)
+      // 仲間は オンラインで【未実装】→ 今は 投げると その 先に 漂う
       const total = Math.round(p.maxHp * ADV.tech.heal);
+      const throwIt = s.aimed;
+      const d = throwIt ? Math.min(4.5, wallDist(s, p.x, p.z, f, 4.5)) : 0;
+      const tx = p.x + Math.cos(f) * d;
+      const tz = p.z + Math.sin(f) * d;
       for (let i = 0; i < 3; i++) {
         const a = f + (i - 1) * 0.9;
-        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6, amt: Math.ceil(total / 3), t: 0 });
+        const sp = throwIt ? 9 : 6;
+        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / 3), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(a + Math.PI / 2) * (i - 1) * 0.7, tz: tz + Math.sin(a + Math.PI / 2) * (i - 1) * 0.7 });
       }
       ev('healorb', 1);
       break;
@@ -1393,13 +1400,27 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
 function stepTechs(s: AdvState, dt: number): void {
   const p = s.player;
   const T = ADV.tech;
-  // 僧侶: 回復の 玉 → 近くの 仲間(今は 自分)へ
+  // 僧侶: 回復の 玉(self = 自分へ・float = 投げた 先に 漂って、だれかが ふれると 回復)
   if (s.healOrbs?.length) {
     for (const o of s.healOrbs) {
       o.t += dt;
       const dx = p.x - o.x;
       const dz = p.z - o.z;
       const d = Math.hypot(dx, dz);
+      if (o.mode === 'float') {
+        // 投げた 先へ 飛んで、そこで ふわふわ 漂う(12秒)。ふれたら 回復
+        const gx = (o.tx ?? o.x) - o.x;
+        const gz = (o.tz ?? o.z) - o.z;
+        o.vx += (gx * 6 - o.vx) * Math.min(1, dt * 6);
+        o.vz += (gz * 6 - o.vz) * Math.min(1, dt * 6);
+        o.x += o.vx * dt;
+        o.z += o.vz * dt;
+        if (o.t > 0.35 && d < 0.9) {
+          if (p.act !== 'dead') heal(s, o.amt);
+          o.t = 99;
+        } else if (o.t > 12) o.t = 99;
+        continue;
+      }
       if (o.t > 0.25) {
         // 追いかける(だんだん 速く)
         const sp = 7 + o.t * 14;

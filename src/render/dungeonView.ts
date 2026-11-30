@@ -2817,7 +2817,7 @@ export class DungeonView {
       if (!liveH.has(id)) {
         this.scene.remove(o);
         this.healObjs.delete(id);
-        this.fxBill('star', 0x9affb0, p.x, 1.2, p.z, 1.4, 0.3, 0.6);
+        this.fxBill('star', 0x9affb0, o.position.x, 1.2, o.position.z, 1.4, 0.3, 0.6);
       }
     // リザレクションの 加護: 足もとに 金の 輪
     if (!this.reviveRing) {

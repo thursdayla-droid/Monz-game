@@ -59,7 +59,7 @@ const RPG_ROWS: TechRow[] = [
   { species: 'klak_rpg', name: '魔力解放', type: '強化', element: '光', strength: '中', level: 45, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、技の 待ち時間が 短く なる。ふつうの 魔法の 玉も 大きく なる' },
   // MOFU(僧侶)の 専用技(2026-11-29 企画者「次は 僧侶 作って いこう」)【案】。強み = 回復と 守りで たおれない・聖なる 光で まとめて
   { species: 'mofu_rpg', name: 'ホーリーライト', type: '弾', element: '光', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: '聖なる 光の 玉を 撃つ。当たると 自分が 少し 回復' },
-  { species: 'mofu_rpg', name: 'ブレッシング', type: '強化', element: '光', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: 'しばらく 攻撃が 上がり、受ける ダメージが 減る' },
+  { species: 'mofu_rpg', name: 'ブレッシング', type: '強化', element: '光', strength: '中', level: 20, condition: 'なし', effect: 'なし', memo: '味方 ぜんいんに、しばらく 攻撃が 上がり 受ける ダメージが 減る 加護' },
   // 2026-11-29 企画者「地面を 十字架で 緑の エリア。そこに いる 仲間や 自分は 回復。敵は 回復 できない」「だいぶ レベルを 上げると 仲間を 生き返らせる 技」
   { species: 'mofu_rpg', name: 'サンクチュアリ', type: '設置', element: '光', strength: '中', level: 30, condition: 'なし', effect: 'なし', memo: 'ねらった 所に 緑の 十字架の 陣。十字の 上に いる 仲間と 自分は 回復し 続ける（敵は 回復 しない）' },
   { species: 'mofu_rpg', name: 'リザレクション', type: '回復', element: '光', strength: '大技', level: 80, condition: 'なし', effect: 'なし', memo: '倒れた 仲間を 生き返らせる。ひとりの 時は しばらく 自分に 加護（倒れても 1回 だけ 起き上がる）' },
@@ -165,7 +165,7 @@ const RPG_DESC: Record<string, string> = {
   // MOFU(僧侶)
   わたげだま: 'ふわふわの 綿毛の 玉を 撃つ。当たると はじけて まわりにも',
   もふガード: '毛を ふくらませて しばらく 受ける ダメージを 減らす',
-  いやしのしずく: '緑の 光の 玉を 3つ 出す。近くの 仲間（ひとりの 時は 自分）を 追いかけて 回復 する',
+  いやしのしずく: '緑の 光の 玉を 3つ 出す。その 場で はなすと 自分を 回復。方向を きめて 投げると その 方向の いちばん 近い 仲間へ（仲間が 遠い 時は その 先に しばらく 漂い、ふれた 人が 回復）',
   ねむりの綿雨: 'ねらった 所に 綿毛の 雨。中の 敵を 眠らせる',
   花嵐のゆりかご: '花びらの 渦で まわりの 敵を 眠らせる',
   生命樹の抱擁: '光の 大樹に つつまれ、HP を 大きく 回復',

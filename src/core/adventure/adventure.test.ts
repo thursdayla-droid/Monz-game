@@ -514,6 +514,20 @@ describe('冒険の 動き', () => {
     expect((s.healOrbs ?? []).length).toBe(3);
     for (let i = 0; i < 200; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
     expect(p.hp).toBeGreaterThan(1 + p.maxHp * 0.25);
+    // 投げると 先に 漂い、ふれると 回復
+    s.techCd[0] = 0;
+    p.hp = 1;
+    p.face = 0;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 90; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.healOrbs!.filter((o) => o.mode === 'float').length).toBe(3);
+    expect(p.hp).toBe(1);
+    const fo = s.healOrbs![0];
+    p.x = fo.x;
+    p.z = fo.z;
+    for (let i = 0; i < 5; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(p.hp).toBeGreaterThan(1);
+    s.healOrbs!.length = 0;
     // 十字の 上 だけ
     s.fields.length = 0;
     s.fields.push({ id: 1, x: p.x, z: p.z, r: 3, t: 0, life: 9, next: 0, tech: mk('サンクチュアリ'), every: 0.5, mul: 0, shape: 'cross', healK: 0.05 });
