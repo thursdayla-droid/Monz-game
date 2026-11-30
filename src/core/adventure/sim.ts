@@ -370,10 +370,10 @@ export interface Minion {
 }
 /** 手下の 中身【仮】: 使う 体力(最大HP の 割合)・いる 時間・大きさ・速さ・届く 長さ・攻撃の 間・強さ・かたさ(自分の 守りの 何倍) */
 export const MINION: Record<MinionKind, { cost: number; life: number; r: number; speed: number; reach: number; every: number; mul: number; tough: number; tech: string }> = {
-  wolf: { cost: 0.15, life: 25, r: 0.45, speed: 5.5, reach: 1.1, every: 0.6, mul: 0.55, tough: 0.6, tech: 'ぷに分裂弾' },
-  golem: { cost: 0.25, life: 20, r: 0.7, speed: 2.8, reach: 1.4, every: 1.4, mul: 0.3, tough: 3, tech: 'カース' },
-  dragon: { cost: 0.3, life: 20, r: 0.6, speed: 4, reach: 6.5, every: 1.5, mul: 0.9, tough: 0.8, tech: 'サモン・シャドウドラゴン' },
-  king: { cost: 0.2, life: 20, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
+  wolf: { cost: 0.15, life: 60, r: 0.45, speed: 5.5, reach: 1.1, every: 0.6, mul: 0.55, tough: 0.6, tech: 'ぷに分裂弾' },
+  golem: { cost: 0.25, life: 60, r: 0.7, speed: 2.8, reach: 1.4, every: 1.4, mul: 0.3, tough: 3, tech: 'カース' },
+  dragon: { cost: 0.3, life: 60, r: 0.6, speed: 4, reach: 6.5, every: 1.5, mul: 0.9, tough: 0.8, tech: 'サモン・シャドウドラゴン' },
+  king: { cost: 0.2, life: 60, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
 };
 
 /** 飛ぶ 弾(自分の 技) */
