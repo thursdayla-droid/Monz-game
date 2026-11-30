@@ -272,7 +272,7 @@ export const PUNCH_TECHS = new Set(['巨拳三連弾', 'ジャブジャブ', '�
 const RPG_DESC: Record<string, string> = {
   // SHELLZ(僧侶)
   水玉ショット: '水の 玉を 撃つ。当たると はじけて まわりにも',
-  潮の壁: '水の 壁で、しばらく 受ける ダメージを 減らす',
+  潮の壁: '前に 水の 柱を 立てる。敵や 敵の 弾が 当たると はじけて 消える（ぶつかった 敵は ダメージを 受けて 押し返される）',
   間欠泉: 'ねらった 敵の 足もとから 水の 柱が ふき上がる',
   水の鎧: '厚い 水の 鎧で、長い あいだ 受ける ダメージを 大きく 減らす',
   大瀑布砲: '極太の 水流を 前へ。並んだ 敵を まとめて ふき飛ばす',
@@ -350,7 +350,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'frostorb' | 'icefield' | 'blizzard' | 'abszero' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'tidewall' | 'frostorb' | 'icefield' | 'blizzard' | 'abszero' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean; noAtk?: boolean; aspd?: number }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -395,7 +395,8 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   // SHELLZ(僧侶)【案】: 氷の 範囲 魔法・回復・リザレクション
   水玉ショット: { move: 'orb', windup: 0.15 },
   フロストボール: { move: 'frostorb', windup: 0.15 },
-  潮の壁: { guard: { time: 5, cut: 0.45 } },
+  // 2026-11-30 企画者「潮の壁は 水の 柱を 前に 出して 相手が 当たったら 消える 技」
+  潮の壁: { move: 'tidewall', windup: 0.15 },
   アイスフィールド: { move: 'icefield', windup: 0.25 },
   ブリザード: { move: 'blizzard', windup: 0.4 },
   水の鎧: { guard: { time: 8, cut: 0.6 } },

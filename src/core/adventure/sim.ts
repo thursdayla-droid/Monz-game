@@ -531,6 +531,8 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** 潮の壁(SHELLZ): 前に 立てた 水の 柱(当たると 消える) */
+  tideWall?: { x: number; z: number; r: number; until: number; mul: number; tech: AdvTech } | null;
   /** 攻撃の 速さ アップ(電気のリズム): 待ち時間に かける 数 */
   aspdUntil?: number;
   aspd?: number;
@@ -942,6 +944,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'snake': return band(18, 4.4);
       case 'orb': return band(7, 1.4);
       case 'slideshot': return band(8, 1.0);
+      case 'tidewall': return circle(1.0, { cx: p.x + Math.cos(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)), cz: p.z + Math.sin(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)) });
       case 'frostorb': return band(7, 1.4);
       case 'icefield': return circle(2.2 * area, at(8));
       case 'blizzard': return circle(3.4 * area, at(8));
@@ -1213,6 +1216,13 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const spread = n <= 2 ? 0.12 : 0.75;
       for (let i = 0; i < n; i++) shootArrow(s, f + (n > 1 ? (i / (n - 1) - 0.5) * spread * 2 : 0), mul * (n <= 2 ? 0.75 : 0.5), tc, { len: 8 });
       ev('volley', spread);
+      break;
+    }
+    case 'tidewall': {
+      // 潮の壁(SHELLZ・2026-11-30 企画者): 前に 水の 柱。敵や 敵の 弾が 当たると はじけて 消える(10秒で 消える)
+      const d0 = Math.min(1.8, wallDist(s, p.x, p.z, f, 1.8));
+      s.tideWall = { x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0, r: 1.0, until: s.t + 10, mul: mul * 1.2, tech: tc };
+      ev('tidewall', 1, 0, s.tideWall.x, s.tideWall.z);
       break;
     }
     case 'frostorb':
@@ -1878,6 +1888,26 @@ function stepTechs(s: AdvState, dt: number): void {
     q.left--;
     q.next = s.t + (q.fist ? 0.3 : 0.22) * (q.fist && s.heavyFist ? ADV.heavyFist.every : 1);
     if (q.left <= 0) s.clawQ = null;
+  }
+  // 潮の壁: 敵が ぶつかると はじけて 押し返す・時間で 消える
+  if (s.tideWall) {
+    const w = s.tideWall;
+    const hit = s.mobs.find((m) => m.act !== 'dead' && Math.hypot(m.x - w.x, m.z - w.z) < w.r + mobR(m));
+    if (hit || s.t >= w.until) {
+      if (hit) {
+        for (const m of inCircle(s, w.x, w.z, w.r + 1.2)) {
+          m.awake = true;
+          damage(s, p, m, w.mul, w.tech);
+          if (!isBoss(m)) {
+            const a = Math.atan2(m.z - w.z, m.x - w.x);
+            m.vx += Math.cos(a) * 10;
+            m.vz += Math.sin(a) * 10;
+          }
+        }
+      }
+      s.events.push({ kind: 'mobFx', style: 'tideburst', x: w.x, z: w.z, dir: 0, r: hit ? 1.6 : 0.8, arc: 0 });
+      s.tideWall = null;
+    }
   }
   // 魔法使い: 続けて 撃つ 魔法の 玉
   if (s.orbQ && s.t >= s.orbQ.next) {
@@ -3388,7 +3418,14 @@ function stepMobShots(s: AdvState, dt: number): void {
     sh.z += sh.vz * dt;
     sh.life -= dt;
     const mi = s.minions?.find((x) => x.hp > 0 && Math.hypot(x.x - sh.x, x.z - sh.z) < sh.r + MINION[x.kind].r);
+    const tw = s.tideWall;
     if (!walkable(s.floor, sh.x, sh.z)) sh.life = 0;
+    else if (tw && Math.hypot(tw.x - sh.x, tw.z - sh.z) < tw.r + sh.r) {
+      // 潮の壁が 敵の 弾を 受け止めて はじける
+      sh.life = 0;
+      s.events.push({ kind: 'mobFx', style: 'tideburst', x: tw.x, z: tw.z, dir: 0, r: 1.2, arc: 0 });
+      s.tideWall = null;
+    }
     else if (mi) {
       // 影の 手下が 弾を 受ける(ゴーレムは 盾に なる)
       hurtMinion(s, mi, sh.from, sh.slow ? 0.6 : 1);

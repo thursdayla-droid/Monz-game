@@ -1566,6 +1566,8 @@ export class DungeonView {
   private zzzAt = new Map<number, number>();
   private orbitObjs: THREE.Object3D[] = [];
   private minionObjs = new Map<number, THREE.Object3D>();
+  /** 潮の壁(SHELLZ)の 水の 柱 */
+  private tideObj: THREE.Group | null = null;
   private reviveRing: THREE.Mesh | null = null;
   private dome: THREE.Mesh;
   /** 技を ねらう 矢印(床) */
@@ -2822,6 +2824,13 @@ export class DungeonView {
         // 止められた 敵: 足もとに 紫の 輪(止まって いる 間 光る)
         this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
         this.fxBill('star', 0xe0c0ff, e.x, 1.4, e.z, 1.0, 0.4, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'tideburst') {
+        // 潮の壁が はじける: ばしゃっと 水しぶき・波紋・水けむり
+        this.fxSplash(e.x, e.z, 16, 1.6);
+        this.fxGround('ring', 0x9ae8ff, e.x, e.z, e.r * 3, 0.5, 0.9);
+        this.fxBill('burst', 0xb0ecff, e.x, 1.2, e.z, e.r * 2, 0.3, 0.6);
+        this.fxBill('smoke', 0xd8f4ff, e.x, 0.8, e.z, e.r * 2.2, 0.5, 0.6);
+        this.shake = Math.max(this.shake, 0.2);
       } else if (e.kind === 'mobFx' && e.style === 'freeze') {
         // アブソリュートゼロ: 敵が 氷づけ(氷の かたまりが しばらく 残る)
         const g = new THREE.Group();
@@ -3670,6 +3679,42 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 潮の壁: 前に 立つ 水の 柱(すき通った 水が うずを 巻いて 立ちのぼる・上に 白い しぶき・足もとに 波紋)
+    if (s.tideWall && !this.tideObj) {
+      const g = new THREE.Group();
+      const add = THREE.AdditiveBlending;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 2.8, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3aa8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+      body.position.y = 1.4;
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 2.9, 20, 1, true), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x9ae8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: add }));
+      inner.position.y = 1.45;
+      const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0xe0f8ff, transparent: true, opacity: 0.85, depthWrite: false, blending: add }));
+      top.scale.setScalar(2.0);
+      top.position.y = 2.9;
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: lightTexture('ring'), color: 0x7ad8ff, transparent: true, opacity: 0.7, depthWrite: false, blending: add }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+      g.add(body, inner, top, ring);
+      g.userData = { body, inner, top, ring };
+      this.scene.add(g);
+      this.tideObj = g;
+    }
+    if (this.tideObj) {
+      if (!s.tideWall) {
+        this.scene.remove(this.tideObj);
+        this.tideObj = null;
+      } else {
+        const w = s.tideWall;
+        const u = this.tideObj.userData as { body: THREE.Mesh; inner: THREE.Mesh; top: THREE.Sprite; ring: THREE.Mesh };
+        this.tideObj.position.set(w.x, 0, w.z);
+        u.body.rotation.y = now * 2.5;
+        u.inner.rotation.y = -now * 4;
+        u.inner.scale.set(1 + Math.sin(now * 6) * 0.05, 1, 1 + Math.cos(now * 6) * 0.05);
+        u.top.scale.setScalar(1.8 + Math.sin(now * 9) * 0.25);
+        u.ring.rotation.z = now;
+        if (Math.random() < 0.5) this.fxBill('spark', 0xe0f8ff, w.x + (Math.random() - 0.5) * 1.4, 0.3 + Math.random() * 2.6, w.z + (Math.random() - 0.5) * 1.4, 0.4, 0.4, 0.3);
+        if (Math.random() < 0.12) this.fxGround('ring', 0xb0ecff, w.x, w.z, 2.6, 0.7, 1.2, 0, 0, 0.6);
+      }
+    }
     // ネクロマンサーの 影の 手下(2026-11-30 企画者「狼・ゴーレム・ドラゴンの 影」「影の カッコいい やつ」)
     const liveMi = new Set<number>();
     for (const mi of s.minions ?? []) {
@@ -4567,6 +4612,11 @@ export class DungeonView {
         });
         break;
       }
+      case 'tidewall':
+        // 潮の壁を 立てる: 足もとから 水が ふき上がる
+        this.fxSplash(e.tx, e.tz, 10, 1.4);
+        this.fxGround('ring', 0x7ad8ff, e.tx, e.tz, 2.8, 0.4, 0.9);
+        break;
       case 'frostorb':
         this.fxBill('spark', 0xbfefff, e.x + Math.cos(dir) * 0.8, 1.0, e.z + Math.sin(dir) * 0.8, 1.4, 0.22, 0.5);
         break;

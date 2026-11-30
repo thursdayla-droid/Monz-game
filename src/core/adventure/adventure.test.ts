@@ -1034,6 +1034,23 @@ describe('冒険の 動き', () => {
     stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: null }, 1 / 60);
     for (let i = 0; i < 40; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
     expect((m.stunUntil ?? 0) > s.t + 1).toBe(true);
+    // 潮の壁: 前に 水の 柱。敵が ぶつかると はじけて 消える
+    const w = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('潮の壁')], null, 'shellz');
+    const wm = w.mobs.find((x) => x.act !== 'dead')!;
+    for (const o of w.mobs) if (o !== wm) (o.hp = 0), (o.act = 'dead');
+    wm.atk = 0;
+    wm.hp = wm.maxHp = 99999;
+    wm.x = w.player.x + 6;
+    wm.z = w.player.z;
+    w.player.face = 0;
+    stepAdventure(w, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 20; i++) stepAdventure(w, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(w.tideWall).toBeTruthy();
+    wm.x = w.tideWall!.x + 0.5;
+    wm.z = w.tideWall!.z;
+    stepAdventure(w, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(w.tideWall).toBeNull();
+    expect(wm.hp).toBeLessThan(99999);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
