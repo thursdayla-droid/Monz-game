@@ -746,6 +746,26 @@ describe('冒険の 動き', () => {
     expect(boss.defDownUntil ?? 0).toBe(0);
     expect(mid.defDownUntil ?? 0).toBeGreaterThan(0);
   });
+  it('花嵐のゆりかご: 通常攻撃の 速さが 上がる(届く 長さは そのまま)', () => {
+    const run = (on: boolean) => {
+      const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'mofu');
+      s.jab = 'holy';
+      s.jabBase = s.jabReach = rpgJabReach('僧侶', 1);
+      for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
+      if (on) s.cradleUntil = 99;
+      let n = 0;
+      let range = 0;
+      for (let i = 0; i < 300; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
+        for (const e of s.events) if (e.kind === 'jab') (n++, (range = e.range));
+      }
+      return { n, range };
+    };
+    const off = run(false);
+    const on = run(true);
+    expect(on.n).toBeGreaterThan(off.n);
+    expect(on.range).toBeCloseTo(off.range, 5);
+  });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
     equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
@@ -844,7 +864,9 @@ describe('冒険の 動き', () => {
       const s = play(seed);
       expect(s.result).toBe('clear');
       expect(s.puzzles.every((z) => z.solved)).toBe(true);
-      expect(adventureReward(s).coins).toBe(s.kills * 3 + 20);
+      // 2026-11-30 倒した 敵ごとに もらえる(クリアの ごほうびは なし)
+      const boss = s.mobs.filter((m) => m.act === 'dead' && isBoss(m)).length;
+      if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: s.kills * ADV.reward.mob.exp });
     }
   });
   it('弱い MONZ だと 負けることも ある(ボットは よけない)', () => {

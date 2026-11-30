@@ -148,6 +148,8 @@ export class AdventureScene extends Phaser.Scene {
   private aim: { slot: number; dir: number | null } | null = null;
   private techDir: number | null = null;
   private done = false;
+  /** この 階の ごほうびを もう 受け取ったか */
+  private granted = false;
   private level = 1;
   private techNames: string[] = [];
   /** 覚えている 技・使える 枠の 数・確認用の 仮の 技か(仮の ときは 保存しない) */
@@ -162,6 +164,7 @@ export class AdventureScene extends Phaser.Scene {
 
   create(): void {
     this.done = false;
+    this.granted = false;
     this.stick = { x: 0, y: 0 };
     this.attack = false;
     const partner = partnerEntrant();
@@ -836,9 +839,7 @@ export class AdventureScene extends Phaser.Scene {
   private finish(): void {
     this.done = true;
     const s = this.state;
-    const got = adventureReward(s);
-    // ごほうび(倒した ぶんと クリア)【仮】
-    if (got.exp || got.coins) new LifeRecord(loadLife()).grant({ runId: `adv:${Date.now()}`, source: 'adventure', coins: got.coins, exp: got.exp });
+    const got = this.grantEarned();
     const res = this.root!.querySelector('.result') as HTMLElement;
     res.classList.toggle('lose', s.result === 'lose');
     (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor >= ALLEY_TOP ? '路地裏 CLEAR' : `${advRun.floor}F CLEAR`) : 'LOSE';
@@ -848,7 +849,16 @@ export class AdventureScene extends Phaser.Scene {
     audio.se(s.result === 'clear' ? 'cheer' : 'back');
   }
 
+  /** 倒した 敵で もらった ごほうびを 受け取る(1回 だけ)。2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値」→ 途中で もどっても もらえる */
+  private grantEarned(): { exp: number; coins: number } {
+    const got = adventureReward(this.state);
+    if (!this.granted && (got.exp || got.coins)) new LifeRecord(loadLife()).grant({ runId: `adv:${Date.now()}`, source: 'adventure', coins: got.coins, exp: got.exp });
+    this.granted = true;
+    return got;
+  }
+
   private leave(): void {
+    if (this.state) this.grantEarned();
     audio.se('back');
     advRun.floor = 1;
     advRun.carry = null;

@@ -125,7 +125,8 @@ export const ADV = {
   critDiv: 400,
   mob: { r: 0.6, hp: 28, atk: 7, speed: 3.0, aggro: 9, range: 1.5, windup: 0.55, cool: 1.3, knock: 2.5 },
   /** 【仮】ごほうび: モブ1体・クリア */
-  reward: { mobExp: 5, mobCoins: 3, clearExp: 30, clearCoins: 20 },
+  // 2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値 つけたい」→ 倒した 敵ごとに もらえる(クリアの ごほうびは なし)【仮】
+  reward: { mob: { exp: 5, coins: 3 }, mid: { exp: 40, coins: 25 }, boss: { exp: 80, coins: 50 } } as Record<'mob' | 'mid' | 'boss', { exp: number; coins: number }>,
   hurtTime: 0.25,
   /** 【仮】階ごとに 敵が 強くなる 割合(1階ふえるごと)。2026-11-24 企画者「10階は ソロで Lv20 で ぎりぎり」 */
   grow: { hp: 0.25, atk: 0.15, tough: 4 },
@@ -175,8 +176,8 @@ export const ADV = {
   /** 回復の実: 最大HP の 割合 */
   herbHeal: 0.4,
   /** 花嵐のゆりかご(自分を 強化)【仮】: 通常攻撃の 届く 長さの 倍・強さの 倍・続く 秒 */
-  // 2026-11-30 企画者「花嵐のゆりかごの 範囲 広すぎ」→ 届く 長さ 2倍 → 1.4倍【仮】
-  cradle: { range: 1.4, mul: 1.3, time: 12 },
+  // 2026-11-30 企画者「花嵐のゆりかごは 攻撃範囲は 広げなくて いい。威力と 攻撃 スピード 上がる 仕様に」→ 届く 長さは そのまま・威力 1.3倍・攻撃の 待ち時間 0.7倍【仮】
+  cradle: { mul: 1.3, cool: 0.7, time: 12 },
   /** 魔法使いの 通常攻撃(魔法の 玉)の 強さの 倍【仮】(2026-11-29 企画者「杖は 通常攻撃は 弱くて いい。魔法で 倒して いく 感じ」) */
   magicJab: 0.55,
   /** 魔法使いの 通常攻撃の 待ち時間の 倍【仮】(2026-11-29 企画者「杖は 攻撃 スピード もっと 遅くて いい」) */
@@ -523,6 +524,9 @@ export interface AdvState {
   floorNo: number;
   result: 'play' | 'clear' | 'lose';
   kills: number;
+  /** 倒した 敵で もらった 経験値・コイン(この 階) */
+  earnExp?: number;
+  earnCoins?: number;
   events: AdvEvent[];
   techs: (AdvTech | null)[];
   techCd: number[];
@@ -1274,7 +1278,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       // 花嵐のゆりかご(2026-11-30 企画者「自分を 強化して 通常攻撃の 範囲 2倍・攻撃力 1.3倍」)
       s.cradleUntil = s.t + ADV.cradle.time;
       ev('cradle', 1.6);
-      buffText(s, ['ATK↑', 'RANGE↑']);
+      buffText(s, ['ATK↑', 'ASPD↑']);
       break;
     case 'revive': {
       // リザレクション(2026-11-30 企画者「自分には 使えない」「いちばん 近い 倒れた 仲間」):
@@ -1945,6 +1949,7 @@ function stepTechs(s: AdvState, dt: number): void {
       m.act = 'dead';
       m.actT = 0;
       s.kills++;
+      killReward(s, m);
       s.events.push({ kind: 'die', id: m.id, x: m.x, z: m.z });
       dropFrom(s, m);
     }
@@ -2470,6 +2475,7 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
     to.actT = 0;
     if (to.id !== 0) {
       s.kills++;
+      killReward(s, to);
       // ボスを たおすと 呼んだ 敵も 消える(→ 扉が ひらく)
       if (isBoss(to)) {
         s.events.push({ kind: 'open', x: to.x, z: to.z });
@@ -2527,7 +2533,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.lastAtk = s.t;
       // 2026-11-29 企画者「全キャラ 共通、素早さに よって 攻撃 スピード 変えよう。連打 できても つまらない」→ 次を 打てる までは スピードで 決まる
       // 鷹の目の 間は 攻撃が 速い(2026-11-29 企画者「鷹の目は 一定時間 攻撃 スピード 上げよう」)
-      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' || s.jab === 'necro' ? ADV.magicCool : 1);
+      p.coolUntil = s.t + atkCool(s.spd ?? 0) * (s.chain === hits ? 1.6 : 1) * (ws?.cool ?? 1) * ((s.hawkUntil ?? 0) > s.t ? ADV.hawkCool : 1) * (s.jab === 'magic' || s.jab === 'necro' ? ADV.magicCool : 1) * ((s.cradleUntil ?? 0) > s.t ? ADV.cradle.cool : 1);
       s.events.push({ kind: 'attack', id: 0 });
     }
     // 技(A〜D)
@@ -2579,10 +2585,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     if (p.act === 'attack' && !p.struck && p.actT >= P.windup) {
       p.struck = true;
       // 種族ごとの 通常攻撃(MONZ RUMBLE と 同じ 考え): ムチ = 遠くまで 細く・水の玉 = 飛ばす・電撃ダッシュ = 少し 前へ・ほかは 目の前
-      // 花嵐のゆりかごの 間: 通常攻撃の 届く 長さ 2倍(2026-11-30 企画者)
+      // 花嵐のゆりかごの 間: 威力 アップ(攻撃の 速さは 待ち時間の ところ)(2026-11-30 企画者)
       const cradle = (s.cradleUntil ?? 0) > s.t;
       const J0 = s.jabReach ?? ADV.jab[s.jab] ?? ADV.jab.punch;
-      const J1 = cradle ? { range: J0.range * ADV.cradle.range, arc: J0.arc } : J0;
+      const J1 = J0;
       // 僧侶の 杖: ランクで 光が 広がる・種類で ちがう(2026-11-30 企画者)
       const hm = s.jab === 'holy' ? holyMods(s) : null;
       const J = hm ? { range: J1.range * hm.range + hm.add, arc: J1.arc * hm.arc } : J1;
@@ -3227,7 +3233,12 @@ export const playerRoom = (s: AdvState): number => roomAt(s.floor, s.player.x, s
 
 /** この 冒険で もらえる ごほうび(勝っても 負けても 倒した ぶんは もらえる【仮】) */
 export function adventureReward(s: AdvState): { exp: number; coins: number } {
-  const R = ADV.reward;
-  const clear = s.result === 'clear';
-  return { exp: s.kills * R.mobExp + (clear ? R.clearExp : 0), coins: s.kills * R.mobCoins + (clear ? R.clearCoins : 0) };
+  return { exp: s.earnExp ?? 0, coins: s.earnCoins ?? 0 };
+}
+/** 敵を 倒した 時の ごほうび(雑魚・中ボス・ボスで ちがう)。頭の 上に 出す */
+function killReward(s: AdvState, m: Actor): void {
+  const R = ADV.reward[!isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid'];
+  s.earnExp = (s.earnExp ?? 0) + R.exp;
+  s.earnCoins = (s.earnCoins ?? 0) + R.coins;
+  s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: R.exp, arc: R.coins });
 }
