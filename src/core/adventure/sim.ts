@@ -361,7 +361,7 @@ export interface Actor {
 }
 
 /** ネクロマンサーの 影の 手下: 狼(はやい)・ゴーレム(かたい 盾)・ドラゴン(遠くから 炎の 玉)・ぷにキング */
-export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king';
+export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'demon';
 export interface Minion {
   id: number;
   x: number;
@@ -387,6 +387,8 @@ export const MINION: Record<MinionKind, { cost: number; life: number; r: number;
   wolf: { cost: 0.15, life: 60, r: 0.45, speed: 5.5, reach: 1.1, every: 0.6, mul: 0.55, tough: 0.6, tech: 'ぷに分裂弾' },
   golem: { cost: 0.25, life: 60, r: 0.7, speed: 2.8, reach: 1.4, every: 1.4, mul: 0.3, tough: 3, tech: 'カース' },
   dragon: { cost: 0.3, life: 60, r: 0.6, speed: 4, reach: 6.5, every: 1.5, mul: 0.9, tough: 0.8, tech: 'サモン・シャドウドラゴン' },
+  // 悪魔(クラウニー): ドラゴンと 同じ ぐらいの 強さ。近くで 爪を ふるい、まわりの 敵も まとめて 切る【仮】
+  demon: { cost: 0.3, life: 60, r: 0.6, speed: 4.5, reach: 1.5, every: 1.2, mul: 0.75, tough: 0.9, tech: 'サモン・デーモン' },
   king: { cost: 0.2, life: 60, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
 };
 
@@ -1578,7 +1580,7 @@ function stepTechs(s: AdvState, dt: number): void {
       const K = MINION[mi.kind];
       const t = nearestMobFrom(s, mi.x, mi.z, mi.kind === 'dragon' ? 9 : 8);
       // ふだんの 場所: ゴーレム = 自分の 前・狼 = 前の 左・キング = 前の 右・ドラゴン = うしろ
-      const side = mi.kind === 'wolf' ? 0.9 : mi.kind === 'king' ? -0.9 : 0;
+      const side = mi.kind === 'wolf' ? 0.9 : mi.kind === 'king' || mi.kind === 'demon' ? -0.9 : 0;
       const fw = mi.kind === 'dragon' ? -1.4 : 1.5;
       let tx = p.x + Math.cos(p.face) * fw + Math.cos(p.face + Math.PI / 2) * side;
       let tz = p.z + Math.sin(p.face) * fw + Math.sin(p.face + Math.PI / 2) * side;
@@ -1625,7 +1627,15 @@ function stepTechs(s: AdvState, dt: number): void {
         t.awake = true;
         damage(s, p, t, mi.mul * buff, mi.tech);
         minionExtra(s, mi, t);
-        s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: mi.face, r: mi.kind === 'golem' ? 1.6 : mi.kind === 'king' ? 1.6 : 0.9, arc: mi.kind === 'golem' ? 1 : 0 });
+        // 悪魔: 爪の ひとふりで まわりの 敵も 切る
+        if (mi.kind === 'demon')
+          for (const o of inCircle(s, t.x, t.z, 1.5))
+            if (o !== t) {
+              o.awake = true;
+              damage(s, p, o, mi.mul * buff * 0.7, mi.tech);
+              minionExtra(s, mi, o);
+            }
+        s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: mi.face, r: mi.kind === 'golem' || mi.kind === 'king' ? 1.6 : mi.kind === 'demon' ? 1.5 : 0.9, arc: mi.kind === 'golem' ? 1 : mi.kind === 'demon' ? 2 : 0 });
       }
     }
     s.minions = s.minions.filter((mi) => mi.until > s.t && mi.hp > 0 && p.act !== 'dead');

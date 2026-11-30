@@ -778,7 +778,7 @@ describe('冒険の 動き', () => {
       equipStartWeapon(s, n);
       return s.jab;
     };
-    expect(RPG_LEARN.crownie.length).toBe(13);
+    expect(RPG_LEARN.crownie.length).toBe(19);
     for (const [n] of RPG_LEARN.crownie) expect(getTech(n).name).toBe(n);
     expect(swap('ショートボウ')).toBe('arrow');
     expect(swap('ウッドスタッフ')).toBe('magic');
@@ -822,6 +822,26 @@ describe('冒険の 動き', () => {
       expect(b.reach).toEqual(a.reach);
       expect(b.n).toBe(a.n);
     }
+  });
+  it('クラウニーの サモン・デーモン: 体力を 使って 悪魔を 呼ぶ・まわりの 敵も 切る', () => {
+    const t = getTech('サモン・デーモン');
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'サモン・デーモン', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'crownie');
+    const live = s.mobs.filter((x) => x.act !== 'dead');
+    const [a, b] = live;
+    for (const o of s.mobs) if (o !== a && o !== b) (o.hp = 0), (o.act = 'dead');
+    for (const m of [a, b]) (m.atk = 0), (m.hp = m.maxHp = 9999), (m.speed = 0);
+    s.player.face = 0;
+    a.x = s.player.x + 3;
+    a.z = s.player.z;
+    b.x = a.x + 0.8;
+    b.z = a.z;
+    const h0 = s.player.hp;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+    for (let i = 0; i < 300; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(s.minions?.[0]?.kind).toBe('demon');
+    expect(s.player.hp).toBeLessThan(h0);
+    expect(a.hp).toBeLessThan(9999);
+    expect(b.hp).toBeLessThan(9999);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);
