@@ -2672,6 +2672,15 @@ export class DungeonView {
         // 跳ねつき連撃の 1回: 足もとに けむり・前に 火花
         this.fxBill('smoke', 0xc0b8c8, e.x, 0.3, e.z, 0.9, 0.3, 0.5);
         this.fxBill('spark', 0xffe0a0, e.x + Math.cos(e.dir) * 1.3, 0.9, e.z + Math.sin(e.dir) * 1.3, 1.3, 0.18, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'lariatring') {
+        // ラリアットの 1回: 腕の 通る 輪(オレンジの 弧)・土けむり・衝撃
+        this.fxGround('ring', 0xffa040, e.x, e.z, e.r * 2, 0.3, 0.6);
+        for (let i = 0; i < 4; i++) this.fxArc(e.x, e.z, now * 22 + i * (Math.PI / 2), e.r, 0.9, i % 2 ? 0xffe0a0 : 0xff8a2a, 1, 0.2, i * 0.02);
+        for (let i = 0; i < 5; i++) {
+          const a = Math.random() * Math.PI * 2;
+          this.fxBill('smoke', 0xb8a890, e.x + Math.cos(a) * e.r * 0.8, 0.4, e.z + Math.sin(a) * e.r * 0.8, 1.2, 0.45, 0.5);
+        }
+        this.shake = Math.max(this.shake, 0.22);
       } else if (e.kind === 'mobFx' && e.style === 'hookring') {
         // 瞬速スピンの 1回: まわりに 雷の 輪
         this.fxGround('ring', 0xffe24a, e.x, e.z, e.r * 2, 0.25, 0.6);
@@ -2840,6 +2849,8 @@ export class DungeonView {
     f.vx = p.vx;
     f.vz = p.vz;
     f.face = p.face;
+    // GRIT の ラリアット: 回って いる 間は 体が クルクル 回る
+    if ((s.spinUntil ?? 0) > s.t) f.face = p.face + now * 22;
     f.speed = Math.hypot(p.vx, p.vz);
     const W = ADV.player.windup;
     const tc = p.act === 'tech' ? s.techs[s.techSlot] : null;

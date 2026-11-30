@@ -612,7 +612,9 @@ export interface AdvState {
   /** 今の 技を ねらって うったか */
   aimed: boolean;
   /** 連続で 打つ 技(のこりの 回数・次の 時刻) */
-  combo: { left: number; next: number; mul: number; finale?: number; at?: { x: number; z: number }; step?: number; ring?: number; every?: number } | null;
+  combo: { left: number; next: number; mul: number; finale?: number; at?: { x: number; z: number }; step?: number; ring?: number; every?: number; lariat?: boolean } | null;
+  /** GRIT の ラリアット: 回って いる 間(見た目) */
+  spinUntil?: number;
   /**
    * 拳闘士の 技コンボ(2026-11-28 企画者「バンクの 拳闘士は コンボ とか ほしい。1発 1発 重いの。スキルで」):
    * 技が 当たった あと すぐ 次の 技を 出せる(技の もどりを 打ち消す)。続けるほど ダメージが 上がる
@@ -916,6 +918,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'upper': return fan(1.9, 1.6);
       case 'hopcombo': return band(4.6, 1.8);
       case 'spinhook': return circle(2.6 * area);
+      case 'lariat': return circle(2.8 * area);
       case 'heavy': return fan(2.6, 1.5);
       case 'arc': return fan(2.9 * area, 3.1);
       case 'dashcut': return band(7, 1.4);
@@ -1508,6 +1511,12 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       s.combo = { left: 3, next: s.t, mul: mul * 0.6, step: 0.9, every: 0.17 };
       ev('hopcombo', 2.0);
       break;
+    case 'lariat':
+      // グリットプレス(2026-11-30 企画者): 腕を 広げて クルクル 回り、まわりを 3回 なぎはらう
+      s.combo = { left: 3, next: s.t + 0.05, mul: mul * 0.7, ring: 2.8 * area, every: 0.28, lariat: true };
+      s.spinUntil = s.t + 0.95;
+      ev('lariat', 2.8 * area);
+      break;
     case 'spinhook':
       // 回りながら フック 2回(まわり ぜんぶ)
       s.combo = { left: 2, next: s.t, mul: mul * 0.7, ring: 2.6 * area, every: 0.16 };
@@ -1918,7 +1927,7 @@ function stepTechs(s: AdvState, dt: number): void {
     if (s.combo.step) {
       s.events.push({ kind: 'mobFx', style: 'hop', x: p.x, z: p.z, dir: p.face, r: 1, arc: 0 });
     }
-    if (s.combo.ring) s.events.push({ kind: 'mobFx', style: 'hookring', x: p.x, z: p.z, dir: p.face, r: s.combo.ring, arc: 0 });
+    if (s.combo.ring) s.events.push({ kind: 'mobFx', style: s.combo.lariat ? 'lariatring' : 'hookring', x: p.x, z: p.z, dir: p.face, r: s.combo.ring, arc: 0 });
     if (at) s.events.push({ kind: 'mobFx', style: 'flurryhit', x: at.x, z: at.z, dir: s.rng() * Math.PI * 2, r: 1.6, arc: 0 });
     for (const m of at ? inCircle(s, at.x, at.z, 1.7) : s.combo.ring ? inCircle(s, p.x, p.z, s.combo.ring) : inCone(s, p.x, p.z, p.face, T.combo.range, T.combo.arc)) {
       m.awake = true;

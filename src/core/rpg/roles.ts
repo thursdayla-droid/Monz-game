@@ -237,7 +237,7 @@ const RPG_DESC: Record<string, string> = {
   押し出し: '肩で ぶつかり、敵を 遠くまで 押しとばす',
   頑固ガード: 'ふんばって、しばらく 受ける ダメージを 減らす',
   岩鉄ボディ: '体を 岩の ように 固めて、長い あいだ 受ける ダメージを 大きく 減らす',
-  グリットプレス: '跳び上がって、胸と 肩で 押しつぶす',
+  グリットプレス: '太い 腕を 広げて クルクル 回り、まわりの 敵を 3回 なぎはらう',
   グリットタイタン: '大岩の ように 跳び、胸から 地面へ 激突。まわりに 大きな 衝撃',
   // RIOT(剣士)
   火花: '剣先から 炎の 玉を 山なりに 飛ばす。遠くの 敵にも 届く',
@@ -299,7 +299,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'summon' | 'curse' | 'sleeporb';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number } }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -344,6 +344,8 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   // GRIT(拳闘士)【案】: 固く なる・自分を 回復
   ドスンヘッド: { move: 'tackle', windup: 0.2 },
   押し出し: { move: 'tackle', windup: 0.25 },
+  // 2026-11-30 企画者「グリットプレスは ラリアット みたいに クルクル 回って、3回 ぐらいの 範囲 攻撃に」
+  グリットプレス: { move: 'lariat', windup: 0.2 },
   頑固ガード: { guard: { time: 5, cut: 0.4 } },
   岩鉄ボディ: { guard: { time: 8, cut: 0.65 } },
   ど根性: { healK: 0.35, cd: 25 },

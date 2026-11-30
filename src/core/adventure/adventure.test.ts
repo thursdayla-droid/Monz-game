@@ -901,6 +901,22 @@ describe('冒険の 動き', () => {
     const g = punch(true);
     expect(g.dmg).toBeGreaterThan(b.dmg);
     expect(g.hitAt).toBeGreaterThan(b.hitAt);
+    // グリットプレス: クルクル 回って まわりを 3回
+    {
+      const s2 = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('グリットプレス')], null, 'grit');
+      const ms = s2.mobs.filter((x) => x.act !== 'dead').slice(0, 2);
+      for (const o of s2.mobs) if (!ms.includes(o)) (o.hp = 0), (o.act = 'dead');
+      ms.forEach((m, i) => ((m.atk = 0), (m.speed = 0), (m.hp = m.maxHp = 99999), (m.x = s2.player.x + (i ? -1.5 : 1.5)), (m.z = s2.player.z)));
+      let hits = 0;
+      stepAdventure(s2, { mx: 0, mz: 0, attack: false, tech: 0, techDir: null }, 1 / 60);
+      for (let i = 0; i < 90; i++) {
+        stepAdventure(s2, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+        for (const e of s2.events) if (e.kind === 'hit' && e.target === ms[1].id) hits++;
+        ms.forEach((m, i) => ((m.x = s2.player.x + (i ? -1.5 : 1.5)), (m.z = s2.player.z)));
+      }
+      expect(hits).toBe(3);
+      expect(ms[0].hp).toBeLessThan(99999);
+    }
     // 岩鉄ボディ: 受ける ダメージを 大きく 減らす・ど根性: 自分を 回復
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('岩鉄ボディ'), mk('ど根性')], null, 'grit');
     for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
