@@ -483,7 +483,7 @@ describe('冒険の 動き', () => {
     const sr = shoot('ウッドスタッフ', 'S').seen[0].splash!;
     expect(sr / d).toBeCloseTo(1.8);
   });
-  it('擬人化RPG: MOFU(僧侶)の 技は 12こ・通常攻撃の 光で 回復・千花天幕の 中で 回復', () => {
+  it('擬人化RPG: MOFU(僧侶)の 技は 12こ・通常攻撃の 光は 回復 しない', () => {
     expect(RPG_LEARN.mofu.length).toBe(12);
     for (const [n] of RPG_LEARN.mofu) expect(getTech(n).name).toBe(n);
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [], null, 'mofu');
@@ -497,7 +497,7 @@ describe('冒険の 動き', () => {
     s.player.hp = 5;
     for (let i = 0; i < 120; i++) stepAdventure(s, { mx: 0, mz: 0, attack: true, tech: null, techDir: null }, 1 / 60);
     expect(m.hp).toBeLessThan(9999);
-    expect(s.player.hp).toBeGreaterThan(5);
+    expect(s.player.hp).toBeLessThanOrEqual(5);
   });
   it('僧侶: 回復の 玉が 追いかけて 回復・サンクチュアリは 十字の 上 だけ 回復・リザレクションで 1回 起き上がる', () => {
     const mk = (name: string) => {

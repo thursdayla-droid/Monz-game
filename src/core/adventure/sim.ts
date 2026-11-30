@@ -2388,13 +2388,12 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       const last = s.chain === (ws?.hits ?? 3);
       const mul = (last ? ADV.chain.last : 1) * (cradle ? ADV.cradle.mul : 1);
       if (s.jab === 'holy') {
-        // 僧侶: 前に 聖なる 光(近く・弱い)。当たった 敵 1体ごとに 自分が 少し 回復
+        // 僧侶: 前に 聖なる 光(近く・弱い)。2026-11-30 企画者「通常攻撃で HP 回復は やめよう」→ 回復 なし
         const list = inCone(s, p.x, p.z, p.face, J.range, J.arc * (last ? 1.3 : 1), true);
         const wsH = weaponStyle(s);
         for (const m of list) {
           m.awake = true;
           damage(s, p, m, mul * 0.6 * hm!.mul, wsH?.every === 'burn' ? FIRE_JAB : wsH?.every === 'drain' ? DARK_JAB : MAGIC_JAB);
-          drainHp(s, p.atk * mul * 0.08 * hm!.heal);
           if (wsH?.every) weaponEvery(s, wsH.every, m, mul);
         }
         hitCrates(s, inConeAt(p.x, p.z, p.face, J.range, J.arc), mul * 0.6);
