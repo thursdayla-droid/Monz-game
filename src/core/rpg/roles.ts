@@ -401,8 +401,8 @@ export interface WeaponStyle {
   hits?: number;
   knock?: number;
   last?: 'slam' | 'pierce' | 'spin' | 'bolt' | 'bleed' | 'upper' | 'quake' | 'wave' | 'flamewave' | 'shadow' | 'eruption' | 'abyss';
-  /** 1発ごとの おまけ: burn = やけど・blast = 小さな 爆発・drain = HP を すう */
-  every?: 'burn' | 'blast' | 'drain';
+  /** 1発ごとの おまけ: burn = やけど・blast = 小さな 爆発・curse = 守りが 下がる(2026-11-30 企画者「ガチャ 武器も HP 吸収は やめよう」→ 吸収は なくした) */
+  every?: 'burn' | 'blast' | 'curse';
   /** 弓の 3発め: firearrow = 炎の 大きな 矢(先で 爆発)・shadowarrow = 追いかける 闇の 矢 3本 */
   bowLast?: 'firearrow' | 'shadowarrow' | 'comet';
   /** 杖の 3発め: fireorb = 炎の 大きな 玉(大爆発)・voidorb = 闇の 玉(まわりを 引きこむ) */
@@ -432,15 +432,15 @@ export const WEAPON_STYLE: Record<string, WeaponStyle> = {
   ほうき星の杖: { orb: 'pierce', splashMul: 1.2, color: 0xffe24a },
   // ガチャの 弓(炎・闇)【仮】(2026-11-29 企画者「ガチャ 専用の 炎と 闇の 弓も 作ろう」)
   火竜弓: { every: 'burn', bowLast: 'firearrow', color: 0xff5a1a },
-  冥府の弓: { every: 'drain', bowLast: 'shadowarrow', color: 0xa05aff },
+  冥府の弓: { every: 'curse', bowLast: 'shadowarrow', color: 0xa05aff },
   // ガチャの 杖(炎・闇)【仮】(2026-11-29 企画者 OK。魔法使い・僧侶・ネクロマンサー 共通)
   業火の杖: { every: 'burn', staffLast: 'fireorb', splashMul: 1.2, color: 0xff5a1a },
-  深淵の杖: { every: 'drain', staffLast: 'voidorb', color: 0x9a4aff },
+  深淵の杖: { every: 'curse', staffLast: 'voidorb', color: 0x9a4aff },
   // ガチャの 武器(炎・闇)【仮】
   紅蓮剣: { every: 'burn', last: 'flamewave', color: 0xff5a1a },
-  黒影刃: { every: 'drain', cool: 0.9, last: 'shadow', color: 0xa05aff },
+  黒影刃: { every: 'curse', cool: 0.9, last: 'shadow', color: 0xa05aff },
   爆炎ナックル: { every: 'blast', last: 'eruption', color: 0xff6a1a },
-  冥王の拳: { every: 'drain', knock: 2, last: 'abyss', color: 0x9a4aff },
+  冥王の拳: { every: 'curse', knock: 2, last: 'abyss', color: 0x9a4aff },
 };
 /** ためる 技か(押して いる 間 ためる) */
 export const isChargeTech = (name: string): boolean => !!RPG_SPECIAL[name]?.charge;

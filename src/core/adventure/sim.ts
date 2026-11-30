@@ -406,7 +406,7 @@ export interface Shot {
   /** はじけた まわりの 雑魚を 眠らせる(万象ねむりぷに玉) */
   sleep?: boolean;
   /** 当たった 時の おまけ(ガチャの 弓) */
-  onHit?: 'burn' | 'blast' | 'drain' | 'heal';
+  onHit?: 'burn' | 'blast' | 'curse' | 'heal';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
   /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
@@ -2133,7 +2133,7 @@ function drainHp(s: AdvState, amount: number): void {
 }
 
 /** ガチャの 武器の 1発ごとの おまけ【仮】 */
-function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'drain' | 'heal', m: Actor, mul: number): void {
+function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'curse' | 'heal', m: Actor, mul: number): void {
   const p = s.player;
   if (kind === 'burn') {
     if (m.act !== 'dead' && s.rng() < 0.35) setStatus(s, m, 'やけど', p.atk * mul);
@@ -2145,7 +2145,8 @@ function weaponEvery(s: AdvState, kind: 'burn' | 'blast' | 'drain' | 'heal', m: 
     }
     s.events.push({ kind: 'mobFx', style: 'wblast', x: m.x, z: m.z, dir: p.face, r: 1.4, arc: 0 });
   } else if (kind === 'heal') drainHp(s, p.atk * mul * 0.12); // 僧侶の 光: 当たると 自分が 少し 回復
-  else drainHp(s, p.atk * mul * 0.015); // 2026-11-28 企画者「黒影刃 回復 強すぎ。もっと 少し で いい」0.04 → 0.015
+  // 闇の ガチャ 武器: 当てた 敵の 守りが 下がる(2026-11-30 企画者「ガチャ 武器も HP 吸収は やめよう」→ 吸収を やめて この 効果に)【仮】
+  else if (m.act !== 'dead' && (m.defDownUntil ?? 0) <= s.t && s.rng() < 0.35) setStatus(s, m, '防御ダウン', 0);
 }
 
 /** 武器の さいごの 一撃(2026-11-28 企画者 OK)【仮】 */
@@ -2261,7 +2262,7 @@ function weaponFinish(s: AdvState, kind: NonNullable<(typeof WEAPON_STYLE)[strin
           m.stunUntil = Math.max(m.stunUntil ?? 0, s.t + 0.6);
         }
       }
-      if (list.length) drainHp(s, p.atk * mul * 0.12);
+      for (const m of list) if (m.hp > 0) setStatus(s, m, '防御ダウン', 0);
       fx('wabyss', cx, cz, 4.0);
       break;
     }
@@ -2588,7 +2589,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const wsH = weaponStyle(s);
         for (const m of list) {
           m.awake = true;
-          damage(s, p, m, mul * 0.6 * hm!.mul, wsH?.every === 'burn' ? FIRE_JAB : wsH?.every === 'drain' ? DARK_JAB : MAGIC_JAB);
+          damage(s, p, m, mul * 0.6 * hm!.mul, wsH?.every === 'burn' ? FIRE_JAB : wsH?.every === 'curse' ? DARK_JAB : MAGIC_JAB);
           if (wsH?.every) weaponEvery(s, wsH.every, m, mul);
         }
         hitCrates(s, inConeAt(p.x, p.z, p.face, J.range, J.arc), mul * 0.6);
@@ -2627,13 +2628,13 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const sm = (ws?.splashMul ?? 1) * (w && isStaff(w.name ?? '') ? ADV.gear.staffSplash[w.rank] : 1);
         const ot = ws?.orb;
         const kind = { home: ot === 'home', homeK: ot === 'home' ? 3 : undefined, split: ot === 'split', echo: ot === 'echo', pierce: ot === 'pierce' };
-        const tech = ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'drain' ? DARK_JAB : MAGIC_JAB;
+        const tech = ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'curse' ? DARK_JAB : MAGIC_JAB;
         if (last && ws?.staffLast === 'fireorb') {
           // 業火の杖: 炎の 大きな 玉 → 大爆発(やけど)
           shootOrb(s, p.face, mul * 1.6 * ADV.magicJab, FIRE_JAB, { len: J.range + 1, big: true, splash: 3.0, boom: true, onHit: 'burn', speed: 10 });
         } else if (last && ws?.staffLast === 'voidorb') {
           // 深淵の杖: 闇の 玉 → はじけると まわりの 敵を 引きこむ
-          shootOrb(s, p.face, mul * 1.4 * ADV.magicJab, DARK_JAB, { len: J.range + 1, big: true, splash: 3.2, pull: true, onHit: 'drain', speed: 8 });
+          shootOrb(s, p.face, mul * 1.4 * ADV.magicJab, DARK_JAB, { len: J.range + 1, big: true, splash: 3.2, pull: true, onHit: 'curse', speed: 8 });
         } else shootOrb(s, p.face, mul * ADV.magicJab, tech, { len: J.range, big, splash: (big ? 1.8 : 1.1) * sm, onHit: ws?.every, ...kind });
       } else if (s.jab === 'arrow') {
         // 弓矢: 矢を 飛ばす。3段めは 強く つらぬく。鷹の目の 間は いつも つらぬく
@@ -2644,14 +2645,14 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const spread = 0.09;
         const sp = 18 * (ws?.arrowSpeed ?? 1);
         const fan = (a0: number, k: number) => {
-          for (let i = 0; i < n; i++) shootArrow(s, a0 + (i - (n - 1) / 2) * spread, mul * k, ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'drain' ? DARK_JAB : ARROW_JAB, { len: J.range, speed: sp, pierce: last || hawk || !!ws?.pierceAll, onHit: ws?.every });
+          for (let i = 0; i < n; i++) shootArrow(s, a0 + (i - (n - 1) / 2) * spread, mul * k, ws?.every === 'burn' ? FIRE_JAB : ws?.every === 'curse' ? DARK_JAB : ARROW_JAB, { len: J.range, speed: sp, pierce: last || hawk || !!ws?.pierceAll, onHit: ws?.every });
         };
         if (last && ws?.bowLast === 'firearrow') {
           // 火竜弓: 炎の 大きな 矢 → 当たるか 先で 炎の 大爆発
           shootArrow(s, p.face, mul * 1.6, FIRE_JAB, { len: J.range + 1, speed: 16, big: true, splash: 2.6, boom: true, onHit: 'burn' });
         } else if (last && ws?.bowLast === 'shadowarrow') {
           // 冥府の弓: 敵を 追いかける 闇の 矢 3本(HP を 少し すう)
-          for (let i = -1; i <= 1; i++) shootArrow(s, p.face + i * 0.45, mul * 0.8, DARK_JAB, { len: J.range + 3, speed: 13, home: true, onHit: 'drain' });
+          for (let i = -1; i <= 1; i++) shootArrow(s, p.face + i * 0.45, mul * 0.8, DARK_JAB, { len: J.range + 3, speed: 13, home: true, onHit: 'curse' });
         } else if (last && ws?.bowLast === 'comet') {
           // 流星弓: 大きな 光の 矢が つらぬく
           shootArrow(s, p.face, mul * 1.5, ARROW_JAB, { len: J.range + 2, speed: 22, big: true, pierce: true });
