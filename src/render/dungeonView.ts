@@ -2638,6 +2638,9 @@ export class DungeonView {
         // 召喚に 使った 体力: 自分の 上に 紫の 数字・体から 紫の 光が 手下へ
         this.pop(`-${e.r}`, '#c890ff', e.x, 2.3, e.z, 0.6);
         this.fxBill('burst', 0x9a4aff, e.x, 1.0, e.z, 1.6, 0.3, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'minionheal') {
+        this.pop(`+${e.r}`, '#7aff9a', e.x, 2.0, e.z, 0.5);
+        this.fxBill('burst', 0x5aff8a, e.x, 1.0, e.z, 1.8, 0.35, 0.6);
       } else if (e.kind === 'mobFx' && e.style === 'minionhurt') {
         this.pop(`${e.r}`, '#e0c0ff', e.x, 1.8, e.z, 0.45);
       } else if (e.kind === 'mobFx' && e.style === 'dragonbreath') {

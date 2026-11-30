@@ -648,15 +648,26 @@ describe('冒険の 動き', () => {
     expect(s.minions.length).toBe(0);
     expect(s.player.hp).toBe(1);
   });
-  it('擬人化RPG: PUNI の ぷにぷに再生は 投げても 自分を 回復', () => {
+  it('擬人化RPG: PUNI の ぷにぷに再生: その 場で はなすと 自分・投げると その 方向の 手下を 回復', () => {
     const t = getTech('ぷにぷに再生');
-    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [{ id: 'ぷにぷに再生', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength }], null, 'puni');
+    const tc = { id: 'ぷにぷに再生', kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: 'なし', strength: t.strength };
+    const idle = { mx: 0, mz: 0, attack: false, tech: null, techDir: null };
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [tc], null, 'puni');
     for (const o of s.mobs) (o.hp = 0), (o.act = 'dead');
     s.player.hp = Math.round(s.player.maxHp * 0.3);
     const h0 = s.player.hp;
-    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 0, techDir: 0 }, 1 / 60);
-    for (let i = 0; i < 240; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    stepAdventure(s, { ...idle, tech: 0 }, 1 / 60);
+    for (let i = 0; i < 240; i++) stepAdventure(s, idle, 1 / 60);
     expect(s.player.hp).toBeGreaterThan(h0 + s.player.maxHp * 0.25);
+    // 手下へ 投げる
+    const p = s.player;
+    s.minions = [{ id: 777, kind: 'golem', big: false, x: p.x + 2, z: p.z, until: s.t + 99, next: s.t + 99, mul: 0, tech: tc, hp: 5, maxHp: 50, face: 0 }];
+    s.techCd[0] = 0;
+    const h1 = p.hp;
+    stepAdventure(s, { ...idle, tech: 0, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 200; i++) stepAdventure(s, idle, 1 / 60);
+    expect(s.minions[0].hp).toBeGreaterThan(5);
+    expect(p.hp).toBe(h1);
   });
   it('ガチャの 武器は 落ちない', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 20);

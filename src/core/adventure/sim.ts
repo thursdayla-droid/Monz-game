@@ -532,7 +532,7 @@ export interface AdvState {
   /** 魔法使い: 魔力解放の 間(技の 待ち時間が 短い・玉が 大きい) */
   manaUntil?: number;
   /** 僧侶: 回復の 玉(近くの 仲間を 追いかけて 回復。ひとりの 時は 自分) */
-  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean }[];
+  healOrbs?: { id: number; x: number; z: number; vx: number; vz: number; amt: number; t: number; mode?: 'self' | 'float'; tx?: number; tz?: number; big?: boolean; to?: number }[];
   /** ネクロマンサー: 呼び出した 手下(ちびぷに・王さま ぷに) */
   /** ネクロマンサーの 影の 手下(2026-11-30 企画者「体力を 使って 召喚」): 種類・体力(呼ぶ 時に 使った 自分の 体力) */
   minions?: Minion[];
@@ -1205,7 +1205,13 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       const SPh = RPG_SPECIAL[techName(tc.id)];
       const total = Math.round(p.maxHp * (SPh?.healK ?? ADV.tech.heal) * holyMods(s).heal);
       const n = SPh?.shots ?? 3;
-      const throwIt = s.aimed && !SPh?.selfOnly;
+      // 2026-11-30 企画者「手下にも 投げれる ように」: 投げた 方向に 手下が いれば その 手下へ 飛んで 回復
+      const pal = s.aimed
+        ? (s.minions ?? [])
+            .filter((m) => m.hp > 0 && Math.hypot(m.x - p.x, m.z - p.z) < 9 && Math.abs(angDiff(Math.atan2(m.z - p.z, m.x - p.x), f)) < 0.9)
+            .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
+        : undefined;
+      const throwIt = s.aimed && !SPh?.selfOnly && !pal;
       const d = throwIt ? Math.min(4.5, wallDist(s, p.x, p.z, f, 4.5)) : 0;
       const tx = p.x + Math.cos(f) * d;
       const tz = p.z + Math.sin(f) * d;
@@ -1213,7 +1219,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
         const k = i - (n - 1) / 2;
         const a = f + k * (n > 3 ? 0.6 : 0.9);
         const sp = throwIt ? 9 : 6;
-        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / n), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(f + Math.PI / 2) * k * 0.7, tz: tz + Math.sin(f + Math.PI / 2) * k * 0.7, big: n > 3 });
+        (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / n), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(f + Math.PI / 2) * k * 0.7, tz: tz + Math.sin(f + Math.PI / 2) * k * 0.7, big: n > 3, to: pal?.id });
       }
       ev('healorb', 1);
       break;
@@ -1618,10 +1624,37 @@ function stepTechs(s: AdvState, dt: number): void {
         o.vz += (gz * 6 - o.vz) * Math.min(1, dt * 6);
         o.x += o.vx * dt;
         o.z += o.vz * dt;
+        const mi = s.minions?.find((m) => m.hp > 0 && Math.hypot(m.x - o.x, m.z - o.z) < 0.9);
         if (o.t > 0.35 && d < 0.9) {
           if (p.act !== 'dead') heal(s, o.amt);
           o.t = 99;
+        } else if (o.t > 0.35 && mi) {
+          healMinion(s, mi, o.amt);
+          o.t = 99;
         } else if (o.t > 12) o.t = 99;
+        continue;
+      }
+      // 手下へ 向かう 玉(手下が 消えたら 自分へ)
+      const pal = o.to ? s.minions?.find((m) => m.id === o.to && m.hp > 0) : undefined;
+      if (o.to && !pal) o.to = undefined;
+      if (pal) {
+        const mx = pal.x - o.x;
+        const mz = pal.z - o.z;
+        const md = Math.hypot(mx, mz);
+        if (o.t > 0.25) {
+          const sp = 7 + o.t * 14;
+          o.vx += ((mx / Math.max(0.01, md)) * sp - o.vx) * Math.min(1, dt * 8);
+          o.vz += ((mz / Math.max(0.01, md)) * sp - o.vz) * Math.min(1, dt * 8);
+        } else {
+          o.vx *= Math.exp(-dt * 6);
+          o.vz *= Math.exp(-dt * 6);
+        }
+        o.x += o.vx * dt;
+        o.z += o.vz * dt;
+        if ((o.t > 0.25 && md < 0.7) || o.t > 3) {
+          healMinion(s, pal, o.amt);
+          o.t = 99;
+        }
         continue;
       }
       if (o.t > 0.25) {
@@ -3114,6 +3147,12 @@ function minionFoe(s: AdvState, m: Actor, dPlayer: number): Minion | null {
     }
   }
   return best;
+}
+/** 影の 手下を 回復(最大は 呼んだ 時の 体力) */
+function healMinion(s: AdvState, mi: Minion, amt: number): void {
+  const add = Math.min(amt, mi.maxHp - mi.hp);
+  mi.hp += add;
+  s.events.push({ kind: 'mobFx', style: 'minionheal', x: mi.x, z: mi.z, dir: 0, r: add, arc: 0 });
 }
 /** 影の 手下が ダメージを 受ける(かたさは 自分の 守りの 何倍か) */
 function hurtMinion(s: AdvState, mi: Minion, from: Actor, mul = 1): void {
