@@ -1120,9 +1120,10 @@ export class MonsterRig {
       if (inward.lengthSq() < 1e-8) inward.set(0, 0, 1);
       inward.normalize();
       // 指を にぎった 側(-z)を 体の 内がわへ
-      const zAxis = inward.clone().negate();
-      // こぶしの 先は 前と 腕の 先の あいだ(手首が 腕に つながる ように)
-      const yAxis = fwdW.clone().add(dir).normalize();
+      // 2026-12-01 企画者「指が 外側。グローブを 入れる 穴が 外に 出ちゃってる。垂直に つけて」
+      // → こぶしの 先を 腕の 先(真下)・指を にぎった 側(+z)を 体の 内がわ
+      const zAxis = inward.clone();
+      const yAxis = dir.clone();
       yAxis.sub(zAxis.clone().multiplyScalar(yAxis.dot(zAxis))).normalize();
       const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
       const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
