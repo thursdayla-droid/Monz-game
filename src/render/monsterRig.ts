@@ -1118,6 +1118,8 @@ export class MonsterRig {
         const ang = Math.atan2(new THREE.Vector3().crossVectors(z1, out).dot(dir), z1.dot(out));
         q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
       }
+      // 2026-12-01 企画者「外側と 内側 逆。外側が 指に なってる」→ 腕の まわりに 半回転(指を 体の 内がわへ)
+      q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, Math.PI));
       holder.quaternion.copy(q1);
       holder.position.copy(hc);
       holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));

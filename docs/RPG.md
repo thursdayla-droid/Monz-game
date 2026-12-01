@@ -317,3 +317,4 @@
 - 2026-12-01 グローブ⑥ 爆炎ナックル（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_glove6_bakuen_tripo_original.glb` → `public/assets/rpg/gear/w_glove6.glb` 約 225KB・絵 `icons/w_glove6_bakuen.png` → `w_glove6.webp`）
 - 2026-12-01 企画者「グローブ系 やっぱり 逆に ついてる。拳が 内側に 入ってる」→ 付け方を 作りなおした。キャラの 手(こぶし)の まん中に グローブの まん中を 置き、こぶしを 腕の 先・指を にぎった 側を 体の 前へ（キャラの もとの こぶしと 同じ 向き）。大きさは キャラの 手を つつむ 大きさ。キャラの 手は グローブの 中に 小さく かくす（はずすと 元に もどる）
 - 2026-12-01 グローブ⑦ 冥王の拳（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_glove7_meio_tripo_original.glb` → `public/assets/rpg/gear/w_glove7.glb` 約 210KB・絵 `icons/w_glove7_meio.png` → `w_glove7.webp`）。これで 武器 28こ ぜんぶ 絵と 3D
+- 2026-12-01 企画者「グローブが 外側と 内側 逆。外側が 指に なってる」→ 腕の まわりに 半回転（指を 内がわへ）
