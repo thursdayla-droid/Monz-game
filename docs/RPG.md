@@ -305,3 +305,4 @@
 - 2026-12-01 杖③ クリスタルロッドの 絵と 3D が とどいた（`design/rpg/gear/w_staff3_crystal_tripo_original.glb` → `public/assets/rpg/gear/w_staff3.glb` 約 240KB・絵 `icons/w_staff3_crystal.png` → `w_staff3.webp`）。水晶が 黒っぽく 見えた（金属っぽさが 強い）→ 武器の 3D は 金属っぽさを 弱める（0.35 まで）
 - 2026-12-01 杖④ 時計塔の杖の 絵と 3D が とどいた（`design/rpg/gear/w_staff4_clock_tripo_original.glb` → `public/assets/rpg/gear/w_staff4.glb` 約 260KB・絵 `icons/w_staff4_clock.png` → `w_staff4.webp`）
 - 2026-12-01 杖⑤ ほうき星の杖の 絵と 3D が とどいた（`design/rpg/gear/w_staff5_comet_tripo_original.glb` → `public/assets/rpg/gear/w_staff5.glb` 約 245KB・絵 `icons/w_staff5_comet.png` → `w_staff5.webp`）
+- 2026-12-01 杖⑥ 業火の杖（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_staff6_goka_tripo_original.glb` → `public/assets/rpg/gear/w_staff6.glb` 約 240KB・絵 `icons/w_staff6_goka.png` → `w_staff6.webp`）
