@@ -262,3 +262,4 @@
 - 2026-12-01 企画者「グローブ 少し 小さく しよう」→ GRIT の 大きい グローブ 1.5倍 → 1.25倍（ほかの キャラの グローブより 少し 大きい）【仮】
 
 - 2026-12-01 SNEK の 擬人化 3D モデルが とどいた（`design/rpg/snek/snek_rpg_tripo_original.glb` 約 21MB・骨 78本 同じ）→ `public/assets/rpg/snek_rpg.glb`（約 550KB）。SNEK は ZIPP の 体を 借りるのを やめて この 体で 動く。
+- 2026-12-01 KLAK の 擬人化 3D モデルが とどいた（`design/rpg/klak/klak_rpg_tripo_original.glb` 約 22MB・骨 78本 同じ）→ `public/assets/rpg/klak_rpg.glb`（約 600KB）。KLAK は BUNK の 体を 借りるのを やめて この 体で 動く。
