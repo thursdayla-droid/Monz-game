@@ -1109,20 +1109,18 @@ export class MonsterRig {
       // 手を すっぽり つつむ 大きさ(グローブの 長い 方 = 手の 大きさの 2.4倍)
       // GRIT など 手が 大きい キャラは 手の 大きさで もう 大きい ので gloveScale は 使わない(大きすぎた。2026-12-01)
       holder.scale.setScalar((ext * 2.3) / Math.max(size.x, size.y, size.z));
-      // +y(こぶし)→ 腕の 先・+z(指を にぎった 側。企画者の 絵の 正面)→ 体の 前(キャラの こぶしと 同じ 向き)
-      // 2026-12-01 企画者「拳が 内側に 入ってる」→ キャラの 手の まん中に 置き、向きを キャラの こぶしに そろえる
-      const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const z1 = new THREE.Vector3(0, 0, 1).applyQuaternion(q1);
-      void mid;
-      const out = new THREE.Vector3(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()));
-      out.sub(dir.clone().multiplyScalar(out.dot(dir)));
-      if (out.lengthSq() > 1e-6) {
-        out.normalize();
-        const ang = Math.atan2(new THREE.Vector3().crossVectors(z1, out).dot(dir), z1.dot(out));
-        q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
-      }
-      // 2026-12-01 企画者「外側と 内側 逆。外側が 指に なってる」→ 腕の まわりに 半回転(指を 体の 内がわへ)
-      q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, Math.PI));
+      // 2026-12-01 企画者「親指が 下に なってる」→ キャラの もとの こぶしと 同じ 形に:
+      // こぶしの 先(+y)= 体の 前・手のひら(+z)= 体の 内がわ・親指 = 上
+      const bq = this.body.getWorldQuaternion(new THREE.Quaternion());
+      const fwdW = new THREE.Vector3(1, 0, 0).applyQuaternion(bq);
+      const inward = mid.clone().sub(hc);
+      inward.sub(fwdW.clone().multiplyScalar(inward.dot(fwdW)));
+      inward.y = 0;
+      if (inward.lengthSq() < 1e-8) inward.set(0, 0, 1);
+      inward.normalize();
+      const xAxis = new THREE.Vector3().crossVectors(fwdW, inward).normalize();
+      const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, fwdW, inward));
+      void dir;
       holder.quaternion.copy(q1);
       holder.position.copy(hc);
       holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
