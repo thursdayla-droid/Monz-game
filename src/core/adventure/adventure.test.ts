@@ -1180,10 +1180,12 @@ describe('冒険の 技・持ち物', () => {
   });
   it('持ち物は 20個まで・回復の実・装備の 付けかえ', () => {
     const s = newAdventure(3, st);
-    for (let i = 0; i < 25; i++) s.drops.push({ id: 100 + i, x: s.player.x, z: s.player.z, item: { kind: 'herb' } });
+    // 装備は 1つで 1枠(2026-12-01〜 消費アイテムは 10個まで 重なる)
+    for (let i = 0; i < 25; i++) s.drops.push({ id: 100 + i, x: s.player.x, z: s.player.z, item: { kind: 'gear', slot: 'charm', rank: 'D' } });
     stepAdventure(s, { mx: 0, mz: 0, attack: false }, 1 / 30);
     expect(s.bag.length).toBe(BAG_MAX);
     expect(s.drops.length).toBe(5);
+    s.bag[0] = { kind: 'herb' };
     s.player.hp = 5;
     expect(useHerb(s)).toBe(true);
     expect(s.player.hp).toBeGreaterThan(5);

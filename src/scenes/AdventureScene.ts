@@ -3,7 +3,7 @@ import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, discardBagItem, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, dropBagItem, takeFromBag, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -78,7 +78,7 @@ const CSS = `
 .adv .cancel.over{background:#e0303a;transform:scale(1.12)}
 .adv .tb:active,.adv .ib:active{transform:translateY(2px);box-shadow:0 1px 0 #16101c}
 .adv .bagBtn{background:#16101ccc;border:2px solid #ffffff60;color:#fff;font:900 14px ${UI_FONT};padding:7px 12px;border-radius:12px}
-.adv .bag{position:absolute;inset:0;z-index:20;background:#0b0712e6;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
+.adv .bag{position:absolute;inset:0;z-index:20;background:#0b071299;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
 .adv .bag .box{width:min(100%,720px);max-height:100%;overflow:auto;background:#1e1430;border:3px solid #ffd23a;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
 .adv .bag h3{margin:0;font-size:16px;color:#ffd23a;display:flex;justify-content:space-between;align-items:center}
 .adv .bag .gear{display:flex;gap:8px;flex-shrink:0}
@@ -153,6 +153,9 @@ export class AdventureScene extends Phaser.Scene {
   /** 押した 技(0〜3) */
   private techPress: number | null = null;
   private bagOpen = false;
+  /** 持ち物を とじる・描きなおす(開いて いる 時だけ) */
+  private bagClose: (() => void) | null = null;
+  private bagRedraw: (() => void) | null = null;
   /** 長押しで ねらっている 技と 向き */
   private aim: { slot: number; dir: number | null } | null = null;
   private techDir: number | null = null;
@@ -242,7 +245,8 @@ export class AdventureScene extends Phaser.Scene {
       // 擬人化の 冒険: 持ち物・装備は 保存(キャラごと)。街の 店や ガチャで 手に 入れた 物も
       const inv = loadLife().adv?.inv?.[rpgSp()];
       if (inv) {
-        this.state.bag = inv.bag as AdvItem[];
+        // 2026-12-01 消費アイテムは 10個まで 1枠 → 古い 持ち物を 重ねなおす
+        this.state.bag = stackBag(inv.bag as AdvItem[], bagCap(this.state));
         this.state.gear = inv.gear as AdvState['gear'];
         this.state.quick = inv.quick as AdvState['quick'];
       }
@@ -525,9 +529,12 @@ export class AdventureScene extends Phaser.Scene {
     const s = this.state;
     // カメラは 真上 より 少し 手前から 見ているので、スティックの 上 = 画面の 奥(-z)
     if (this.bagOpen) {
-      // 持ち物を 見ている 間は 止める
-      this.view.render(s, [], 0);
-      return;
+      // 2026-12-01 企画者「持ち物&装備を 開いてる 時も ゲームは 進行」→ 止めない。動かす・攻撃は しない
+      this.stick = { x: 0, y: 0 };
+      this.attack = false;
+      this.press = false;
+      this.techPress = null;
+      if (s.result !== 'play' || s.player.act === 'dead') this.bagClose?.();
     }
     // 当てた 瞬間 少しだけ 止める(重い 手ごたえ。2026-11-26 企画者「攻撃に もう少し 重厚感」)
     if (this.hitStop > 0) {
@@ -549,6 +556,7 @@ export class AdventureScene extends Phaser.Scene {
     this.view.setAim(shape && this.aim ? { ...shape, dir: this.aim.dir ?? s.player.face, auto: this.aim.dir === null } : null);
     // 拳闘士の 技は 1発 1発 重く(長めに 止める)
     for (const e of s.events) if (e.kind === 'hit' && e.target !== 0) this.hitStop = Math.max(this.hitStop, s.brawler && s.player.act === 'tech' ? 0.12 : e.crit || s.chain === 3 ? 0.09 : 0.05);
+    if (this.bagOpen && s.events.some((e) => e.kind === 'pick')) this.bagRedraw?.();
     for (const e of s.events) {
       if (e.kind === 'attack' && e.id === 0) audio.se('swing');
       else if (e.kind === 'hit') audio.se(e.target === 0 ? 'punch' : 'b3dPunchHit', e.crit ? { pitch: 0.8 } : undefined);
@@ -635,10 +643,18 @@ export class AdventureScene extends Phaser.Scene {
         return rec.spendGems(n);
       },
       give: (it) => {
-        if (this.state.bag.length >= bagCap(this.state)) return false;
-        this.state.bag.push(it);
+        // 入りきらない 時は 入れない(消費アイテムは 重なる)
+        const test = this.state.bag.map((b) => ({ ...b }));
+        if (addToBag(test, it, bagCap(this.state)) < itemCount(it)) return false;
+        addToBag(this.state.bag, it, bagCap(this.state));
         this.saveInv();
         return true;
+      },
+      bag: () => this.state.bag,
+      take: (i, n) => {
+        const got = takeFromBag(this.state.bag, i, n);
+        if (got) this.saveInv();
+        return got;
       },
       rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
       refresh: () => this.wallet(),
@@ -672,7 +688,7 @@ export class AdventureScene extends Phaser.Scene {
     root.querySelectorAll('.ib').forEach((el) => {
       const ib = el as HTMLButtonElement;
       const kind = q[Number(ib.dataset.q)];
-      const n = kind ? s.bag.filter((b) => useKindOf(b) === kind).length : 0;
+      const n = kind ? useCount(s.bag, kind) : 0;
       (ib.querySelector('b') as HTMLElement).textContent = kind ? String(n) : '';
       const ic = ib.querySelector('.ic') as HTMLElement;
       const key = kind ?? '';
@@ -742,7 +758,7 @@ export class AdventureScene extends Phaser.Scene {
     return { top: it.rank, sub: SLOT_NAMES[it.slot], color: `#${RANK_HEX[it.rank].toString(16).padStart(6, '0')}` };
   }
 
-  /** 持ち物と 装備(企画者「今 持ってる アイテム一覧と 装備を 変更できる アイテムボタン」)。開いている 間は 止まる */
+  /** 持ち物と 装備(企画者「今 持ってる アイテム一覧と 装備を 変更できる アイテムボタン」)。2026-12-01〜 開いている 間も ゲームは 進む */
   private openBag(): void {
     if (this.done) return;
     audio.se('tap');
@@ -752,9 +768,10 @@ export class AdventureScene extends Phaser.Scene {
     // 2026-11-26 企画者「持ち物の とこ、技 入れ替えられる ように。持ち物と 別に なる ように 技って ボタン」
     let mode: 'items' | 'techs' = 'items';
     let sel: number | null = null;
-    // すてる モード: さわった 物を えらんで(赤)、「すてる」で 消す
-    let trash = false;
-    let trashSel: number | null = null;
+    // 2026-12-01 企画者「アイテム欄から タップすると 使うか 落とすか 選べる。数が ある 物は 何個 落とすか 決められる」
+    let pick: number | null = null;
+    let dropMode = false;
+    let dropN = 1;
     // すぐ 使う 枠を えらんで いる 時(その あと 回復の 物を さわると セット)
     let qSel: number | null = null;
     const EL_CSS: Record<string, string> = { 炎: '#ff6a2a', 水: '#3aa8ff', 自然: '#6ad04a', 雷: '#ffd23a', 光: '#fff2a0', 闇: '#a05aff', 無: '#e0e0f0' };
@@ -762,6 +779,7 @@ export class AdventureScene extends Phaser.Scene {
       audio.se('back');
       bag.style.display = 'none';
       this.bagOpen = false;
+      this.bagClose = this.bagRedraw = null;
     };
     const drawTechs = () => {
       const s = this.state;
@@ -863,19 +881,20 @@ export class AdventureScene extends Phaser.Scene {
         <h3><span>すぐ使う <span style="font-size:12px;color:#fff">${qSel === null ? '枠を さわって 回復の 物を えらぶ' : `${qSel + 1} に セットする 物を さわる（もう一度 さわると からに）`}</span></span></h3>
         <div class="gear">${quickOf(s)
           .map((kind, k) => {
-            const n = kind ? s.bag.filter((b) => useKindOf(b) === kind).length : 0;
+            const n = kind ? useCount(s.bag, kind) : 0;
             return `<button class="gs qs ${kind ? 'on' : ''}" data-q="${k}" style="${qSel === k ? 'border-color:#ffd23a;background:#ffd23a33' : kind ? `border-color:${USE_CSS[kind]}` : ''}"><span style="display:flex;justify-content:center;opacity:${kind ? 1 : 0.35}">${kind ? this.itemImg({ kind: 'herb', use: kind }, 24) : ''}</span>${k + 1}・${kind ? `${USE_ITEMS[kind].name} ×${n}` : 'なし'}</button>`;
           })
           .join('')}</div>
-        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="trashBtn" style="padding:4px 12px;${trash ? 'background:#ff4a5a;color:#fff' : ''}">${trash ? 'やめる' : 'すてる'}</button><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
+        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
         <div class="grid" style="${bagCap(s) > 20 ? '--bagH:34vh' : ''}">${Array.from({ length: bagCap(s) }, (_, i) => {
           const it = s.bag[i];
           if (!it) return `<div class="it"></div>`;
           const l = this.itemLabel(it);
-          const marked = trash && trashSel === i;
-          return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ff4a5a' : l.color};position:relative;${marked ? 'background:#ff4a5a55;box-shadow:0 0 0 2px #ff4a5a' : trash ? 'opacity:.75' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : ''}</button>`;
+          const marked = pick === i;
+          const cnt = it.kind === 'herb' ? `<b style="color:#fff;position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${itemCount(it)}</b>` : '';
+          return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ffd23a' : l.color};position:relative;${marked ? 'background:#ffd23a40;box-shadow:0 0 0 2px #ffd23a' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : cnt}</button>`;
         }).join('')}</div>
-        <div class="note">${trash ? (trashSel === null ? 'すてる 物を さわる' : `<span style="color:#ff8a94">えらんだ 物を すてる？</span> <button class="trashOk">すてる</button>`) : 'さわると 使う・装備する（装備を さわると はずす）。S が いちばん 強い'}</div>
+        <div class="note">${menu()}</div>
         <button class="close">とじる</button>`;
       (box.querySelector('.close') as HTMLElement).addEventListener('click', close);
       (box.querySelector('.techBtn') as HTMLElement).addEventListener('click', () => {
@@ -883,16 +902,42 @@ export class AdventureScene extends Phaser.Scene {
         mode = 'techs';
         drawTechs();
       });
-      (box.querySelector('.trashBtn') as HTMLElement).addEventListener('click', () => {
-        audio.se('tap');
-        trash = !trash;
-        trashSel = null;
+      box.querySelector('.mUse')?.addEventListener('click', () => {
+        const ok = pick !== null && useBagItem(this.state, pick);
+        audio.se(ok ? 'select' : 'back');
+        if (ok && !this.state.bag[pick!]) pick = null;
+        if (ok && this.state.bag[pick!]?.kind === 'gear') pick = null;
+        // 街の 中だけ すぐ 保存(冒険の 中は 今まで どおり 帰った 時)
+        if (this.state.place) this.saveInv();
         draw();
       });
-      box.querySelector('.trashOk')?.addEventListener('click', () => {
-        const ok = trashSel !== null && discardBagItem(this.state, trashSel);
+      box.querySelector('.mDrop')?.addEventListener('click', () => {
+        audio.se('tap');
+        dropMode = true;
+        dropN = 1;
+        draw();
+      });
+      box.querySelectorAll<HTMLElement>('.mN').forEach((b) =>
+        b.addEventListener('click', () => {
+          const it = pick !== null ? this.state.bag[pick] : undefined;
+          if (!it) return;
+          audio.se('tap');
+          dropN = Math.max(1, Math.min(itemCount(it), b.dataset.d === 'max' ? itemCount(it) : dropN + Number(b.dataset.d)));
+          draw();
+        }),
+      );
+      box.querySelector('.mDropOk')?.addEventListener('click', () => {
+        const ok = pick !== null && dropBagItem(this.state, pick, dropN);
         audio.se(ok ? 'select' : 'back');
-        trashSel = null;
+        pick = null;
+        dropMode = false;
+        if (this.state.place) this.saveInv();
+        draw();
+      });
+      box.querySelector('.mCancel')?.addEventListener('click', () => {
+        audio.se('back');
+        pick = null;
+        dropMode = false;
         draw();
       });
       box.querySelectorAll('.qs').forEach((el) =>
@@ -920,15 +965,12 @@ export class AdventureScene extends Phaser.Scene {
             draw();
             return;
           }
-          if (trash) {
-            const i = Number((el as HTMLElement).dataset.i);
-            trashSel = trashSel === i ? null : i;
-            audio.se('tap');
-            draw();
-            return;
-          }
-          const ok = useBagItem(this.state, Number((el as HTMLElement).dataset.i));
-          audio.se(ok ? 'select' : 'back');
+          // さわった 物を えらぶ → 下に「使う / 落とす」
+          const i = Number((el as HTMLElement).dataset.i);
+          pick = pick === i ? null : i;
+          dropMode = false;
+          dropN = 1;
+          audio.se('tap');
           draw();
         }),
       );
@@ -939,6 +981,25 @@ export class AdventureScene extends Phaser.Scene {
           draw();
         }),
       );
+    };
+    // えらんだ 物の メニュー(使う・装備する / 落とす / 数)
+    const menu = (): string => {
+      const it = pick !== null ? this.state.bag[pick] : undefined;
+      if (!it) {
+        pick = null;
+        return 'さわると「使う」か「落とす」を えらべる（装備の 枠を さわると はずす）。S が いちばん 強い';
+      }
+      const nm = it.kind === 'herb' ? `${USE_ITEMS[it.use ?? 'berry'].name} ×${itemCount(it)}` : `${it.name ?? SLOT_NAMES[it.slot]} ${it.rank}ランク`;
+      const B = `font:900 14px ${UI_FONT.replace(/"/g, "'")};padding:5px 14px;border-radius:9px;border:2px solid #16101c;margin-left:6px`;
+      if (dropMode) {
+        const many = itemCount(it) > 1;
+        return `<span style="color:#fff;font-size:13px">${nm}</span>${many ? `<span style="margin-left:8px;display:inline-flex;align-items:center;gap:4px"><button class="mN" data-d="-1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">－</button><b style="font-size:16px;color:#fff;min-width:28px;text-align:center">${dropN}</b><button class="mN" data-d="1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">＋</button><button class="mN" data-d="max" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 8px">ぜんぶ</button></span>` : ''}<button class="mDropOk" style="${B};background:#ff4a5a;color:#fff">${many ? `${dropN}こ ` : ''}落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
+      }
+      return `<span style="color:#fff;font-size:13px">${nm}</span><button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button><button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
+    };
+    this.bagClose = close;
+    this.bagRedraw = () => {
+      if (mode === 'items') draw();
     };
     draw();
     bag.style.display = 'flex';

@@ -30,7 +30,16 @@ export const SHOP = {
   gachaOdds: [30, 30, 25, 11, 4],
   /** 武器ガチャで ガチャ だけの 武器(炎・闇)が 出る 割合【仮】 */
   gachaSpecial: 0.06,
+  /** 売る 値段(2026-12-01 企画者「装備屋で いらない 装備や アイテムを 売れる ように」)【仮】: 装備は ランクで・道具は 買う 値段の 半分 */
+  sellGear: { D: 40, C: 80, B: 150, A: 300, S: 600 } as Record<Rank, number>,
+  sellUseRate: 0.5,
 };
+
+/** 1つ 売った 時の コイン */
+export function sellPrice(it: AdvItem): number {
+  if (it.kind === 'gear') return SHOP.sellGear[it.rank];
+  return Math.floor(SHOP.usePrice[it.use ?? 'berry'] * SHOP.sellUseRate);
+}
 
 const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
 

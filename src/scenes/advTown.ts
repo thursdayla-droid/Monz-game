@@ -3,8 +3,8 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
-import { SLOT_NAMES, USE_ITEMS, type AdvItem } from '../core/adventure/sim';
-import { buyItem, gachaPull, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
+import { SLOT_NAMES, USE_ITEMS, itemCount, type AdvItem } from '../core/adventure/sim';
+import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
@@ -75,6 +75,18 @@ export const TOWN_CSS = `
 .adv .gprize.S,.adv .gprize.A{box-shadow:0 0 0 6px #ffd23a55,0 0 40px 10px #ffe08a}
 .adv .gstar{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
 @keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.adv .wmap{position:absolute;inset:0;z-index:25;overflow:hidden;font-family:${UI_FONT};color:#fff}
+.adv .wmap .sea{position:absolute;inset:0;background:radial-gradient(circle at 30% 40%,#5ac8ff,#1a6ab0 70%)}
+.adv .wmap .land{position:absolute;left:12%;top:18%;width:62%;height:64%;border-radius:42% 58% 46% 54%/50% 40% 60% 50%;background:radial-gradient(circle at 40% 40%,#8ad860,#4aa040 70%,#d8c080 72%);box-shadow:0 0 0 10px #f0e0a0aa}
+.adv .wmap .road{position:absolute;left:18%;top:46%;width:44%;height:14%;border-top:6px dashed #fff8;border-radius:50%}
+.adv .wmap .ttl{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 10px);text-align:center;font:900 26px ${UI_FONT};color:#ffd23a;text-shadow:0 3px 0 #16101c}
+.adv .wmap .ttl small{display:block;font-size:13px;color:#fff}
+.adv .wmap .spot{position:absolute;transform:translate(-50%,-100%);background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;animation:wmBob 1.2s ease-in-out infinite alternate}
+.adv .wmap .spot i{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ff4a7a;border:4px solid #16101c}
+.adv .wmap .spot b{font:900 16px ${UI_FONT};background:#16101c;color:#ffd23a;padding:3px 10px;border-radius:9px}
+@keyframes wmBob{to{margin-top:-8px}}
+.adv .wmap .memo{position:absolute;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:11px;color:#fffc;background:#0006;padding:3px 8px;border-radius:6px}
+.adv .wmap .wback{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 12px);font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
 .adv .fusuma{position:absolute;inset:0;z-index:40;pointer-events:none;display:flex}
 .adv .fusuma i{flex:1;background:#f3ead2;border:8px solid #5a3a1a;transition:transform .9s ease-in}
 .adv .fusuma.open i:first-child{transform:translateX(-100%)}
@@ -135,21 +147,39 @@ export interface TownCtx {
   spendGems: (n: number) => boolean;
   /** 持ち物に 入れる(いっぱいなら false) */
   give: (it: AdvItem) => boolean;
+  /** 今の 持ち物(見る だけ) */
+  bag: () => AdvItem[];
+  /** 持ち物から n 個 取り出す(売る 時) */
+  take: (index: number, n: number) => AdvItem | null;
   rng: () => number;
   refresh: () => void;
 }
 
 /** 装備屋(カウンターの 店の 人に 話す) */
 export function showShop(root: HTMLElement, ctx: TownCtx): void {
-  let tab: 'weapon' | 'armor' | 'use' = 'weapon';
+  let tab: 'weapon' | 'armor' | 'use' | 'sell' = 'weapon';
+  // 売る 前の 確かめ(装備は 2回 さわる)
+  let ask: number | null = null;
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
   const draw = (msg = 'いらっしゃい！ ランクは 買って からの お楽しみだ。') => {
-    const items = shopStock(ctx.level, ctx.weapons).filter((x) => x.kind === tab);
+    const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons).filter((x) => x.kind === tab);
+    const bag = ctx.bag();
+    // 2026-12-01 企画者「装備屋で 売っている 装備は ランクは D〜B 表示で いい」
+    const sellRows = bag.length
+      ? bag
+          .map((it, i) => {
+            const n = itemCount(it);
+            const p = sellPrice(it);
+            const btn = ask === i ? `<button class="sl" data-i="${i}" data-n="1" style="background:#ff4a5a;color:#fff">本当に 売る</button>` : `<button class="sl" data-i="${i}" data-n="1">${n > 1 ? '1こ ' : ''}売る</button>${n > 1 ? ` <button class="sl" data-i="${i}" data-n="${n}">ぜんぶ</button>` : ''}`;
+            return `<div class="row"><span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
+          })
+          .join('')
+      : '<div class="say" style="font-size:15px;color:#c8bcd8">売れる 物が ない。（そうびして いる 物は はずして から）</div>';
     pn.innerHTML = `<button class="close">とじる</button><h2>装備屋</h2><div class="say">${msg}</div>
-      <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button></div>
-      ${items.map((x, i) => `<div class="row"><span>${name(x)}${x.kind !== 'use' ? ' <small style="color:#c8bcd8">ランク ？</small>' : ''}</span><span>${x.price} コイン <button data-i="${i}" ${ctx.coins() < x.price ? 'disabled' : ''}>買う</button></span></div>`).join('')}
+      <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}" style="${tab === 'sell' ? '' : 'border-color:#7ad8ff;color:#7ad8ff'}">売る</button></div>
+      ${tab === 'sell' ? sellRows : items.map((x, i) => `<div class="row"><span>${name(x)}${x.kind !== 'use' ? ' <small style="color:#c8bcd8">ランク D〜B</small>' : ''}</span><span>${x.price} コイン <button data-i="${i}" ${ctx.coins() < x.price ? 'disabled' : ''}>買う</button></span></div>`).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
       <div style="font-size:12px;color:#c8bcd8;margin-top:4px">Lv30・Lv50 で 品物が 増える</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
@@ -159,10 +189,33 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
     pn.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
       b.addEventListener('click', () => {
         tab = b.dataset.t as typeof tab;
-        draw();
+        ask = null;
+        draw(tab === 'sell' ? 'いらない 物が あれば 買い取るぜ。' : undefined);
       }),
     );
-    pn.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) =>
+    pn.querySelectorAll<HTMLButtonElement>('.row .sl').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        const it = ctx.bag()[i];
+        if (!it) return;
+        // 装備は もう一度 さわって 売る(まちがい 防止)
+        if (it.kind === 'gear' && ask !== i) {
+          ask = i;
+          audio.se('tap');
+          draw('それを 売るのか？');
+          return;
+        }
+        ask = null;
+        const got = ctx.take(i, Number(b.dataset.n));
+        if (!got) return;
+        const coins = sellPrice(got) * itemCount(got);
+        ctx.spendCoins(-coins);
+        audio.se('select');
+        ctx.refresh();
+        draw(`まいど！ ${itemLabel(got)}${itemCount(got) > 1 ? ` ×${itemCount(got)}` : ''} を ${coins} コインで 買い取った。`);
+      }),
+    );
+    pn.querySelectorAll<HTMLButtonElement>('.row button:not(.sl)').forEach((b) =>
       b.addEventListener('click', () => {
         const x = items[Number(b.dataset.i)];
         if (!ctx.spendCoins(x.price)) return;
@@ -309,6 +362,29 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelector('.solo')!.addEventListener('click', () => {
       audio.se('tap');
+      stepMap();
+    });
+  };
+  /**
+   * ワールドの 地図(2026-12-01 企画者「ステージの 選び方は 一枚絵で ワールドが 書いてあって パーティの ホストが 選択」)。
+   * ひとりの 時は 自分が ホスト。絵は 企画者が 用意する まで 仮の 地図【仮】。みんなで 行く 時の 仲間の 画面は【未確定】
+   */
+  const stepMap = () => {
+    const mp = document.createElement('div');
+    mp.className = 'wmap';
+    mp.innerHTML = `<div class="sea"></div><div class="land"></div><div class="road"></div>
+      <div class="ttl">WORLD MAP<small>ホストが えらぶ</small></div>
+      <button class="spot" data-w="1" style="left:30%;top:52%"><i></i><b>WORLD 1</b></button>
+      <div class="memo">【仮】企画者の 一枚絵が とどいたら 入れかえ</div>
+      <button class="wback">◀ もどる</button>`;
+    root.appendChild(mp);
+    mp.querySelector('.wback')!.addEventListener('click', () => {
+      audio.se('back');
+      mp.remove();
+    });
+    mp.querySelector('.spot')!.addEventListener('click', () => {
+      audio.se('select');
+      mp.remove();
       step2();
     });
   };
@@ -318,7 +394,7 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
       { f: 6, ok: reach >= 5, note: '5階の 中ボスを 倒すと えらべる' },
       { f: 11, ok: false, note: reach >= 10 ? '11階から 先は まだ ない' : '10階の ボスを 倒すと えらべる' },
     ];
-    pn.innerHTML = `<button class="close">とじる</button><h2>アジト</h2><div class="say">何階から 行く？</div>
+    pn.innerHTML = `<button class="close">とじる</button><h2>WORLD 1</h2><div class="say">何階から 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの 階から えらべる</small></div>
       ${opts.map((o) => `<button class="bt fl" data-f="${o.f}" ${o.ok ? '' : 'disabled'}>${o.f}階から<small>${o.ok ? '' : o.note}</small></button>`).join('')}`;
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelectorAll<HTMLButtonElement>('.fl').forEach((b) =>

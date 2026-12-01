@@ -291,8 +291,49 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number }> = {
   potion: { name: 'ポーション', heal: 0.7 },
   kit: { name: '救急箱', heal: 1 },
 };
-export type AdvItem = { kind: 'herb'; use?: UseKind } | { kind: 'gear'; slot: GearSlot; rank: Rank; name?: string };
+/** n = 同じ 物の 数(2026-12-01 企画者「消費アイテムは 10個まで 1スタック」。なし = 1) */
+export type AdvItem = { kind: 'herb'; use?: UseKind; n?: number } | { kind: 'gear'; slot: GearSlot; rank: Rank; name?: string };
 export const useKindOf = (it: AdvItem): UseKind | null => (it.kind === 'herb' ? it.use ?? 'berry' : null);
+/** 1つの 枠に 入る 消費アイテムの 数(装備は 1つで 1枠) */
+export const STACK_MAX = 10;
+/** 枠の 中の 数 */
+export const itemCount = (it: AdvItem): number => (it.kind === 'herb' ? Math.max(1, Math.min(STACK_MAX, Math.floor(it.n ?? 1))) : 1);
+/** 持ち物の 中の その 消費アイテムの 合計 */
+export const useCount = (bag: AdvItem[], kind: UseKind): number => bag.reduce((a, b) => a + (useKindOf(b) === kind ? itemCount(b) : 0), 0);
+/**
+ * 持ち物に 入れる(消費アイテムは 同じ 物の 枠に 10個まで 重ねる)。入った 数を 返す。
+ * cap = 枠の 数
+ */
+export function addToBag(bag: AdvItem[], it: AdvItem, cap: number): number {
+  const kind = useKindOf(it);
+  if (!kind) {
+    if (bag.length >= cap) return 0;
+    bag.push(it);
+    return 1;
+  }
+  let left = itemCount(it);
+  for (const b of bag) {
+    if (left <= 0) break;
+    if (useKindOf(b) !== kind) continue;
+    const room = STACK_MAX - itemCount(b);
+    if (room <= 0) continue;
+    const k = Math.min(room, left);
+    (b as { n?: number }).n = itemCount(b) + k;
+    left -= k;
+  }
+  while (left > 0 && bag.length < cap) {
+    const k = Math.min(STACK_MAX, left);
+    bag.push({ kind: 'herb', use: kind, n: k });
+    left -= k;
+  }
+  return itemCount(it) - left;
+}
+/** 古い 持ち物(消費アイテムが 1個ずつ)を 重ねなおす。装備の 順は そのまま */
+export function stackBag(bag: AdvItem[], cap: number): AdvItem[] {
+  const out: AdvItem[] = [];
+  for (const it of bag) addToBag(out, it.kind === 'herb' ? { ...it } : it, Math.max(cap, bag.length));
+  return out;
+}
 
 /** 持ち物は 20個まで(企画者 2026-11-07) */
 /**
@@ -317,6 +358,8 @@ export interface Drop {
   item: AdvItem;
   /** 持ち物が いっぱいで 拾えなかった(知らせは 1回だけ) */
   warned?: boolean;
+  /** 自分で 落とした 物: いちど 離れる まで 拾わない */
+  hold?: boolean;
 }
 
 export interface Actor {
@@ -2604,6 +2647,30 @@ export function discardBagItem(s: AdvState, index: number): boolean {
   return true;
 }
 
+/** 持ち物から count 個 取り出す(消費アイテムは 枠の 数を へらす)。取り出した 物 */
+export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem | null {
+  const it = bag[index];
+  if (!it) return null;
+  const have = itemCount(it);
+  const k = Math.max(1, Math.min(have, Math.floor(count)));
+  if (it.kind !== 'herb' || k >= have) {
+    bag.splice(index, 1);
+    return it.kind === 'herb' ? { ...it, n: have } : it;
+  }
+  it.n = have - k;
+  return { kind: 'herb', use: it.use ?? 'berry', n: k };
+}
+
+/** 持ち物を 足もとに 落とす(2026-12-01 企画者「アイテムは 落とせる ように。数が ある 物は 何個 落とすか 決められる」)。いちど 離れる までは 拾わない */
+export function dropBagItem(s: AdvState, index: number, count = 1): boolean {
+  if (s.player.act === 'dead') return false;
+  const it = takeFromBag(s.bag, index, count);
+  if (!it) return false;
+  putDrop(s, s.player.x, s.player.z, it);
+  s.drops[s.drops.length - 1].hold = true;
+  return true;
+}
+
 export function useBagItem(s: AdvState, index: number): boolean {
   const it = s.bag[index];
   if (!it || s.result !== 'play' || s.player.act === 'dead') return false;
@@ -2612,7 +2679,7 @@ export function useBagItem(s: AdvState, index: number): boolean {
     // 連打 できない ように 待ち時間(2026-11-28 企画者「アイテム 連打 できない ように クールタイム」)
     if (s.t < (s.useCdUntil ?? 0)) return false;
     s.useCdUntil = s.t + ADV.useCd;
-    s.bag.splice(index, 1);
+    takeFromBag(s.bag, index, 1);
     heal(s, Math.round(s.player.maxHp * USE_ITEMS[it.use ?? 'berry'].heal));
     return true;
   }
@@ -2641,7 +2708,8 @@ export function useHerb(s: AdvState): boolean {
 }
 
 /** すぐ 使う 枠(2つ。2026-11-28 企画者「消費アイテムは 2つ 使える ように。持ち物から セット できる ように」)。ふだんは 木の実 だけ */
-export const quickOf = (s: AdvState): (UseKind | null)[] => s.quick ?? ['berry', null];
+// 2026-12-01 保存で 空(から)の 配列に なると 枠が 消えて いた → 2つ ない 時は ふだんの 形
+export const quickOf = (s: AdvState): (UseKind | null)[] => (s.quick && s.quick.length === 2 ? s.quick : ['berry', null]);
 /** 枠 k に 消費アイテムの 種類を セット(同じ 種類が もう 一方に あれば 入れかえ・同じ 枠に 同じ 物なら はずす) */
 export function setQuick(s: AdvState, k: number, kind: UseKind | null): void {
   const q = [...quickOf(s)];
@@ -2657,7 +2725,11 @@ export function setQuick(s: AdvState, k: number, kind: UseKind | null): void {
 export function useQuick(s: AdvState, k: number): boolean {
   const kind = quickOf(s)[k];
   if (!kind) return false;
-  const i = s.bag.findIndex((b) => useKindOf(b) === kind);
+  // 少ない 枠から 使う(枠が 早く あく)
+  let i = -1;
+  s.bag.forEach((b, j) => {
+    if (useKindOf(b) === kind && (i < 0 || itemCount(b) < itemCount(s.bag[i]))) i = j;
+  });
   return i >= 0 && useBagItem(s, i);
 }
 
@@ -2672,15 +2744,24 @@ function heal(s: AdvState, amount: number): void {
 function pickUp(s: AdvState): void {
   const p = s.player;
   for (const d of [...s.drops]) {
-    if (Math.hypot(d.x - p.x, d.z - p.z) > ADV.pickR) continue;
-    if (s.bag.length >= bagCap(s)) {
+    const far = Math.hypot(d.x - p.x, d.z - p.z) > ADV.pickR;
+    if (d.hold) {
+      // 自分で 落とした 物は いちど 離れて から
+      if (Math.hypot(d.x - p.x, d.z - p.z) > ADV.pickR + 0.4) d.hold = false;
+      continue;
+    }
+    if (far) continue;
+    const want = itemCount(d.item);
+    const got = addToBag(s.bag, d.item, bagCap(s));
+    if (got < want) {
+      // 入りきらない 分は 床に 残る
+      if (got > 0) (d.item as { n?: number }).n = want - got;
       if (!d.warned) {
         d.warned = true;
         s.events.push({ kind: 'full' });
       }
       continue;
     }
-    s.bag.push(d.item);
     s.drops.splice(s.drops.indexOf(d), 1);
     s.events.push({ kind: 'pick', drop: d });
   }
