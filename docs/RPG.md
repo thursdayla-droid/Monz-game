@@ -295,3 +295,4 @@
 - 2026-12-01 弓① ショートボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow1_short_tripo_original.glb` → `public/assets/rpg/gear/w_bow1.glb` 約 210KB・絵 `icons/w_bow1_short.png` → `w_bow1.webp`）。弓は 左手に たてに 持つ（木の ふくらみが 前・弦が 体の 側。手が 動いても いつも たて）（`MonsterRig.holdBow`）。ほかの 弓も 3D が とどけば 同じ
 - 2026-12-01 弓② ハンターボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow2_hunter_tripo_original.glb` → `public/assets/rpg/gear/w_bow2.glb` 約 240KB・絵 `icons/w_bow2_hunter.png` → `w_bow2.webp`）。大きめの 弓 なので 持つ 長さは ショートボウの 1.15倍
 - 2026-12-01 弓③ ツインアローの 絵と 3D が とどいた（`design/rpg/gear/w_bow3_twin_tripo_original.glb` → `public/assets/rpg/gear/w_bow3.glb` 約 230KB・絵 `icons/w_bow3_twin.png` → `w_bow3.webp`）。企画者「あんまり 紫 強調 しないで 良い」→ これからの 命令文は 紫を 入れない
+- 2026-12-01 弓④ ファルコンボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow4_falcon_tripo_original.glb` → `public/assets/rpg/gear/w_bow4.glb` 約 240KB・絵 `icons/w_bow4_falcon.png` → `w_bow4.webp`）
