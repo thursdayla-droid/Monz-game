@@ -40,6 +40,24 @@ function starGeometry(r: number, r2: number, n: number): THREE.ShapeGeometry {
 
 /** 光の 玉の 絵(2D の 弾) */
 let glowTex: THREE.CanvasTexture | null = null;
+/** 光の 柱の 絵(下が こく 上へ 消える) */
+let auraTex: THREE.CanvasTexture | null = null;
+function auraTexture(): THREE.CanvasTexture {
+  if (auraTex) return auraTex;
+  const cv = document.createElement('canvas');
+  cv.width = 4;
+  cv.height = 64;
+  const g = cv.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 64, 0, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 4, 64);
+  auraTex = new THREE.CanvasTexture(cv);
+  return auraTex;
+}
+
 function glowTexture(): THREE.CanvasTexture {
   if (glowTex) return glowTex;
   const c = document.createElement('canvas');
@@ -1754,6 +1772,17 @@ export class DungeonView {
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = -0.4;
     g.add(glow);
+    // 装備: ランクの 色の 光の 柱(2026-12-01 企画者「落ちた 装備は 発見 しずらい。邪魔に ならない 程度に ランクの 色の オーラ」)。
+    // 下が こく 上へ 消える・ランクが 高いほど 少し 高く 明るい・ゆっくり 明るさが ゆれる
+    if (item.kind === 'gear') {
+      const r = RANKS.indexOf(item.rank);
+      const h = 1.3 + r * 0.25;
+      const mat = new THREE.MeshBasicMaterial({ map: auraTexture(), color: c, transparent: true, opacity: 0.45 + r * 0.06, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, h, 16, 1, true), mat);
+      col.position.y = -0.45 + h / 2;
+      g.add(col);
+      g.userData.aura = { mat, base: mat.opacity };
+    }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.1 }));
     // 2026-11-28 企画者「落ちる アイテムは もう少し 小さく」1.3 → 0.85
     sp.scale.set(0.85, 0.85, 1);
@@ -3485,6 +3514,8 @@ export class DungeonView {
     for (const o of this.drops.values()) {
       o.rotation.y += dt * 2;
       o.position.y = 0.45 + Math.sin(now * 3 + o.id) * 0.08;
+      const au = o.userData.aura as { mat: THREE.MeshBasicMaterial; base: number } | undefined;
+      if (au) au.mat.opacity = au.base * (0.75 + 0.25 * Math.sin(now * 2.5 + o.id));
     }
     // 装備の 3D(2026-11-26 企画者「装備したら 見た目 変えたい」)
     const gearLook: Partial<Record<'head' | 'armor' | 'charm', [number, number]>> = {};
