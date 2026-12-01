@@ -292,3 +292,4 @@
 - 2026-12-01 確認用ページが 14.4MB → `tools/build_preview.py` で 擬人化の キャラと 装備の 3D の 形を 半分に へらす（`lighter_glb`・確認用ページ だけ・ゲーム本体は そのまま）。装備の 3D の 絵は 256。11.6MB に
 - 2026-12-01 武器⑥ 紅蓮剣（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_sword6_guren_tripo_original.glb` → `public/assets/rpg/gear/w_sword6.glb` 約 250KB・絵 `icons/w_sword6_guren.png` → `w_sword6.webp`）
 - 2026-12-01 武器⑦ 黒影刃（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_sword7_kokuei_tripo_original.glb` → `public/assets/rpg/gear/w_sword7.glb` 約 220KB・絵 `icons/w_sword7_kokuei.png` → `w_sword7.webp`）。これで 剣 7本 ぜんぶ 3D
+- 2026-12-01 弓① ショートボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow1_short_tripo_original.glb` → `public/assets/rpg/gear/w_bow1.glb` 約 210KB・絵 `icons/w_bow1_short.png` → `w_bow1.webp`）。弓は 左手に たてに 持つ（木の ふくらみが 前・弦が 体の 側。手が 動いても いつも たて）（`MonsterRig.holdBow`）。ほかの 弓も 3D が とどけば 同じ

@@ -328,7 +328,7 @@ export class MonsterRig {
     this.creature = cb?.ok ? cb : null;
     if (this.weaponSrc) {
       const w = this.weaponSrc;
-      this.setWeapon(w.obj, w.len, w.thin);
+      this.setWeapon(w.obj, w.len, w.thin, w.bow);
     }
     if (this.headSrc || this.bodySrc) this.applyWear();
     if (this.gloveKey) {
@@ -342,7 +342,7 @@ export class MonsterRig {
 
   /** 手に 持つ 武器(擬人化RPG・2026-11-28)。モデルが まだ ない 時は 待つ */
   private weapon: THREE.Object3D | null = null;
-  private weaponSrc: { obj: THREE.Object3D; len: number; thin: number } | null = null;
+  private weaponSrc: { obj: THREE.Object3D; len: number; thin: number; bow?: boolean } | null = null;
   /**
    * 武器を 右手に 持たせる(企画者の Tripo の 武器)。武器の いちばん 長い 向きを さがし、上(y が 大きい)の はしを 先、反対を 持つ ところに する。
    * len = 先から 柄までの 長さ(世界の 長さ)。持つ 向きは 体の 前・少し 下
@@ -358,6 +358,13 @@ export class MonsterRig {
   private aimWeapon(kind: string | undefined, dt: number): void {
     const w = this.weapon;
     const hand = w?.parent;
+    // 弓: 手が どう 動いても いつも たて・ふくらみを 体の 前へ
+    if (w && hand && this.weaponSrc?.bow) {
+      hand.updateWorldMatrix(true, false);
+      const bq = this.body.getWorldQuaternion(new THREE.Quaternion());
+      w.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bq));
+      return;
+    }
     if (!w || !hand || !this.weaponQ) return;
     const want = kind === 'thrust' ? new THREE.Vector3(1, -0.05, 0) : kind === 'raise' ? new THREE.Vector3(0.15, 1, 0) : null;
     if (want) this.aimDir.copy(want).normalize();
@@ -824,12 +831,13 @@ export class MonsterRig {
     for (const m of saved) (m.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   }
 
-  setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1): void {
-    this.weaponSrc = obj ? { obj, len, thin } : null;
+  setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1, bow = false): void {
+    this.weaponSrc = obj ? { obj, len, thin, bow } : null;
     this.weapon?.removeFromParent();
     this.weapon = null;
-    if (this.bones) this.bones.sword = !!obj;
+    if (this.bones) this.bones.sword = !!obj && !bow;
     if (!obj || !this.model) return;
+    if (bow) return this.holdBow(obj, len);
     const hand = this.model.getObjectByName('R_Hand');
     if (!hand) return;
     this.bones?.resetBind();
@@ -878,6 +886,62 @@ export class MonsterRig {
     hand.attach(holder);
     this.weapon = holder;
     this.weaponQ = holder.quaternion.clone();
+  }
+
+  /**
+   * 弓を 左手に 持つ(2026-12-01 企画者の Tripo の 弓)。弓の いちばん 長い 向きを たてに・まん中を 持つ。
+   * 弦と 反対(弓の ふくらみ)を 体の 前へ。len = 弓の 長さ(世界)
+   */
+  private holdBow(obj: THREE.Object3D, len: number): void {
+    const hand = this.model!.getObjectByName('L_Hand');
+    if (!hand) return;
+    this.bones?.resetBind();
+    this.root.updateMatrixWorld(true);
+    const inner = obj.clone(true);
+    inner.updateMatrixWorld(true);
+    const pts: THREE.Vector3[] = [];
+    inner.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    });
+    if (pts.length < 2) return;
+    const c = pts.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+    let a = pts[0];
+    for (const p of pts) if (p.distanceTo(c) > a.distanceTo(c)) a = p;
+    let b = pts[0];
+    for (const p of pts) if (p.distanceTo(a) > b.distanceTo(a)) b = p;
+    const L = a.distanceTo(b);
+    const up = a.clone().sub(b).normalize();
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    // ふくらみ(持ち手)の 向き: 弦(はしと はしを むすぶ 線)から 重心への 向き
+    const front = c.clone().sub(mid);
+    front.sub(up.clone().multiplyScalar(front.dot(up)));
+    if (front.lengthSq() < 1e-8) front.set(up.y, -up.x, 0);
+    front.normalize();
+    // 持つ ところ = 弦の まん中から ふくらみ側へ(持ち手)
+    let far = 0;
+    for (const p of pts) far = Math.max(far, p.clone().sub(mid).dot(front));
+    const grip = mid.clone().add(front.clone().multiplyScalar(far * 0.85));
+    const side = new THREE.Vector3().crossVectors(front, up).normalize();
+    const src = new THREE.Matrix4().makeBasis(front, up, side);
+    const fix = new THREE.Group();
+    inner.position.sub(grip);
+    fix.add(inner);
+    fix.quaternion.setFromRotationMatrix(src.clone().invert());
+    const holder = new THREE.Group();
+    holder.add(fix);
+    holder.scale.setScalar(len / L);
+    // 体の 前(+x)へ ふくらみ・たて
+    holder.quaternion.copy(this.body.getWorldQuaternion(new THREE.Quaternion()));
+    holder.position.copy(hand.getWorldPosition(new THREE.Vector3()));
+    holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    this.root.parent?.add(holder);
+    holder.updateMatrixWorld(true);
+    hand.attach(holder);
+    this.weapon = holder;
+    this.weaponQ = null;
   }
 
   /**
