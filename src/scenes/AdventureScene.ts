@@ -209,7 +209,10 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化RPG の 試作: ロールの 専用技 ＋ しぼった BUNK の 技(2026-11-27 企画者 OK)。保存は しない(お世話の 技は 変えない)
     if (rpgTest()) {
       this.learned = rpgLearned(rpgSp(), this.level);
-      equipped = this.learned.slice(-this.slotCount);
+      // 2026-12-01 企画者「基本的に セッティング したら 勝手に 変更 しないで」→ 自分で セットした 技が あれば その まま(はじめて だけ 新しい 技を 入れる)
+      const mine = loadLife().adv?.inv?.[rpgSp()]?.techs;
+      const names = new Map(this.learned.map((id) => [getTech(id).name, id]));
+      equipped = mine ? [0, 1, 2, 3].map((i) => (i < this.slotCount && mine[i] && names.has(mine[i]) ? names.get(mine[i])! : '')) : this.learned.slice(-this.slotCount);
       this.devTechs = true;
     }
     const techs: (AdvTech | null)[] = [0, 1, 2, 3].map((i) => advTech(equipped[i]));
@@ -612,7 +615,8 @@ export class AdventureScene extends Phaser.Scene {
   private saveInv(): void {
     if (!rpgTest() || !this.state) return;
     const rec = new LifeRecord(loadLife());
-    rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
+    const old = rec.adv.inv?.[rpgSp()];
+    rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...(old?.techs ? { techs: old.techs } : {}), bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
   }
 
   /** 街の ボタン(入る・話す・ガチャ) */
@@ -1033,6 +1037,12 @@ export class AdventureScene extends Phaser.Scene {
       b.title = this.techNames[Number(b.dataset.i)];
     });
     if (!this.devTechs) new LifeRecord(loadLife()).setTechs(eq.filter(Boolean));
+    // 擬人化: キャラごとに 技の 並びを 保存(つぎも この まま)
+    if (rpgTest()) {
+      const rec = new LifeRecord(loadLife());
+      const cur = rec.adv.inv?.[rpgSp()] ?? { bag: [], gear: {}, quick: [] };
+      rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...cur, techs: [0, 1, 2, 3].map((i) => eq[i] || '') } } });
+    }
   }
 
   private finish(): void {

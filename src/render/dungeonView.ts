@@ -2391,36 +2391,42 @@ export class DungeonView {
     gg.position.set(C(10, 4).x, 0, C(10, 4).z);
     add(gw);
     add(gg);
-    // 倉庫の 箱(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。木の 宝箱・金の ふち【仮の 形】
+    // 倉庫の 箱(2026-12-01 企画者「倉庫は 木の 箱に して ほしい」): 板を 組んだ 木箱・こい 色の わく。広場の 左はし
     {
       const box = new THREE.Group();
-      const wood = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xc88a4a, roughness: 0.8 });
-      const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.6, roughness: 0.35 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.1), wood);
-      body.position.y = 0.45;
+      const plank = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xd8a060, roughness: 0.85 });
+      const frame = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0x7a4a24, roughness: 0.85 });
+      const S = 1.5;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(S, 1.15, S), plank);
+      body.position.y = 0.575;
       body.castShadow = true;
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 16, 1, false, 0, Math.PI), wood);
-      lid.rotation.z = Math.PI / 2;
-      lid.rotation.y = Math.PI / 2;
-      lid.rotation.x = 0;
-      lid.position.y = 0.9;
-      lid.castShadow = true;
-      box.add(body, lid);
-      for (const x of [-0.62, 0.62]) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 1.14), gold);
-        band.position.set(x, 0.46, 0);
-        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 6, 16, Math.PI), gold);
-        arc.rotation.y = Math.PI / 2;
-        arc.position.set(x, 0.9, 0);
-        box.add(band, arc);
+      box.add(body);
+      // わく(角の 柱と 上下の ふち)
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), frame);
+          post.position.set((x * S) / 2, 0.6, (z * S) / 2);
+          box.add(post);
+        }
+      for (const y of [0.06, 1.14])
+        for (const r of [0, 1]) {
+          for (const k of [-1, 1]) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(r ? 0.16 : S + 0.16, 0.14, r ? S + 0.16 : 0.16), frame);
+            bar.position.set(r ? (k * S) / 2 : 0, y, r ? 0 : (k * S) / 2);
+            box.add(bar);
+          }
+        }
+      // 前と よこの ななめの 板
+      for (const [rx, ry, px, pz] of [[0, 0, 0, S / 2 + 0.02], [0, Math.PI / 2, S / 2 + 0.02, 0]] as const) {
+        const d = new THREE.Mesh(new THREE.BoxGeometry(S * 1.15, 0.13, 0.05), frame);
+        d.rotation.set(rx, ry, Math.atan2(1.0, S));
+        d.position.set(px, 0.58, pz);
+        box.add(d);
       }
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.08), gold);
-      lock.position.set(0, 0.86, 0.58);
-      box.add(lock);
       const bs = this.signBoard('倉庫', 1.7, 0.6, '#7ad8ff', '#16101c');
-      bs.position.set(0, 2.0, 0);
+      bs.position.set(0, 1.85, 0.2);
       box.add(bs);
-      box.position.set(C(6, 8).x, 0, C(6, 8).z);
+      box.position.set(C(1, 7).x, 0, C(1, 7).z);
       add(box);
     }
     // 井戸(左)
