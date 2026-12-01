@@ -1103,7 +1103,8 @@ export class MonsterRig {
       inner.position.copy(gc).multiplyScalar(-1);
       const fix = new THREE.Group();
       fix.add(inner);
-      if (side === 'L_Hand') fix.scale.x = -1;
+      // 2026-12-01 企画者「指が 外に 向いてる。左右の グローブ 逆」→ 企画者の グローブは 左手 だった。右手の 方を 左右 反対に
+      if (side === 'R_Hand') fix.scale.x = -1;
       const holder = new THREE.Group();
       holder.add(fix);
       // 手を すっぽり つつむ 大きさ(グローブの 長い 方 = 手の 大きさの 2.4倍)
@@ -1118,9 +1119,13 @@ export class MonsterRig {
       inward.y = 0;
       if (inward.lengthSq() < 1e-8) inward.set(0, 0, 1);
       inward.normalize();
-      const xAxis = new THREE.Vector3().crossVectors(fwdW, inward).normalize();
-      const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, fwdW, inward));
-      void dir;
+      // 指を にぎった 側(-z)を 体の 内がわへ
+      const zAxis = inward.clone().negate();
+      // こぶしの 先は 前と 腕の 先の あいだ(手首が 腕に つながる ように)
+      const yAxis = fwdW.clone().add(dir).normalize();
+      yAxis.sub(zAxis.clone().multiplyScalar(yAxis.dot(zAxis))).normalize();
+      const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+      const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
       holder.quaternion.copy(q1);
       holder.position.copy(hc);
       holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
