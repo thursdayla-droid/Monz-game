@@ -257,3 +257,4 @@
 - 2026-11-30 企画者「潮の壁は 出てから 消えるか 当たるまで 10秒 ぐらい」→ そのまま（だれも 当たらなければ 10秒で 消える・当たったら すぐ 消える）
 - 2026-11-30 企画者「OK」→ SHELLZ（僧侶）の 技と 強み（魔法と 僧侶の ハーフ・氷の 範囲 魔法・回復・リザレクション）は この 形で OK（数字は【仮】の まま）。これで 11匹 全員の 技が そろった
 - 2026-12-01 武器③ ネオンレイピアの 3D が とどいた（企画者の Tripo。`design/rpg/gear/w_sword3_neon_tripo_original.glb` 約 20MB → `public/assets/rpg/gear/w_sword3.glb` 約 480KB）。ネオンレイピアを 持つと この 3D を 手に 持つ（長さは ストリートソードと 同じ）。絵は 前の まま（`w_sword3.webp`）
+- 2026-12-01 RIOT の 擬人化 3D モデルが とどいた（企画者の Tripo。`design/rpg/riot/riot_rpg_tripo_original.glb` 約 20MB・骨 78本〔ZIPP・BUNK と 同じ 名前〕）→ `public/assets/rpg/riot_rpg.glb`（約 2.8万面・540KB。gltf-transform optimize --simplify-ratio 0.015 --simplify-error 0.01・絵 1024）。RIOT は ZIPP の 体を 借りるのを やめて この 体で 動く
