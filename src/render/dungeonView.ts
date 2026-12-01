@@ -2966,6 +2966,15 @@ export class DungeonView {
           m.material = mat;
         });
       }
+      // 金属っぽさが 強いと 光が ないので 暗く 見える(水晶など)→ 弱める
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        const mat = m.isMesh ? (m.material as THREE.MeshStandardMaterial) : null;
+        if (mat && 'metalness' in mat && mat.metalness > 0.35) {
+          m.material = mat.clone();
+          (m.material as THREE.MeshStandardMaterial).metalness = 0.35;
+        }
+      });
       const lk = WEAPON_MODEL[name] ? undefined : LOOK[name];
       // 弓は 左手に たてに(長さは 剣より 長め)
       if (isBow(name)) this.rig.setWeapon(g.scene, 1.5 * (WEAPON_MODEL_LEN[name] ?? 1), 1, true);
