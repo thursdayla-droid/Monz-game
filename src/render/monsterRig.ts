@@ -1069,14 +1069,15 @@ export class MonsterRig {
           let w = 0;
           for (let k = 0; k < 4; k++) if (hb.has(m.skeleton.bones[si.getComponent(i, k)])) w += sw.getComponent(i, k);
           // 2026-12-01 企画者「紫が はみ出てる」→ 少しでも 手に つく 点は ぜんぶ・もっと 小さく
-          if (w < 0.15) continue;
+          if (w < 0.4) continue;
           v.fromBufferAttribute(attr, i);
           const wp = v.clone();
           m.applyBoneTransform(i, wp);
           wp.applyMatrix4(m.matrixWorld);
           if (wp.distanceTo(hc) > ext * 1.4) continue;
           orig.push([i, v.x, v.y, v.z]);
-          const np = hc.clone().add(wp.sub(hc).multiplyScalar(0.2));
+          // 2026-12-01 企画者「紫 見えない ように」→ ほぼ 点に まで 小さく(グローブの まん中に しまう)
+          const np = hp.clone().add(wp.sub(hp).multiplyScalar(0.03));
           const ww = this.weightsOf(m, i);
           const u = this.unskin(m, ww.idx, ww.w, np);
           attr.setXYZ(i, u.x, u.y, u.z);
