@@ -410,7 +410,8 @@ export function placeFloor(kind: PlaceKind): { floor: Floor; spots: PlaceSpot[] 
     // 倉庫の 箱(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。
     // 2026-12-01 企画者「倉庫の 位置 邪魔。分かりやすくて 邪魔に ならない ところ」→ 広場の 左はし(装備屋の 下・木の 前)。右から 開ける
     tiles[7 * W + 1] = PROP;
-    spots.push({ id: 'box', ...C(2.3, 7), r: 1.2 });
+    // 2026-12-01 企画者「倉庫 下からも 開けれる ように」→ 右と 下の 2か所
+    spots.push({ id: 'box', ...C(2.3, 7), r: 1.2 }, { id: 'box', ...C(1, 8.3), r: 1.2 });
     spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 7), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
     start = C(9.5, 11);
   } else if (kind === 'hideout') {

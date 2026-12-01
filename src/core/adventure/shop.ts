@@ -23,6 +23,8 @@ export const SHOP = {
   usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
   leafGem: 50,
+  /** 倒れた 時の その場で 復活(ジェム)【仮】(2026-12-01 企画者「復活(有料ジェム)」) */
+  reviveGem: 50,
   /** 買える 武器の 数: はじめ 2・Lv30 で 3・Lv50 で 4(いちばん 上の 武器は 店に ない) */
   weaponCount: (level: number) => (level >= 50 ? 4 : level >= 30 ? 3 : 2),
   /** 店の ランクの 出やすさ(D・C・B)。Lv が 上がると 少し 良く なる【仮】 */

@@ -2,9 +2,10 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { USE_ICON, USE_CSS } from './advIcons';
+import { SHOP } from '../core/adventure/shop';
 import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, reviveLeaf, declineLeaf, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -129,7 +130,7 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
  */
 const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null } = { floor: 1, carry: null };
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
-const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string } = { kind: 'town', from: '' };
+const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
 const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
@@ -269,6 +270,11 @@ export class AdventureScene extends Phaser.Scene {
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
     if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
       showIntro(this.root!, me.name, () => new LifeRecord(loadLife()).setAdv({ intro: true }));
+    }
+    // 倒れて ワールドに もどった(2026-12-01 企画者「60秒後に 自動的に ワールドに 戻す」)→ アジトで 地図を 開く
+    if (rpgTest() && advPlace.kind === 'hideout' && advPlace.openMap) {
+      advPlace.openMap = false;
+      this.openHideout(true);
     }
     audio.playBgm('battle');
     window.addEventListener('resize', this.onResize);
@@ -531,12 +537,8 @@ export class AdventureScene extends Phaser.Scene {
     const dt = Math.min(0.05, delta / 1000);
     const s = this.state;
     // カメラは 真上 より 少し 手前から 見ているので、スティックの 上 = 画面の 奥(-z)
-    // 倒れて よみがえりの葉を 使うか 聞いて いる 間は 止める
-    if (s.leafAsk) {
-      this.askLeaf();
-      this.view.render(s, [], 0);
-      return;
-    }
+    // 倒れて いる 間: 復活の メニュー(とじて 見て いられる・起きたら 消える)
+    this.downUi();
     if (this.bagOpen) {
       // 2026-12-01 企画者「持ち物&装備を 開いてる 時も ゲームは 進行」→ 止めない。動かす・攻撃は しない
       this.stick = { x: 0, y: 0 };
@@ -594,6 +596,11 @@ export class AdventureScene extends Phaser.Scene {
       else if (e.kind === 'tech') {
         audio.se(e.fx === 'heal' || e.fx === 'barrier' || e.fx === 'buff' ? 'mcHeal' : e.fx === 'shot' ? 'whoosh' : 'punchHeavy');
       } else if (e.kind === 'pick') audio.se('select');
+      // 2026-12-01 企画者「いやしの 綿毛の 回復 とった 時とか 回復っぽい 音」(技の 音と 重ならない ように・つづけて 鳴らしすぎない)
+      else if (e.kind === 'heal' && e.amount > 0 && !s.events.some((x) => x.kind === 'tech') && performance.now() - this.healSeAt > 250) {
+        this.healSeAt = performance.now();
+        audio.se('mcHeal');
+      }
       else if (e.kind === 'full') this.message('BAG FULL!');
     }
     this.view.render(s, s.events, dt);
@@ -684,12 +691,24 @@ export class AdventureScene extends Phaser.Scene {
     else if (sp.id === 'gachaW' || sp.id === 'gachaG') showGacha(this.root, ctx, sp.id === 'gachaW' ? 'weapon' : 'gear', isPreview());
     else if (sp.id === 'clerk') showShop(this.root, ctx);
     else if (sp.id === 'box') showBox(this.root, ctx, isPreview());
-    else if (sp.id === 'npc')
-      showHideout(this.root, loadLife().adv?.reach ?? 0, (f) => {
+    else if (sp.id === 'npc') this.openHideout(false);
+  }
+
+  /** アジトの 人(ワールドの 地図 → 階)。startMap = すぐ 地図 */
+  private openHideout(startMap: boolean): void {
+    showHideout(
+      this.root!,
+      loadLife().adv?.reach ?? 0,
+      (f) => {
         advRun.floor = f;
         advRun.carry = null;
-        go('dungeon', '');
-      });
+        this.saveInv();
+        advPlace.kind = 'dungeon';
+        advPlace.from = '';
+        this.scene.restart();
+      },
+      startMap,
+    );
   }
 
   private hud(): void {
@@ -937,8 +956,10 @@ export class AdventureScene extends Phaser.Scene {
         drawTechs();
       });
       box.querySelector('.mUse')?.addEventListener('click', () => {
+        const it0 = pick !== null ? this.state.bag[pick] : undefined;
         const ok = pick !== null && useBagItem(this.state, pick);
-        audio.se(ok ? 'select' : 'back');
+        // 回復・強く なる 物は 回復の 音
+        audio.se(ok ? (it0?.kind === 'herb' ? 'mcHeal' : 'select') : 'back');
         if (ok && !this.state.bag[pick!]) pick = null;
         if (ok && this.state.bag[pick!]?.kind === 'gear') pick = null;
         // 街の 中だけ すぐ 保存(冒険の 中は 今まで どおり 帰った 時)
@@ -1041,31 +1062,78 @@ export class AdventureScene extends Phaser.Scene {
     bag.style.display = 'flex';
   }
 
-  /** 倒れた 時: よみがえりの葉を 使うか 聞く(2026-12-01 企画者「自分が 死んだ 時も 使える」) */
-  private askLeaf(): void {
-    if (!this.root || this.root.querySelector('.leafAsk')) return;
-    this.bagClose?.();
-    const n = useCount(this.state.bag, 'leaf');
-    // style="" の 中では " が 使えない ので ' に
+  /**
+   * 倒れた 時の メニュー(2026-12-01 企画者「あきらめる・復活(有料ジェム)・よみがえりの葉(もってれば 表示)。
+   * 死んだ 後も 仲間の 戦い 見たい から 消しても また 表示 できる。仲間が 生き返らせて くれたら 消す。全員 死んで 60秒後に ワールドへ。秒数は 表示」)
+   */
+  private downHidden = false;
+  private healSeAt = 0;
+  private downUi(): void {
+    const root = this.root;
+    if (!root || !this.state) return;
+    const s = this.state;
+    const left = downLeft(s);
+    let el = root.querySelector('.downUi') as HTMLElement | null;
+    if (left == null || s.result !== 'play') {
+      el?.remove();
+      this.downHidden = false;
+      return;
+    }
+    const sec = Math.ceil(left);
     const UI_FONT = UI_FONT_Q;
-    const el = document.createElement('div');
-    el.className = 'leafAsk';
-    el.style.cssText = `position:absolute;inset:0;z-index:30;background:#0b0712b0;display:flex;align-items:center;justify-content:center;font-family:${UI_FONT}`;
-    el.innerHTML = `<div style="background:#1e1430;border:3px solid #7aff9a;border-radius:18px;padding:16px 22px;text-align:center;color:#fff;min-width:min(420px,80vw)">
-      <div style="font-size:46px">${USE_ICON.leaf}</div>
-      <div style="font:900 20px ${UI_FONT};margin:6px 0">よみがえりの葉を 使う？</div>
-      <div style="font-size:13px;color:#c8bcd8;margin-bottom:12px">のこり ${n}こ・その場で 起き上がる</div>
-      <div style="display:flex;gap:10px;justify-content:center"><button class="ly" style="font:900 18px ${UI_FONT};padding:10px 26px;border-radius:12px;border:3px solid #16101c;background:#7aff9a;color:#16101c">使う</button><button class="ln" style="font:900 16px ${UI_FONT};padding:10px 20px;border-radius:12px;border:2px solid #ffffff60;background:#2a2040;color:#fff">あきらめる</button></div></div>`;
-    this.root.appendChild(el);
-    el.querySelector('.ly')!.addEventListener('click', () => {
-      const ok = reviveLeaf(this.state);
-      audio.se(ok ? 'cheer' : 'back');
-      el.remove();
+    if (!el) {
+      this.bagClose?.();
+      el = document.createElement('div');
+      el.className = 'downUi';
+      root.appendChild(el);
+      el.dataset.k = '';
+    }
+    const leaf = useCount(s.bag, 'leaf');
+    const gems = loadLife().adv?.gems ?? 0;
+    const key = `${this.downHidden}|${sec}|${leaf}|${gems >= SHOP.reviveGem}`;
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    if (this.downHidden) {
+      // とじて いる 時: 上に 小さく(さわると また 開く)
+      el.style.cssText = `position:absolute;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);font-family:${UI_FONT}`;
+      el.innerHTML = `<button class="dOpen" style="font:900 15px ${UI_FONT};padding:7px 16px;border-radius:12px;border:3px solid #16101c;background:#ff6a8a;color:#fff;box-shadow:0 3px 0 #16101c">復活メニュー　<b style="color:#ffd23a">${sec}</b> 秒で ワールドへ</button>`;
+    } else {
+      const B = `font:900 16px ${UI_FONT};padding:10px 16px;border-radius:12px;border:3px solid #16101c;display:block;width:100%;margin:6px 0`;
+      el.style.cssText = `position:absolute;inset:0;z-index:30;background:#0b071299;display:flex;align-items:center;justify-content:center;font-family:${UI_FONT}`;
+      el.innerHTML = `<div style="position:relative;background:#1e1430;border:3px solid #ff6a8a;border-radius:18px;padding:14px 20px;text-align:center;color:#fff;width:min(400px,80vw)">
+        <button class="dHide" style="position:absolute;right:10px;top:10px;font:900 13px ${UI_FONT};padding:4px 10px;border-radius:9px;border:2px solid #ffffff60;background:#2a2040;color:#fff">とじて 見る</button>
+        <div style="font:900 22px ${UI_FONT};margin:2px 0 4px;color:#ff8aa0">たおれた…</div>
+        <div style="font-size:14px;margin-bottom:8px"><b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる</div>
+        ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${USE_ICON.leaf} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
+        <button class="dGem" ${gems >= SHOP.reviveGem ? '' : 'disabled'} style="${B};background:${gems >= SHOP.reviveGem ? '#7ad8ff' : '#5a5068'};color:${gems >= SHOP.reviveGem ? '#16101c' : '#c8bcd8'}">復活　💎 ${SHOP.reviveGem}<small style="display:block;font-size:11px">${gems >= SHOP.reviveGem ? `もっている ジェム ${gems}` : 'ジェムが たりない'}</small></button>
+        <button class="dGive" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">あきらめる</button></div>`;
+    }
+    el.querySelector('.dOpen')?.addEventListener('click', () => {
+      audio.se('tap');
+      this.downHidden = false;
+      el!.dataset.k = '';
     });
-    el.querySelector('.ln')!.addEventListener('click', () => {
+    el.querySelector('.dHide')?.addEventListener('click', () => {
+      audio.se('tap');
+      this.downHidden = true;
+      el!.dataset.k = '';
+    });
+    el.querySelector('.dLeaf')?.addEventListener('click', () => {
+      const ok = reviveLeaf(this.state);
+      audio.se(ok ? 'mcHeal' : 'back');
+    });
+    el.querySelector('.dGem')?.addEventListener('click', () => {
+      const rec = new LifeRecord(loadLife());
+      if (!rec.spendGems(SHOP.reviveGem)) return audio.se('back');
+      if (!reviveNow(this.state)) {
+        rec.setAdv({ gems: (rec.adv.gems ?? 0) + SHOP.reviveGem });
+        return audio.se('back');
+      }
+      audio.se('mcHeal');
+    });
+    el.querySelector('.dGive')?.addEventListener('click', () => {
       audio.se('back');
-      declineLeaf(this.state);
-      el.remove();
+      giveUp(this.state);
     });
   }
 
@@ -1099,6 +1167,20 @@ export class AdventureScene extends Phaser.Scene {
     this.done = true;
     const s = this.state;
     const got = this.grantEarned();
+    // 擬人化の 冒険: 負けたら ワールド(アジトの 地図)へ もどる(2026-12-01 企画者)
+    if (rpgTest() && s.result === 'lose') {
+      this.root?.querySelector('.downUi')?.remove();
+      this.saveInv();
+      this.message('BACK TO WORLD');
+      audio.se('back');
+      advPlace.kind = 'hideout';
+      advPlace.from = 'npc';
+      advPlace.openMap = true;
+      advRun.floor = 1;
+      advRun.carry = null;
+      window.setTimeout(() => this.scene.restart(), 1400);
+      return;
+    }
     // ボスの 階を クリア: 次から その 先の 階を えらべる(中ボス 5階 → 6階から・ボス 10階 → 11階から)
     if (rpgTest() && s.result === 'clear' && (advRun.floor === 5 || advRun.floor === 10)) {
       const rec = new LifeRecord(loadLife());

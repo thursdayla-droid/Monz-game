@@ -436,7 +436,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
 }
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
-export function showHideout(root: HTMLElement, reach: number, go: (floor: number) => void): void {
+export function showHideout(root: HTMLElement, reach: number, go: (floor: number) => void, startMap = false): void {
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const close = () => {
@@ -501,4 +501,6 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     );
   };
   step1();
+  // 倒れて もどって きた 時は すぐ ワールドの 地図
+  if (startMap) stepMap();
 }

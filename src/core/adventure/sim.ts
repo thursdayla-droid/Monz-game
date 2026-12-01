@@ -70,9 +70,9 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   skele: { name: 'SKELE', hp: 1.0, atk: 1.1, speed: 3.0, tough: 1, style: 'slash', range: 1.9, arc: 1.5, windup: 0.45, cool: 1.2, knock: 2.5 },
   golem: { name: 'GOLEM', hp: 2.2, atk: 1.4, speed: 1.8, tough: 3, style: 'smash', range: 1.9, arc: 1.4, windup: 1.0, cool: 2.2, knock: 5.5 },
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
-  kingslime: { name: 'KING SLIME', hp: 18, atk: 1.2, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)
+  kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
-  troll: { name: 'ALLEY TROLL', hp: 21, atk: 1.4, speed: 2.4, tough: 3, style: 'boss', range: 3.2, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'rock', 'charge', 'club', 'spin', 'quake'] }, // HP 7 → 14(2026-11-28 企画者)→ 21・攻撃 1.0 → 1.4(2026-11-30)
+  troll: { name: 'ALLEY TROLL', hp: 21, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.2, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'rock', 'charge', 'club', 'spin', 'quake'] }, // HP 7 → 14(2026-11-28 企画者)→ 21・攻撃 1.0 → 1.4(2026-11-30)→ 1.7(2026-12-01)
 };
 for (const k of Object.keys(ALT) as MobKind[]) MOB_KINDS[k].alt = ALT[k];
 /** 路地裏の ふつうの 敵(ボスを のぞく) */
@@ -294,9 +294,10 @@ export const SLOT_NAMES: Record<GearSlot, string> = { head: 'アタマ', armor: 
 export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf';
 export type ItemBuff = 'atk' | 'def' | 'spd' | 'cd';
 export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; desc: string }> = {
-  berry: { name: '木の実', heal: 0.4, desc: 'HPを 少し 回復する' },
-  potion: { name: 'ポーション', heal: 0.7, desc: 'HPを たくさん 回復する' },
-  kit: { name: '救急箱', heal: 1, desc: 'HPを ぜんぶ 回復する' },
+  // 2026-12-01 企画者「1番 良い 回復で HPの 半分 ぐらい」
+  berry: { name: '木の実', heal: 0.2, desc: 'HPを 少し 回復する' },
+  potion: { name: 'ポーション', heal: 0.35, desc: 'HPを まあまあ 回復する' },
+  kit: { name: '救急箱', heal: 0.5, desc: 'HPを たくさん 回復する' },
   candy: { name: 'ちからのアメ', heal: 0, buff: 'atk', desc: 'しばらく 攻撃が 少し 上がる' },
   cookie: { name: 'まもりのクッキー', heal: 0, buff: 'def', desc: 'しばらく 受ける ダメージが 少し へる' },
   drink: { name: 'はやあしドリンク', heal: 0, buff: 'spd', desc: 'しばらく 歩くのが 少し 速く なる' },
@@ -532,7 +533,7 @@ export type AdvEvent =
   | { kind: 'jab'; style: string; chain: number; x: number; z: number; dir: number; range: number; arc: number; color?: number; weapon?: string; fx?: number }
   | { kind: 'heal'; amount: number; x: number; z: number }
   | { kind: 'itemBuff'; buff: ItemBuff; x: number; z: number }
-  | { kind: 'leafAsk' }
+  | { kind: 'down' }
   | { kind: 'drop'; drop: Drop }
   | { kind: 'pick'; drop: Drop }
   | { kind: 'full' }
@@ -630,10 +631,13 @@ export interface AdvState {
   quick?: (UseKind | null)[];
   /** 強く なる アイテムの 効く 時間(いつまで) */
   itemBuff?: Partial<Record<ItemBuff, number>>;
-  /** 倒れて よみがえりの葉を 使うか 聞いて いる(この 間は 負けに しない) */
-  leafAsk?: boolean;
-  /** よみがえりの葉を 使わない と えらんだ */
-  leafNo?: boolean;
+  /**
+   * 倒れた 時刻(2026-12-01 企画者「死んだ 時は あきらめる・復活(有料ジェム)・よみがえりの葉 の 選択肢。死んだ 後も 仲間の 戦い 見たい。
+   * 仲間が 全員 死んで 60秒後に 自動的に ワールドに 戻す」)。この 間 ゲームは 進む。起きると なし
+   */
+  downAt?: number;
+  /** あきらめる と えらんだ(すぐ 負け) */
+  giveUp?: boolean;
   gear: Partial<Record<GearSlot, AdvItem & { kind: 'gear' }>>;
   /** 弓矢: 鷹の目の 間(ふつうの 矢が つらぬく) */
   hawkUntil?: number;
@@ -2695,14 +2699,16 @@ export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem |
 /** 強く なる アイテムが 今 効いて いるか */
 export const buffOn = (s: AdvState, b: ItemBuff): boolean => (s.itemBuff?.[b] ?? 0) > s.t;
 
-/** よみがえりの葉を 使う(倒れて 聞かれて いる 時)。HP 半分で その場で 起きる・少しの 間 当たらない */
-export function reviveLeaf(s: AdvState): boolean {
+/** 倒れて から ワールドに もどる までの 秒(仲間が 全員 倒れた 時) */
+export const DOWN_WAIT = 60;
+/** 倒れて いる 時: ワールドに もどる までの のこり 秒(倒れて いなければ null) */
+export const downLeft = (s: AdvState): number | null => (s.downAt == null ? null : Math.max(0, DOWN_WAIT - (s.t - s.downAt)));
+
+/** その場で 起き上がる(よみがえりの葉・ジェムの 復活・これから 仲間の 復活)。HP 半分・少しの 間 当たらない */
+export function reviveNow(s: AdvState): boolean {
   const p = s.player;
-  if (!s.leafAsk || p.hp > 0) return false;
-  const i = s.bag.findIndex((b) => useKindOf(b) === 'leaf');
-  if (i < 0) return false;
-  takeFromBag(s.bag, i, 1);
-  s.leafAsk = false;
+  if (p.hp > 0 || s.result !== 'play') return false;
+  s.downAt = undefined;
   p.hp = Math.round(p.maxHp * USE_ITEMS.leaf.heal);
   p.act = 'free';
   p.actT = 0;
@@ -2710,10 +2716,17 @@ export function reviveLeaf(s: AdvState): boolean {
   s.events.push({ kind: 'mobFx', style: 'revived', x: p.x, z: p.z, dir: 0, r: 2, arc: 0 });
   return true;
 }
-/** よみがえりの葉を 使わない(負け) */
-export function declineLeaf(s: AdvState): void {
-  s.leafAsk = false;
-  s.leafNo = true;
+/** よみがえりの葉を 使う(持って いる 時) */
+export function reviveLeaf(s: AdvState): boolean {
+  if (s.player.hp > 0 || s.result !== 'play') return false;
+  const i = s.bag.findIndex((b) => useKindOf(b) === 'leaf');
+  if (i < 0) return false;
+  takeFromBag(s.bag, i, 1);
+  return reviveNow(s);
+}
+/** あきらめる(すぐ 負け → ワールドへ) */
+export function giveUp(s: AdvState): void {
+  if (s.player.hp <= 0) s.giveUp = true;
 }
 
 /** 持ち物を 足もとに 落とす(2026-12-01 企画者「アイテムは 落とせる ように。数が ある 物は 何個 落とすか 決められる」)。いちど 離れる までは 拾わない */
@@ -3331,16 +3344,15 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     s.events.push({ kind: 'clear' });
   }
   if (p.hp <= 0) {
-    // 2026-12-01 よみがえりの葉を 持って いれば 使うか 聞く(答える まで 負けに しない)
-    if (!s.leafNo && s.bag.some((b) => useKindOf(b) === 'leaf')) {
-      if (!s.leafAsk) {
-        s.leafAsk = true;
-        s.events.push({ kind: 'leafAsk' });
-      }
-      return;
+    // 2026-12-01 倒れても すぐ 負けに しない: あきらめる か 60秒 たつ(ひとりの 時 = 仲間 全員)まで 待つ。この 間も ゲームは 進む
+    if (s.downAt == null) {
+      s.downAt = s.t;
+      s.events.push({ kind: 'down' });
     }
-    s.result = 'lose';
-    s.events.push({ kind: 'lose' });
+    if (s.giveUp || s.t - s.downAt >= DOWN_WAIT) {
+      s.result = 'lose';
+      s.events.push({ kind: 'lose' });
+    }
   }
 }
 

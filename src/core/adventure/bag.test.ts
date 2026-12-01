@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_BUFF, USE_ITEMS, buffOn, declineLeaf, reviveLeaf, setQuick, quickOf, boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
+import { ITEM_BUFF, USE_ITEMS, buffOn, giveUp, reviveLeaf, downLeft, DOWN_WAIT, setQuick, quickOf, boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
 import { sellPrice, shopStock, SHOP } from './shop';
 
 const st = () => newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 5);
@@ -90,7 +90,7 @@ describe('持ち物(2026-12-01 企画者)', () => {
     expect(ITEM_BUFF.def).toBeGreaterThan(0.8);
     for (const k of ['candy', 'cookie', 'drink', 'gum'] as const) expect(USE_ITEMS[k].desc).not.toMatch(/[0-9０-９%％倍秒]/);
   });
-  it('よみがえりの葉: 倒れると 聞かれる・使うと HP 半分で 起きる・使わないと 負け', () => {
+  it('倒れても すぐ 負けない: 葉で 起きる・あきらめると 負け・60秒で 負け', () => {
     const s = st();
     s.bag = [{ kind: 'herb', use: 'leaf', n: 2 }];
     expect(useBagItem(s, 0)).toBe(false);
@@ -98,18 +98,28 @@ describe('持ち物(2026-12-01 企画者)', () => {
     s.player.act = 'dead';
     stepAdventure(s, idle, 0.05);
     expect(s.result).toBe('play');
-    expect(s.leafAsk).toBe(true);
+    expect(downLeft(s)).toBeGreaterThan(DOWN_WAIT - 1);
     expect(reviveLeaf(s)).toBe(true);
     expect(s.player.hp).toBe(Math.round(s.player.maxHp / 2));
+    expect(downLeft(s)).toBe(null);
     expect(useCount(s.bag, 'leaf')).toBe(1);
-    stepAdventure(s, idle, 0.05);
-    expect(s.result).toBe('play');
     s.player.hp = 0;
     s.player.act = 'dead';
     stepAdventure(s, idle, 0.05);
-    declineLeaf(s);
+    giveUp(s);
     stepAdventure(s, idle, 0.05);
     expect(s.result).toBe('lose');
+    const s2 = st();
+    s2.player.hp = 0;
+    s2.player.act = 'dead';
+    for (let i = 0; i < (DOWN_WAIT - 1) * 20; i++) stepAdventure(s2, idle, 0.05);
+    expect(s2.result).toBe('play');
+    for (let i = 0; i < 40; i++) stepAdventure(s2, idle, 0.05);
+    expect(s2.result).toBe('lose');
+  });
+  it('いちばん 良い 回復で HP の 半分 くらい', () => {
+    expect(USE_ITEMS.kit.heal).toBe(0.5);
+    expect(USE_ITEMS.potion.heal).toBeLessThan(0.5);
   });
   it('よみがえりの葉は ジェムで 買う・売れない・すぐ使う に 入れない', () => {
     const leaf = shopStock(1, ['レザーグローブ']).find((x) => x.kind === 'use' && x.use === 'leaf');

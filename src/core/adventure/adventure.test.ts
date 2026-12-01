@@ -320,7 +320,7 @@ describe('冒険の 動き', () => {
     const p = s.player;
     p.hp = 1;
     expect(useQuick(s, 0)).toBe(true);
-    expect(p.hp).toBe(p.maxHp);
+    expect(p.hp).toBe(1 + Math.round(p.maxHp * USE_ITEMS.kit.heal));
     expect(s.bag).toEqual([{ kind: 'herb' }]);
     expect(useQuick(s, 0)).toBe(false);
     p.hp = 1;
