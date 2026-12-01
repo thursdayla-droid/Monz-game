@@ -291,3 +291,4 @@
 - 2026-12-01 企画者「OK」（強盗マスク・パーカーセットアップの 着せ方）→ 残りの 頭・体も 同じ やり方で 作る
 - 2026-12-01 確認用ページが 14.4MB → `tools/build_preview.py` で 擬人化の キャラと 装備の 3D の 形を 半分に へらす（`lighter_glb`・確認用ページ だけ・ゲーム本体は そのまま）。装備の 3D の 絵は 256。11.6MB に
 - 2026-12-01 武器⑥ 紅蓮剣（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_sword6_guren_tripo_original.glb` → `public/assets/rpg/gear/w_sword6.glb` 約 250KB・絵 `icons/w_sword6_guren.png` → `w_sword6.webp`）
+- 2026-12-01 武器⑦ 黒影刃（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_sword7_kokuei_tripo_original.glb` → `public/assets/rpg/gear/w_sword7.glb` 約 220KB・絵 `icons/w_sword7_kokuei.png` → `w_sword7.webp`）。これで 剣 7本 ぜんぶ 3D
