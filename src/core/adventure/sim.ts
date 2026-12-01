@@ -203,6 +203,8 @@ export const ADV = {
     herb: 0.1, // 敵が 回復の実を 落とす 25% → 10%(2026-11-28 企画者)
     /** 回復の 物の 中の 種類の 割合 %: 木の実・ポーション・救急箱【仮】 */
     use: [80, 16, 4],
+    /** 回復の 物の かわりに 強く なる アイテムが 出る 割合【仮】 */
+    buffUse: 0.12,
     table: { mob: [5, 2, 0.5, 0.1, 0.02], mid: [20, 10, 5, 1, 0.2], boss: [30, 20, 10, 3, 1] } as Record<'mob' | 'mid' | 'boss', number[]>,
     rank: [60, 30, 10],
     cap: [[1, 0], [4, 1], [Infinity, 2]] as [number, number][],
@@ -285,12 +287,27 @@ export const SLOT_NAMES: Record<GearSlot, string> = { head: 'アタマ', armor: 
  * 回復の 消費アイテム(2026-11-28 企画者「木の実の 上位互換で ポーションや 救急箱」)。
  * 古い 物(use なし)は 木の実。heal = 最大HP の 割合【仮】
  */
-export type UseKind = 'berry' | 'potion' | 'kit';
-export const USE_ITEMS: Record<UseKind, { name: string; heal: number }> = {
-  berry: { name: '木の実', heal: 0.4 },
-  potion: { name: 'ポーション', heal: 0.7 },
-  kit: { name: '救急箱', heal: 1 },
+/**
+ * 2026-12-01 企画者 OK: 回復 3種・しばらく 少し 強く なる 4種(強く なりすぎない)・よみがえりの葉(有料ジェム だけ)。
+ * buff = 強く なる 種類(30秒くらい・同じ 物は 時間が のび直す だけ・別の 種類は いっしょに 使える)。revive = 倒れた 時に 使う
+ */
+export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf';
+export type ItemBuff = 'atk' | 'def' | 'spd' | 'cd';
+export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; desc: string }> = {
+  berry: { name: '木の実', heal: 0.4, desc: 'HPを 少し 回復する' },
+  potion: { name: 'ポーション', heal: 0.7, desc: 'HPを たくさん 回復する' },
+  kit: { name: '救急箱', heal: 1, desc: 'HPを ぜんぶ 回復する' },
+  candy: { name: 'ちからのアメ', heal: 0, buff: 'atk', desc: 'しばらく 攻撃が 少し 上がる' },
+  cookie: { name: 'まもりのクッキー', heal: 0, buff: 'def', desc: 'しばらく 受ける ダメージが 少し へる' },
+  drink: { name: 'はやあしドリンク', heal: 0, buff: 'spd', desc: 'しばらく 歩くのが 少し 速く なる' },
+  gum: { name: 'ひらめきガム', heal: 0, buff: 'cd', desc: 'しばらく 技の 待ち時間が 少し 短く なる' },
+  leaf: { name: 'よみがえりの葉', heal: 0.5, revive: true, desc: '倒れた 時に 使うと その場で 起き上がる' },
 };
+/** 強く なる アイテム: 時間と 上がる 量【仮】(1割 ちょっと) */
+export const ITEM_BUFF = { time: 30, atk: 1.12, def: 0.88, spd: 1.12, cd: 0.88 };
+/** よみがえりの葉で 起きた あと 攻撃が 当たらない 時間 */
+export const LEAF_GUARD = 2.5;
+export const isUseKind = (k: unknown): k is UseKind => typeof k === 'string' && k in USE_ITEMS;
 /** n = 同じ 物の 数(2026-12-01 企画者「消費アイテムは 10個まで 1スタック」。なし = 1) */
 export type AdvItem = { kind: 'herb'; use?: UseKind; n?: number } | { kind: 'gear'; slot: GearSlot; rank: Rank; name?: string };
 export const useKindOf = (it: AdvItem): UseKind | null => (it.kind === 'herb' ? it.use ?? 'berry' : null);
@@ -514,6 +531,8 @@ export type AdvEvent =
   | { kind: 'status'; target: number; x: number; z: number; effect: string }
   | { kind: 'jab'; style: string; chain: number; x: number; z: number; dir: number; range: number; arc: number; color?: number; weapon?: string; fx?: number }
   | { kind: 'heal'; amount: number; x: number; z: number }
+  | { kind: 'itemBuff'; buff: ItemBuff; x: number; z: number }
+  | { kind: 'leafAsk' }
   | { kind: 'drop'; drop: Drop }
   | { kind: 'pick'; drop: Drop }
   | { kind: 'full' }
@@ -609,6 +628,12 @@ export interface AdvState {
   useCdUntil?: number;
   /** すぐ 使う 枠 2つ(消費アイテムの 種類。無い = 木の実・なし) */
   quick?: (UseKind | null)[];
+  /** 強く なる アイテムの 効く 時間(いつまで) */
+  itemBuff?: Partial<Record<ItemBuff, number>>;
+  /** 倒れて よみがえりの葉を 使うか 聞いて いる(この 間は 負けに しない) */
+  leafAsk?: boolean;
+  /** よみがえりの葉を 使わない と えらんだ */
+  leafNo?: boolean;
   gear: Partial<Record<GearSlot, AdvItem & { kind: 'gear' }>>;
   /** 弓矢: 鷹の目の 間(ふつうの 矢が つらぬく) */
   hawkUntil?: number;
@@ -2255,6 +2280,8 @@ export type DropTier = 'mob' | 'mid' | 'boss';
 
 /** 回復の 物が 出た 時の 種類(木の実 80%・ポーション 16%・救急箱 4%)【仮】 */
 function rollUse(s: AdvState): UseKind {
+  // 2026-12-01 強く なる アイテムも まれに 落ちる【仮】(よみがえりの葉は 落ちない)
+  if (s.rng() < ADV.drop.buffUse) return (['candy', 'cookie', 'drink', 'gum'] as const)[Math.floor(s.rng() * 4)];
   const r = s.rng() * 100;
   const [b, p] = ADV.drop.use;
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
@@ -2665,6 +2692,30 @@ export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem |
   return { kind: 'herb', use: it.use ?? 'berry', n: k };
 }
 
+/** 強く なる アイテムが 今 効いて いるか */
+export const buffOn = (s: AdvState, b: ItemBuff): boolean => (s.itemBuff?.[b] ?? 0) > s.t;
+
+/** よみがえりの葉を 使う(倒れて 聞かれて いる 時)。HP 半分で その場で 起きる・少しの 間 当たらない */
+export function reviveLeaf(s: AdvState): boolean {
+  const p = s.player;
+  if (!s.leafAsk || p.hp > 0) return false;
+  const i = s.bag.findIndex((b) => useKindOf(b) === 'leaf');
+  if (i < 0) return false;
+  takeFromBag(s.bag, i, 1);
+  s.leafAsk = false;
+  p.hp = Math.round(p.maxHp * USE_ITEMS.leaf.heal);
+  p.act = 'free';
+  p.actT = 0;
+  s.dodgeUntil = s.t + LEAF_GUARD;
+  s.events.push({ kind: 'mobFx', style: 'revived', x: p.x, z: p.z, dir: 0, r: 2, arc: 0 });
+  return true;
+}
+/** よみがえりの葉を 使わない(負け) */
+export function declineLeaf(s: AdvState): void {
+  s.leafAsk = false;
+  s.leafNo = true;
+}
+
 /** 持ち物を 足もとに 落とす(2026-12-01 企画者「アイテムは 落とせる ように。数が ある 物は 何個 落とすか 決められる」)。いちど 離れる までは 拾わない */
 export function dropBagItem(s: AdvState, index: number, count = 1): boolean {
   if (s.player.act === 'dead') return false;
@@ -2679,6 +2730,17 @@ export function useBagItem(s: AdvState, index: number): boolean {
   const it = s.bag[index];
   if (!it || s.result !== 'play' || s.player.act === 'dead') return false;
   if (it.kind === 'herb') {
+    const U = USE_ITEMS[it.use ?? 'berry'];
+    // よみがえりの葉は 倒れた 時だけ(reviveLeaf)
+    if (U.revive) return false;
+    if (U.buff) {
+      if (s.t < (s.useCdUntil ?? 0)) return false;
+      s.useCdUntil = s.t + ADV.useCd;
+      takeFromBag(s.bag, index, 1);
+      s.itemBuff = { ...(s.itemBuff ?? {}), [U.buff]: s.t + ITEM_BUFF.time };
+      s.events.push({ kind: 'itemBuff', buff: U.buff, x: s.player.x, z: s.player.z });
+      return true;
+    }
     if (s.player.hp >= s.player.maxHp) return false;
     // 連打 できない ように 待ち時間(2026-11-28 企画者「アイテム 連打 できない ように クールタイム」)
     if (s.t < (s.useCdUntil ?? 0)) return false;
@@ -2716,6 +2778,8 @@ export function useHerb(s: AdvState): boolean {
 export const quickOf = (s: AdvState): (UseKind | null)[] => (s.quick && s.quick.length === 2 ? s.quick : ['berry', null]);
 /** 枠 k に 消費アイテムの 種類を セット(同じ 種類が もう 一方に あれば 入れかえ・同じ 枠に 同じ 物なら はずす) */
 export function setQuick(s: AdvState, k: number, kind: UseKind | null): void {
+  // よみがえりの葉は 倒れた 時に 聞く ので 入れない
+  if (kind && USE_ITEMS[kind].revive) return;
   const q = [...quickOf(s)];
   if (q[k] === kind) q[k] = null;
   else {
@@ -2778,6 +2842,7 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
   let m = mul;
   if (from.id === 0) {
     if (s.t < s.atkUpUntil) m *= ADV.tech.buff.up;
+    if (buffOn(s, 'atk')) m *= ITEM_BUFF.atk;
     // GRIT: パンチ系の 技は 大きい 拳で 強い【仮】
     if (tech && s.heavyFist && PUNCH_TECHS.has(techName(tech.id))) m *= ADV.heavyFist.mul;
     // RIOT: HP 半分 以下で 怒り(2026-11-30 Claude の 案)【仮】
@@ -2798,6 +2863,7 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
     if ((from.atkDownUntil ?? 0) > s.t) m *= S.atkDownMul;
     if (s.t < s.shieldUntil) m *= 1 - (s.shieldCut ?? ADV.tech.barrier.cut);
     if (s.growType === 'tough') m *= Y.toughCut;
+    if (to.id === 0 && buffOn(s, 'def')) m *= ITEM_BUFF.def;
   }
   const tough = to.tough * ((to.defDownUntil ?? 0) > s.t ? S.defDownMul : 1);
   const dmg = Math.max(1, Math.round(from.atk * m * (ADV.defK / (ADV.defK + tough)) * (0.9 + s.rng() * 0.2) * (crit ? 1.5 : 1)));
@@ -2860,7 +2926,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const run = len > 0.85 ? 1.4 : 1;
     // クモの 糸に 当たると しばらく おそくなる
     const webbed = (p.slowUntil ?? 0) > s.t ? ADV.webSlow : 1;
-    const haste = (s.hasteUntil ?? 0) > s.t ? s.haste ?? 1 : 1;
+    const haste = ((s.hasteUntil ?? 0) > s.t ? s.haste ?? 1 : 1) * (buffOn(s, 'spd') ? ITEM_BUFF.spd : 1);
     // その場で 出す 技(剛力クラッシュ など)の 間は 動かない(2026-11-30 企画者)
     const rooted = (p.act === 'tech' || !!s.combo) && !!RPG_SPECIAL[techName(s.techs[s.techSlot]?.id ?? '')]?.rooted;
     // グリットプレス(ラリアット)で 回って いる 間は ふつうに 歩ける(2026-11-30 企画者)
@@ -2918,7 +2984,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         const d = Math.min(T.drop.move, m ? Math.max(0, Math.hypot(m.x - p.x, m.z - p.z) - 1) : T.drop.move);
         s.jumpTo = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, sx: p.x, sz: p.z };
       }
-      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1) * (s.gear.weapon && isStaff(s.gear.weapon.name ?? '') ? ADV.gear.staffCd[s.gear.weapon.rank] : 1) * (s.gear.weapon?.name === '時計塔の杖' && RPG_SPECIAL[techName(tc.id)]?.minion ? ADV.gear.necroStaff.clockCd : 1);
+      s.techCd[ti] = s.t + (RPG_SPECIAL[techName(tc.id)]?.cd ?? tc.cooldown) * (1 - Math.min(0.3, s.tech / 500)) * (s.growType === 'speed' ? ADV.type.speedCd : 1) * ((s.manaUntil ?? 0) > s.t ? 0.6 : 1) * (buffOn(s, 'cd') ? ITEM_BUFF.cd : 1) * (s.gear.weapon && isStaff(s.gear.weapon.name ?? '') ? ADV.gear.staffCd[s.gear.weapon.rank] : 1) * (s.gear.weapon?.name === '時計塔の杖' && RPG_SPECIAL[techName(tc.id)]?.minion ? ADV.gear.necroStaff.clockCd : 1);
     }
     if (p.act === 'tech') {
       const wu = techWindup(s.techs[s.techSlot]!.kind, s.techs[s.techSlot]!.id) * (s.heavyFist && PUNCH_TECHS.has(techName(s.techs[s.techSlot]!.id)) ? ADV.heavyFist.windup : 1);
@@ -3265,6 +3331,14 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     s.events.push({ kind: 'clear' });
   }
   if (p.hp <= 0) {
+    // 2026-12-01 よみがえりの葉を 持って いれば 使うか 聞く(答える まで 負けに しない)
+    if (!s.leafNo && s.bag.some((b) => useKindOf(b) === 'leaf')) {
+      if (!s.leafAsk) {
+        s.leafAsk = true;
+        s.events.push({ kind: 'leafAsk' });
+      }
+      return;
+    }
     s.result = 'lose';
     s.events.push({ kind: 'lose' });
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
-import { sellPrice, SHOP } from './shop';
+import { ITEM_BUFF, USE_ITEMS, buffOn, declineLeaf, reviveLeaf, setQuick, quickOf, boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
+import { sellPrice, shopStock, SHOP } from './shop';
 
 const st = () => newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 5);
 const idle = { mx: 0, mz: 0, attack: false, tech: null };
@@ -77,5 +77,46 @@ describe('持ち物(2026-12-01 企画者)', () => {
     expect(boxCap(undefined)).toBe(30);
     expect(nextBoxCap(30)).toBe(40);
     expect(nextBoxCap(100)).toBe(100);
+  });
+  it('強く なる アイテム: しばらく 効いて 切れる・同じ 物は のび直す だけ', () => {
+    const s = st();
+    s.bag = [{ kind: 'herb', use: 'candy', n: 2 }, { kind: 'herb', use: 'drink' }];
+    expect(useBagItem(s, 0)).toBe(true);
+    expect(buffOn(s, 'atk')).toBe(true);
+    expect(buffOn(s, 'spd')).toBe(false);
+    s.t += ITEM_BUFF.time + 1;
+    expect(buffOn(s, 'atk')).toBe(false);
+    expect(ITEM_BUFF.atk).toBeLessThan(1.2);
+    expect(ITEM_BUFF.def).toBeGreaterThan(0.8);
+    for (const k of ['candy', 'cookie', 'drink', 'gum'] as const) expect(USE_ITEMS[k].desc).not.toMatch(/[0-9０-９%％倍秒]/);
+  });
+  it('よみがえりの葉: 倒れると 聞かれる・使うと HP 半分で 起きる・使わないと 負け', () => {
+    const s = st();
+    s.bag = [{ kind: 'herb', use: 'leaf', n: 2 }];
+    expect(useBagItem(s, 0)).toBe(false);
+    s.player.hp = 0;
+    s.player.act = 'dead';
+    stepAdventure(s, idle, 0.05);
+    expect(s.result).toBe('play');
+    expect(s.leafAsk).toBe(true);
+    expect(reviveLeaf(s)).toBe(true);
+    expect(s.player.hp).toBe(Math.round(s.player.maxHp / 2));
+    expect(useCount(s.bag, 'leaf')).toBe(1);
+    stepAdventure(s, idle, 0.05);
+    expect(s.result).toBe('play');
+    s.player.hp = 0;
+    s.player.act = 'dead';
+    stepAdventure(s, idle, 0.05);
+    declineLeaf(s);
+    stepAdventure(s, idle, 0.05);
+    expect(s.result).toBe('lose');
+  });
+  it('よみがえりの葉は ジェムで 買う・売れない・すぐ使う に 入れない', () => {
+    const leaf = shopStock(1, ['レザーグローブ']).find((x) => x.kind === 'use' && x.use === 'leaf');
+    expect(leaf && leaf.kind === 'use' && leaf.gem).toBe(true);
+    expect(sellPrice({ kind: 'herb', use: 'leaf' })).toBe(0);
+    const s = st();
+    setQuick(s, 1, 'leaf');
+    expect(quickOf(s)[1]).toBe(null);
   });
 });

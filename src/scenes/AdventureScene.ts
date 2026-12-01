@@ -1,9 +1,10 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
+import { USE_ICON, USE_CSS } from './advIcons';
 import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, reviveLeaf, declineLeaf, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -39,6 +40,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView } from '../render/dungeonView';
 import { UI_FONT } from '../ui/paint';
+const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
 
 /**
@@ -131,8 +133,6 @@ const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string } 
 /** 建物の 前の ボタンの 文字 */
 const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
-const USE_ICON: Record<UseKind, string> = { berry: '🍏', potion: '🧪', kit: '🩹' };
-const USE_CSS: Record<UseKind, string> = { berry: '#5ad05a', potion: '#ff6ab0', kit: '#ff4a4a' };
 const DEV_TYPES = ['power', 'tough', 'speed', 'tech'];
 
 const START_PROFICIENCY: Proficiency = { attack: 2, defense: 2, evasion: 2, counter: 2, spacing: 2 };
@@ -285,7 +285,7 @@ export class AdventureScene extends Phaser.Scene {
     root.appendChild(canvas);
     root.insertAdjacentHTML(
       'beforeend',
-      `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `${advRun.floor}F`}</b></div><div class="bar"><i></i></div><div class="num"></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
+      `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `${advRun.floor}F`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
@@ -531,6 +531,12 @@ export class AdventureScene extends Phaser.Scene {
     const dt = Math.min(0.05, delta / 1000);
     const s = this.state;
     // カメラは 真上 より 少し 手前から 見ているので、スティックの 上 = 画面の 奥(-z)
+    // 倒れて よみがえりの葉を 使うか 聞いて いる 間は 止める
+    if (s.leafAsk) {
+      this.askLeaf();
+      this.view.render(s, [], 0);
+      return;
+    }
     if (this.bagOpen) {
       // 2026-12-01 企画者「持ち物&装備を 開いてる 時も ゲームは 進行」→ 止めない。動かす・攻撃は しない
       this.stick = { x: 0, y: 0 };
@@ -691,7 +697,7 @@ export class AdventureScene extends Phaser.Scene {
     const p = s.player;
     const root = this.root!;
     (root.querySelector('.me .bar i') as HTMLElement).style.width = `${(p.hp / p.maxHp) * 100}%`;
-    (root.querySelector('.me .num') as HTMLElement).textContent = `HP ${p.hp}/${p.maxHp}`;
+    (root.querySelector('.me .num .hpn') as HTMLElement).textContent = `HP ${p.hp}/${p.maxHp}`;
     (root.querySelectorAll('.tb') as NodeListOf<HTMLElement>).forEach((b, i) => {
       const t = s.techs[i];
       const cd = b.querySelector('.cd') as HTMLElement;
@@ -723,6 +729,20 @@ export class AdventureScene extends Phaser.Scene {
       cd.style.background = rest > 0 ? `conic-gradient(#000a ${rest * 360}deg, transparent 0)` : 'none';
     });
     (root.querySelector('.bagBtn') as HTMLElement).textContent = `持ち物&技 ${s.bag.length}/${bagCap(s)}`;
+    // 強く なる アイテムが 効いて いる 間: HP の 下に しるし(切れる 前は 点めつ)
+    const bf = root.querySelector('.buffs') as HTMLElement | null;
+    if (bf) {
+      const on = (['candy', 'cookie', 'drink', 'gum'] as const).filter((k) => (s.itemBuff?.[USE_ITEMS[k].buff!] ?? 0) > s.t);
+      const key = on.join(',');
+      if (bf.dataset.k !== key) {
+        bf.dataset.k = key;
+        bf.innerHTML = on.map((k) => `<span data-b="${USE_ITEMS[k].buff}" style="font-size:15px;margin-right:3px">${USE_ICON[k]}</span>`).join('');
+      }
+      bf.querySelectorAll<HTMLElement>('span').forEach((el) => {
+        const left = (s.itemBuff?.[el.dataset.b as 'atk'] ?? 0) - s.t;
+        el.style.opacity = left < 5 && Math.floor(left * 4) % 2 ? '0.3' : '1';
+      });
+    }
     // 今の 部屋の めあて(2026-11-24 しかけ)
     const ri = playerRoom(s);
     const z = ri >= 0 ? s.puzzles[ri] : undefined;
@@ -1009,7 +1029,9 @@ export class AdventureScene extends Phaser.Scene {
         const many = itemCount(it) > 1;
         return `<span style="color:#fff;font-size:13px">${nm}</span>${many ? `<span style="margin-left:8px;display:inline-flex;align-items:center;gap:4px"><button class="mN" data-d="-1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">－</button><b style="font-size:16px;color:#fff;min-width:28px;text-align:center">${dropN}</b><button class="mN" data-d="1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">＋</button><button class="mN" data-d="max" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 8px">ぜんぶ</button></span>` : ''}<button class="mDropOk" style="${B};background:#ff4a5a;color:#fff">${many ? `${dropN}こ ` : ''}落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
       }
-      return `<span style="color:#fff;font-size:13px">${nm}</span><button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button><button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
+      const U = it.kind === 'herb' ? USE_ITEMS[it.use ?? 'berry'] : null;
+      const useBtn = U?.revive ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">倒れた 時に 使う</button>` : `<button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button>`;
+      return `<span style="color:#fff;font-size:13px">${nm}${U ? `<small style="display:block;font-size:10px;color:#c8bcd8">${U.desc}</small>` : ''}</span>${useBtn}<button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
     };
     this.bagClose = close;
     this.bagRedraw = () => {
@@ -1017,6 +1039,34 @@ export class AdventureScene extends Phaser.Scene {
     };
     draw();
     bag.style.display = 'flex';
+  }
+
+  /** 倒れた 時: よみがえりの葉を 使うか 聞く(2026-12-01 企画者「自分が 死んだ 時も 使える」) */
+  private askLeaf(): void {
+    if (!this.root || this.root.querySelector('.leafAsk')) return;
+    this.bagClose?.();
+    const n = useCount(this.state.bag, 'leaf');
+    // style="" の 中では " が 使えない ので ' に
+    const UI_FONT = UI_FONT_Q;
+    const el = document.createElement('div');
+    el.className = 'leafAsk';
+    el.style.cssText = `position:absolute;inset:0;z-index:30;background:#0b0712b0;display:flex;align-items:center;justify-content:center;font-family:${UI_FONT}`;
+    el.innerHTML = `<div style="background:#1e1430;border:3px solid #7aff9a;border-radius:18px;padding:16px 22px;text-align:center;color:#fff;min-width:min(420px,80vw)">
+      <div style="font-size:46px">${USE_ICON.leaf}</div>
+      <div style="font:900 20px ${UI_FONT};margin:6px 0">よみがえりの葉を 使う？</div>
+      <div style="font-size:13px;color:#c8bcd8;margin-bottom:12px">のこり ${n}こ・その場で 起き上がる</div>
+      <div style="display:flex;gap:10px;justify-content:center"><button class="ly" style="font:900 18px ${UI_FONT};padding:10px 26px;border-radius:12px;border:3px solid #16101c;background:#7aff9a;color:#16101c">使う</button><button class="ln" style="font:900 16px ${UI_FONT};padding:10px 20px;border-radius:12px;border:2px solid #ffffff60;background:#2a2040;color:#fff">あきらめる</button></div></div>`;
+    this.root.appendChild(el);
+    el.querySelector('.ly')!.addEventListener('click', () => {
+      const ok = reviveLeaf(this.state);
+      audio.se(ok ? 'cheer' : 'back');
+      el.remove();
+    });
+    el.querySelector('.ln')!.addEventListener('click', () => {
+      audio.se('back');
+      declineLeaf(this.state);
+      el.remove();
+    });
   }
 
   /** 技を 入れかえる(冒険の 中の 4つ・ボタン。ふだんは 保存して MONZ RUMBLE と 同じ セットに する) */

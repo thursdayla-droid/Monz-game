@@ -1734,7 +1734,7 @@ export class DungeonView {
     const name = item.kind === 'herb' ? (use === 'berry' ? 'herb' : use!) : item.name && GEAR_ICON[item.name] ? item.name : item.slot;
     let tex = this.propTex.get(`item_${name}`);
     if (!tex) {
-      const MARK: Record<string, string> = { weapon: '⚔️', potion: '🧪', kit: '🩹' };
+      const MARK: Record<string, string> = { weapon: '⚔️', potion: '🧪', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
       if (MARK[name]) {
         // 絵が まだ ない 時は しるし(企画者の 絵 待ち)
         const cv = document.createElement('canvas');
@@ -1749,7 +1749,7 @@ export class DungeonView {
       tex.colorSpace = THREE.SRGBColorSpace;
       this.propTex.set(`item_${name}`, tex);
     }
-    const c = item.kind === 'herb' ? ({ berry: 0x7aff8a, potion: 0xff6ab0, kit: 0xff4a4a } as Record<string, number>)[use!] : RANK_HEX[item.rank];
+    const c = item.kind === 'herb' ? ({ berry: 0x7aff8a, potion: 0xff6ab0, kit: 0xff4a4a, candy: 0xff8a3a, cookie: 0xc8a070, drink: 0x5ac8ff, gum: 0xffe24a, leaf: 0x7aff9a } as Record<string, number>)[use!] : RANK_HEX[item.rank];
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: glowTexture(), color: c, transparent: true, opacity: item.kind === 'herb' ? 0.35 : 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = -0.4;
@@ -3358,7 +3358,12 @@ export class DungeonView {
         if (e.style === 'spore') this.burst(e.x, e.z, 0xff8ad0, 12);
         if (e.style === 'smash') this.shake = Math.max(this.shake, 0.25);
       }
-      else if (e.kind === 'heal' && e.amount > 0) {
+      else if (e.kind === 'itemBuff') {
+        // 強く なる アイテム: 色の 光が 体から 上がる
+        const c = { atk: 0xff8a3a, def: 0x7ab8ff, spd: 0x5affd8, cd: 0xffe24a }[e.buff];
+        this.burst(e.x, e.z, c, 14);
+        this.groundRing(e.x, e.z, 1.1, c, 0.4);
+      } else if (e.kind === 'heal' && e.amount > 0) {
         this.burst(e.x, e.z, 0x5aff8a, 10);
       }
     }

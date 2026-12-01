@@ -10,6 +10,7 @@ import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
 import { WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
+import { USE_ICON } from './advIcons';
 
 export const TOWN_CSS = `
 .adv .ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0b0712c8;font-family:${UI_FONT}}
@@ -191,14 +192,19 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
           .map((it, i) => {
             const n = itemCount(it);
             const p = sellPrice(it);
-            const btn = ask === i ? `<button class="sl" data-i="${i}" data-n="1" style="background:#ff4a5a;color:#fff">本当に 売る</button>` : `<button class="sl" data-i="${i}" data-n="1">${n > 1 ? '1こ ' : ''}売る</button>${n > 1 ? ` <button class="sl" data-i="${i}" data-n="${n}">ぜんぶ</button>` : ''}`;
+            const btn = p <= 0 ? '<small style="color:#c8bcd8">売れない</small>' : ask === i ? `<button class="sl" data-i="${i}" data-n="1" style="background:#ff4a5a;color:#fff">本当に 売る</button>` : `<button class="sl" data-i="${i}" data-n="1">${n > 1 ? '1こ ' : ''}売る</button>${n > 1 ? ` <button class="sl" data-i="${i}" data-n="${n}">ぜんぶ</button>` : ''}`;
             return `<div class="row"><span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
           })
           .join('')
       : '<div class="say" style="font-size:15px;color:#c8bcd8">売れる 物が ない。（そうびして いる 物は はずして から）</div>';
     pn.innerHTML = `<button class="close">とじる</button><h2>装備屋</h2><div class="say">${msg}</div>
       <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}" style="${tab === 'sell' ? '' : 'border-color:#7ad8ff;color:#7ad8ff'}">売る</button></div>
-      ${tab === 'sell' ? sellRows : items.map((x, i) => `<div class="row"><span>${name(x)}${x.kind !== 'use' ? ' <small style="color:#c8bcd8">ランク D〜B</small>' : ''}</span><span>${x.price} コイン <button data-i="${i}" ${ctx.coins() < x.price ? 'disabled' : ''}>買う</button></span></div>`).join('')}
+      ${tab === 'sell' ? sellRows : items.map((x, i) => {
+        const gem = x.kind === 'use' && x.gem;
+        const can = gem ? ctx.gems() >= x.price : ctx.coins() >= x.price;
+        const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D〜B</small>';
+        return `<div class="row"><span>${x.kind === 'use' ? `${USE_ICON[x.use]} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
+      }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
       <div style="font-size:12px;color:#c8bcd8;margin-top:4px">Lv30・Lv50 で 品物が 増える</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
@@ -237,11 +243,14 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
     pn.querySelectorAll<HTMLButtonElement>('.row button:not(.sl)').forEach((b) =>
       b.addEventListener('click', () => {
         const x = items[Number(b.dataset.i)];
-        if (!ctx.spendCoins(x.price)) return;
+        // よみがえりの葉は ジェム
+        const gem = x.kind === 'use' && !!x.gem;
+        if (!(gem ? ctx.spendGems(x.price) : ctx.spendCoins(x.price))) return;
         const got = buyItem(ctx.rng, ctx.level, x);
         if (!ctx.give(got)) {
           // 持ち物が いっぱい: 返金
-          ctx.spendCoins(-x.price);
+          if (gem) ctx.spendGems(-x.price);
+          else ctx.spendCoins(-x.price);
           audio.se('back');
           draw('持ち物が いっぱいだ。');
           return;
@@ -265,7 +274,7 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
   pn.style.width = 'min(860px,94vw)';
   const cell = (it: AdvItem | undefined, i: number, side: string) => {
     if (!it) return `<div class="bxc"></div>`;
-    const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${{ berry: '🍏', potion: '🧪', kit: '🩹' }[it.use ?? 'berry']}</span>`;
+    const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${USE_ICON[it.use ?? 'berry']}</span>`;
     const tag = it.kind === 'gear' ? `<b style="color:#${RANK_HEX[it.rank].toString(16).padStart(6, '0')}">${it.rank}</b>` : `<b>${itemCount(it)}</b>`;
     return `<button class="bxc on" data-s="${side}" data-i="${i}">${a}${tag}</button>`;
   };

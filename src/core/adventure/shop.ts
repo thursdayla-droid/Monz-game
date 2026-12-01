@@ -12,14 +12,17 @@ import { WEAPON_LIST } from '../rpg/roles';
 export type ShopItem =
   | { kind: 'weapon'; name: string; price: number }
   | { kind: 'armor'; slot: Exclude<GearSlot, 'weapon'>; price: number }
-  | { kind: 'use'; use: UseKind; price: number };
+  | { kind: 'use'; use: UseKind; price: number; gem?: boolean };
 
 export const SHOP = {
   /** 武器の 値段(下から 1・2・3・4番め)【仮】 */
   weaponPrice: [150, 300, 600, 1200],
   /** 防具の 値段(頭・体・お守り)【仮】 */
   armorPrice: 200,
-  usePrice: { berry: 20, potion: 60, kit: 150 } as Record<UseKind, number>,
+  /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
+  usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0 } as Record<UseKind, number>,
+  /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
+  leafGem: 50,
   /** 買える 武器の 数: はじめ 2・Lv30 で 3・Lv50 で 4(いちばん 上の 武器は 店に ない) */
   weaponCount: (level: number) => (level >= 50 ? 4 : level >= 30 ? 3 : 2),
   /** 店の ランクの 出やすさ(D・C・B)。Lv が 上がると 少し 良く なる【仮】 */
@@ -38,6 +41,8 @@ export const SHOP = {
 /** 1つ 売った 時の コイン */
 export function sellPrice(it: AdvItem): number {
   if (it.kind === 'gear') return SHOP.sellGear[it.rank];
+  // ジェムで 買う 物は 売れない
+  if (it.use === 'leaf') return 0;
   return Math.floor(SHOP.usePrice[it.use ?? 'berry'] * SHOP.sellUseRate);
 }
 
@@ -59,6 +64,8 @@ export function shopStock(level: number, weapons: string[]): ShopItem[] {
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (level >= 30) out.push({ kind: 'use', use: 'potion', price: SHOP.usePrice.potion });
   if (level >= 50) out.push({ kind: 'use', use: 'kit', price: SHOP.usePrice.kit });
+  for (const u of ['candy', 'cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
+  out.push({ kind: 'use', use: 'leaf', price: SHOP.leafGem, gem: true });
   return out;
 }
 
