@@ -326,16 +326,11 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
         audio.se('tap');
         const f = Number(b.dataset.f);
         pn.innerHTML = `<h2>アジト</h2><div class="say">気をつけてな。</div>`;
+        // 2026-12-01 企画者「扉が 開いて 一瞬 アジト 映るけど いらない。そのまま ダンジョンで いい」→ 襖の 画面は なし
         window.setTimeout(() => {
           ov.remove();
-          // 襖を あけて 入る
-          const fu = document.createElement('div');
-          fu.className = 'fusuma';
-          fu.innerHTML = '<i></i><i></i>';
-          root.appendChild(fu);
-          requestAnimationFrame(() => requestAnimationFrame(() => fu.classList.add('open')));
           audio.se('select');
-          window.setTimeout(() => go(f), 950);
+          go(f);
         }, 1100);
       }),
     );
