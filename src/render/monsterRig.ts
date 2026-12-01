@@ -378,6 +378,8 @@ export class MonsterRig {
    * 頭の 骨に 付け、頭の 形に 合わせて 大きさを 決める。かぶとから はみ出る 髪・耳は 中へ 押しこむ(はずすと 元に もどす)
    */
   private headSrc: THREE.Object3D | null = null;
+  /** 押しこんだ 点の 数(しらべる 用) */
+  headPushed = 0;
   private headObj: THREE.Object3D | null = null;
   private headSaved: { mesh: THREE.SkinnedMesh; geom: THREE.BufferGeometry }[] = [];
   setHead(obj: THREE.Object3D | null): void {
@@ -427,16 +429,16 @@ export class MonsterRig {
     const hi = new THREE.Vector3(q('x', 0.95), q('y', 0.92), q('z', 0.95));
     const c = lo.clone().add(hi).multiplyScalar(0.5);
     const size = hi.clone().sub(lo);
-    // かぶとの 形(前 = +z → 体の +x)
+    // かぶとの 形(企画者の Tripo の かぶとは 前 = +x。体の 前も +x なので そのまま)
     const inner = obj.clone(true);
     const box = new THREE.Box3().setFromObject(inner);
     const ms = box.getSize(new THREE.Vector3());
     const mc = box.getCenter(new THREE.Vector3());
-    // かぶとの 中に 頭が 入る 大きさ(少し 大きめ)。前後 = かぶとの z・左右 = x・上下 = y
-    const k = 1.18;
-    const sx = (size.z * k) / ms.x;
+    // かぶとの 中に 頭が 入る 大きさ(少し 大きめ)
+    const k = 1.3;
+    const sx = (size.x * k) / ms.x;
     const sy = (size.y * k) / ms.y;
-    const sz = (size.x * k) / ms.z;
+    const sz = (size.z * k) / ms.z;
     const sAvg = (sx + sy + sz) / 3;
     const clampS = (s: number) => Math.min(sAvg * 1.2, Math.max(sAvg * 0.85, s));
     inner.position.copy(mc).multiplyScalar(-1);
@@ -445,9 +447,8 @@ export class MonsterRig {
     fit.scale.set(clampS(sx), clampS(sy), clampS(sz));
     const holder = new THREE.Group();
     holder.add(fit);
-    // かぶとの +z(前)を 体の +x へ
-    holder.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-    holder.position.copy(c).add(new THREE.Vector3(0, size.y * 0.04, 0));
+    // かぶとの てっぺんを 頭の てっぺんより 少し 上に(マスクの 首の 部分は 下に 出る)
+    holder.position.set(c.x, hi.y + size.y * 0.1 - (ms.y * clampS(sy)) / 2, c.z);
     this.body.add(holder);
     holder.updateMatrixWorld(true);
     head.attach(holder);
@@ -458,12 +459,14 @@ export class MonsterRig {
     this.headObj = holder;
     // かぶとの 中(だ円)から はみ出る 点を 中へ(元の 形は 取って おく)。
     // 頭の 骨の 点 ＋ かぶとの 高さに ある 髪(首の 骨に ついて いる 長い 髪も)。押しこんだ 点は 頭の 骨だけで 動く ように する
-    const R = new THREE.Vector3((ms.z * clampS(sz)) / 2, (ms.y * clampS(sy)) / 2, (ms.x * clampS(sx)) / 2).multiplyScalar(0.86);
-    const hc = c.clone().add(new THREE.Vector3(0, size.y * 0.04, 0));
+    const R = new THREE.Vector3((ms.x * clampS(sx)) / 2, (ms.y * clampS(sy)) / 2, (ms.z * clampS(sz)) / 2).multiplyScalar(0.86);
+    const hc = c.clone().add(new THREE.Vector3(0, -size.y * 0.1, 0));
     const saved = new Set<THREE.SkinnedMesh>();
+    this.headPushed = 0;
     const bottom = hc.y - R.y * 0.97;
     // 頭の しん: 頭の 大きさの 半分くらい(かぶとの 中に かならず 入る)
-    const Rc = size.clone().multiplyScalar(0.42);
+    // てっぺんは マスクが へこんで いる ので 上下は 低く・少し 下に
+    const Rc = new THREE.Vector3(size.x * 0.27, size.y * 0.14, size.z * 0.27);
     this.model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
@@ -493,6 +496,7 @@ export class MonsterRig {
         const np = hc.clone().add(p.clone().sub(hc).multiplyScalar(0.95 / dc));
         const delta = np.applyMatrix4(this.body.matrixWorld).sub(w).applyMatrix3(inv);
         attr.setXYZ(i, v.x + delta.x, v.y + delta.y, v.z + delta.z);
+        this.headPushed++;
         // 頭の 骨だけで 動く
         const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute;
         const sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;

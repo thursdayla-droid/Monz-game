@@ -3473,6 +3473,9 @@ export class DungeonView {
     const gearLook: Partial<Record<'head' | 'armor' | 'charm', [number, number]>> = {};
     for (const k of ['head', 'armor', 'charm'] as const) {
       const g = s.gear[k];
+      // 2026-12-01 企画者「お守りは 表示 しないで いい」・3D の ある 頭は 仮の かぶとを 出さない(重なる)
+      if (s.weapons && k === 'charm') continue;
+      if (k === 'head' && g?.name && HEAD_MODEL[g.name]) continue;
       if (g) gearLook[k] = [RANK_HEX[g.rank], RANKS.indexOf(g.rank)];
     }
     this.rig.setGear(gearLook);
