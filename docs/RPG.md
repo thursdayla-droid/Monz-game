@@ -296,3 +296,4 @@
 - 2026-12-01 弓② ハンターボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow2_hunter_tripo_original.glb` → `public/assets/rpg/gear/w_bow2.glb` 約 240KB・絵 `icons/w_bow2_hunter.png` → `w_bow2.webp`）。大きめの 弓 なので 持つ 長さは ショートボウの 1.15倍
 - 2026-12-01 弓③ ツインアローの 絵と 3D が とどいた（`design/rpg/gear/w_bow3_twin_tripo_original.glb` → `public/assets/rpg/gear/w_bow3.glb` 約 230KB・絵 `icons/w_bow3_twin.png` → `w_bow3.webp`）。企画者「あんまり 紫 強調 しないで 良い」→ これからの 命令文は 紫を 入れない
 - 2026-12-01 弓④ ファルコンボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow4_falcon_tripo_original.glb` → `public/assets/rpg/gear/w_bow4.glb` 約 240KB・絵 `icons/w_bow4_falcon.png` → `w_bow4.webp`）
+- 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」→ 名前を 変えた。前の 保存（持ち物・装備・倉庫）の「強盗マスク」は 読む 時に「目出し帽」へ 読みかえる（`lifeSave.ts` の `GEAR_RENAME`）

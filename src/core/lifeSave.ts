@@ -135,6 +135,18 @@ export interface AdvSave {
   /** 倉庫の 枠(30〜100。課金で 10ずつ) */
   boxMax?: number;
 }
+/** 装備の 名前を 変えた 時の 読みかえ(古い 名前 → 新しい 名前) */
+const GEAR_RENAME: Record<string, string> = { 強盗マスク: '目出し帽' }; // 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」
+function renameGear(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(renameGear);
+  if (v && typeof v === 'object') {
+    const o = { ...(v as Record<string, unknown>) };
+    if (typeof o.name === 'string' && GEAR_RENAME[o.name]) o.name = GEAR_RENAME[o.name];
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') o[k] = renameGear(o[k]);
+    return o;
+  }
+  return v;
+}
 function fixAdv(raw: unknown): AdvSave {
   const d = (raw ?? {}) as Record<string, unknown>;
   const n = (v: unknown) => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : undefined);
@@ -143,9 +155,9 @@ function fixAdv(raw: unknown): AdvSave {
     for (const [k, v] of Object.entries(d.inv as Record<string, unknown>)) {
       const o = v as { bag?: unknown; gear?: unknown; quick?: unknown; techs?: unknown };
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
-      if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? o.bag : [], gear: o.gear && typeof o.gear === 'object' ? (o.gear as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}) };
+      if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: d.box } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}) };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */
