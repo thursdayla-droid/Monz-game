@@ -310,3 +310,4 @@
 - 2026-12-01 グローブ① レザーグローブの 絵と 3D が とどいた（`design/rpg/gear/w_glove1_leather_tripo_original.glb` → `public/assets/rpg/gear/w_glove1.glb` 約 170KB・絵 `icons/w_glove1_leather.png` → `w_glove1.webp`）。グローブの 3D は 右手 1つ → 両手に 付ける（左手は 左右 反対）。こぶしを 腕の 先・こぶしの 前を 体の 前へ（`MonsterRig.wearGloves`・`GLOVE_MODEL`）。3D の ない グローブは 今まで どおり 仮の 玉
 - 2026-12-01 確認用ページ: 装備の 3D は 形を 3割に・絵 192 に（確認用 だけ）→ グローブを 入れても 13.7MB。ページを 分けずに すんだ
 - 2026-12-01 グローブ② スパイクナックルの 絵と 3D が とどいた（`design/rpg/gear/w_glove2_spike_tripo_original.glb` → `public/assets/rpg/gear/w_glove2.glb` 約 200KB・絵 `icons/w_glove2_spike.png` → `w_glove2.webp`）
+- 2026-12-01 グローブ③ ボクサーラップの 絵と 3D が とどいた（`design/rpg/gear/w_glove3_wrap_tripo_original.glb` → `public/assets/rpg/gear/w_glove3.glb` 約 190KB・絵 `icons/w_glove3_wrap.png` → `w_glove3.webp`）
