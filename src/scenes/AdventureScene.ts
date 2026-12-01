@@ -5,7 +5,7 @@ import { USE_ICON, USE_CSS } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -255,6 +255,7 @@ export class AdventureScene extends Phaser.Scene {
         this.state.quick = inv.quick as AdvState['quick'];
       }
     }
+    if (rpgTest()) this.state.gachaOk = GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'] ?? [];
     if (rpgTest()) equipStartWeapon(this.state, this.state.gear.weapon?.name ?? START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
@@ -945,7 +946,8 @@ export class AdventureScene extends Phaser.Scene {
           const l = this.itemLabel(it);
           const marked = pick === i;
           const cnt = it.kind === 'herb' ? `<b style="color:#fff;position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${itemCount(it)}</b>` : '';
-          return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ffd23a' : l.color};position:relative;${marked ? 'background:#ffd23a40;box-shadow:0 0 0 2px #ffd23a' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : cnt}</button>`;
+          const no = it.kind === 'gear' && it.slot === 'weapon' && !canEquip(s, it.name);
+          return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ffd23a' : l.color};position:relative;${marked ? 'background:#ffd23a40;box-shadow:0 0 0 2px #ffd23a' : ''}${no ? ';opacity:.5' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : cnt}</button>`;
         }).join('')}</div>
         <div class="note">${menu()}</div>
         <button class="close">とじる</button>`;
@@ -1051,7 +1053,9 @@ export class AdventureScene extends Phaser.Scene {
         return `<span style="color:#fff;font-size:13px">${nm}</span>${many ? `<span style="margin-left:8px;display:inline-flex;align-items:center;gap:4px"><button class="mN" data-d="-1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">－</button><b style="font-size:16px;color:#fff;min-width:28px;text-align:center">${dropN}</b><button class="mN" data-d="1" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 10px">＋</button><button class="mN" data-d="max" style="${B};margin:0;background:#3a2a6a;color:#fff;padding:5px 8px">ぜんぶ</button></span>` : ''}<button class="mDropOk" style="${B};background:#ff4a5a;color:#fff">${many ? `${dropN}こ ` : ''}落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
       }
       const U = it.kind === 'herb' ? USE_ITEMS[it.use ?? 'berry'] : null;
-      const useBtn = U?.revive ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">倒れた 時に 使う</button>` : `<button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button>`;
+      // 持てない 武器(ほかの ロールの 武器)は 装備 できない
+      const cant = it.kind === 'gear' && it.slot === 'weapon' && !canEquip(this.state, it.name);
+      const useBtn = cant ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">このキャラは 使えない</button>` : U?.revive ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">倒れた 時に 使う</button>` : `<button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button>`;
       return `<span style="color:#fff;font-size:13px">${nm}${U ? `<small style="display:block;font-size:10px;color:#c8bcd8">${U.desc}</small>` : ''}</span>${useBtn}<button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
     };
     this.bagClose = close;

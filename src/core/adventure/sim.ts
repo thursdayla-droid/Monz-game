@@ -629,6 +629,8 @@ export interface AdvState {
   useCdUntil?: number;
   /** すぐ 使う 枠 2つ(消費アイテムの 種類。無い = 木の実・なし) */
   quick?: (UseKind | null)[];
+  /** その ロールの ガチャ だけの 武器(装備 できる) */
+  gachaOk?: string[];
   /** 強く なる アイテムの 効く 時間(いつまで) */
   itemBuff?: Partial<Record<ItemBuff, number>>;
   /**
@@ -2306,8 +2308,10 @@ function gearItem(s: AdvState, rank: Rank): AdvItem {
   if (slot === 'weapon') {
     // 10階 までは 下位の 武器 だけ(2026-11-28 企画者)。ガチャの 武器は 落ちない
     // 下の 階は 下の 武器 だけ(全部 持てる キャラは ロールごとに 下の 武器)
+    // 2026-12-01 企画者「敵が 落とす 武器は 装備 できない ものも 出て いい(オンラインで 交換 できる)」→ ぜんぶの ロールの 武器から
+    const all = [...new Set(Object.values(WEAPON_LIST).flat())];
     const low = (n: string) => Object.values(WEAPON_LIST).some((l) => l.includes(n) && l.indexOf(n) < WEAPON_LOW.count);
-    const pool = s.floorNo <= WEAPON_LOW.untilFloor ? (s.anyWeapon ? s.weapons!.filter(low) : s.weapons!.slice(0, WEAPON_LOW.count)) : s.weapons!;
+    const pool = s.floorNo <= WEAPON_LOW.untilFloor ? all.filter(low) : all;
     item.name = pool[Math.floor(s.rng() * pool.length)];
   }
   // 頭(2026-12-01 企画者「1階から 10階は 下の 1種類」)。3D が できた 物だけ 名前つき【仮】
@@ -2705,6 +2709,12 @@ export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem |
   return { kind: 'herb', use: it.use ?? 'berry', n: k };
 }
 
+/** その キャラが 持てる 武器か(ロールの 武器・その ロールの ガチャ 武器。全部 持てる キャラは ぜんぶ) */
+export function canEquip(s: Pick<AdvState, 'weapons' | 'anyWeapon' | 'gachaOk'>, name: string | undefined): boolean {
+  if (!name || !s.weapons || s.anyWeapon) return true;
+  return s.weapons.includes(name) || !!s.gachaOk?.includes(name);
+}
+
 /** 強く なる アイテムが 今 効いて いるか */
 export const buffOn = (s: AdvState, b: ItemBuff): boolean => (s.itemBuff?.[b] ?? 0) > s.t;
 
@@ -2771,6 +2781,8 @@ export function useBagItem(s: AdvState, index: number): boolean {
     heal(s, Math.round(s.player.maxHp * USE_ITEMS[it.use ?? 'berry'].heal));
     return true;
   }
+  // 持てない 武器は 装備 できない(拾ったり 倉庫に 入れたり は できる)
+  if (it.slot === 'weapon' && !canEquip(s, it.name)) return false;
   const old = s.gear[it.slot];
   s.gear[it.slot] = it;
   s.bag.splice(index, 1);

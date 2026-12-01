@@ -8,7 +8,7 @@ import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '.
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
-import { WEAPON_LIST } from '../core/rpg/roles';
+import { ALL_GACHA, ALL_WEAPONS, WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 import { USE_ICON } from './advIcons';
 
@@ -337,10 +337,12 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     return `<i style="background:${c};left:${8 + ((i * 37) % 70)}%;top:${34 + ((i * 29) % 50)}%;animation-delay:${(i % 5) * 0.03}s"></i>`;
   }).join('');
   // ピックアップ(2026-12-01 企画者「何が 当たるか 欲しい。こんな 武器が あるよ みたいな」)
-  const tops = Object.values(WEAPON_LIST).filter((l) => l.some((w) => ctx.weapons.includes(w))).map((l) => l[l.length - 1]);
+  // 2026-12-01 企画者「ガチャと 敵が 落とす 武器は 装備 できない ものも 出て いい。オンラインで 交換も できる」→ ぜんぶの ロールの 武器から
+  const tops = Object.values(WEAPON_LIST).map((l) => l[l.length - 1]);
+  const mine = (n: string) => ctx.weapons.includes(n) || ctx.special.includes(n);
   const pick: { slot: string; name?: string; tag: string }[] =
     kind === 'weapon'
-      ? [...ctx.special.map((n) => ({ slot: 'weapon', name: n, tag: 'ガチャ だけ' })), ...[...new Set(tops)].map((n) => ({ slot: 'weapon', name: n, tag: '' }))]
+      ? [...ALL_GACHA.map((n) => ({ slot: 'weapon', name: n, tag: `ガチャ だけ${mine(n) ? '' : '・このキャラは 使えない'}` })), ...[...new Set(tops)].map((n) => ({ slot: 'weapon', name: n, tag: mine(n) ? '' : 'このキャラは 使えない' }))]
       : (['head', 'armor', 'charm'] as const).map((sl) => ({ slot: sl, tag: '' }));
   const pickHtml = `<div class="gpick"><h3>ピックアップ</h3>${pick
     .map((x) => `<div class="pi">${artHtml(x.slot, x.name, 40)}<span><b>${x.name ?? SLOT_NAMES[x.slot as 'head']}${x.tag ? ` <span style="color:#ff6ab0;font-size:11px">${x.tag}</span>` : ''}</b><small>${gearDesc(x.slot, x.name)}</small></span></div>`)
@@ -376,7 +378,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   });
   go1.addEventListener('click', () => {
     if (busy || !ctx.spendGems(SHOP.gachaCost)) return;
-    const got = gachaPull(ctx.rng, kind, ctx.weapons, kind === 'weapon' ? ctx.special : []);
+    const got = gachaPull(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : []);
     if (!ctx.give(got)) {
       ctx.spendGems(-SHOP.gachaCost);
       upd('持ち物が いっぱいです。');

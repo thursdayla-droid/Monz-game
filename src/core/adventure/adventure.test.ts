@@ -250,7 +250,7 @@ describe('冒険の 動き', () => {
     expect(r.shook).toBe(true);
     expect(r.open).toBe(false);
   });
-  it('武器: 10階 までは 下位の 2つ だけ・11階から ぜんぶ(剣士)', () => {
+  it('武器: 10階 までは 各ロールの 下位の 2つ だけ・11階から ぜんぶ(持てない 武器も 落ちる。2026-12-01 企画者)', () => {
     const names = (floor: number) => {
       const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, floor);
       equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
@@ -259,8 +259,19 @@ describe('冒険の 動き', () => {
       for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') got.add(d.item.name!);
       return [...got].sort();
     };
-    expect(names(10)).toEqual(['ストリートソード', '鉄骨ブレード'].sort());
-    expect(names(11).length).toBe(5);
+    const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)))].sort();
+    expect(names(10)).toEqual(low);
+    expect(names(11).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+  });
+  it('持てない 武器は 装備 できない(拾える)', () => {
+    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1);
+    equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
+    s.bag = [{ kind: 'gear', slot: 'weapon', rank: 'S', name: WEAPON_LIST.弓矢[0] }, { kind: 'gear', slot: 'weapon', rank: 'C', name: WEAPON_LIST.剣士[1] }];
+    expect(useBagItem(s, 0)).toBe(false);
+    expect(useBagItem(s, 1)).toBe(true);
+    s.gachaOk = ['紅蓮剣'];
+    s.bag.push({ kind: 'gear', slot: 'weapon', rank: 'A', name: '紅蓮剣' });
+    expect(useBagItem(s, s.bag.length - 1)).toBe(true);
   });
   it('武器の 打ち方: ボクサーラップは 4段・ムーンエッジは さいごに 一回転', () => {
     const run = (role: '拳闘士' | '剣士', name: string) => {
