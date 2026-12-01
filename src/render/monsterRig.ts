@@ -1023,6 +1023,15 @@ export class MonsterRig {
       const hp = hand.getWorldPosition(new THREE.Vector3());
       const dir = hp.clone().sub(arm.getWorldPosition(new THREE.Vector3())).normalize();
       const inner = obj.clone(true);
+      // 金属っぽさが 強いと 暗く 見える(金の こて など)→ 弱める
+      inner.traverse((o) => {
+        const m = o as THREE.Mesh;
+        const mat = m.isMesh ? (m.material as THREE.MeshStandardMaterial) : null;
+        if (mat && 'metalness' in mat && mat.metalness > 0.35) {
+          m.material = mat.clone();
+          (m.material as THREE.MeshStandardMaterial).metalness = 0.35;
+        }
+      });
       // 手首(下から 3割)を 原点に
       inner.position.set(-(box.min.x + box.max.x) / 2, -(box.min.y + size.y * 0.3), -(box.min.z + box.max.z) / 2);
       const fix = new THREE.Group();
