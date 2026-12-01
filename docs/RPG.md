@@ -298,3 +298,4 @@
 - 2026-12-01 弓④ ファルコンボウの 絵と 3D が とどいた（`design/rpg/gear/w_bow4_falcon_tripo_original.glb` → `public/assets/rpg/gear/w_bow4.glb` 約 240KB・絵 `icons/w_bow4_falcon.png` → `w_bow4.webp`）
 - 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」→ 名前を 変えた。前の 保存（持ち物・装備・倉庫）の「強盗マスク」は 読む 時に「目出し帽」へ 読みかえる（`lifeSave.ts` の `GEAR_RENAME`）
 - 2026-12-01 弓⑤ 流星弓の 絵と 3D が とどいた（`design/rpg/gear/w_bow5_meteor_tripo_original.glb` → `public/assets/rpg/gear/w_bow5.glb` 約 250KB・絵 `icons/w_bow5_meteor.png` → `w_bow5.webp`）
+- 2026-12-01 弓⑥ 火竜弓（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_bow6_karyu_tripo_original.glb` → `public/assets/rpg/gear/w_bow6.glb` 約 290KB・絵 `icons/w_bow6_karyu.png` → `w_bow6.webp`）
