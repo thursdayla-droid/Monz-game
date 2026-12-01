@@ -2368,14 +2368,14 @@ export class DungeonView {
     // 建物: 装備屋(赤い 屋根の 木の 家)・アジト(青い 屋根の 2階建て)
     const shop = this.house(8, 7, 11.4, 9, 4.6, 0xffffff, 1);
     add(shop);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, 1.6), new THREE.MeshStandardMaterial({ color: 0x3a9a5a, roughness: 0.6 }));
-    awning.position.set(8, 3.0, 12.4);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 1.0), new THREE.MeshStandardMaterial({ color: 0x3a9a5a, roughness: 0.6 }));
+    awning.position.set(8, 2.72, 12.0);
     awning.rotation.x = 0.3;
     add(awning);
     // 2026-12-01 企画者「装備屋の 看板も 分かりにくい」→ 大きく・明るい 黄色の 板・ひさしの 上に 出す
     const ss = this.signBoard('装備屋', 4.6, 1.35, '#ffd23a', '#6a3a1a');
-    ss.position.set(8, 3.55, 13.5);
-    ss.rotation.x = -0.35;
+    // 2026-12-01 企画者「下すぎる。ドアと 重なってる。アジトの 看板と バランス 合わせて」→ かべに 平らに・ドアと ひさしの 上
+    ss.position.set(8, 3.75, 11.85);
     add(ss);
     const hide = this.house(31, 8, 13.4, 11, 6.6, 0x6a8aff, 2);
     add(hide);
