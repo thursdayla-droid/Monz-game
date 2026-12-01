@@ -1004,8 +1004,9 @@ export class MonsterRig {
   private gloveKey = '';
   private gloveSrc: THREE.Object3D | null = null;
   /**
-   * グローブの 3D(企画者の Tripo。右手 1つ・手首の 口が 上 +y・こぶしが 下)を 両手に。左手は 左右 反対。
-   * 手首(上から 3割)を 手の 骨に・こぶしを 腕の 先の 向きへ・こぶしの 前(+z)を 体の 前へ
+   * グローブの 3D(企画者の Tripo。右手 1つ・こぶしが 上 +y・手首の 口が 下)を 両手に。左手は 左右 反対。
+   * 2026-12-01 企画者「左手 指が 肘の 方に」→ 上下が 反対だった。こぶしを 腕の 先へ。
+   * 手首(下から 3割)を 手の 骨に・こぶしを 腕の 先の 向きへ・こぶしの 前(+z)を 体の 前へ
    */
   private wearGloves(obj: THREE.Object3D): void {
     this.bones?.resetBind();
@@ -1022,16 +1023,16 @@ export class MonsterRig {
       const hp = hand.getWorldPosition(new THREE.Vector3());
       const dir = hp.clone().sub(arm.getWorldPosition(new THREE.Vector3())).normalize();
       const inner = obj.clone(true);
-      // 手首(上から 3割)を 原点に
-      inner.position.set(-(box.min.x + box.max.x) / 2, -(box.max.y - size.y * 0.3), -(box.min.z + box.max.z) / 2);
+      // 手首(下から 3割)を 原点に
+      inner.position.set(-(box.min.x + box.max.x) / 2, -(box.min.y + size.y * 0.3), -(box.min.z + box.max.z) / 2);
       const fix = new THREE.Group();
       fix.add(inner);
       if (side === 'L_Hand') fix.scale.x = -1;
       const holder = new THREE.Group();
       holder.add(fix);
       holder.scale.setScalar(k);
-      // -y(こぶし)→ 腕の 先・+z → 体の 前(腕に 直角な 分)
-      const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+      // +y(こぶし)→ 腕の 先・+z → 体の 前(腕に 直角な 分)
+      const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       const z1 = new THREE.Vector3(0, 0, 1).applyQuaternion(q1);
       const want = fwd.clone().sub(dir.clone().multiplyScalar(fwd.dot(dir)));
       if (want.lengthSq() > 1e-6) {

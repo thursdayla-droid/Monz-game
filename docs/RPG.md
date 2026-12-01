@@ -312,3 +312,4 @@
 - 2026-12-01 グローブ② スパイクナックルの 絵と 3D が とどいた（`design/rpg/gear/w_glove2_spike_tripo_original.glb` → `public/assets/rpg/gear/w_glove2.glb` 約 200KB・絵 `icons/w_glove2_spike.png` → `w_glove2.webp`）
 - 2026-12-01 グローブ③ ボクサーラップの 絵と 3D が とどいた（`design/rpg/gear/w_glove3_wrap_tripo_original.glb` → `public/assets/rpg/gear/w_glove3.glb` 約 190KB・絵 `icons/w_glove3_wrap.png` → `w_glove3.webp`）
 - 2026-12-01 グローブ④ ブルドッグガントレットの 絵と 3D が とどいた（`design/rpg/gear/w_glove4_bulldog_tripo_original.glb` → `public/assets/rpg/gear/w_glove4.glb` 約 220KB・絵 `icons/w_glove4_bulldog.png` → `w_glove4.webp`）
+- 2026-12-01 企画者「グローブ 左手 おかしい。指が 上向いて 肘の 方に」→ グローブの 3D の 上下が 反対だった（企画者の グローブは こぶしが 上・手首が 下）。こぶしを 腕の 先へ 直した（両手）
