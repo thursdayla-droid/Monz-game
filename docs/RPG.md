@@ -270,3 +270,6 @@
 - 2026-12-01 PUNI の 擬人化 3D モデルが とどいた（`design/rpg/puni/puni_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/puni_rpg.glb`（約 660KB）。PUNI は ZIPP の 体を 借りるのを やめて この 体で 動く。
 - 2026-12-01 CROWNIE の 擬人化 3D モデルが とどいた（`design/rpg/crownie/crownie_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/crownie_rpg.glb`（約 660KB）。CROWNIE は ZIPP の 体を 借りるのを やめて この 体で 動く。残りは VYBE だけ。
 - 2026-12-01 VYBE の 擬人化 3D（骨入り）が とどいた（`design/rpg/vybe/vybe_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/vybe_rpg.glb`（約 630KB）。これで 11体 全員が 自分の 擬人化の 体で 動く。
+- 2026-12-01 武器④ ムーンエッジの 絵と 3D が とどいた（企画者の Tripo。`design/rpg/gear/w_sword4_moon_tripo_original.glb` 約 19MB → `public/assets/rpg/gear/w_sword4.glb` 約 440KB・絵 `design/rpg/gear/icons/w_sword4_moon.png` → `w_sword4.webp`）。ムーンエッジを 持つと この 3D を 手に 持つ
+- 2026-12-01 企画者「装備と アイテムの 絵を 仕上げる」→ 3D が いる 物: 剣 4（ムーンエッジ 済）・弓 7・杖 7・グローブ 7（1つを 左右に）・頭 7・体 7（キャラに 着せる。企画者「飛び出る 髪型、体の 服は 見えない ように 装備で 見た目が 変わる 楽しさ」）。絵だけ: お守り（企画者「お守りは 表示 しないで いい」）・消費アイテム 7
+- 2026-12-01 企画者「頭と 体は 7種類ずつ。2種類ずつは 課金ガチャ からのみ。1階から 10階は（下の）1種類」→ 武器と 同じ 形に する。名前の 案（仮）頭: ストリートキャップ・ビーニー・ゴーグルヘルム・ネオンバイザー・王者のクラウン／ガチャ 紅蓮のかぶと・黒影のフード。体: パーカー・レザージャケット・鉄板ベスト・ネオンコート・王者のマント／ガチャ 紅蓮のよろい・冥王のローブ。まず 頭 1つ・体 1つで 着せる 試し【未実装】
