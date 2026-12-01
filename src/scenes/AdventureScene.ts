@@ -798,7 +798,7 @@ export class AdventureScene extends Phaser.Scene {
     if (uk && uk !== 'berry') return `<span style="display:block;width:${px}px;height:${px}px;font-size:${Math.round(px * 0.78)}px;line-height:${px}px;text-align:center;pointer-events:none">${USE_ICON[uk]}</span>`;
     const n = typeof it === 'string' ? it : it.kind === 'herb' ? 'herb' : it.slot;
     // 名前の ある 装備は その 絵(2026-11-28 企画者の 絵)
-    const named = typeof it === 'string' ? (it === 'weapon' ? this.state.gear.weapon?.name : undefined) : it.kind === 'gear' ? it.name : undefined;
+    const named = typeof it === 'string' ? this.state.gear[it]?.name : it.kind === 'gear' ? it.name : undefined;
     if (named && GEAR_ICON[named]) return `<img src="${assetUrl(GEAR_ICON[named])}" style="width:${px}px;height:${px}px;object-fit:contain;display:block;pointer-events:none" alt="">`;
     // 武器の 絵は まだ ない(企画者の 絵 待ち)→ 剣の しるし
     if (n === 'weapon') return `<span style="display:block;width:${px}px;height:${px}px;font-size:${Math.round(px * 0.8)}px;line-height:${px}px;text-align:center;pointer-events:none">⚔️</span>`;

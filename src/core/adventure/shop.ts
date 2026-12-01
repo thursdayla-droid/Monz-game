@@ -6,12 +6,12 @@
  */
 import type { Rng } from '../rng';
 import type { AdvItem, GearSlot, Rank, UseKind } from './sim';
-import { WEAPON_LIST } from '../rpg/roles';
+import { HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
 
 /** 店の 品物 */
 export type ShopItem =
   | { kind: 'weapon'; name: string; price: number }
-  | { kind: 'armor'; slot: Exclude<GearSlot, 'weapon'>; price: number }
+  | { kind: 'armor'; slot: Exclude<GearSlot, 'weapon'>; price: number; name?: string }
   | { kind: 'use'; use: UseKind; price: number; gem?: boolean };
 
 export const SHOP = {
@@ -62,7 +62,12 @@ export function shopStock(level: number, weapons: string[]): ShopItem[] {
         seen.add(w);
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
-  for (const slot of ARMOR) out.push({ kind: 'armor', slot, price: SHOP.armorPrice });
+  // 頭は 名前つき(武器と 同じく Lv で 増える・3D が できた 物だけ)。まだ ない 時は ふつうの 頭【仮】
+  const heads = HEAD_LIST.slice(0, n).filter((h) => HEAD_MODEL[h]);
+  for (const slot of ARMOR) {
+    if (slot === 'head' && heads.length) for (const h of heads) out.push({ kind: 'armor', slot, price: SHOP.armorPrice, name: h });
+    else out.push({ kind: 'armor', slot, price: SHOP.armorPrice });
+  }
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (level >= 30) out.push({ kind: 'use', use: 'potion', price: SHOP.usePrice.potion });
   if (level >= 50) out.push({ kind: 'use', use: 'kit', price: SHOP.usePrice.kit });
@@ -86,7 +91,7 @@ export function buyItem(rng: Rng, level: number, it: ShopItem): AdvItem {
   if (it.kind === 'use') return { kind: 'herb', use: it.use };
   const rank = pick<Rank>(rng, ['D', 'C', 'B'], SHOP.rankOdds(level));
   if (it.kind === 'weapon') return { kind: 'gear', slot: 'weapon', rank, name: it.name };
-  return { kind: 'gear', slot: it.slot, rank };
+  return { kind: 'gear', slot: it.slot, rank, ...(it.name ? { name: it.name } : {}) };
 }
 
 /** ガチャ 1回。weapon = 武器ガチャ(持てる 武器 ＋ ガチャ だけの 武器)・gear = 装備ガチャ(頭・体・お守り) */

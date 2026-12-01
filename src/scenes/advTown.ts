@@ -182,7 +182,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
   let ask: number | null = null;
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
-  const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
+  const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? x.name ?? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
   const draw = (msg = 'いらっしゃい！ ランクは 買って からの お楽しみだ。') => {
     const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons).filter((x) => x.kind === tab);
     const bag = ctx.bag();

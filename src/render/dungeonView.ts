@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { GACHA_WEAPONS, GEAR_ICON, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -2988,6 +2988,40 @@ export class DungeonView {
     }
   }
 
+  /** 頭の 装備の 3D を 読んで かぶせる(2026-12-01) */
+  private headName = '';
+  private loadHead(file: string, name: string): void {
+    const url = assetUrl(file);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const done = (g: { scene: THREE.Object3D }) => {
+      // とちゅうで 別の 頭に かえた 時は つかわない
+      if (this.headName !== name) return;
+      try {
+        this.rig.setHead(g.scene);
+      } catch {
+        this.rig.setHead(null);
+      }
+    };
+    try {
+      if (url.startsWith('data:')) {
+        const bin = atob(url.slice(url.indexOf(',') + 1));
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        const w = window as unknown as { createImageBitmap?: unknown };
+        const cib = w.createImageBitmap;
+        w.createImageBitmap = undefined;
+        try {
+          loader.parse(buf.buffer, '', done, () => {});
+        } finally {
+          w.createImageBitmap = cib;
+        }
+      } else loader.load(url, done);
+    } catch {
+      // 読めない 時は かぶらない
+    }
+  }
+
   private mobArt(kind: string | undefined): MobArt | null {
     const a = kind ? MOB_ART[kind] : undefined;
     if (!a) return null;
@@ -3460,6 +3494,13 @@ export class DungeonView {
       const file = WEAPON_MODEL[wName] ?? (WEAPON_LIST.剣士.includes(wName) || GACHA_WEAPONS.剣士.includes(wName) ? WEAPON_MODEL.ストリートソード : undefined);
       if (file) this.loadWeapon(file, wName);
       else this.rig.setWeapon(null);
+    }
+    // 頭の 装備(3D が ある 物だけ かぶる)
+    const hName = s.gear.head?.name ?? '';
+    if (hName !== this.headName && this.ready) {
+      this.headName = hName;
+      if (HEAD_MODEL[hName]) this.loadHead(HEAD_MODEL[hName], hName);
+      else this.rig.setHead(null);
     }
     // 装備の ランクの 光(いちばん 高い ランク)
     const best = (['head', 'armor', 'charm'] as const).reduce((r, k) => Math.max(r, s.gear[k] ? RANKS.indexOf(s.gear[k]!.rank) : -1), -1);

@@ -330,6 +330,7 @@ export class MonsterRig {
       const w = this.weaponSrc;
       this.setWeapon(w.obj, w.len, w.thin);
     }
+    if (this.headSrc) this.setHead(this.headSrc);
     if (this.gloveKey) {
       const k = this.gloveKey;
       this.gloveKey = '';
@@ -370,6 +371,138 @@ export class MonsterRig {
     const qW = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirW);
     const local = hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qW);
     w.quaternion.copy(this.weaponQ).slerp(local, this.wAim);
+  }
+
+  /**
+   * 頭の 装備(2026-12-01 企画者「顔まで 覆う」「飛び出る 髪型は 見えない ように」)。
+   * 頭の 骨に 付け、頭の 形に 合わせて 大きさを 決める。かぶとから はみ出る 髪・耳は 中へ 押しこむ(はずすと 元に もどす)
+   */
+  private headSrc: THREE.Object3D | null = null;
+  private headObj: THREE.Object3D | null = null;
+  private headSaved: { mesh: THREE.SkinnedMesh; geom: THREE.BufferGeometry }[] = [];
+  setHead(obj: THREE.Object3D | null): void {
+    this.headSrc = obj;
+    this.headObj?.removeFromParent();
+    this.headObj = null;
+    // 押しこんだ 形を やめて 元の 形に(形は ほかの キャラと 共有 なので 写しを 直して いた)
+    for (const h of this.headSaved) {
+      h.mesh.geometry.dispose();
+      h.mesh.geometry = h.geom;
+    }
+    this.headSaved = [];
+    if (!obj || !this.model) return;
+    const head = this.model.getObjectByName('Head');
+    if (!head) return;
+    this.bones?.resetBind();
+    this.root.updateMatrixWorld(true);
+    // 頭の 骨と その 先(髪・耳)の 骨
+    const hb = new Set<THREE.Object3D>();
+    head.traverse((o) => hb.add(o));
+    // 体の 向き(+x = 前・+y = 上)で 頭の 点を 集める
+    const toBody = this.body.matrixWorld.clone().invert();
+    const pts: { mesh: THREE.SkinnedMesh; i: number; p: THREE.Vector3 }[] = [];
+    this.model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      const pos = m.geometry.attributes.position;
+      const si = m.geometry.attributes.skinIndex;
+      const sw = m.geometry.attributes.skinWeight;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (hb.has(m.skeleton.bones[si.getComponent(i, k)])) w += sw.getComponent(i, k);
+        if (w < 0.5) continue;
+        v.fromBufferAttribute(pos, i);
+        m.applyBoneTransform(i, v);
+        pts.push({ mesh: m, i, p: v.clone().applyMatrix4(m.matrixWorld).applyMatrix4(toBody) });
+      }
+    });
+    if (pts.length < 20) return;
+    // 頭の 大きさ(とがった 髪・耳の はしは のぞいて 9割の はば)
+    const q = (axis: 'x' | 'y' | 'z', f: number) => {
+      const a = pts.map((t) => t.p[axis]).sort((x, y) => x - y);
+      return a[Math.min(a.length - 1, Math.floor(a.length * f))];
+    };
+    const lo = new THREE.Vector3(q('x', 0.05), q('y', 0.02), q('z', 0.05));
+    const hi = new THREE.Vector3(q('x', 0.95), q('y', 0.92), q('z', 0.95));
+    const c = lo.clone().add(hi).multiplyScalar(0.5);
+    const size = hi.clone().sub(lo);
+    // かぶとの 形(前 = +z → 体の +x)
+    const inner = obj.clone(true);
+    const box = new THREE.Box3().setFromObject(inner);
+    const ms = box.getSize(new THREE.Vector3());
+    const mc = box.getCenter(new THREE.Vector3());
+    // かぶとの 中に 頭が 入る 大きさ(少し 大きめ)。前後 = かぶとの z・左右 = x・上下 = y
+    const k = 1.18;
+    const sx = (size.z * k) / ms.x;
+    const sy = (size.y * k) / ms.y;
+    const sz = (size.x * k) / ms.z;
+    const sAvg = (sx + sy + sz) / 3;
+    const clampS = (s: number) => Math.min(sAvg * 1.2, Math.max(sAvg * 0.85, s));
+    inner.position.copy(mc).multiplyScalar(-1);
+    const fit = new THREE.Group();
+    fit.add(inner);
+    fit.scale.set(clampS(sx), clampS(sy), clampS(sz));
+    const holder = new THREE.Group();
+    holder.add(fit);
+    // かぶとの +z(前)を 体の +x へ
+    holder.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    holder.position.copy(c).add(new THREE.Vector3(0, size.y * 0.04, 0));
+    this.body.add(holder);
+    holder.updateMatrixWorld(true);
+    head.attach(holder);
+    holder.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = true;
+    });
+    this.headObj = holder;
+    // かぶとの 中(だ円)から はみ出る 点を 中へ(元の 形は 取って おく)。
+    // 頭の 骨の 点 ＋ かぶとの 高さに ある 髪(首の 骨に ついて いる 長い 髪も)。押しこんだ 点は 頭の 骨だけで 動く ように する
+    const R = new THREE.Vector3((ms.z * clampS(sz)) / 2, (ms.y * clampS(sy)) / 2, (ms.x * clampS(sx)) / 2).multiplyScalar(0.86);
+    const hc = c.clone().add(new THREE.Vector3(0, size.y * 0.04, 0));
+    const saved = new Set<THREE.SkinnedMesh>();
+    const bottom = hc.y - R.y * 0.97;
+    // 頭の しん: 頭の 大きさの 半分くらい(かぶとの 中に かならず 入る)
+    const Rc = size.clone().multiplyScalar(0.42);
+    this.model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      const hi = m.skeleton.bones.indexOf(head as THREE.Bone);
+      if (hi < 0) return;
+      const pos0 = m.geometry.attributes.position;
+      const v = new THREE.Vector3();
+      const inv = new THREE.Matrix3().setFromMatrix4(m.matrixWorld.clone().invert());
+      for (let i = 0; i < pos0.count; i++) {
+        v.fromBufferAttribute(m.geometry.attributes.position, i);
+        const w = v.clone();
+        m.applyBoneTransform(i, w);
+        w.applyMatrix4(m.matrixWorld);
+        const p = w.clone().applyMatrix4(toBody);
+        if (p.y < bottom) continue;
+        const d = new THREE.Vector3((p.x - hc.x) / R.x, (p.y - hc.y) / R.y, (p.z - hc.z) / R.z);
+        const len = d.length();
+        // 頭の しん(かぶとより ずっと 小さい)より 外の 点を しんの 中へ。遠すぎる(腕 など)は さわらない
+        const dc = new THREE.Vector3((p.x - hc.x) / Rc.x, (p.y - hc.y) / Rc.y, (p.z - hc.z) / Rc.z).length();
+        if (dc <= 1 || len > 5) continue;
+        if (!saved.has(m)) {
+          saved.add(m);
+          this.headSaved.push({ mesh: m, geom: m.geometry });
+          m.geometry = m.geometry.clone();
+        }
+        const attr = m.geometry.attributes.position as THREE.BufferAttribute;
+        const np = hc.clone().add(p.clone().sub(hc).multiplyScalar(0.95 / dc));
+        const delta = np.applyMatrix4(this.body.matrixWorld).sub(w).applyMatrix3(inv);
+        attr.setXYZ(i, v.x + delta.x, v.y + delta.y, v.z + delta.z);
+        // 頭の 骨だけで 動く
+        const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute;
+        const sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;
+        si.setXYZW(i, hi, 0, 0, 0);
+        sw.setXYZW(i, 1, 0, 0, 0);
+        si.needsUpdate = true;
+        sw.needsUpdate = true;
+      }
+    });
+    for (const m of saved) (m.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   }
 
   setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1): void {
