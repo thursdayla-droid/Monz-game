@@ -307,3 +307,5 @@
 - 2026-12-01 杖⑤ ほうき星の杖の 絵と 3D が とどいた（`design/rpg/gear/w_staff5_comet_tripo_original.glb` → `public/assets/rpg/gear/w_staff5.glb` 約 245KB・絵 `icons/w_staff5_comet.png` → `w_staff5.webp`）
 - 2026-12-01 杖⑥ 業火の杖（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_staff6_goka_tripo_original.glb` → `public/assets/rpg/gear/w_staff6.glb` 約 240KB・絵 `icons/w_staff6_goka.png` → `w_staff6.webp`）
 - 2026-12-01 杖⑦ 深淵の杖（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_staff7_shinen_tripo_original.glb` → `public/assets/rpg/gear/w_staff7.glb` 約 235KB・絵 `icons/w_staff7_shinen.png` → `w_staff7.webp`）。これで 剣・弓・杖 21本 ぜんぶ 3D
+- 2026-12-01 グローブ① レザーグローブの 絵と 3D が とどいた（`design/rpg/gear/w_glove1_leather_tripo_original.glb` → `public/assets/rpg/gear/w_glove1.glb` 約 170KB・絵 `icons/w_glove1_leather.png` → `w_glove1.webp`）。グローブの 3D は 右手 1つ → 両手に 付ける（左手は 左右 反対）。こぶしを 腕の 先・こぶしの 前を 体の 前へ（`MonsterRig.wearGloves`・`GLOVE_MODEL`）。3D の ない グローブは 今まで どおり 仮の 玉
+- 2026-12-01 確認用ページ: 装備の 3D は 形を 3割に・絵 192 に（確認用 だけ）→ グローブを 入れても 13.7MB。ページを 分けずに すんだ

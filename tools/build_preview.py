@@ -91,11 +91,11 @@ else:
         paths = [p for p in paths if not p.startswith('assets/minigame/')]
         paths += sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/poses/*/*.webp'))
 assets = {}
-def lighter_glb(raw: bytes) -> bytes:
+def lighter_glb(raw: bytes, ratio: float = 0.5) -> bytes:
     """形(三角)を 半分に へらした GLB(一度 作った 物は とっておく)。できない 時は 元の まま"""
     cache = os.path.join(tempfile.gettempdir(), 'monz_preview_glb')
     os.makedirs(cache, exist_ok=True)
-    key = hashlib.sha1(raw).hexdigest()
+    key = hashlib.sha1(raw).hexdigest() + ('' if ratio == 0.5 else f'_{ratio}')
     out = os.path.join(cache, key + '.glb')
     if os.path.exists(out):
         return open(out, 'rb').read()
@@ -103,7 +103,7 @@ def lighter_glb(raw: bytes) -> bytes:
     mid = os.path.join(cache, key + '_mid.glb')
     open(src, 'wb').write(raw)
     try:
-        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', src, mid, '--ratio', '0.5', '--error', '0.004'], check=True, capture_output=True, timeout=300)
+        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', src, mid, '--ratio', str(ratio), '--error', '0.004'], check=True, capture_output=True, timeout=300)
         subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'meshopt', mid, out], check=True, capture_output=True, timeout=300)
         res = open(out, 'rb').read()
         return res if len(res) < len(raw) else raw
@@ -117,7 +117,8 @@ for p in paths:
         raw = open(pub + p, 'rb').read()
         # 2026-12-01 擬人化の キャラと 装備の 3D が 増えて 15MB を こえる → 確認用ページ だけ 形を 半分に へらす(ゲーム本体は そのまま)
         if (ADV or RPG) and p.startswith('assets/rpg/'):
-            raw = lighter_glb(raw)
+            # 2026-12-01 装備(武器・頭・体)は 小さく 見える ので もっと へらす(15MB に 入れる ため)
+            raw = lighter_glb(raw, 0.3 if p.startswith('assets/rpg/gear/') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
@@ -137,7 +138,7 @@ for p in paths:
                         lim = 256
                     # 2026-12-01 装備の 3D(武器・頭・体)は 小さく 見える ので 確認用ページは 色の 絵も 256
                     if (ADV or RPG) and p.startswith('assets/rpg/gear/'):
-                        lim = 256
+                        lim = 192
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()

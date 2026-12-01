@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -3510,7 +3510,10 @@ export class DungeonView {
       // 拳闘士は 両手に グローブ(仮の 形)
       // 2026-12-01 企画者「グローブ 少し 小さく」1.5 → 1.25
       this.rig.gloveScale = s.heavyFist ? 1.25 : 1;
-      this.rig.setGloves(s.weapons && isGlove(wName) ? wName : '');
+      const gName = s.weapons && isGlove(wName) ? wName : '';
+      this.rig.setGloves(gName);
+      // グローブの 3D(企画者の Tripo)が あれば 両手に
+      if (GLOVE_MODEL[gName]) this.loadGear(GLOVE_MODEL[gName], () => this.weaponName === wName, (o) => this.rig.setGloves(gName, o));
       // 3D が まだ ない 剣は ストリートソードの 形で 代わりに 持つ【仮】(トリポで 作るまで)
       const file = WEAPON_MODEL[wName] ?? (WEAPON_LIST.剣士.includes(wName) || GACHA_WEAPONS.剣士.includes(wName) ? WEAPON_MODEL.ストリートソード : undefined);
       if (file) this.loadWeapon(file, wName);

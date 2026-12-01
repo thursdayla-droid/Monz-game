@@ -332,9 +332,9 @@ export class MonsterRig {
     }
     if (this.headSrc || this.bodySrc) this.applyWear();
     if (this.gloveKey) {
-      const k = this.gloveKey;
+      const k = this.gloveKey.replace(/:3d$/, '');
       this.gloveKey = '';
-      this.setGloves(k);
+      this.setGloves(k, this.gloveSrc);
     }
     // 口(技を撃つ所)を、モデルの顔の前に
     this.mouth.position.set(size.x * k * 0.55, height * 0.42, 0);
@@ -1002,6 +1002,52 @@ export class MonsterRig {
    */
   private gloveObjs: THREE.Object3D[] = [];
   private gloveKey = '';
+  private gloveSrc: THREE.Object3D | null = null;
+  /**
+   * グローブの 3D(企画者の Tripo。右手 1つ・手首の 口が 上 +y・こぶしが 下)を 両手に。左手は 左右 反対。
+   * 手首(上から 3割)を 手の 骨に・こぶしを 腕の 先の 向きへ・こぶしの 前(+z)を 体の 前へ
+   */
+  private wearGloves(obj: THREE.Object3D): void {
+    this.bones?.resetBind();
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const H = 0.42 * this.gloveScale;
+    const k = H / Math.max(size.y, 0.001);
+    const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()));
+    for (const side of ['R_Hand', 'L_Hand']) {
+      const hand = this.model!.getObjectByName(side);
+      const arm = this.model!.getObjectByName(side === 'R_Hand' ? 'R_Forearm' : 'L_Forearm');
+      if (!hand || !arm) continue;
+      const hp = hand.getWorldPosition(new THREE.Vector3());
+      const dir = hp.clone().sub(arm.getWorldPosition(new THREE.Vector3())).normalize();
+      const inner = obj.clone(true);
+      // 手首(上から 3割)を 原点に
+      inner.position.set(-(box.min.x + box.max.x) / 2, -(box.max.y - size.y * 0.3), -(box.min.z + box.max.z) / 2);
+      const fix = new THREE.Group();
+      fix.add(inner);
+      if (side === 'L_Hand') fix.scale.x = -1;
+      const holder = new THREE.Group();
+      holder.add(fix);
+      holder.scale.setScalar(k);
+      // -y(こぶし)→ 腕の 先・+z → 体の 前(腕に 直角な 分)
+      const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+      const z1 = new THREE.Vector3(0, 0, 1).applyQuaternion(q1);
+      const want = fwd.clone().sub(dir.clone().multiplyScalar(fwd.dot(dir)));
+      if (want.lengthSq() > 1e-6) {
+        want.normalize();
+        const ang = Math.atan2(new THREE.Vector3().crossVectors(z1, want).dot(dir), z1.dot(want));
+        q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
+      }
+      holder.quaternion.copy(q1);
+      holder.position.copy(hp);
+      holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+      this.root.parent?.add(holder);
+      holder.updateMatrixWorld(true);
+      hand.attach(holder);
+      this.gloveObjs.push(holder);
+    }
+  }
   /** 手(と 武器の 先)の 場所。both = 両手 */
   handPositions(both: boolean): THREE.Vector3[] {
     const out: THREE.Vector3[] = [];
@@ -1021,12 +1067,15 @@ export class MonsterRig {
 
   /** グローブの 大きさ(GRIT は 大きい 拳。2026-11-30 企画者) */
   gloveScale = 1;
-  setGloves(name: string): void {
-    if (name === this.gloveKey) return;
-    this.gloveKey = name;
+  setGloves(name: string, obj: THREE.Object3D | null = null): void {
+    const key = name + (obj ? ':3d' : '');
+    if (key === this.gloveKey && obj === this.gloveSrc) return;
+    this.gloveKey = key;
+    this.gloveSrc = obj;
     for (const o of this.gloveObjs) o.removeFromParent();
     this.gloveObjs = [];
     if (!name || !this.model) return;
+    if (obj) return this.wearGloves(obj);
     const LOOK: Record<string, { c: number; r: number; glow: number; spike?: boolean; metal?: number; spikeC?: number }> = {
       レザーグローブ: { c: 0x8a5a3a, r: 1, glow: 0 },
       スパイクナックル: { c: 0x3a3440, r: 1.05, glow: 0.15, spike: true, metal: 0.5 },
