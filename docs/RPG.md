@@ -311,3 +311,4 @@
 - 2026-12-01 確認用ページ: 装備の 3D は 形を 3割に・絵 192 に（確認用 だけ）→ グローブを 入れても 13.7MB。ページを 分けずに すんだ
 - 2026-12-01 グローブ② スパイクナックルの 絵と 3D が とどいた（`design/rpg/gear/w_glove2_spike_tripo_original.glb` → `public/assets/rpg/gear/w_glove2.glb` 約 200KB・絵 `icons/w_glove2_spike.png` → `w_glove2.webp`）
 - 2026-12-01 グローブ③ ボクサーラップの 絵と 3D が とどいた（`design/rpg/gear/w_glove3_wrap_tripo_original.glb` → `public/assets/rpg/gear/w_glove3.glb` 約 190KB・絵 `icons/w_glove3_wrap.png` → `w_glove3.webp`）
+- 2026-12-01 グローブ④ ブルドッグガントレットの 絵と 3D が とどいた（`design/rpg/gear/w_glove4_bulldog_tripo_original.glb` → `public/assets/rpg/gear/w_glove4.glb` 約 220KB・絵 `icons/w_glove4_bulldog.png` → `w_glove4.webp`）
