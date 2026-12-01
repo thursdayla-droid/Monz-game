@@ -301,3 +301,4 @@
 - 2026-12-01 弓⑥ 火竜弓（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_bow6_karyu_tripo_original.glb` → `public/assets/rpg/gear/w_bow6.glb` 約 290KB・絵 `icons/w_bow6_karyu.png` → `w_bow6.webp`）
 - 2026-12-01 弓⑦ 冥府の弓（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_bow7_meifu_tripo_original.glb` → `public/assets/rpg/gear/w_bow7.glb` 約 250KB・絵 `icons/w_bow7_meifu.png` → `w_bow7.webp`）。これで 弓 7つ ぜんぶ 3D
 - 2026-12-01 杖① ウッドスタッフの 絵と 3D が とどいた（`design/rpg/gear/w_staff1_wood_tripo_original.glb` → `public/assets/rpg/gear/w_staff1.glb` 約 185KB・絵 `icons/w_staff1_wood.png` → `w_staff1.webp`）。杖は 右手に たてに 持つ（飾りの ある 方が 上・下から 3割を 持つ・少し 前へ かたむける・手が 動いても たて）（`MonsterRig.holdStaff`）。魔法使い・僧侶・ネクロマンサー・SHELLZ・CROWNIE（杖の 時）
+- 2026-12-01 杖② ランタンロッドの 絵と 3D が とどいた（`design/rpg/gear/w_staff2_lantern_tripo_original.glb` → `public/assets/rpg/gear/w_staff2.glb` 約 200KB・絵 `icons/w_staff2_lantern.png` → `w_staff2.webp`）
