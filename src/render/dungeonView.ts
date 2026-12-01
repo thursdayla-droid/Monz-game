@@ -2372,8 +2372,10 @@ export class DungeonView {
     awning.position.set(8, 3.0, 12.4);
     awning.rotation.x = 0.3;
     add(awning);
-    const ss = this.signBoard('装備屋', 3.6, 1.0, '#6a3a1a', '#ffe08a');
-    ss.position.set(8, 3.9, 11.62);
+    // 2026-12-01 企画者「装備屋の 看板も 分かりにくい」→ 大きく・明るい 黄色の 板・ひさしの 上に 出す
+    const ss = this.signBoard('装備屋', 4.6, 1.35, '#ffd23a', '#6a3a1a');
+    ss.position.set(8, 3.55, 13.5);
+    ss.rotation.x = -0.35;
     add(ss);
     const hide = this.house(31, 8, 13.4, 11, 6.6, 0x6a8aff, 2);
     add(hide);
