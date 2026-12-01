@@ -3399,7 +3399,8 @@ export class DungeonView {
       // 全部の 武器を 持てる キャラ(クラウニー): グローブの 時だけ こぶしの 見た目
       if (s.anyWeapon) this.fist = isGlove(wName);
       // 拳闘士は 両手に グローブ(仮の 形)
-      this.rig.gloveScale = s.heavyFist ? 1.5 : 1;
+      // 2026-12-01 企画者「グローブ 少し 小さく」1.5 → 1.25
+      this.rig.gloveScale = s.heavyFist ? 1.25 : 1;
       this.rig.setGloves(s.weapons && isGlove(wName) ? wName : '');
       // 3D が まだ ない 剣は ストリートソードの 形で 代わりに 持つ【仮】(トリポで 作るまで)
       const file = WEAPON_MODEL[wName] ?? (WEAPON_LIST.剣士.includes(wName) || GACHA_WEAPONS.剣士.includes(wName) ? WEAPON_MODEL.ストリートソード : undefined);
