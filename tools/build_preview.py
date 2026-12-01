@@ -9,7 +9,7 @@
   ・MYTHCLASH の確認用ページ: python3 -I tools/build_preview.py <出力先.html> --myth
     MYTHCLASH の絵・曲・効果音だけ。MYTHCLASH のタイトルから始まる(もどるの代わりに確認用のボタン)
 """
-import base64, struct, glob, io, json, os, sys
+import base64, hashlib, struct, glob, io, json, os, subprocess, sys, tempfile
 from PIL import Image
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1]
@@ -91,10 +91,33 @@ else:
         paths = [p for p in paths if not p.startswith('assets/minigame/')]
         paths += sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/poses/*/*.webp'))
 assets = {}
+def lighter_glb(raw: bytes) -> bytes:
+    """形(三角)を 半分に へらした GLB(一度 作った 物は とっておく)。できない 時は 元の まま"""
+    cache = os.path.join(tempfile.gettempdir(), 'monz_preview_glb')
+    os.makedirs(cache, exist_ok=True)
+    key = hashlib.sha1(raw).hexdigest()
+    out = os.path.join(cache, key + '.glb')
+    if os.path.exists(out):
+        return open(out, 'rb').read()
+    src = os.path.join(cache, key + '_in.glb')
+    mid = os.path.join(cache, key + '_mid.glb')
+    open(src, 'wb').write(raw)
+    try:
+        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', src, mid, '--ratio', '0.5', '--error', '0.004'], check=True, capture_output=True, timeout=300)
+        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'meshopt', mid, out], check=True, capture_output=True, timeout=300)
+        res = open(out, 'rb').read()
+        return res if len(res) < len(raw) else raw
+    except Exception:
+        return raw
+
+
 for p in paths:
     if p.endswith('.glb'):
         # 2026-11-01: モデルの中の絵(テクスチャ)を data: にする。GLB の中の絵は blob で読まれ、iPhone のアプリで止められるため
         raw = open(pub + p, 'rb').read()
+        # 2026-12-01 擬人化の キャラと 装備の 3D が 増えて 15MB を こえる → 確認用ページ だけ 形を 半分に へらす(ゲーム本体は そのまま)
+        if (ADV or RPG) and p.startswith('assets/rpg/'):
+            raw = lighter_glb(raw)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
@@ -111,6 +134,9 @@ for p in paths:
                     # 2026-11-04: 2つめのページ(新しい5体)は 15体 + BUNK で 上限をこえるので 400 に
                     lim = 400 if B3D2 else 512
                     if (ADV or RPG) and p.startswith('assets/rpg/') and ii not in base_imgs:
+                        lim = 256
+                    # 2026-12-01 装備の 3D(武器・頭・体)は 小さく 見える ので 確認用ページは 色の 絵も 256
+                    if (ADV or RPG) and p.startswith('assets/rpg/gear/'):
                         lim = 256
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
