@@ -16,7 +16,7 @@ import { addStats, autoGrowthAt, speciesStats, STAT_LABELS, type StatBlock, type
 import type { SpeciesId } from '../core/species';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { modelFor } from '../core/roster';
-import { isChargeTech, RPG_SPECIAL, GEAR_ICON, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc } from '../core/rpg/roles';
+import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc } from '../core/rpg/roles';
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
@@ -293,7 +293,7 @@ export class AdventureScene extends Phaser.Scene {
     root.insertAdjacentHTML(
       'beforeend',
       `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `${advRun.floor}F`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ${advRun.floor}F</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -468,6 +468,17 @@ export class AdventureScene extends Phaser.Scene {
           equipStartWeapon(this.state, w.name);
           $('.devWn').textContent = w.name;
         });
+      // 確認用: 3D の ある 頭・体を じゅんに 着る(2026-12-01 装備の 3D を ためす)
+      if (rpgTest())
+        for (const [cls, slot, models, label] of [['.devHd', 'head', HEAD_MODEL, '頭'], ['.devBd', 'armor', BODY_MODEL, '体']] as const)
+          $(cls).addEventListener('click', () => {
+            const names = ['', ...Object.keys(models)];
+            const cur = this.state.gear[slot]?.name ?? '';
+            const next = names[(names.indexOf(cur) + 1) % names.length];
+            if (next) this.state.gear[slot] = { kind: 'gear', slot, rank: this.state.gear[slot]?.rank ?? 'D', name: next };
+            else delete this.state.gear[slot];
+            $(cls).textContent = `${label}：${next || 'なし'}`;
+          });
       if (rpgTest())
         $('.devPx').addEventListener('click', () => {
           rpgPixel.on = !rpgPixel.on;
