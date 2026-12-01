@@ -330,7 +330,7 @@ export class MonsterRig {
       const w = this.weaponSrc;
       this.setWeapon(w.obj, w.len, w.thin);
     }
-    if (this.headSrc) this.setHead(this.headSrc);
+    if (this.headSrc || this.bodySrc) this.applyWear();
     if (this.gloveKey) {
       const k = this.gloveKey;
       this.gloveKey = '';
@@ -384,15 +384,332 @@ export class MonsterRig {
   private headSaved: { mesh: THREE.SkinnedMesh; geom: THREE.BufferGeometry }[] = [];
   setHead(obj: THREE.Object3D | null): void {
     this.headSrc = obj;
+    this.applyWear();
+  }
+  /** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「体は 足と 靴も 含めて」) */
+  private bodySrc: THREE.Object3D | null = null;
+  private bodyObj: THREE.Object3D | null = null;
+  setBody(obj: THREE.Object3D | null): void {
+    this.bodySrc = obj;
+    this.applyWear();
+  }
+  /**
+   * 骨で 動いた あとの 世界の 点 → その 点に なる メッシュの 元の 点(骨の 動きを 逆に たどる)。
+   * idx・w = 骨の 番号と 重み(4つ)
+   */
+  private unskin(m: THREE.SkinnedMesh, idx: ArrayLike<number>, w: ArrayLike<number>, world: THREE.Vector3): THREE.Vector3 {
+    const sum = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const bm = new THREE.Matrix4();
+    for (let k = 0; k < 4; k++) {
+      if (!w[k]) continue;
+      const b = m.skeleton.bones[idx[k]];
+      bm.multiplyMatrices(b.matrixWorld, m.skeleton.boneInverses[idx[k]]);
+      for (let e = 0; e < 16; e++) sum.elements[e] += bm.elements[e] * w[k];
+    }
+    // 骨で 動いた 点 = 世界の 形 × bindMatrixInverse × Σ(骨) × bindMatrix × 元の 点(bindMatrixInverse は つど 変わる)
+    const local = world.clone().applyMatrix4(m.matrixWorld.clone().invert());
+    return local
+      .applyMatrix4(m.bindMatrixInverse.clone().invert())
+      .applyMatrix4(sum.invert())
+      .applyMatrix4(m.bindMatrix.clone().invert());
+  }
+  /** 元の 点 → 世界(骨で 動いた あと)の 形の 行列(向き・大きさ だけ 使う) */
+  private skinMatrix(m: THREE.SkinnedMesh, idx: ArrayLike<number>, w: ArrayLike<number>): THREE.Matrix4 {
+    const sum = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const bm = new THREE.Matrix4();
+    for (let k = 0; k < 4; k++) {
+      if (!w[k]) continue;
+      bm.multiplyMatrices(m.skeleton.bones[idx[k]].matrixWorld, m.skeleton.boneInverses[idx[k]]);
+      for (let e = 0; e < 16; e++) sum.elements[e] += bm.elements[e] * w[k];
+    }
+    return m.matrixWorld.clone().multiply(m.bindMatrixInverse).multiply(sum).multiply(m.bindMatrix);
+  }
+  private weightsOf(m: THREE.SkinnedMesh, i: number): { idx: number[]; w: number[] } {
+    const si = m.geometry.attributes.skinIndex;
+    const sw = m.geometry.attributes.skinWeight;
+    return { idx: [0, 1, 2, 3].map((k) => si.getComponent(i, k)), w: [0, 1, 2, 3].map((k) => sw.getComponent(i, k)) };
+  }
+
+  /** 形を 変える 時は 写しを 作る(元の 形は ほかの キャラと 共有) */
+  private editable(m: THREE.SkinnedMesh): THREE.BufferGeometry {
+    if (!this.headSaved.some((h) => h.mesh === m)) {
+      this.headSaved.push({ mesh: m, geom: m.geometry });
+      m.geometry = m.geometry.clone();
+    }
+    return m.geometry;
+  }
+  /** 頭と 体の 装備を 付けなおす(元の 形に もどして から) */
+  private applyWear(): void {
     this.headObj?.removeFromParent();
     this.headObj = null;
-    // 押しこんだ 形を やめて 元の 形に(形は ほかの キャラと 共有 なので 写しを 直して いた)
+    this.bodyObj?.removeFromParent();
+    this.bodyObj = null;
     for (const h of this.headSaved) {
       h.mesh.geometry.dispose();
       h.mesh.geometry = h.geom;
     }
     this.headSaved = [];
-    if (!obj || !this.model) return;
+    if (!this.model) return;
+    if (this.bodySrc) {
+      try {
+        this.wearBody(this.bodySrc);
+      } catch (e) {
+        // 着られない 時は 着ない
+        (window as unknown as { __wearErr?: unknown }).__wearErr = String((e as Error)?.stack ?? e);
+      }
+    }
+    if (this.headSrc) this.wearHead(this.headSrc);
+  }
+  /**
+   * 体の 装備を 着る。
+   * ① 服(前 = +x・上 = +y・左右 = z)を キャラの 体の 大きさに 合わせる(上下 = くつ底〜肩・左右・前後)
+   * ② そで は 肩を 中心に 回して キャラの 腕の 向きに 合わせる
+   * ③ 服の 点ごとに いちばん 近い 体の 点の 骨の つき方を うつす(腕・足を 曲げると 服も 曲がる)
+   * ④ キャラの 体(頭と 手 いがい)は 骨の 近くへ 細く して 服の 中に かくす
+   */
+  private wearBody(obj: THREE.Object3D): void {
+    const model = this.model!;
+    let mesh: THREE.SkinnedMesh | null = null;
+    model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
+    });
+    const m = mesh as THREE.SkinnedMesh | null;
+    if (!m) return;
+    this.bones?.resetBind();
+    this.root.updateMatrixWorld(true);
+    m.skeleton.update();
+    const toBody = this.body.matrixWorld.clone().invert();
+    const bp = (name: string) => {
+      const b = model.getObjectByName(name);
+      return b ? b.getWorldPosition(new THREE.Vector3()).applyMatrix4(toBody) : null;
+    };
+    const bones = m.skeleton.bones;
+    const part = (b: THREE.Bone): string => {
+      const n = b.name;
+      if (/Head|Eye|Facial/.test(n)) return 'head';
+      if (/Hand|Pinky|Ring|Mid|Index|Thumb/.test(n)) return n.startsWith('L_') ? 'handL' : 'handR';
+      if (/Clavicle|Upperarm|Forearm|Elbow/.test(n)) return n.startsWith('L_') ? 'armL' : 'armR';
+      if (/Thigh|Calf|Knee|Foot|Toe/.test(n)) return n.startsWith('L_') ? 'legL' : 'legR';
+      return 'body';
+    };
+    // キャラの 点(体の 向き)と いちばん 強い 骨
+    const pos = m.geometry.attributes.position;
+    const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute;
+    const sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;
+    const N = pos.count;
+    const cp: THREE.Vector3[] = [];
+    const cTop: number[] = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < N; i++) {
+      v.fromBufferAttribute(pos, i);
+      m.applyBoneTransform(i, v);
+      cp.push(v.clone().applyMatrix4(m.matrixWorld).applyMatrix4(toBody));
+      let best = 0;
+      for (let k = 1; k < 4; k++) if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
+      cTop.push(si.getComponent(i, best));
+    }
+    const cPart = cTop.map((b) => part(bones[b]));
+    // キャラの 目じるし
+    const neck = bp('NeckTwist01') ?? bp('Head')!;
+    const shL = bp('L_Upperarm')!;
+    const shR = bp('R_Upperarm')!;
+    const haL = bp('L_Hand')!;
+    const haR = bp('R_Hand')!;
+    let sole = Infinity;
+    for (let i = 0; i < N; i++) if (cPart[i] === 'legL' || cPart[i] === 'legR') sole = Math.min(sole, cp[i].y);
+    // 体(胴)の 太さ: 胴の 点の はば
+    const torso = cp.filter((_, i) => cPart[i] === 'body' && cp[i].y > sole + (neck.y - sole) * 0.45);
+    const tq = (axis: 'x' | 'z', f: number) => {
+      const a = torso.map((p) => p[axis]).sort((x, y) => x - y);
+      return a[Math.min(a.length - 1, Math.floor(a.length * f))];
+    };
+    const cHalfZ = (tq('z', 0.95) - tq('z', 0.05)) / 2;
+    const cHalfX = (tq('x', 0.95) - tq('x', 0.05)) / 2;
+    const cMidX = (tq('x', 0.95) + tq('x', 0.05)) / 2;
+    const cMidZ = (tq('z', 0.95) + tq('z', 0.05)) / 2;
+    // 服の 点(服の 向き)
+    const src = obj.clone(true);
+    src.updateMatrixWorld(true);
+    let oMesh: THREE.Mesh | null = null;
+    src.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !oMesh) oMesh = o as THREE.Mesh;
+    });
+    const om = oMesh as THREE.Mesh | null;
+    if (!om) return;
+    const og = om.geometry.clone();
+    og.applyMatrix4(om.matrixWorld);
+    const opos = og.attributes.position as THREE.BufferAttribute;
+    const M = opos.count;
+    const op: THREE.Vector3[] = [];
+    for (let i = 0; i < M; i++) op.push(new THREE.Vector3().fromBufferAttribute(opos, i));
+    // 面の 向き(光の 当たり方)。形を 変える たびに 同じ ように 回す
+    const onrm = og.attributes.normal as THREE.BufferAttribute | undefined;
+    const on: THREE.Vector3[] = [];
+    for (let i = 0; i < M; i++) on.push(onrm ? new THREE.Vector3().fromBufferAttribute(onrm, i).normalize() : new THREE.Vector3(0, 1, 0));
+    const ob = new THREE.Box3().setFromPoints(op);
+    const oH = ob.max.y - ob.min.y;
+    // 服の 目じるし(絵の 形から): 肩 = 上から 0.17・股 = 上から 0.5【仮】
+    const oShY = ob.max.y - oH * 0.17;
+    const oHipY = ob.max.y - oH * 0.4;
+    // 服の はば: ももの 高さ(ズボン だけの ところ。そで口と 重ならない)
+    const hip = op.filter((p) => Math.abs(p.y - (ob.max.y - oH * 0.62)) < oH * 0.03);
+    const hz = hip.map((p) => p.z).sort((a, b) => a - b);
+    const hx = hip.map((p) => p.x).sort((a, b) => a - b);
+    const oHalfZ = (hz[Math.floor(hz.length * 0.95)] - hz[Math.floor(hz.length * 0.05)]) / 2;
+    const oHalfX = (hx[Math.floor(hx.length * 0.95)] - hx[Math.floor(hx.length * 0.05)]) / 2;
+    const oMidZ = (hz[Math.floor(hz.length * 0.95)] + hz[Math.floor(hz.length * 0.05)]) / 2;
+    const oMidX = (hx[Math.floor(hx.length * 0.95)] + hx[Math.floor(hx.length * 0.05)]) / 2;
+    // 上下: 服の くつ底 → キャラの 足の 下・服の 肩 → キャラの 肩
+    const cShY = (shL.y + shR.y) / 2;
+    const ky = (cShY - sole) / (oShY - ob.min.y);
+    // キャラの ももの はば(同じ 高さ)
+    const legY = sole + (oH * 0.38 - (ob.max.y - oShY)) * 0 + (ob.max.y - oH * 0.62 - ob.min.y) * ky;
+    const legs = cp.filter((p, i) => (cPart[i] === 'legL' || cPart[i] === 'legR') && Math.abs(p.y - legY) < (cShY - sole) * 0.04);
+    const lz = legs.map((p) => p.z).sort((a, b) => a - b);
+    const lx = legs.map((p) => p.x).sort((a, b) => a - b);
+    const cLegZ = lz.length > 10 ? (lz[Math.floor(lz.length * 0.97)] - lz[Math.floor(lz.length * 0.03)]) / 2 : cHalfZ;
+    const cLegX = lx.length > 10 ? (lx[Math.floor(lx.length * 0.97)] - lx[Math.floor(lx.length * 0.03)]) / 2 : cHalfX;
+    const kz = (Math.max(cLegZ, cHalfZ * 0.8) * 1.15) / oHalfZ;
+    // 前後は 左右と 同じ くらいの 倍(服の 形を くずさない)
+    const kx = Math.min(kz * 1.25, Math.max(kz * 0.9, (Math.max(cLegX, cHalfX * 0.8) * 1.2) / oHalfX));
+    const fit = (p: THREE.Vector3) => new THREE.Vector3(cMidX + (p.x - oMidX) * kx, sole + (p.y - ob.min.y) * ky, cMidZ + (p.z - oMidZ) * kz);
+    // 大きさを 変えた 時の 面の 向き(逆の 倍)
+    for (const n of on) n.set(n.x / kx, n.y / ky, n.z / kz).normalize();
+    // そで: 胴の はばより 外で 腰より 上の 点
+    const out: THREE.Vector3[] = op.map(fit);
+    // 胴の はば = 服の 左右の はばの 0.56(絵の 形から)【仮】
+    const oTorso = ((ob.max.z - ob.min.z) / 2) * 0.56;
+    const oPart: string[] = op.map((p, i) => (p.y > oHipY - oH * 0.08 && Math.abs(p.z - oMidZ) > oTorso ? (p.z > oMidZ ? 'sZ+' : 'sZ-') : out[i].y < sole + (cShY - sole) * 0.5 ? (p.z > oMidZ ? 'lZ+' : 'lZ-') : 'body'));
+    // 左右の そでの 向きを 腕に 合わせる(キャラの 左 = z の どちらか を 肩の 位置で 決める)
+    for (const side of ['sZ+', 'sZ-']) {
+      const idx = oPart.map((t, i) => (t === side ? i : -1)).filter((i) => i >= 0);
+      if (idx.length < 10) continue;
+      const sh = side === 'sZ+' ? (shL.z > shR.z ? shL : shR) : shL.z > shR.z ? shR : shL;
+      const ha = sh === shL ? haL : haR;
+      // 服の 肩(そでの いちばん 上・内がわ)と そで口(いちばん 下)
+      let top = out[idx[0]];
+      let bot = out[idx[0]];
+      for (const i of idx) {
+        if (out[i].y > top.y) top = out[i];
+        if (out[i].y < bot.y) bot = out[i];
+      }
+      const pivot = fit(new THREE.Vector3(oMidX, oShY, oMidZ + (side === 'sZ+' ? oTorso : -oTorso)));
+      const oDir = bot.clone().sub(pivot);
+      const cDir = ha.clone().sub(sh);
+      const q = new THREE.Quaternion().setFromUnitVectors(oDir.clone().normalize(), cDir.clone().normalize());
+      const ks = (cDir.length() * 1.05) / Math.max(0.001, oDir.length());
+      for (const i of idx) {
+        out[i] = out[i].clone().sub(pivot).applyQuaternion(q).multiplyScalar(ks).add(sh);
+        on[i].applyQuaternion(q);
+      }
+    }
+    // 骨の つき方を うつす(近い 点を さがす: 格子に わける)
+    const cell = (neck.y - sole) / 30;
+    const grid = new Map<string, number[]>();
+    const key = (p: THREE.Vector3) => `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)},${Math.floor(p.z / cell)}`;
+    for (let i = 0; i < N; i++) {
+      if (cPart[i] === 'head') continue;
+      const k = key(cp[i]);
+      const a = grid.get(k);
+      if (a) a.push(i);
+      else grid.set(k, [i]);
+    }
+    const want = (t: string, c: string) => (t === 'sZ+' || t === 'sZ-' ? c.startsWith('arm') || c.startsWith('hand') : t === 'lZ+' || t === 'lZ-' ? c.startsWith('leg') : true);
+    const nearest = (p: THREE.Vector3, t: string): number => {
+      const gx = Math.floor(p.x / cell);
+      const gy = Math.floor(p.y / cell);
+      const gz = Math.floor(p.z / cell);
+      for (let r = 1; r < 12; r++) {
+        let best = -1;
+        let bd = Infinity;
+        for (let x = gx - r; x <= gx + r; x++)
+          for (let y = gy - r; y <= gy + r; y++)
+            for (let z = gz - r; z <= gz + r; z++) {
+              const a = grid.get(`${x},${y},${z}`);
+              if (!a) continue;
+              for (const i of a) {
+                if (!want(t, cPart[i])) continue;
+                const d = cp[i].distanceToSquared(p);
+                if (d < bd) {
+                  bd = d;
+                  best = i;
+                }
+              }
+            }
+        if (best >= 0) return best;
+      }
+      return 0;
+    };
+    const npos = new Float32Array(M * 3);
+    const nnrm = new Float32Array(M * 3);
+    const toWorldN = new THREE.Matrix3().setFromMatrix4(this.body.matrixWorld);
+    const nsi = new Uint16Array(M * 4);
+    const nsw = new Float32Array(M * 4);
+    for (let i = 0; i < M; i++) {
+      const j = nearest(out[i], oPart[i]);
+      const ww = this.weightsOf(m, j);
+      const w = this.unskin(m, ww.idx, ww.w, out[i].clone().applyMatrix4(this.body.matrixWorld));
+      npos.set([w.x, w.y, w.z], i * 3);
+      // 面の 向き: 世界 → 元の 点の 向き(F の 転置)
+      const F = new THREE.Matrix3().setFromMatrix4(this.skinMatrix(m, ww.idx, ww.w));
+      const nw = on[i].clone().applyMatrix3(toWorldN).normalize();
+      const nb = nw.applyMatrix3(F.transpose()).normalize();
+      nnrm.set([nb.x, nb.y, nb.z], i * 3);
+      for (let k = 0; k < 4; k++) {
+        nsi[i * 4 + k] = si.getComponent(j, k);
+        nsw[i * 4 + k] = sw.getComponent(j, k);
+      }
+    }
+    og.setAttribute('position', new THREE.BufferAttribute(npos, 3));
+    og.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(nsi, 4));
+    og.setAttribute('skinWeight', new THREE.BufferAttribute(nsw, 4));
+    og.setAttribute('normal', new THREE.BufferAttribute(nnrm, 3));
+    const mat = (om.material as THREE.MeshStandardMaterial).clone();
+    // 形を 作りなおした ので でこぼこ・つやの 絵は 使わない(黒く なる)
+    mat.normalMap = null;
+    mat.metalnessMap = null;
+    mat.roughnessMap = null;
+    mat.metalness = 0;
+    mat.roughness = 0.85;
+    mat.side = THREE.DoubleSide;
+    mat.needsUpdate = true;
+    const sk = new THREE.SkinnedMesh(og, mat);
+    sk.frustumCulled = false;
+    sk.castShadow = true;
+    m.parent!.add(sk);
+    sk.position.copy(m.position);
+    sk.quaternion.copy(m.quaternion);
+    sk.scale.copy(m.scale);
+    sk.bind(m.skeleton, m.bindMatrix);
+    this.bodyObj = sk;
+    // キャラの 体を 骨の 近くへ 細く(頭・手 いがい)。服の 中に かくれる
+    const g = this.editable(m);
+    const gp = g.attributes.position as THREE.BufferAttribute;
+    const bw = bones.map((b) => b.getWorldPosition(new THREE.Vector3()).applyMatrix4(toBody));
+    const childOf = bones.map((b) => {
+      const c = b.children.find((x) => (x as THREE.Bone).isBone);
+      return c ? bones.indexOf(c as THREE.Bone) : -1;
+    });
+    for (let i = 0; i < N; i++) {
+      const pt = cPart[i];
+      if (pt === 'head' || pt === 'handL' || pt === 'handR') continue;
+      const b = cTop[i];
+      const a = bw[b];
+      const c = childOf[b] >= 0 ? bw[childOf[b]] : a;
+      const ab = c.clone().sub(a);
+      const t = ab.lengthSq() > 1e-8 ? Math.min(1, Math.max(0, cp[i].clone().sub(a).dot(ab) / ab.lengthSq())) : 0;
+      const proj = a.clone().add(ab.multiplyScalar(t));
+      const np = proj.add(cp[i].clone().sub(proj).multiplyScalar(0.35));
+      const ww = this.weightsOf(m, i);
+      const u = this.unskin(m, ww.idx, ww.w, np.applyMatrix4(this.body.matrixWorld));
+      gp.setXYZ(i, u.x, u.y, u.z);
+    }
+    gp.needsUpdate = true;
+  }
+
+  private wearHead(obj: THREE.Object3D): void {
+    if (!this.model) return;
     const head = this.model.getObjectByName('Head');
     if (!head) return;
     this.bones?.resetBind();
@@ -474,7 +791,6 @@ export class MonsterRig {
       if (hi < 0) return;
       const pos0 = m.geometry.attributes.position;
       const v = new THREE.Vector3();
-      const inv = new THREE.Matrix3().setFromMatrix4(m.matrixWorld.clone().invert());
       for (let i = 0; i < pos0.count; i++) {
         v.fromBufferAttribute(m.geometry.attributes.position, i);
         const w = v.clone();
@@ -489,13 +805,12 @@ export class MonsterRig {
         if (dc <= 1 || len > 5) continue;
         if (!saved.has(m)) {
           saved.add(m);
-          this.headSaved.push({ mesh: m, geom: m.geometry });
-          m.geometry = m.geometry.clone();
+          this.editable(m);
         }
         const attr = m.geometry.attributes.position as THREE.BufferAttribute;
         const np = hc.clone().add(p.clone().sub(hc).multiplyScalar(0.95 / dc));
-        const delta = np.applyMatrix4(this.body.matrixWorld).sub(w).applyMatrix3(inv);
-        attr.setXYZ(i, v.x + delta.x, v.y + delta.y, v.z + delta.z);
+        const u = this.unskin(m, [hi, 0, 0, 0], [1, 0, 0, 0], np.applyMatrix4(this.body.matrixWorld));
+        attr.setXYZ(i, u.x, u.y, u.z);
         this.headPushed++;
         // 頭の 骨だけで 動く
         const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute;

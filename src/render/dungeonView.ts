@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -2988,19 +2988,23 @@ export class DungeonView {
     }
   }
 
-  /** 頭の 装備の 3D を 読んで かぶせる(2026-12-01) */
+  /** 頭・体の 装備の 3D を 読んで 付ける(2026-12-01) */
   private headName = '';
+  private bodyName = '';
   private loadHead(file: string, name: string): void {
+    this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o));
+  }
+  private loadGear(file: string, still: () => boolean, use: (o: THREE.Object3D | null) => void): void {
     const url = assetUrl(file);
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const done = (g: { scene: THREE.Object3D }) => {
-      // とちゅうで 別の 頭に かえた 時は つかわない
-      if (this.headName !== name) return;
+      // とちゅうで 別の 物に かえた 時は つかわない
+      if (!still()) return;
       try {
-        this.rig.setHead(g.scene);
+        use(g.scene);
       } catch {
-        this.rig.setHead(null);
+        use(null);
       }
     };
     try {
@@ -3476,6 +3480,7 @@ export class DungeonView {
       // 2026-12-01 企画者「お守りは 表示 しないで いい」・3D の ある 頭は 仮の かぶとを 出さない(重なる)
       if (s.weapons && k === 'charm') continue;
       if (k === 'head' && g?.name && HEAD_MODEL[g.name]) continue;
+      if (k === 'armor' && g?.name && BODY_MODEL[g.name]) continue;
       if (g) gearLook[k] = [RANK_HEX[g.rank], RANKS.indexOf(g.rank)];
     }
     this.rig.setGear(gearLook);
@@ -3497,6 +3502,13 @@ export class DungeonView {
       const file = WEAPON_MODEL[wName] ?? (WEAPON_LIST.剣士.includes(wName) || GACHA_WEAPONS.剣士.includes(wName) ? WEAPON_MODEL.ストリートソード : undefined);
       if (file) this.loadWeapon(file, wName);
       else this.rig.setWeapon(null);
+    }
+    // 体の 装備(3D が ある 物だけ 着る)
+    const bName = s.gear.armor?.name ?? '';
+    if (bName !== this.bodyName && this.ready) {
+      this.bodyName = bName;
+      if (BODY_MODEL[bName]) this.loadGear(BODY_MODEL[bName], () => this.bodyName === bName, (o) => this.rig.setBody(o));
+      else this.rig.setBody(null);
     }
     // 頭の 装備(3D が ある 物だけ かぶる)
     const hName = s.gear.head?.name ?? '';

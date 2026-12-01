@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
+import { BODY_LIST, BODY_MODEL, HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
@@ -2313,6 +2313,10 @@ function gearItem(s: AdvState, rank: Rank): AdvItem {
   // 頭(2026-12-01 企画者「1階から 10階は 下の 1種類」)。3D が できた 物だけ 名前つき【仮】
   if (slot === 'head') {
     const ok = HEAD_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => HEAD_MODEL[n]);
+    if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
+  }
+  if (slot === 'armor') {
+    const ok = BODY_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => BODY_MODEL[n]);
     if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
   }
   return item;

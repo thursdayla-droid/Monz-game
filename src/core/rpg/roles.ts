@@ -524,10 +524,13 @@ export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 
  */
 export const HEAD_LIST = ['強盗マスク', '鎖のずきん', '騎士のかぶと', '黒鉄のかぶと', '王者のかぶと', '紅蓮のかぶと', '黒影のかぶと'];
 export const HEAD_MODEL: Record<string, string> = { 強盗マスク: 'assets/rpg/gear/h1_mask.glb' };
+/** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「1番 下は パーカーセットアップ」)。名前は【仮】 */
+export const BODY_LIST = ['パーカーセットアップ', '鎖かたびら', '騎士の鎧', '黒鉄の鎧', '王者の鎧', '紅蓮の鎧', '冥王の鎧'];
+export const BODY_MODEL: Record<string, string> = { パーカーセットアップ: 'assets/rpg/gear/b1_setup.glb' };
 /** 3D の 武器の 手に 持つ 長さの 倍(ふつう 1)。鉄骨ブレードは 大きな 剣 */
 export const WEAPON_MODEL_LEN: Record<string, number> = { 鉄骨ブレード: 1.25 };
 /** 装備の 絵(企画者の 絵。名前 → 絵) */
-export const GEAR_ICON: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.webp', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.webp', ネオンレイピア: 'assets/rpg/gear/w_sword3.webp', ムーンエッジ: 'assets/rpg/gear/w_sword4.webp', 雷刃: 'assets/rpg/gear/w_sword5.webp', 強盗マスク: 'assets/rpg/gear/h1_mask.webp' };
+export const GEAR_ICON: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.webp', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.webp', ネオンレイピア: 'assets/rpg/gear/w_sword3.webp', ムーンエッジ: 'assets/rpg/gear/w_sword4.webp', 雷刃: 'assets/rpg/gear/w_sword5.webp', 強盗マスク: 'assets/rpg/gear/h1_mask.webp', パーカーセットアップ: 'assets/rpg/gear/b1_setup.webp' };
 /** 武器ごとの 通常攻撃の 範囲の ちがい(ロールの ふつうに 足す)【仮】。ストリートソード・レザーグローブ = ふつう */
 export const WEAPON_REACH: Record<string, { range: number; arc: number }> = {
   ストリートソード: { range: 0, arc: 0 },
