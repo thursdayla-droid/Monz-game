@@ -328,7 +328,7 @@ export class MonsterRig {
     this.creature = cb?.ok ? cb : null;
     if (this.weaponSrc) {
       const w = this.weaponSrc;
-      this.setWeapon(w.obj, w.len, w.thin, w.bow);
+      this.setWeapon(w.obj, w.len, w.thin, w.bow, w.staff);
     }
     if (this.headSrc || this.bodySrc) this.applyWear();
     if (this.gloveKey) {
@@ -342,7 +342,7 @@ export class MonsterRig {
 
   /** 手に 持つ 武器(擬人化RPG・2026-11-28)。モデルが まだ ない 時は 待つ */
   private weapon: THREE.Object3D | null = null;
-  private weaponSrc: { obj: THREE.Object3D; len: number; thin: number; bow?: boolean } | null = null;
+  private weaponSrc: { obj: THREE.Object3D; len: number; thin: number; bow?: boolean; staff?: boolean } | null = null;
   /**
    * 武器を 右手に 持たせる(企画者の Tripo の 武器)。武器の いちばん 長い 向きを さがし、上(y が 大きい)の はしを 先、反対を 持つ ところに する。
    * len = 先から 柄までの 長さ(世界の 長さ)。持つ 向きは 体の 前・少し 下
@@ -359,7 +359,7 @@ export class MonsterRig {
     const w = this.weapon;
     const hand = w?.parent;
     // 弓: 手が どう 動いても いつも たて・ふくらみを 体の 前へ
-    if (w && hand && this.weaponSrc?.bow) {
+    if (w && hand && (this.weaponSrc?.bow || this.weaponSrc?.staff)) {
       hand.updateWorldMatrix(true, false);
       const bq = this.body.getWorldQuaternion(new THREE.Quaternion());
       w.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bq));
@@ -831,13 +831,14 @@ export class MonsterRig {
     for (const m of saved) (m.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   }
 
-  setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1, bow = false): void {
-    this.weaponSrc = obj ? { obj, len, thin, bow } : null;
+  setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1, bow = false, staff = false): void {
+    this.weaponSrc = obj ? { obj, len, thin, bow, staff } : null;
     this.weapon?.removeFromParent();
     this.weapon = null;
-    if (this.bones) this.bones.sword = !!obj && !bow;
+    if (this.bones) this.bones.sword = !!obj && !bow && !staff;
     if (!obj || !this.model) return;
     if (bow) return this.holdBow(obj, len);
+    if (staff) return this.holdStaff(obj, len);
     const hand = this.model.getObjectByName('R_Hand');
     if (!hand) return;
     this.bones?.resetBind();
@@ -886,6 +887,57 @@ export class MonsterRig {
     hand.attach(holder);
     this.weapon = holder;
     this.weaponQ = holder.quaternion.clone();
+  }
+
+  /**
+   * 杖を 右手に たてに 持つ(2026-12-01 企画者の Tripo の 杖)。いちばん 長い 向きを たてに・太い 方(飾り)を 上・下から 3割の ところを 持つ。
+   * 少し 前へ かたむける。len = 杖の 長さ(世界)
+   */
+  private holdStaff(obj: THREE.Object3D, len: number): void {
+    const hand = this.model!.getObjectByName('R_Hand');
+    if (!hand) return;
+    this.bones?.resetBind();
+    this.root.updateMatrixWorld(true);
+    const inner = obj.clone(true);
+    inner.updateMatrixWorld(true);
+    const pts: THREE.Vector3[] = [];
+    inner.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    });
+    if (pts.length < 2) return;
+    const c = pts.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+    let a = pts[0];
+    for (const p of pts) if (p.distanceTo(c) > a.distanceTo(c)) a = p;
+    let b = pts[0];
+    for (const p of pts) if (p.distanceTo(a) > b.distanceTo(a)) b = p;
+    // 飾りの ある 方(重い 方 = 重心に 近い はし)を 上
+    const top = a.distanceTo(c) < b.distanceTo(c) ? a : b;
+    const bot = top === a ? b : a;
+    const L = top.distanceTo(bot);
+    const up = top.clone().sub(bot).normalize();
+    const grip = bot.clone().lerp(top, 0.32);
+    const fix = new THREE.Group();
+    inner.position.sub(grip);
+    fix.add(inner);
+    fix.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+    const tilt = new THREE.Group();
+    tilt.add(fix);
+    // 少し 前へ かたむける
+    tilt.rotation.z = -0.18;
+    const holder = new THREE.Group();
+    holder.add(tilt);
+    holder.scale.setScalar(len / L);
+    holder.quaternion.copy(this.body.getWorldQuaternion(new THREE.Quaternion()));
+    holder.position.copy(hand.getWorldPosition(new THREE.Vector3()));
+    holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    this.root.parent?.add(holder);
+    holder.updateMatrixWorld(true);
+    hand.attach(holder);
+    this.weapon = holder;
+    this.weaponQ = null;
   }
 
   /**

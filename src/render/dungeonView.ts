@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isBow, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -2969,6 +2969,8 @@ export class DungeonView {
       const lk = WEAPON_MODEL[name] ? undefined : LOOK[name];
       // 弓は 左手に たてに(長さは 剣より 長め)
       if (isBow(name)) this.rig.setWeapon(g.scene, 1.5 * (WEAPON_MODEL_LEN[name] ?? 1), 1, true);
+      // 杖は 右手に たてに(体と 同じ くらいの 長さ)
+      else if (isStaff(name)) this.rig.setWeapon(g.scene, 1.7 * (WEAPON_MODEL_LEN[name] ?? 1), 1, false, true);
       else this.rig.setWeapon(g.scene, 1.05 * (lk?.len ?? WEAPON_MODEL_LEN[name] ?? 1), lk?.thin ?? 1);
     };
     try {

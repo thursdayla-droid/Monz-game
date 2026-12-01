@@ -517,7 +517,7 @@ export const isStaff = (name: string): boolean => WEAPON_LIST.魔法使い.inclu
 export const isGachaWeapon = (name: string): boolean => Object.values(GACHA_WEAPONS).some((l) => l.includes(name));
 /** 下位の 武器の 数・下位 だけが 落ちる 階 */
 export const WEAPON_LOW = { count: 2, untilFloor: 10 };
-export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.glb', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.glb', ネオンレイピア: 'assets/rpg/gear/w_sword3.glb', ムーンエッジ: 'assets/rpg/gear/w_sword4.glb', 雷刃: 'assets/rpg/gear/w_sword5.glb', 紅蓮剣: 'assets/rpg/gear/w_sword6.glb', 黒影刃: 'assets/rpg/gear/w_sword7.glb', ショートボウ: 'assets/rpg/gear/w_bow1.glb', ハンターボウ: 'assets/rpg/gear/w_bow2.glb', ツインアロー: 'assets/rpg/gear/w_bow3.glb', ファルコンボウ: 'assets/rpg/gear/w_bow4.glb', 流星弓: 'assets/rpg/gear/w_bow5.glb', 火竜弓: 'assets/rpg/gear/w_bow6.glb', 冥府の弓: 'assets/rpg/gear/w_bow7.glb' };
+export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.glb', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.glb', ネオンレイピア: 'assets/rpg/gear/w_sword3.glb', ムーンエッジ: 'assets/rpg/gear/w_sword4.glb', 雷刃: 'assets/rpg/gear/w_sword5.glb', 紅蓮剣: 'assets/rpg/gear/w_sword6.glb', 黒影刃: 'assets/rpg/gear/w_sword7.glb', ショートボウ: 'assets/rpg/gear/w_bow1.glb', ハンターボウ: 'assets/rpg/gear/w_bow2.glb', ツインアロー: 'assets/rpg/gear/w_bow3.glb', ファルコンボウ: 'assets/rpg/gear/w_bow4.glb', 流星弓: 'assets/rpg/gear/w_bow5.glb', 火竜弓: 'assets/rpg/gear/w_bow6.glb', 冥府の弓: 'assets/rpg/gear/w_bow7.glb', ウッドスタッフ: 'assets/rpg/gear/w_staff1.glb' };
 /**
  * 頭の 装備(2026-12-01 企画者「頭と 体は 7種類ずつ。顔まで 覆う。1番 下の 頭は 強盗マスク」→ 2026-12-01「目出し帽」)。名前は【仮】・3D が ある 物だけ 頭に かぶる
  * HEAD_LIST = 弱い 順(さいごの 2つは ガチャ だけ)
@@ -530,7 +530,7 @@ export const BODY_MODEL: Record<string, string> = { パーカーセットアッ�
 /** 3D の 武器の 手に 持つ 長さの 倍(ふつう 1)。鉄骨ブレードは 大きな 剣 */
 export const WEAPON_MODEL_LEN: Record<string, number> = { 鉄骨ブレード: 1.25, ハンターボウ: 1.15 };
 /** 装備の 絵(企画者の 絵。名前 → 絵) */
-export const GEAR_ICON: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.webp', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.webp', ネオンレイピア: 'assets/rpg/gear/w_sword3.webp', ムーンエッジ: 'assets/rpg/gear/w_sword4.webp', 雷刃: 'assets/rpg/gear/w_sword5.webp', 紅蓮剣: 'assets/rpg/gear/w_sword6.webp', 黒影刃: 'assets/rpg/gear/w_sword7.webp', ショートボウ: 'assets/rpg/gear/w_bow1.webp', ハンターボウ: 'assets/rpg/gear/w_bow2.webp', ツインアロー: 'assets/rpg/gear/w_bow3.webp', ファルコンボウ: 'assets/rpg/gear/w_bow4.webp', 流星弓: 'assets/rpg/gear/w_bow5.webp', 火竜弓: 'assets/rpg/gear/w_bow6.webp', 冥府の弓: 'assets/rpg/gear/w_bow7.webp', 目出し帽: 'assets/rpg/gear/h1_mask.webp', パーカーセットアップ: 'assets/rpg/gear/b1_setup.webp' };
+export const GEAR_ICON: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.webp', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.webp', ネオンレイピア: 'assets/rpg/gear/w_sword3.webp', ムーンエッジ: 'assets/rpg/gear/w_sword4.webp', 雷刃: 'assets/rpg/gear/w_sword5.webp', 紅蓮剣: 'assets/rpg/gear/w_sword6.webp', 黒影刃: 'assets/rpg/gear/w_sword7.webp', ショートボウ: 'assets/rpg/gear/w_bow1.webp', ハンターボウ: 'assets/rpg/gear/w_bow2.webp', ツインアロー: 'assets/rpg/gear/w_bow3.webp', ファルコンボウ: 'assets/rpg/gear/w_bow4.webp', 流星弓: 'assets/rpg/gear/w_bow5.webp', 火竜弓: 'assets/rpg/gear/w_bow6.webp', 冥府の弓: 'assets/rpg/gear/w_bow7.webp', ウッドスタッフ: 'assets/rpg/gear/w_staff1.webp', 目出し帽: 'assets/rpg/gear/h1_mask.webp', パーカーセットアップ: 'assets/rpg/gear/b1_setup.webp' };
 /** 武器ごとの 通常攻撃の 範囲の ちがい(ロールの ふつうに 足す)【仮】。ストリートソード・レザーグローブ = ふつう */
 export const WEAPON_REACH: Record<string, { range: number; arc: number }> = {
   ストリートソード: { range: 0, arc: 0 },
