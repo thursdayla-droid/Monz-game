@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from '../assetUrl';
+import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
@@ -1613,12 +1614,14 @@ export class DungeonView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2 });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.scene.background = new THREE.Color(0x0b0712);
+    // 街(2026-12-01 企画者「街が 暗すぎる。ドラクエの 街とか 村 みたいな 感じ」)は 昼の 空
+    const town = s.place === 'town';
+    this.scene.background = new THREE.Color(town ? 0x9ad8ff : 0x0b0712);
     
     // 2026-11-07 企画者「もっと 2D 感」→ 光は 平らに(明るさの むらを なくす)。床は 光の 当たらない 絵の タイル
     // 2026-11-26 企画者「暗すぎて あんまり 見えない」→ あかりを 強く・床と 壁の 絵を 明るく
-    this.scene.add(new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
-    const moon = new THREE.DirectionalLight(0xffffff, 1.2);
+    this.scene.add(town ? new THREE.HemisphereLight(0xffffff, 0x9ac87a, 2.4) : new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
+    const moon = new THREE.DirectionalLight(town ? 0xfff0d0 : 0xffffff, town ? 1.7 : 1.2);
     moon.position.set(-4, 20, 8);
     moon.castShadow = true;
     moon.shadow.mapSize.set(1024, 1024);
@@ -1632,7 +1635,8 @@ export class DungeonView {
     this.moon = moon;
     // 自分の まわりを 照らす あかり(ダンジョンの 雰囲気)
 
-    this.buildFloor(s);
+    if (town) this.buildTown(s);
+    else this.buildFloor(s);
     // 出口(全部 倒すと 光る)
     this.exitMat = new THREE.MeshBasicMaterial({ color: 0x4a3a5a, transparent: true, opacity: 0.6 });
     this.exit = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), this.exitMat);
@@ -2205,44 +2209,262 @@ export class DungeonView {
     g.add(handle, slot, sign);
     return g;
   }
+  /** 絵の 模様(草・石だたみ・土)。くり返して 貼る */
+  private patternTex(kind: 'grass' | 'stone' | 'dirt' | 'plaster' | 'wood' | 'roof', rep: number): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    const base = { grass: '#6cbc4a', stone: '#cfc6ae', dirt: '#d8b47a', plaster: '#f4ead2', wood: '#9a6a3a', roof: '#c8443a' }[kind];
+    g.fillStyle = base;
+    g.fillRect(0, 0, 128, 128);
+    const rnd = mulberry32(kind.length * 977);
+    if (kind === 'grass') {
+      for (let i = 0; i < 260; i++) {
+        g.fillStyle = rnd() < 0.5 ? '#5aa83c' : '#80cc5a';
+        g.fillRect(rnd() * 128, rnd() * 128, 2, 4 + rnd() * 4);
+      }
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = rnd() < 0.5 ? '#ffffff' : '#ffe24a';
+        g.beginPath();
+        g.arc(rnd() * 128, rnd() * 128, 2, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (kind === 'stone') {
+      g.strokeStyle = '#a89e86';
+      g.lineWidth = 3;
+      for (let y = 0; y < 4; y++)
+        for (let x = 0; x < 4; x++) {
+          g.fillStyle = rnd() < 0.5 ? '#d8d0b8' : '#c2b89e';
+          const ox = (y % 2) * 16;
+          g.fillRect(x * 32 + ox + 2, y * 32 + 2, 28, 28);
+          g.strokeRect(x * 32 + ox + 2, y * 32 + 2, 28, 28);
+        }
+    } else if (kind === 'dirt') {
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = rnd() < 0.5 ? '#c8a06a' : '#e4c890';
+        g.fillRect(rnd() * 128, rnd() * 128, 3, 3);
+      }
+    } else if (kind === 'plaster') {
+      for (let i = 0; i < 80; i++) {
+        g.fillStyle = rnd() < 0.5 ? '#ece0c4' : '#fff6e0';
+        g.fillRect(rnd() * 128, rnd() * 128, 4, 4);
+      }
+    } else if (kind === 'wood') {
+      for (let x = 0; x < 128; x += 16) {
+        g.fillStyle = (x / 16) % 2 ? '#8a5a2e' : '#a8743e';
+        g.fillRect(x, 0, 15, 128);
+      }
+    } else if (kind === 'roof') {
+      for (let y = 0; y < 128; y += 16) {
+        g.fillStyle = (y / 16) % 2 ? '#b83a32' : '#d4504a';
+        g.fillRect(0, y, 128, 14);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rep, rep);
+    return t;
+  }
+  /** 木(幹 ＋ まるい 葉) */
+  private tree(x: number, z: number, k = 1): THREE.Group {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * k, 0.3 * k, 1.4 * k, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.9 }));
+    trunk.position.y = 0.7 * k;
+    g.add(trunk);
+    for (const [dx, dy, dz, r, c] of [[0, 2.0, 0, 1.15, 0x4aa040], [0.5, 1.6, 0.3, 0.8, 0x5ab84a], [-0.5, 1.7, -0.2, 0.85, 0x3e9038]] as const) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(r * k, 14, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+      f.position.set(dx * k, dy * k, dz * k);
+      f.castShadow = true;
+      g.add(f);
+    }
+    g.position.set(x, 0, z);
+    return g;
+  }
+  /** 家(白い かべ・木の 柱・とがった 屋根・ドア・窓) */
+  private house(cx: number, cz: number, w: number, d: number, h: number, roofC: number, floors = 1): THREE.Group {
+    const g = new THREE.Group();
+    const wallM = new THREE.MeshStandardMaterial({ map: this.patternTex('plaster', 2), roughness: 0.9 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallM);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    g.add(body);
+    // 木の 柱と はり
+    const beam = new THREE.MeshStandardMaterial({ color: 0x6a4224, roughness: 0.8 });
+    for (const sx of [-1, 1]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, h, 0.35), beam);
+      b.position.set((sx * w) / 2, h / 2, d / 2);
+      g.add(b);
+    }
+    for (let f = 1; f <= floors; f++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.3, 0.3), beam);
+      b.position.set(0, (h / floors) * f - 0.1, d / 2 + 0.05);
+      g.add(b);
+    }
+    // 屋根(三角の 屋根・前と うしろに 少し はみ出す)
+    const rh = Math.min(3.2, w * 0.32);
+    const sh = new THREE.Shape();
+    sh.moveTo(-w / 2 - 0.6, 0);
+    sh.lineTo(w / 2 + 0.6, 0);
+    sh.lineTo(0, rh);
+    sh.lineTo(-w / 2 - 0.6, 0);
+    const roofGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 1.2, bevelEnabled: false });
+    roofGeo.translate(0, 0, -(d + 1.2) / 2);
+    const roofTex = this.patternTex('roof', 3);
+    const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: roofC, map: roofTex, roughness: 0.7 }));
+    roof.position.y = h;
+    roof.castShadow = true;
+    g.add(roof);
+    // 煙突
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.9 }));
+    ch.position.set(w * 0.28, h + rh * 0.6, -d * 0.15);
+    g.add(ch);
+    // 窓(各 階に)
+    const winM = new THREE.MeshStandardMaterial({ color: 0x8ad0ff, emissive: 0x2a5a8a, emissiveIntensity: 0.4, roughness: 0.2 });
+    const frameM = new THREE.MeshStandardMaterial({ color: 0x6a4224 });
+    const fh = h / floors;
+    for (let f = 0; f < floors; f++)
+      for (const wx of floors > 1 ? [-w * 0.33, -w * 0.11, w * 0.11, w * 0.33] : [-w * 0.3, w * 0.3]) {
+        if (f === 0 && Math.abs(wx) < w * 0.15) continue;
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 0.1), frameM);
+        fr.position.set(wx, fh * f + fh * 0.58, d / 2 + 0.05);
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.95), winM);
+        gl.position.set(wx, fh * f + fh * 0.58, d / 2 + 0.11);
+        g.add(fr, gl);
+      }
+    // ドア
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.5, 0.15), new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), roughness: 0.8 }));
+    door.position.set(0, 1.25, d / 2 + 0.08);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.7, roughness: 0.3 }));
+    knob.position.set(0.55, 1.2, d / 2 + 0.2);
+    g.add(door, knob);
+    g.position.set(cx, 0, cz);
+    return g;
+  }
+  /** 街(2026-12-01 企画者「街が 暗すぎる。ドラクエの 街とか 村 みたいな 感じ」): 昼・草地・石だたみの 広場・土の 道・家・木・花・井戸・たる */
+  private buildTown(s: AdvState): void {
+    const f = s.floor;
+    const W = f.w * CELL;
+    const H = f.h * CELL;
+    const add = (o: THREE.Object3D) => this.scene.add(o);
+    // 草地(まわりも 広く)
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(W + 60, H + 60), new THREE.MeshStandardMaterial({ map: this.patternTex('grass', 14), roughness: 1 }));
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(W / 2, 0, H / 2);
+    grass.receiveShadow = true;
+    add(grass);
+    // 石だたみの 広場(建物の 前)と 土の 道(南から 広場へ)
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(W - 6, 9), new THREE.MeshStandardMaterial({ map: this.patternTex('stone', 1), roughness: 0.9 }));
+    (plaza.material as THREE.MeshStandardMaterial).map!.repeat.set((W - 6) / 4, 9 / 4);
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.set(W / 2, 0.02, 16.5);
+    plaza.receiveShadow = true;
+    add(plaza);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(4.5, H - 16), new THREE.MeshStandardMaterial({ map: this.patternTex('dirt', 1), roughness: 1 }));
+    (road.material as THREE.MeshStandardMaterial).map!.repeat.set(1, (H - 16) / 4);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(W / 2, 0.015, 21 + (H - 16) / 2 - 1);
+    add(road);
+    // 建物: 装備屋(赤い 屋根の 木の 家)・アジト(青い 屋根の 2階建て)
+    const shop = this.house(8, 7, 11.4, 9, 4.6, 0xffffff, 1);
+    add(shop);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, 1.6), new THREE.MeshStandardMaterial({ color: 0x3a9a5a, roughness: 0.6 }));
+    awning.position.set(8, 3.0, 12.4);
+    awning.rotation.x = 0.3;
+    add(awning);
+    const ss = this.signBoard('装備屋', 3.6, 1.0, '#6a3a1a', '#ffe08a');
+    ss.position.set(8, 3.9, 11.62);
+    add(ss);
+    const hide = this.house(31, 8, 13.4, 11, 6.6, 0x6a8aff, 2);
+    add(hide);
+    const hs = this.signBoard('アジト', 3.2, 0.95, '#1a1030', '#ff6ab0');
+    hs.position.set(31, 3.0, 13.62);
+    add(hs);
+    // ガチャの 機械 2台(建物の 間)
+    const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
+    const gw = this.gachaMachine(0xd83a3a, '武器ガチャ');
+    gw.position.set(C(8, 4).x, 0, C(8, 4).z);
+    const gg = this.gachaMachine(0x3a7ad8, '装備ガチャ');
+    gg.position.set(C(10, 4).x, 0, C(10, 4).z);
+    add(gw);
+    add(gg);
+    // 井戸(左)
+    const well = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.9, 16, 1, true), new THREE.MeshStandardMaterial({ map: this.patternTex('stone', 1), side: THREE.DoubleSide, roughness: 0.9 }));
+    ring.position.y = 0.45;
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshStandardMaterial({ color: 0x3a8ad8, roughness: 0.2 }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.6;
+    const wroof = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.9, 4), new THREE.MeshStandardMaterial({ color: 0xc8443a, roughness: 0.7 }));
+    wroof.position.y = 2.6;
+    wroof.rotation.y = Math.PI / 4;
+    well.add(ring, water, wroof);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.18), new THREE.MeshStandardMaterial({ color: 0x6a4224 }));
+      post.position.set(sx * 0.85, 1.1, 0);
+      well.add(post);
+    }
+    well.position.set(C(4, 10).x, 0, C(4, 10).z);
+    add(well);
+    // 花だん(右)
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.4, 2.2), new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1) }));
+    bed.position.set(C(15, 10).x, 0.2, C(15, 10).z);
+    add(bed);
+    const fc = [0xff5a8a, 0xffe24a, 0xffffff, 0xff8a3a, 0xc88aff];
+    for (let i = 0; i < 14; i++) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: fc[i % fc.length], roughness: 0.6 }));
+      fl.position.set(C(15, 10).x + (Math.random() - 0.5) * 1.8, 0.5, C(15, 10).z + (Math.random() - 0.5) * 1.8);
+      add(fl);
+    }
+    // たる・木箱(店の よこ)
+    for (const [x, z] of [[14.2, 12.6], [15.1, 13.4], [1.8, 12.8]] as const) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.95, 12), new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), roughness: 0.8 }));
+      b.position.set(x, 0.48, z);
+      b.castShadow = true;
+      add(b);
+    }
+    // 街灯(広場)
+    for (const x of [11, 27]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a3a, metalness: 0.5 }));
+      pole.position.set(x, 1.5, 20.5);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: 0xffd88a, emissiveIntensity: 0.8 }));
+      lamp.position.set(x, 3.1, 20.5);
+      add(pole);
+      add(lamp);
+    }
+    // 街の まわり: 木(左右と 奥)・手前は 低い さく(カメラの じゃまに ならない)
+    for (let y = 0; y < f.h; y++) {
+      add(this.tree(-1.0, y * CELL + 1, 1 + ((y * 7) % 3) * 0.12));
+      add(this.tree(W + 1.0, y * CELL + 1, 1 + ((y * 5) % 3) * 0.12));
+      add(this.tree(-4.5, y * CELL + 2, 1.2));
+      add(this.tree(W + 4.5, y * CELL + 2, 1.2));
+    }
+    for (let x = 0; x < f.w; x++) {
+      if (x > 6 && x < 12) add(this.tree(x * CELL + 1, 0.2, 1.1));
+      add(this.tree(x * CELL + 1, -3.5, 1.3));
+    }
+    const fenceM = new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 0.8 });
+    for (let x = 0; x <= W; x += 1.2) {
+      if (Math.abs(x - W / 2) < 2.5) continue;
+      const pst = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.8, 0.16), fenceM);
+      pst.position.set(x, 0.4, H - 1.2);
+      add(pst);
+    }
+    for (const yy of [0.3, 0.6]) {
+      for (const [x0, x1] of [[0, W / 2 - 2.5], [W / 2 + 2.5, W]] as const) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, 0.08), fenceM);
+        rail.position.set((x0 + x1) / 2, yy, H - 1.2);
+        add(rail);
+      }
+    }
+  }
+
   /** 街・アジト・装備屋の 見た目(2026-11-30 企画者) */
   private buildPlace(s: AdvState): void {
     const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
     const add = (o: THREE.Object3D) => this.scene.add(o);
     if (s.place === 'town') {
-      // 装備屋: 木の ドア・ひさし・看板
-      const shopZ = 6 * CELL + 0.02;
-      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 }));
-      door.position.set(C(3.5, 0).x, 1.2, shopZ);
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, 1.4), new THREE.MeshStandardMaterial({ color: 0xc83a3a, roughness: 0.6 }));
-      awning.position.set(C(3.5, 0).x, 2.8, shopZ + 0.65);
-      awning.rotation.x = 0.25;
-      const sign = this.signBoard('装備屋', 3.4, 1.0, '#6a3a1a', '#ffe08a');
-      sign.position.set(C(3.5, 0).x, 3.6, shopZ + 0.05);
-      add(door);
-      add(awning);
-      add(sign);
-      // アジト: マンションの 窓・入口・看板
-      const hideZ = 7 * CELL + 0.02;
-      for (let r = 0; r < 2; r++)
-        for (let c = 0; c < 4; c++) {
-          const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), new THREE.MeshBasicMaterial({ color: (r + c) % 3 ? 0xffd88a : 0x3a4a6a }));
-          win.position.set(12 * CELL + 1.8 + c * 3.0, 2.2 + r * 1.6, hideZ);
-          add(win);
-        }
-      const hd = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.6), new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.5, metalness: 0.4 }));
-      hd.position.set(C(15, 0).x, 1.3, hideZ + 0.01);
-      const hs = this.signBoard('アジト', 3.0, 0.95, '#1a1030', '#ff6ab0');
-      hs.position.set(C(15, 0).x, 5.6, hideZ + 0.05);
-      add(hd);
-      add(hs);
-      // ガチャの 機械 2台
-      const gw = this.gachaMachine(0xd83a3a, '武器ガチャ');
-      gw.position.set(C(8, 4).x, 0, C(8, 4).z);
-      const gg = this.gachaMachine(0x3a7ad8, '装備ガチャ');
-      gg.position.set(C(10, 4).x, 0, C(10, 4).z);
-      add(gw);
-      add(gg);
+      // 街の 建物・ガチャは buildTown で 作る
     } else if (s.place === 'hideout') {
       // いちばん 奥の 襖(2枚)・その 前に 立つ 人
       const c = document.createElement('canvas');

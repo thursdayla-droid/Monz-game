@@ -404,6 +404,9 @@ export function placeFloor(kind: PlaceKind): { floor: Floor; spots: PlaceSpot[] 
     set(12, 1, 18, 6, WALL);
     tiles[4 * W + 8] = PROP;
     tiles[4 * W + 10] = PROP;
+    // 井戸(広場の 左)と 花だん(右)。歩けない
+    tiles[10 * W + 4] = PROP;
+    tiles[10 * W + 15] = PROP;
     spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 7), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
     start = C(9.5, 11);
   } else if (kind === 'hideout') {
