@@ -269,4 +269,4 @@
 - 2026-12-01 VYBE の 擬人化 3D モデルが とどいた が 骨が 入って いなかった（動かせない）→ 企画者「入れ直すので 消しといて」で 消した。骨入りを 待つ。それまで VYBE は ZIPP の 体の まま。
 - 2026-12-01 PUNI の 擬人化 3D モデルが とどいた（`design/rpg/puni/puni_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/puni_rpg.glb`（約 660KB）。PUNI は ZIPP の 体を 借りるのを やめて この 体で 動く。
 - 2026-12-01 CROWNIE の 擬人化 3D モデルが とどいた（`design/rpg/crownie/crownie_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/crownie_rpg.glb`（約 660KB）。CROWNIE は ZIPP の 体を 借りるのを やめて この 体で 動く。残りは VYBE だけ。
-- 2026-12-01 VYBE の 擬人化 3D（骨入り）が とどいた（`design/rpg/vybe/vybe_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/vybe_rpg.glb`（約 630KB）。これで 10体 全員が 自分の 擬人化の 体で 動く。
+- 2026-12-01 VYBE の 擬人化 3D（骨入り）が とどいた（`design/rpg/vybe/vybe_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/vybe_rpg.glb`（約 630KB）。これで 11体 全員が 自分の 擬人化の 体で 動く。
