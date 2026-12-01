@@ -517,7 +517,7 @@ export const isStaff = (name: string): boolean => WEAPON_LIST.魔法使い.inclu
 export const isGachaWeapon = (name: string): boolean => Object.values(GACHA_WEAPONS).some((l) => l.includes(name));
 /** 下位の 武器の 数・下位 だけが 落ちる 階 */
 export const WEAPON_LOW = { count: 2, untilFloor: 10 };
-export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.glb', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.glb' };
+export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.glb', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.glb', ネオンレイピア: 'assets/rpg/gear/w_sword3.glb' };
 /** 3D の 武器の 手に 持つ 長さの 倍(ふつう 1)。鉄骨ブレードは 大きな 剣 */
 export const WEAPON_MODEL_LEN: Record<string, number> = { 鉄骨ブレード: 1.25 };
 /** 装備の 絵(企画者の 絵。名前 → 絵) */
