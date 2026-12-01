@@ -306,3 +306,4 @@
 - 2026-12-01 杖④ 時計塔の杖の 絵と 3D が とどいた（`design/rpg/gear/w_staff4_clock_tripo_original.glb` → `public/assets/rpg/gear/w_staff4.glb` 約 260KB・絵 `icons/w_staff4_clock.png` → `w_staff4.webp`）
 - 2026-12-01 杖⑤ ほうき星の杖の 絵と 3D が とどいた（`design/rpg/gear/w_staff5_comet_tripo_original.glb` → `public/assets/rpg/gear/w_staff5.glb` 約 245KB・絵 `icons/w_staff5_comet.png` → `w_staff5.webp`）
 - 2026-12-01 杖⑥ 業火の杖（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_staff6_goka_tripo_original.glb` → `public/assets/rpg/gear/w_staff6.glb` 約 240KB・絵 `icons/w_staff6_goka.png` → `w_staff6.webp`）
+- 2026-12-01 杖⑦ 深淵の杖（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/w_staff7_shinen_tripo_original.glb` → `public/assets/rpg/gear/w_staff7.glb` 約 235KB・絵 `icons/w_staff7_shinen.png` → `w_staff7.webp`）。これで 剣・弓・杖 21本 ぜんぶ 3D
