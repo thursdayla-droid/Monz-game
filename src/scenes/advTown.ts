@@ -6,6 +6,9 @@ import { audio } from '../audio/engine';
 import { SLOT_NAMES, USE_ITEMS, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPull, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
+import { assetUrl } from '../assetUrl';
+import { gearArt, gearDesc } from '../core/rpg/gearInfo';
+import { WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 
 export const TOWN_CSS = `
@@ -30,7 +33,7 @@ export const TOWN_CSS = `
 .adv .wallet{position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);font:900 15px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:6px 12px;display:flex;gap:12px;align-items:center}
 .adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv.inplace .atk,.adv.inplace .tb,.adv.inplace .ib,.adv.inplace .goal{display:none!important}
-.adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:5vw;font-family:${UI_FONT};color:#fff}
+.adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:2.5vw;font-family:${UI_FONT};color:#fff}
 .adv .gp{position:relative;width:min(240px,52vh);height:min(340px,76vh);flex:none}
 .adv .gp .globe{position:absolute;left:6%;width:88%;top:0;height:0;padding-bottom:88%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffb0,#ffffff20 18%,#bfe8ff22 55%,#7ad0ff55);border:5px solid #e8f4ff;box-shadow:inset 0 -10px 24px #00000040;overflow:hidden}
 .adv .gp .globe i{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;box-shadow:inset -4px -6px 0 #00000030}
@@ -51,22 +54,38 @@ export const TOWN_CSS = `
 .adv .gcap.open .t{transform:translate(-30px,-70px) rotate(-50deg);opacity:0}
 .adv .gcap.open .b{transform:translate(30px,60px) rotate(40deg);opacity:0}
 @keyframes gcDrop{0%{transform:translateY(-40px) scale(.5)}50%{transform:translateY(0) scale(1)}65%{transform:translateY(-18px)}80%{transform:translateY(0)}90%{transform:translateY(-6px)}100%{transform:translateY(0)}}
-.adv .gside{width:min(330px,42vw);text-align:center}
+.adv .gside{width:min(290px,34vw);text-align:center}
+.adv .gpick{width:min(240px,28vw);max-height:84vh;overflow:auto;background:#1e1430d0;border:3px solid #ffd23a;border-radius:14px;padding:8px 10px}
+.adv .gpick h3{margin:0 0 6px;font-size:16px;color:#ffd23a;text-align:center}
+.adv .gpick .pi{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff22;text-align:left}
+.adv .gpick .pi b{font-size:13px;display:block}
+.adv .gpick .pi small{font-size:10px;color:#d8cce8;line-height:1.35;display:block}
+.adv .art{flex:none;display:flex;align-items:center;justify-content:center}
+.adv .art img{width:100%;height:100%;object-fit:contain}
 .adv .gside h2{margin:0 0 6px;color:#ffd23a;font-size:24px}
 .adv .gside .say{font-size:17px;font-weight:900;min-height:52px;line-height:1.5}
 .adv .gside .bt{display:block;width:100%;margin:8px 0;font:900 18px ${UI_FONT};padding:10px 14px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 4px 0 #16101c}
 .adv .gside .bt[disabled]{background:#5a5068;color:#c8bcd8}
 .adv .gside .bt small{display:block;font-size:12px}
-.adv .gprize{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:4;background:#1e1430;border:4px solid #ffd23a;border-radius:16px;padding:14px 22px;font:900 22px ${UI_FONT};white-space:nowrap;transition:transform .45s cubic-bezier(.2,1.6,.4,1),opacity .3s}
+.adv .gprize{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:6;background:#1e1430;border:4px solid #ffd23a;border-radius:18px;padding:14px 22px;font:900 22px ${UI_FONT};width:min(380px,70vw);text-align:center;transition:transform .45s cubic-bezier(.2,1.6,.4,1),opacity .3s}
+.adv .gprize .art{width:96px;height:96px;margin:0 auto 6px;font-size:76px}
+.adv .gprize p{font-size:14px;font-weight:700;color:#e8dcf8;margin:8px 0 4px;line-height:1.5}
+.adv .gprize small{font-size:12px;color:#a898c0}
 .adv .gprize.on{transform:translate(-50%,-50%) scale(1);opacity:1}
 .adv .gprize.S,.adv .gprize.A{box-shadow:0 0 0 6px #ffd23a55,0 0 40px 10px #ffe08a}
-.adv .gstar{position:absolute;left:50%;top:22%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
+.adv .gstar{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
 @keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 .adv .fusuma{position:absolute;inset:0;z-index:40;pointer-events:none;display:flex}
 .adv .fusuma i{flex:1;background:#f3ead2;border:8px solid #5a3a1a;transition:transform .9s ease-in}
 .adv .fusuma.open i:first-child{transform:translateX(-100%)}
 .adv .fusuma.open i:last-child{transform:translateX(100%)}
 `;
+
+/** 装備の 絵(px の 大きさ) */
+export const artHtml = (slot: string, name: string | undefined, px: number): string => {
+  const a = gearArt(slot, name);
+  return `<span class="art" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.78)}px">${a.img ? `<img src="${assetUrl(a.img)}" alt="">` : a.emoji}</span>`;
+};
 
 /** 物の 名前(ランクは 色つきで) */
 export const itemLabel = (it: AdvItem): string =>
@@ -175,7 +194,16 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     const c = ['#ff5a5a', '#ffd23a', '#5ad0ff', '#9aff5a', '#d88aff', '#ffffff', '#ff9a3a'][i % 7];
     return `<i style="background:${c};left:${8 + ((i * 37) % 70)}%;top:${34 + ((i * 29) % 50)}%;animation-delay:${(i % 5) * 0.03}s"></i>`;
   }).join('');
-  ov.innerHTML = `<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
+  // ピックアップ(2026-12-01 企画者「何が 当たるか 欲しい。こんな 武器が あるよ みたいな」)
+  const tops = Object.values(WEAPON_LIST).filter((l) => l.some((w) => ctx.weapons.includes(w))).map((l) => l[l.length - 1]);
+  const pick: { slot: string; name?: string; tag: string }[] =
+    kind === 'weapon'
+      ? [...ctx.special.map((n) => ({ slot: 'weapon', name: n, tag: 'ガチャ だけ' })), ...[...new Set(tops)].map((n) => ({ slot: 'weapon', name: n, tag: '' }))]
+      : (['head', 'armor', 'charm'] as const).map((sl) => ({ slot: sl, tag: '' }));
+  const pickHtml = `<div class="gpick"><h3>ピックアップ</h3>${pick
+    .map((x) => `<div class="pi">${artHtml(x.slot, x.name, 40)}<span><b>${x.name ?? SLOT_NAMES[x.slot as 'head']}${x.tag ? ` <span style="color:#ff6ab0;font-size:11px">${x.tag}</span>` : ''}</b><small>${gearDesc(x.slot, x.name)}</small></span></div>`)
+    .join('')}<div style="font-size:11px;color:#c8bcd8;margin-top:6px;text-align:center">${kind === 'weapon' ? 'ほかの 武器も 出る' : 'A・S ランクも 出る'}</div></div>`;
+  ov.innerHTML = `${pickHtml}<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
     <div class="gem" style="font-weight:900;margin:6px 0"></div>
@@ -235,10 +263,14 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
         'click',
         () => {
           cap.classList.add('open');
+          // 中身: 装備の 絵・名前・説明(ランクの 説明は なし)。タップで とじる
           const pr = document.createElement('div');
           pr.className = `gprize ${rank}`;
-          pr.innerHTML = itemLabel(got);
-          gp.appendChild(pr);
+          const sl = got.kind === 'gear' ? got.slot : 'weapon';
+          const nm = got.kind === 'gear' ? got.name : undefined;
+          pr.innerHTML = `${artHtml(sl, nm, 96)}<div>${itemLabel(got)}</div><p>${gearDesc(sl, nm)}</p><small>タップで とじる</small>`;
+          ov.appendChild(pr);
+          pr.addEventListener('click', () => pr.remove());
           requestAnimationFrame(() => pr.classList.add('on'));
           if (rank === 'S' || rank === 'A') {
             audio.se('cheer');
@@ -249,7 +281,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
               st.style.setProperty('--dx', `${Math.cos(a) * 180}px`);
               st.style.setProperty('--dy', `${Math.sin(a) * 140}px`);
               st.style.background = i % 2 ? '#ffd23a' : '#ffffff';
-              gp.appendChild(st);
+              ov.appendChild(st);
             }
           } else audio.se('select');
           busy = false;

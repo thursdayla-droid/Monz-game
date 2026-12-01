@@ -3,6 +3,7 @@ import { mulberry32 } from '../rng';
 import { buyItem, gachaPull, shopStock } from './shop';
 import { newPlace, nearSpot, stepAdventure } from './sim';
 import { WEAPON_LIST, GACHA_WEAPONS } from '../rpg/roles';
+import { GEAR_DESC } from '../rpg/gearInfo';
 
 describe('冒険の 街(2026-11-30 企画者)', () => {
   it('装備屋: はじめは 下位 2種類・Lv30 で 3・Lv50 で 4。いちばん 上は ない。ランクは 最高 B', () => {
@@ -34,6 +35,12 @@ describe('冒険の 街(2026-11-30 企画者)', () => {
     expect(special).toBeGreaterThan(30);
     const g = gachaPull(rng, 'gear', [], []);
     expect(g.kind === 'gear' && g.slot !== 'weapon').toBe(true);
+  });
+  it('全部の 武器に 説明が ある(数字は 書かない)', () => {
+    for (const n of [...Object.values(WEAPON_LIST).flat(), ...Object.values(GACHA_WEAPONS).flat()]) {
+      expect(GEAR_DESC[n], n).toBeTruthy();
+      expect(/[0-9０-９]+(倍|%|秒)/.test(GEAR_DESC[n]), n).toBe(false);
+    }
   });
   it('街を 歩ける・建物の 前で ボタンの 場所', () => {
     const s = newPlace('town', { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 });
