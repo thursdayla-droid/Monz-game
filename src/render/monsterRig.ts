@@ -767,11 +767,38 @@ export class MonsterRig {
     const mc = box.getCenter(new THREE.Vector3());
     // かぶとの 中に 頭が 入る 大きさ(少し 大きめ)
     const k = 1.3;
-    const sx = (size.x * k) / ms.x;
-    const sy = (size.y * k) / ms.y;
-    const sz = (size.z * k) / ms.z;
+    // 2026-12-01 鎖のずきん: 首や 肩まで 広がる かぶとが ある → 上の 半分(頭の 部分)の はばで 大きさを 決める
+    inner.updateMatrixWorld(true);
+    const topPts: THREE.Vector3[] = [];
+    inner.traverse((o) => {
+      const mm = o as THREE.Mesh;
+      if (!mm.isMesh) return;
+      const pos = mm.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 3) {
+        const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mm.matrixWorld);
+        if (p.y > box.max.y - ms.y * 0.5) topPts.push(p);
+      }
+    });
+    const tb = topPts.length > 20 ? new THREE.Box3().setFromPoints(topPts) : box;
+    const tsRaw = tb.getSize(new THREE.Vector3());
+    // 上の 半分が 全体と あまり かわらない かぶと(目出し帽 など)は 全体で(今までと 同じ)
+    const narrow = tsRaw.x / ms.x < 0.8 || tsRaw.z / ms.z < 0.8;
+    const ts = narrow ? tsRaw : ms;
+    const sx = (size.x * k) / ts.x;
+    const sz = (size.z * k) / ts.z;
+    // 上下は 左右・前後と 同じ 倍(形を くずさない)
+    const sy = narrow ? (sx + sz) / 2 : (size.y * k) / ms.y;
     const sAvg = (sx + sy + sz) / 3;
     const clampS = (s: number) => Math.min(sAvg * 1.2, Math.max(sAvg * 0.85, s));
+    // 金属っぽさが 強いと 暗く 見える → 弱める
+    inner.traverse((o) => {
+      const mm = o as THREE.Mesh;
+      const mat = mm.isMesh ? (mm.material as THREE.MeshStandardMaterial) : null;
+      if (mat && 'metalness' in mat && mat.metalness > 0.35) {
+        mm.material = mat.clone();
+        (mm.material as THREE.MeshStandardMaterial).metalness = 0.35;
+      }
+    });
     inner.position.copy(mc).multiplyScalar(-1);
     const fit = new THREE.Group();
     fit.add(inner);
