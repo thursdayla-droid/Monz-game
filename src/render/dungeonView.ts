@@ -2377,8 +2377,9 @@ export class DungeonView {
     add(ss);
     const hide = this.house(31, 8, 13.4, 11, 6.6, 0x6a8aff, 2);
     add(hide);
-    const hs = this.signBoard('アジト', 3.2, 0.95, '#1a1030', '#ff6ab0');
-    hs.position.set(31, 3.0, 13.62);
+    // 2026-12-01 企画者「アジトの 看板 見えにくい」→ 大きく・明るい 板・はりの 前に 出す
+    const hs = this.signBoard('アジト', 4.6, 1.35, '#ff6ab0', '#ffffff');
+    hs.position.set(31, 3.5, 13.85);
     add(hs);
     // ガチャの 機械 2台(建物の 間)
     const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
@@ -2459,10 +2460,47 @@ export class DungeonView {
     }
   }
 
+  /** 建物の 中の 出口(2026-12-01 企画者「出口 分かりづらい。文字は 入れずに 出口っぽく」):
+   * 手前の 壁の 入口から 外の 光が さしこむ(明るい 床・光の すじ)・木の 戸わく・中に マット */
+  private exitDoor(x: number, zWall: number, w: number): void {
+    const add = (o: THREE.Object3D) => this.scene.add(o);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(w, 4.2), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xfff2c0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    light.rotation.x = -Math.PI / 2;
+    light.position.set(x, 0.04, zWall + 0.4);
+    add(light);
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.2, 3), new THREE.MeshBasicMaterial({ color: 0xbfe8a0 }));
+    out.rotation.x = -Math.PI / 2;
+    out.position.set(x, 0.03, zWall + 1.5);
+    add(out);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, 1.2), new THREE.MeshStandardMaterial({ color: 0xa83a3a, roughness: 0.9 }));
+    mat.rotation.x = -Math.PI / 2;
+    mat.position.set(x, 0.05, zWall - 1.0);
+    add(mat);
+    const frameM = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 });
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.8, 0.3), frameM);
+      post.position.set(x + (sx * (w + 0.3)) / 2, 1.4, zWall);
+      add(post);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.3, 0.3), frameM);
+    top.position.set(x, 2.8, zWall);
+    add(top);
+    // 外の 光が ゆらっと 光る
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff2c0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.scale.set(w * 2.2, 3, 1);
+    glow.position.set(x, 1.3, zWall + 0.3);
+    glow.userData.exitGlow = true;
+    add(glow);
+    this.exitGlows.push(glow);
+  }
+  private exitGlows: THREE.Sprite[] = [];
+
   /** 街・アジト・装備屋の 見た目(2026-11-30 企画者) */
   private buildPlace(s: AdvState): void {
     const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
     const add = (o: THREE.Object3D) => this.scene.add(o);
+    if (s.place === 'hideout') this.exitDoor(C(4, 0).x, (s.floor.h - 1) * CELL, CELL);
+    if (s.place === 'shop') this.exitDoor(C(5.5, 0).x, (s.floor.h - 1) * CELL, CELL * 2);
     if (s.place === 'town') {
       // 街の 建物・ガチャは buildTown で 作る
     } else if (s.place === 'hideout') {
@@ -4056,6 +4094,8 @@ export class DungeonView {
         this.scene.remove(o);
         this.fieldObjs.delete(id);
       }
+    // 建物の 出口の 外の 光(ゆらっと)
+    for (const gl of this.exitGlows) gl.material.opacity = 0.42 + Math.sin(now * 2.5) * 0.18;
     // 潮の壁: 前に 立つ 水の 柱(すき通った 水が うずを 巻いて 立ちのぼる・上に 白い しぶき・足もとに 波紋)
     if (s.tideWall && !this.tideObj) {
       const g = new THREE.Group();
@@ -4321,7 +4361,7 @@ export class DungeonView {
     this.moon.target.position.set(p.x, 0, p.z);
     const cx = p.x + (Math.random() - 0.5) * this.shake;
     // 街・建物の 中: 少し 奥(北の 建物の 方)を 見る
-    const cz = p.z + (Math.random() - 0.5) * this.shake - (s.place ? 4 : 0);
+    const cz = p.z + (Math.random() - 0.5) * this.shake - (s.place === 'town' ? 4 : 0);
     this.shake *= Math.exp(-dt * 12);
     // 角度は 最初の 試作と 同じ(約58度。2026-11-07 企画者「真上からは嫌・角度は最初のぐらい」)
     this.camera.position.set(cx, 17, cz + 17); // 同じ日「若干 真上っぽい」→ 45度に

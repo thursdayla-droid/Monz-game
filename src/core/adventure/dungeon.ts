@@ -412,13 +412,16 @@ export function placeFloor(kind: PlaceKind): { floor: Floor; spots: PlaceSpot[] 
   } else if (kind === 'hideout') {
     // 短い 通路。いちばん 奥(北)に 襖、その 前に 人
     set(3, 1, 5, H - 2, FLOOR);
-    spots.push({ id: 'npc', ...C(4, 3.2), r: 1.8 }, { id: 'out', ...C(4, H - 2), r: 1.2 });
+    // 出口: 手前の 壁に あいた 入口(外の 光が 入る)
+    set(4, H - 1, 4, H - 1, FLOOR);
+    spots.push({ id: 'npc', ...C(4, 3.2), r: 1.8 }, { id: 'out', ...C(4, H - 1.6), r: 1.4 });
     start = C(4, H - 4);
   } else {
     // 装備屋: 部屋の まん中に カウンター(その うしろに 店の 人)
     set(1, 1, W - 2, H - 2, FLOOR);
     set(3, 3, 8, 3, PROP);
-    spots.push({ id: 'clerk', ...C(5.5, 4.6), r: 1.8 }, { id: 'out', ...C(5.5, H - 2), r: 1.2 });
+    set(5, H - 1, 6, H - 1, FLOOR);
+    spots.push({ id: 'clerk', ...C(5.5, 4.6), r: 1.8 }, { id: 'out', ...C(5.5, H - 1.6), r: 1.4 });
     start = C(5.5, H - 4);
   }
   const room: Room = { x: 1, y: 1, w: W - 2, h: H - 2 };
