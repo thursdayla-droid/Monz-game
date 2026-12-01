@@ -260,3 +260,5 @@
 - 2026-12-01 RIOT の 擬人化 3D モデルが とどいた（企画者の Tripo。`design/rpg/riot/riot_rpg_tripo_original.glb` 約 20MB・骨 78本〔ZIPP・BUNK と 同じ 名前〕）→ `public/assets/rpg/riot_rpg.glb`（約 2.8万面・540KB。gltf-transform optimize --simplify-ratio 0.015 --simplify-error 0.01・絵 1024）。RIOT は ZIPP の 体を 借りるのを やめて この 体で 動く
 - 2026-12-01 GRIT の 擬人化 3D モデルが とどいた（`design/rpg/grit/grit_rpg_tripo_original.glb` 約 21MB・骨 78本 同じ）→ `public/assets/rpg/grit_rpg.glb`（約 510KB・同じ 手順）。GRIT は BUNK の 体を 借りるのを やめて この 体で 動く（大きい グローブは そのまま）
 - 2026-12-01 企画者「グローブ 少し 小さく しよう」→ GRIT の 大きい グローブ 1.5倍 → 1.25倍（ほかの キャラの グローブより 少し 大きい）【仮】
+
+- 2026-12-01 SNEK の 擬人化 3D モデルが とどいた（`design/rpg/snek/snek_rpg_tripo_original.glb` 約 21MB・骨 78本 同じ）→ `public/assets/rpg/snek_rpg.glb`（約 550KB）。SNEK は ZIPP の 体を 借りるのを やめて この 体で 動く。
