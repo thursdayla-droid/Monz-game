@@ -262,7 +262,7 @@ export const RPG_LEARN: Record<string, [string, number][]> = {
 
 /** 擬人化の 3D モデル(企画者の Tripo・軽くした もの) */
 // snek・klak は 3D が まだ ない ので ZIPP・BUNK の 体を 借りる【仮】(2026-11-28 企画者「今 できて いるの 仮で 使って」)
-export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/snek_rpg.glb', klak: 'assets/rpg/klak_rpg.glb', mofu: 'assets/rpg/mofu_rpg.glb', puni: 'assets/rpg/zipp_rpg.glb', riot: 'assets/rpg/riot_rpg.glb', grit: 'assets/rpg/grit_rpg.glb', vybe: 'assets/rpg/zipp_rpg.glb', shellz: 'assets/rpg/shellz_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
+export const RPG_MODEL: Record<string, string> = { bunk: 'assets/rpg/bunk_rpg.glb', zipp: 'assets/rpg/zipp_rpg.glb', snek: 'assets/rpg/snek_rpg.glb', klak: 'assets/rpg/klak_rpg.glb', mofu: 'assets/rpg/mofu_rpg.glb', puni: 'assets/rpg/puni_rpg.glb', riot: 'assets/rpg/riot_rpg.glb', grit: 'assets/rpg/grit_rpg.glb', vybe: 'assets/rpg/zipp_rpg.glb', shellz: 'assets/rpg/shellz_rpg.glb', crownie: 'assets/rpg/zipp_rpg.glb' };
 /** 擬人化の モデルが ある 種族(試作で 切りかえる 順) */
 export const RPG_SPECIES = Object.keys(RPG_MODEL);
 
