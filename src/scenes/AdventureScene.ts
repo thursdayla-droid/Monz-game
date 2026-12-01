@@ -294,7 +294,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="bag"><div class="box"></div></div>
        <div class="msg"></div>
        <button class="act"></button>
-       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span>${isPreview() ? '<button class="devGem">+1000 ジェム</button>' : ''}${isPreview() ? '<button class="devStory">はじめの話</button>' : ''}</div>` : ''}
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><p class="prize"></p><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );

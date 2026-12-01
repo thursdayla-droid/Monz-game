@@ -30,8 +30,10 @@ export const TOWN_CSS = `
 .adv .story small{font-size:14px;color:#8a809a}
 .adv .story .art{font-size:min(110px,22vh)}
 .adv .act{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 40px);font:900 22px ${UI_FONT};padding:16px 26px;border-radius:18px;border:4px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 6px 0 #16101c;display:none}
-.adv .wallet{position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);font:900 15px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:6px 12px;display:flex;gap:12px;align-items:center}
-.adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
+/* 2026-12-01 企画者「コインと ジェムは 右上の 邪魔に ならない ところ 表示で いい」 */
+.adv .wallet{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);font:900 14px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:5px 12px;display:flex;gap:12px;align-items:center;pointer-events:none}
+.adv .walletDev{position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px}
+.adv .walletDev button,.adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv.inplace .atk,.adv.inplace .tb,.adv.inplace .ib,.adv.inplace .goal{display:none!important}
 .adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:2.5vw;font-family:${UI_FONT};color:#fff}
 .adv .gp{position:relative;width:min(240px,52vh);height:min(340px,76vh);flex:none}
