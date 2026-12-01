@@ -99,7 +99,9 @@ for p in paths:
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
         binc = raw[28 + jlen:28 + jlen + blen]
-        for im in gj.get('images', []):
+        # 2026-12-01 擬人化の モデルが 増えて 15MB を こえる → 確認用ページだけ 色 以外の 絵(でこぼこ・つや)を 小さく する
+        base_imgs = {gj['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']].get('source', gj['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']].get('extensions', {}).get('EXT_texture_webp', {}).get('source')) for m in gj.get('materials', []) if 'baseColorTexture' in m.get('pbrMetallicRoughness', {})}
+        for ii, im in enumerate(gj.get('images', [])):
             if 'bufferView' in im:
                 bv = gj['bufferViews'][im.pop('bufferView')]
                 data = binc[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]
@@ -108,6 +110,8 @@ for p in paths:
                     pim = Image.open(io.BytesIO(data))
                     # 2026-11-04: 2つめのページ(新しい5体)は 15体 + BUNK で 上限をこえるので 400 に
                     lim = 400 if B3D2 else 512
+                    if (ADV or RPG) and p.startswith('assets/rpg/') and ii not in base_imgs:
+                        lim = 256
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()
@@ -118,6 +122,30 @@ for p in paths:
                 except Exception:
                     pass
                 im['uri'] = f"data:{im.pop('mimeType', 'image/webp')};base64," + base64.b64encode(data).decode()
+        # 2026-12-01 絵を data: に 移したあとも 元の 絵が 中に 残って 二重に なっていた → 使う 部分だけ 詰めなおす
+        used_bvs = set()
+        for key in ('accessors',):
+            for a in gj.get(key, []):
+                if 'bufferView' in a: used_bvs.add(a['bufferView'])
+                for sp in ('indices', 'values'):
+                    if sp in a.get('sparse', {}): used_bvs.add(a['sparse'][sp]['bufferView'])
+        for i, bv in enumerate(gj['bufferViews']):
+            if bv.get('extensions', {}).get('EXT_meshopt_compression'): used_bvs.add(i)
+        regions = []  # (holder dict, buffer index)
+        for i in sorted(used_bvs):
+            bv = gj['bufferViews'][i]
+            mo = bv.get('extensions', {}).get('EXT_meshopt_compression')
+            if mo and mo.get('buffer', 0) == 0: regions.append(mo)
+            if bv.get('buffer', 0) == 0 and not (mo and gj['buffers'][bv['buffer']].get('extensions', {}).get('EXT_meshopt_compression', {}).get('fallback')): regions.append(bv)
+        if all(h.get('buffer', 0) == 0 for h in regions):
+            nb = bytearray()
+            for h in regions:
+                off = h.get('byteOffset', 0); ln = h['byteLength']
+                nb += b'\0' * ((4 - len(nb) % 4) % 4)
+                chunk = binc[off:off + ln]
+                h['byteOffset'] = len(nb); nb += chunk
+            nb += b'\0' * ((4 - len(nb) % 4) % 4)
+            binc = bytes(nb); gj['buffers'][0]['byteLength'] = len(binc)
         gjs = json.dumps(gj, separators=(',', ':')).encode()
         gjs += b' ' * ((4 - len(gjs) % 4) % 4)
         body = struct.pack('<I4s', len(gjs), b'JSON') + gjs + struct.pack('<I4s', len(binc), b'BIN\x00') + binc

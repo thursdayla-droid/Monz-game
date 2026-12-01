@@ -264,3 +264,5 @@
 - 2026-12-01 SNEK の 擬人化 3D モデルが とどいた（`design/rpg/snek/snek_rpg_tripo_original.glb` 約 21MB・骨 78本 同じ）→ `public/assets/rpg/snek_rpg.glb`（約 550KB）。SNEK は ZIPP の 体を 借りるのを やめて この 体で 動く。
 - 2026-12-01 KLAK の 擬人化 3D モデルが とどいた（`design/rpg/klak/klak_rpg_tripo_original.glb` 約 22MB・骨 78本 同じ）→ `public/assets/rpg/klak_rpg.glb`（約 600KB）。KLAK は BUNK の 体を 借りるのを やめて この 体で 動く。
 - 2026-12-01 MOFU の 擬人化 3D モデルが とどいた（`design/rpg/mofu/mofu_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/mofu_rpg.glb`（約 650KB）。MOFU は ZIPP の 体を 借りるのを やめて この 体で 動く。
+- 2026-12-01 SHELLZ の 擬人化 3D モデルが とどいた（`design/rpg/shellz/shellz_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/shellz_rpg.glb`（約 640KB）。SHELLZ は BUNK の 体を 借りるのを やめて この 体で 動く。
+- 2026-12-01 確認用ページが 15MB を こえそうに なった → `tools/build_preview.py` で 直した（ゲーム本体は そのまま）。①モデルの 絵を ページに 入れるとき 元の 絵が 中に 残って 二重に なっていたのを 抜いた ②擬人化の モデルの 色 以外の 絵（でこぼこ・つや）は 256 に。9体で 約 11.9MB。
