@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
+import { boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
 import { sellPrice, SHOP } from './shop';
 
 const st = () => newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 5);
@@ -71,5 +71,11 @@ describe('持ち物(2026-12-01 企画者)', () => {
   it('売る 値段: 装備は ランクで 高く・道具は 買う 値段の 半分', () => {
     expect(sellPrice({ kind: 'gear', slot: 'head', rank: 'S' })).toBeGreaterThan(sellPrice({ kind: 'gear', slot: 'head', rank: 'D' }));
     expect(sellPrice({ kind: 'herb', use: 'potion' })).toBe(SHOP.usePrice.potion / 2);
+  });
+  it('倉庫は 30枠・10ずつ 100まで', () => {
+    expect(BOX_MAX).toBe(30);
+    expect(boxCap(undefined)).toBe(30);
+    expect(nextBoxCap(30)).toBe(40);
+    expect(nextBoxCap(100)).toBe(100);
   });
 });

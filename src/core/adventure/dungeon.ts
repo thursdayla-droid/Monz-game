@@ -381,7 +381,7 @@ export function lineOfSight(f: Floor, ax: number, az: number, bx: number, bz: nu
 export type PlaceKind = 'town' | 'hideout' | 'shop';
 /** 近づくと ボタンが 出る 場所(入る・話す・回す) */
 export interface PlaceSpot {
-  id: 'shop' | 'hideout' | 'gachaW' | 'gachaG' | 'npc' | 'clerk' | 'out';
+  id: 'shop' | 'hideout' | 'gachaW' | 'gachaG' | 'npc' | 'clerk' | 'out' | 'box';
   x: number;
   z: number;
   r: number;
@@ -407,6 +407,9 @@ export function placeFloor(kind: PlaceKind): { floor: Floor; spots: PlaceSpot[] 
     // 井戸(広場の 左)と 花だん(右)。歩けない
     tiles[10 * W + 4] = PROP;
     tiles[10 * W + 15] = PROP;
+    // 倉庫の 箱(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。装備屋の 右前
+    tiles[8 * W + 6] = PROP;
+    spots.push({ id: 'box', ...C(6, 9.3), r: 1.2 });
     spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 7), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
     start = C(9.5, 11);
   } else if (kind === 'hideout') {

@@ -130,6 +130,10 @@ export interface AdvSave {
   gems?: number;
   /** キャラごとの 持ち物・装備・すぐ 使う 枠(形は 冒険の まま。冒険の 中で たしかめる) */
   inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[] }>;
+  /** 街の 倉庫(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。みんなで 1つ【仮】 */
+  box?: unknown[];
+  /** 倉庫の 枠(30〜100。課金で 10ずつ) */
+  boxMax?: number;
 }
 function fixAdv(raw: unknown): AdvSave {
   const d = (raw ?? {}) as Record<string, unknown>;
@@ -140,7 +144,7 @@ function fixAdv(raw: unknown): AdvSave {
       const o = v as { bag?: unknown; gear?: unknown; quick?: unknown };
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? o.bag : [], gear: o.gear && typeof o.gear === 'object' ? (o.gear as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [] };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: d.box } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}) };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */

@@ -2391,6 +2391,38 @@ export class DungeonView {
     gg.position.set(C(10, 4).x, 0, C(10, 4).z);
     add(gw);
     add(gg);
+    // 倉庫の 箱(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。木の 宝箱・金の ふち【仮の 形】
+    {
+      const box = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xc88a4a, roughness: 0.8 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.6, roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.1), wood);
+      body.position.y = 0.45;
+      body.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 16, 1, false, 0, Math.PI), wood);
+      lid.rotation.z = Math.PI / 2;
+      lid.rotation.y = Math.PI / 2;
+      lid.rotation.x = 0;
+      lid.position.y = 0.9;
+      lid.castShadow = true;
+      box.add(body, lid);
+      for (const x of [-0.62, 0.62]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 1.14), gold);
+        band.position.set(x, 0.46, 0);
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 6, 16, Math.PI), gold);
+        arc.rotation.y = Math.PI / 2;
+        arc.position.set(x, 0.9, 0);
+        box.add(band, arc);
+      }
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.08), gold);
+      lock.position.set(0, 0.86, 0.58);
+      box.add(lock);
+      const bs = this.signBoard('倉庫', 1.7, 0.6, '#7ad8ff', '#16101c');
+      bs.position.set(0, 2.0, 0);
+      box.add(bs);
+      box.position.set(C(6, 8).x, 0, C(6, 8).z);
+      add(box);
+    }
     // 井戸(左)
     const well = new THREE.Group();
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.9, 16, 1, true), new THREE.MeshStandardMaterial({ map: this.patternTex('stone', 1), side: THREE.DoubleSide, roughness: 0.9 }));
@@ -3005,6 +3037,20 @@ export class DungeonView {
   render(s: AdvState, events: AdvEvent[], dt: number): void {
     const now = performance.now() / 1000;
     const p = s.player;
+    // 2026-12-01 持ち物から 落とした 物(ボタンで 落とすと 知らせが 次の 歩みで 消える)→ 床の 物と 絵を 毎回 あわせる
+    for (const d of s.drops)
+      if (!this.drops.has(d.id)) {
+        const o = this.dropMesh(d.item);
+        o.position.set(d.x, 0.45, d.z);
+        this.scene.add(o);
+        this.drops.set(d.id, o);
+      }
+    if (this.drops.size > s.drops.length)
+      for (const [id, o] of this.drops)
+        if (!s.drops.some((d) => d.id === id)) {
+          this.scene.remove(o);
+          this.drops.delete(id);
+        }
     for (const e of events) {
       if (e.kind === 'hit') {
         const toMe = e.target === 0;
@@ -3055,10 +3101,7 @@ export class DungeonView {
       else if (e.kind === 'key') this.burst(e.x, e.z, 0xffd23a, 16);
       else if (e.kind === 'boxReset') this.burst(e.x, e.z, 0xc0a080, 12);
       else if (e.kind === 'drop') {
-        const o = this.dropMesh(e.drop.item);
-        o.position.set(e.drop.x, 0.45, e.drop.z);
-        this.scene.add(o);
-        this.drops.set(e.drop.id, o);
+        // 絵は 上で 作った
       } else if (e.kind === 'pick') {
         const o = this.drops.get(e.drop.id);
         if (o) this.scene.remove(o);

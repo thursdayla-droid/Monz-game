@@ -3,7 +3,7 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
-import { SLOT_NAMES, USE_ITEMS, itemCount, type AdvItem } from '../core/adventure/sim';
+import { SLOT_NAMES, USE_ITEMS, BAG_LIMIT, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -75,6 +75,13 @@ export const TOWN_CSS = `
 .adv .gprize.S,.adv .gprize.A{box-shadow:0 0 0 6px #ffd23a55,0 0 40px 10px #ffe08a}
 .adv .gstar{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
 @keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.adv .bxw{display:flex;gap:12px}
+.adv .bxw>div{flex:1;min-width:0}
+.adv .bxw h3{margin:0 0 6px;font-size:15px;color:#ffd23a}
+.adv .bxg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:42vh;overflow-y:auto}
+.adv .bxc{aspect-ratio:1;border-radius:8px;border:2px solid #ffffff30;background:#ffffff10;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
+.adv .bxc.on{border-color:#ffffff80}
+.adv .bxc b{position:absolute;right:3px;bottom:1px;font:900 12px ${UI_FONT};color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
 .adv .wmap{position:absolute;inset:0;z-index:25;overflow:hidden;font-family:${UI_FONT};color:#fff}
 .adv .wmap .sea{position:absolute;inset:0;background:radial-gradient(circle at 30% 40%,#5ac8ff,#1a6ab0 70%)}
 .adv .wmap .land{position:absolute;left:12%;top:18%;width:62%;height:64%;border-radius:42% 58% 46% 54%/50% 40% 60% 50%;background:radial-gradient(circle at 40% 40%,#8ad860,#4aa040 70%,#d8c080 72%);box-shadow:0 0 0 10px #f0e0a0aa}
@@ -151,6 +158,16 @@ export interface TownCtx {
   bag: () => AdvItem[];
   /** 持ち物から n 個 取り出す(売る 時) */
   take: (index: number, n: number) => AdvItem | null;
+  /** 持ち物の 枠 */
+  bagCap: () => number;
+  /** 倉庫(みんなで 1つ) */
+  box: () => AdvItem[];
+  boxCap: () => number;
+  setBox: (b: AdvItem[]) => void;
+  /** 倉庫の 枠を 10 増やす(確認用 だけ。課金は【未確定】) */
+  addBoxCap: () => void;
+  /** 持ち物を 保存 */
+  saveBag: () => void;
   rng: () => number;
   refresh: () => void;
 }
@@ -230,6 +247,67 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         audio.se('select');
         ctx.refresh();
         draw(`まいど！ ${itemLabel(got)} を 手に 入れた！`);
+      }),
+    );
+  };
+  draw();
+}
+
+/**
+ * 街の 倉庫(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱。枠は 30個で これも 課金して 枠を 増やせる ように」)。
+ * 左 = 持ち物・右 = 倉庫。さわった 物が もう 片方へ 動く(消費アイテムは 重なる・入りきらない 分は のこる)
+ */
+export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
+  const ov = panel(root, '');
+  const pn = ov.querySelector('.pn') as HTMLElement;
+  pn.style.width = 'min(860px,94vw)';
+  const cell = (it: AdvItem | undefined, i: number, side: string) => {
+    if (!it) return `<div class="bxc"></div>`;
+    const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${{ berry: '🍏', potion: '🧪', kit: '🩹' }[it.use ?? 'berry']}</span>`;
+    const tag = it.kind === 'gear' ? `<b style="color:#${RANK_HEX[it.rank].toString(16).padStart(6, '0')}">${it.rank}</b>` : `<b>${itemCount(it)}</b>`;
+    return `<button class="bxc on" data-s="${side}" data-i="${i}">${a}${tag}</button>`;
+  };
+  const draw = (msg = 'さわった 物が となりへ うつる。') => {
+    const bag = ctx.bag();
+    const box = ctx.box();
+    const bc = ctx.bagCap();
+    const xc = ctx.boxCap();
+    pn.innerHTML = `<button class="close">とじる</button><h2>倉庫</h2><div class="say" style="font-size:15px">${msg}</div>
+      <div class="bxw"><div><h3>もちもの ${bag.length}/${bc}</h3><div class="bxg">${Array.from({ length: bc }, (_, i) => cell(bag[i], i, 'bag')).join('')}</div></div>
+      <div><h3>倉庫 ${box.length}/${xc}</h3><div class="bxg">${Array.from({ length: xc }, (_, i) => cell(box[i], i, 'box')).join('')}</div></div></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="bt" disabled style="width:auto;margin:0;font-size:15px;padding:7px 14px">倉庫の 枠を ふやす<small>課金（準備中）</small></button>${dev ? `<button class="bt devx" style="width:auto;margin:0;font-size:14px;padding:7px 12px;background:#7ad8ff" ${xc >= BAG_LIMIT ? 'disabled' : ''}>＋10 枠<small>確認用</small></button>` : ''}</div>`;
+    pn.querySelector('.close')!.addEventListener('click', () => {
+      audio.se('back');
+      ov.remove();
+    });
+    pn.querySelector('.devx')?.addEventListener('click', () => {
+      ctx.addBoxCap();
+      audio.se('select');
+      draw('枠が 10 ふえた。');
+    });
+    pn.querySelectorAll<HTMLButtonElement>('.bxc.on').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        const toBox = b.dataset.s === 'bag';
+        const from = toBox ? ctx.bag() : ctx.box().map((x) => ({ ...x }));
+        const to = toBox ? ctx.box().map((x) => ({ ...x })) : ctx.bag();
+        const it = from[i];
+        if (!it) return;
+        const want = itemCount(it);
+        const test = to.map((x) => ({ ...x }));
+        const fit = addToBag(test, { ...it }, toBox ? ctx.boxCap() : ctx.bagCap());
+        if (fit === 0) {
+          audio.se('back');
+          draw(toBox ? '倉庫が いっぱい。' : '持ち物が いっぱい。');
+          return;
+        }
+        const moved = takeFromBag(from, i, fit)!;
+        addToBag(to, moved, toBox ? ctx.boxCap() : ctx.bagCap());
+        if (toBox) ctx.setBox(to);
+        else ctx.setBox(from);
+        ctx.saveBag();
+        audio.se('select');
+        draw(fit < want ? 'ぜんぶは 入らなかった。' : undefined);
       }),
     );
   };

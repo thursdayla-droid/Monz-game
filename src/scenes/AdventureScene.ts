@@ -1,9 +1,9 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
-import { showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
+import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, dropBagItem, takeFromBag, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot, type UseKind } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -129,7 +129,7 @@ const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> |
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
-const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る' };
+const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
 const USE_ICON: Record<UseKind, string> = { berry: '🍏', potion: '🧪', kit: '🩹' };
 const USE_CSS: Record<UseKind, string> = { berry: '#5ad05a', potion: '#ff6ab0', kit: '#ff4a4a' };
@@ -656,6 +656,15 @@ export class AdventureScene extends Phaser.Scene {
         if (got) this.saveInv();
         return got;
       },
+      bagCap: () => bagCap(this.state),
+      box: () => (loadLife().adv?.box ?? []) as AdvItem[],
+      boxCap: () => boxCap(loadLife().adv?.boxMax),
+      setBox: (b) => new LifeRecord(loadLife()).setAdv({ box: b }),
+      addBoxCap: () => {
+        const rec = new LifeRecord(loadLife());
+        rec.setAdv({ boxMax: nextBoxCap(rec.adv.boxMax ?? BOX_MAX) });
+      },
+      saveBag: () => this.saveInv(),
       rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
       refresh: () => this.wallet(),
     };
@@ -664,6 +673,7 @@ export class AdventureScene extends Phaser.Scene {
     else if (sp.id === 'out') go('town', this.state.place === 'shop' ? 'shop' : 'hideout');
     else if (sp.id === 'gachaW' || sp.id === 'gachaG') showGacha(this.root, ctx, sp.id === 'gachaW' ? 'weapon' : 'gear', isPreview());
     else if (sp.id === 'clerk') showShop(this.root, ctx);
+    else if (sp.id === 'box') showBox(this.root, ctx, isPreview());
     else if (sp.id === 'npc')
       showHideout(this.root, loadLife().adv?.reach ?? 0, (f) => {
         advRun.floor = f;

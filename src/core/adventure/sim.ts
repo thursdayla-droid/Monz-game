@@ -346,6 +346,10 @@ export const BAG_MAX = 20;
 /** 持ち物の 枠の 増やし方(2026-11-28 企画者「課金で 10個ずつ 増やせて、100個 まで」)。値段は【未確定】 */
 export const BAG_STEP = 10;
 export const BAG_LIMIT = 100;
+/** 街の 倉庫の 枠(2026-12-01 企画者「枠は 30個で これも 課金して 枠を 増やせる ように」)。増やし方は 持ち物と 同じ 10ずつ・100まで【仮】。値段は【未確定】 */
+export const BOX_MAX = 30;
+export const boxCap = (n: number | undefined): number => Math.min(BAG_LIMIT, Math.max(BOX_MAX, n ?? BOX_MAX));
+export const nextBoxCap = (now: number): number => Math.min(BAG_LIMIT, boxCap(now) + BAG_STEP);
 /** 今の 持ち物の 枠(20〜100) */
 export const bagCap = (s: Pick<AdvState, 'bagMax'>): number => Math.min(BAG_LIMIT, Math.max(BAG_MAX, s.bagMax ?? BAG_MAX));
 /** 枠を 10 増やした 数(100 を こえない)。増やせない 時は 今の まま */
