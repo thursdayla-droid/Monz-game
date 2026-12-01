@@ -1068,13 +1068,15 @@ export class MonsterRig {
         for (let i = 0; i < attr.count; i++) {
           let w = 0;
           for (let k = 0; k < 4; k++) if (hb.has(m.skeleton.bones[si.getComponent(i, k)])) w += sw.getComponent(i, k);
-          if (w < 0.5) continue;
+          // 2026-12-01 企画者「紫が はみ出てる」→ 少しでも 手に つく 点は ぜんぶ・もっと 小さく
+          if (w < 0.15) continue;
           v.fromBufferAttribute(attr, i);
-          orig.push([i, v.x, v.y, v.z]);
           const wp = v.clone();
           m.applyBoneTransform(i, wp);
           wp.applyMatrix4(m.matrixWorld);
-          const np = hc.clone().add(wp.sub(hc).multiplyScalar(0.45));
+          if (wp.distanceTo(hc) > ext * 1.4) continue;
+          orig.push([i, v.x, v.y, v.z]);
+          const np = hc.clone().add(wp.sub(hc).multiplyScalar(0.2));
           const ww = this.weightsOf(m, i);
           const u = this.unskin(m, ww.idx, ww.w, np);
           attr.setXYZ(i, u.x, u.y, u.z);
@@ -1105,7 +1107,8 @@ export class MonsterRig {
       const holder = new THREE.Group();
       holder.add(fix);
       // 手を すっぽり つつむ 大きさ(グローブの 長い 方 = 手の 大きさの 2.4倍)
-      holder.scale.setScalar(((ext * 2.5) / Math.max(size.x, size.y, size.z)) * this.gloveScale);
+      // GRIT など 手が 大きい キャラは 手の 大きさで もう 大きい ので gloveScale は 使わない(大きすぎた。2026-12-01)
+      holder.scale.setScalar((ext * 2.3) / Math.max(size.x, size.y, size.z));
       // +y(こぶし)→ 腕の 先・+z(指を にぎった 側。企画者の 絵の 正面)→ 体の 前(キャラの こぶしと 同じ 向き)
       // 2026-12-01 企画者「拳が 内側に 入ってる」→ キャラの 手の まん中に 置き、向きを キャラの こぶしに そろえる
       const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
