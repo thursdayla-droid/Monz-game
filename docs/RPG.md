@@ -268,3 +268,4 @@
 - 2026-12-01 確認用ページが 15MB を こえそうに なった → `tools/build_preview.py` で 直した（ゲーム本体は そのまま）。①モデルの 絵を ページに 入れるとき 元の 絵が 中に 残って 二重に なっていたのを 抜いた ②擬人化の モデルの 色 以外の 絵（でこぼこ・つや）は 256 に。9体で 約 11.9MB。
 - 2026-12-01 VYBE の 擬人化 3D モデルが とどいた が 骨が 入って いなかった（動かせない）→ 企画者「入れ直すので 消しといて」で 消した。骨入りを 待つ。それまで VYBE は ZIPP の 体の まま。
 - 2026-12-01 PUNI の 擬人化 3D モデルが とどいた（`design/rpg/puni/puni_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/puni_rpg.glb`（約 660KB）。PUNI は ZIPP の 体を 借りるのを やめて この 体で 動く。
+- 2026-12-01 CROWNIE の 擬人化 3D モデルが とどいた（`design/rpg/crownie/crownie_rpg_tripo_original.glb` 約 23MB・骨 78本 同じ）→ `public/assets/rpg/crownie_rpg.glb`（約 660KB）。CROWNIE は ZIPP の 体を 借りるのを やめて この 体で 動く。残りは VYBE だけ。
