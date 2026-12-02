@@ -4,7 +4,7 @@
  */
 import { audio } from '../audio/engine';
 import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
-import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
+import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
@@ -390,8 +390,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   const run = (n: number) => {
     if (busy || !ctx.spendGems(SHOP.gachaCost * n)) return;
     const all: AdvItem[] = [];
-    for (let i = 0; i < n; i++) {
-      const g = gachaPull(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : []);
+    for (const g of gachaPullMany(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : [], n)) {
       if (!ctx.give(g)) break;
       all.push(g);
     }

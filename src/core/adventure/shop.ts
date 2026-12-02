@@ -127,3 +127,14 @@ export function gachaPull(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], 
   const pool = r < SHOP.gachaFire && fire.length ? fire : r >= SHOP.gachaFire && r < SHOP.gachaFire + SHOP.gachaDark && dark.length ? dark : weapons.filter((w) => !low.has(w));
   return { kind: 'gear', slot: 'weapon', rank, name: one(pool.length ? pool : weapons) };
 }
+
+/** 10連(2026-12-02 企画者「10連で B 以上を 必ず 出そう」): B 以上が 1つも ない 時は 最後の 1つを B・A・S(同じ 割合)に */
+export function gachaPullMany(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], special: string[], n: number): AdvItem[] {
+  const out = Array.from({ length: n }, () => gachaPull(rng, kind, weapons, special));
+  const good = (x: AdvItem) => x.kind === 'gear' && ['B', 'A', 'S'].includes(x.rank);
+  if (n >= SHOP.gachaTen && !out.some(good)) {
+    const last = out[n - 1];
+    if (last.kind === 'gear') last.rank = pick<Rank>(rng, ['B', 'A', 'S'], SHOP.gachaOdds.slice(2));
+  }
+  return out;
+}

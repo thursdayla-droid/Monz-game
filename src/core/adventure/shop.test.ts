@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../rng';
-import { buyItem, gachaPull, shopStock } from './shop';
+import { buyItem, gachaPull, gachaPullMany, shopStock } from './shop';
 import { newPlace, nearSpot, stepAdventure } from './sim';
 import { WEAPON_LIST, GACHA_WEAPONS, HEAD_LIST, BODY_LIST, CHARM_LIST } from '../rpg/roles';
 import { GEAR_DESC } from '../rpg/gearInfo';
@@ -35,6 +35,14 @@ describe('冒険の 街(2026-11-30 企画者)', () => {
     expect(special).toBeGreaterThan(30);
     const g = gachaPull(rng, 'gear', [], []);
     expect(g.kind === 'gear' && g.slot !== 'weapon').toBe(true);
+  });
+  it('10連は B 以上が 必ず 1つ(2026-12-02)', () => {
+    const rng = mulberry32(3);
+    for (let t = 0; t < 3000; t++) {
+      const r = gachaPullMany(rng, t % 2 ? 'gear' : 'weapon', WEAPON_LIST.剣士, GACHA_WEAPONS.剣士, 10);
+      expect(r.length).toBe(10);
+      expect(r.some((x) => x.kind === 'gear' && ['B', 'A', 'S'].includes(x.rank))).toBe(true);
+    }
   });
   it('ガチャ: 紅蓮 3%・黒影 3%(2026-12-02)', () => {
     const rng = mulberry32(11);
