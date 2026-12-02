@@ -128,7 +128,7 @@ for p in paths:
         # 2026-12-01 擬人化の キャラと 装備の 3D が 増えて 15MB を こえる → 確認用ページ だけ 形を 半分に へらす(ゲーム本体は そのまま)
         if (ADV or RPG) and p.startswith('assets/rpg/'):
             # 2026-12-01 装備(武器・頭・体)は 小さく 見える ので もっと へらす(15MB に 入れる ため)
-            raw = lighter_glb(raw, 0.3 if p.startswith('assets/rpg/gear/') else 0.5)
+            raw = lighter_glb(raw, 0.22 if p.startswith('assets/rpg/gear/') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]

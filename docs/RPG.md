@@ -332,3 +332,4 @@
 - 2026-12-02 頭⑤ 王者のかぶとの 絵と 3D が とどいた（`design/rpg/gear/h5_king_tripo_original.glb` → `public/assets/rpg/gear/h5_king.glb` 約 300KB・絵 `icons/h5_king.png` → `h5_king.webp`）。3D は 装備確認の ページ だけ
 - 2026-12-02 頭④ 黒鉄のかぶと（企画者「隙間だらけ に なったから 顔 見えなくても 良い」→ 閉じた 形の 命令文で 作りなおし）の 絵と 3D が とどいた（`design/rpg/gear/h4_kurogane_tripo_original.glb` → `public/assets/rpg/gear/h4_kurogane.glb` 約 255KB・絵 `icons/h4_kurogane.png` → `h4_kurogane.webp`）。後ろが 短く 首が 見えた ので 少し 下げて かぶる（`HEAD_DROP`）。3D は 装備確認の ページ だけ
 - 2026-12-02 頭⑦ 黒影のかぶと（ガチャ・侍の 形）の 絵と 3D が とどいた（`design/rpg/gear/h7_kokuei_tripo_original.glb` → `public/assets/rpg/gear/h7_kokuei.glb` 約 300KB・絵 `icons/h7_kokuei.png` → `h7_kokuei.webp`）。3D は 装備確認の ページ だけ
+- 2026-12-02 冒険・擬人化RPG の 確認用ページが 15MB を こえた → 確認用ページ だけ 装備の 3D の 形を 3割 → 2割強に（ゲーム本体は そのまま）
