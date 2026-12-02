@@ -389,8 +389,11 @@ export class MonsterRig {
   headPushed = 0;
   private headObj: THREE.Object3D | null = null;
   private headSaved: { mesh: THREE.SkinnedMesh; geom: THREE.BufferGeometry }[] = [];
-  setHead(obj: THREE.Object3D | null): void {
+  /** かぶとを 下げる 量(頭の 高さの 何倍。後ろが 短い かぶと 用) */
+  headDrop = 0;
+  setHead(obj: THREE.Object3D | null, drop = 0): void {
     this.headSrc = obj;
+    this.headDrop = drop;
     this.applyWear();
   }
   /** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「体は 足と 靴も 含めて」) */
@@ -806,7 +809,7 @@ export class MonsterRig {
     const holder = new THREE.Group();
     holder.add(fit);
     // かぶとの てっぺんを 頭の てっぺんより 少し 上に(マスクの 首の 部分は 下に 出る)
-    holder.position.set(c.x, hi.y + size.y * 0.1 - (ms.y * clampS(sy)) / 2, c.z);
+    holder.position.set(c.x, hi.y + size.y * (0.1 - this.headDrop) - (ms.y * clampS(sy)) / 2, c.z);
     this.body.add(holder);
     holder.updateMatrixWorld(true);
     head.attach(holder);
