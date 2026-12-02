@@ -260,19 +260,21 @@ for p in paths:
             # 2026-12-02 ワールド2 の 絵で 15MB を こえた → 62 → 50
             im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 50, method=6)
             data = bb.getvalue()
-        elif (ADV or RPG) and p.startswith('assets/adventure/w2_'):
+        # 2026-12-02 ワールド2 の 敵の 絵も 同じく 軽く
+        elif (ADV or RPG) and (p.startswith('assets/adventure/w2_') or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie'))):
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
-            im.thumbnail((224, 224), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=50, method=6)
+            im.thumbnail((192, 192), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=45, method=6)
             data = bb.getvalue()
         elif (ADV or RPG) and (p.startswith('assets/rpg/gear/') or p.startswith('assets/adventure/item_')):
             # 2026-12-02 装備・アイテムの アイコン(約 60枚)で 冒険の ページが 15MB ぎりぎり → 確認用ページ だけ 160・quality 70(画面では 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
-            im.thumbnail((160, 160), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=70, method=6)
+            # 2026-12-02 ワールド2 で 15MB を こえた → 144・60
+            im.thumbnail((144, 144), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=60, method=6)
             data = bb.getvalue()
         elif p.startswith('assets/mythclash/opponents/'):
             # 対戦相手の顔(33人分)は、確認用ページでは 160×160 に小さくする(画面では丸く小さく出すので見た目はほぼ同じ)
