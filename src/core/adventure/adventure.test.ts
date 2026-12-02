@@ -1382,3 +1382,36 @@ describe('階と ボス(2026-11-24)', () => {
     expect(avg(9)).toBeGreaterThan(avg(1) * 2);
   });
 });
+
+describe('お守りの スキル(2026-12-02)', () => {
+  const mk = (name: string): AdvTech => {
+    const t = getTech(name);
+    return { id: name, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
+  };
+  const idle = { mx: 0, mz: 0, attack: false, tech: null, techDir: null };
+  it('黒鉄の守り = 少し 守り・黒影の気 = 10秒 攻撃と 速さ・王者のいやし = 回復の 玉・紅蓮の火球 = 当たった 所が 燃える', () => {
+    const s = newAdventure(5, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('黒鉄の守り'), mk('黒影の気'), mk('王者のいやし'), mk('紅蓮の火球')], null, 'bunk');
+    for (const o of s.mobs) o.atk = 0;
+    stepAdventure(s, { ...idle, tech: 0 }, 1 / 60);
+    for (let i = 0; i < 20; i++) stepAdventure(s, idle, 1 / 60);
+    expect(s.shieldCut).toBeCloseTo(0.15);
+    expect((s.shieldUntil ?? 0) - s.t).toBeGreaterThan(8);
+    for (let i = 0; i < 60; i++) stepAdventure(s, idle, 1 / 60);
+    stepAdventure(s, { ...idle, tech: 1 }, 1 / 60);
+    for (let i = 0; i < 20; i++) stepAdventure(s, idle, 1 / 60);
+    expect((s.atkUpUntil ?? 0) - s.t).toBeGreaterThan(9);
+    expect((s.aspdUntil ?? 0) - s.t).toBeGreaterThan(9);
+    expect(s.aspd).toBeLessThan(1);
+    for (let i = 0; i < 60; i++) stepAdventure(s, idle, 1 / 60);
+    s.player.hp = 1;
+    stepAdventure(s, { ...idle, tech: 2 }, 1 / 60);
+    for (let i = 0; i < 30; i++) stepAdventure(s, idle, 1 / 60);
+    expect((s.healOrbs ?? []).length).toBe(3);
+    for (let i = 0; i < 60; i++) stepAdventure(s, idle, 1 / 60);
+    const before = s.fields.length;
+    stepAdventure(s, { ...idle, tech: 3, techDir: 0 }, 1 / 60);
+    for (let i = 0; i < 90 && s.fields.length === before; i++) stepAdventure(s, idle, 1 / 60);
+    expect(s.fields.length).toBe(before + 1);
+    expect(s.fields[s.fields.length - 1].life).toBe(3);
+  });
+});

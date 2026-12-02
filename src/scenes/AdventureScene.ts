@@ -16,7 +16,7 @@ import { addStats, autoGrowthAt, speciesStats, STAT_LABELS, type StatBlock, type
 import type { SpeciesId } from '../core/species';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { modelFor } from '../core/roster';
-import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc } from '../core/rpg/roles';
+import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc, CHARM_SKILL, isCharmSkill } from '../core/rpg/roles';
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
@@ -167,6 +167,9 @@ export class AdventureScene extends Phaser.Scene {
   private techNames: string[] = [];
   /** 覚えている 技・使える 枠の 数・確認用の 仮の 技か(仮の ときは 保存しない) */
   private learned: string[] = [];
+  /** 擬人化: セットした 技の 名前(お守りの スキルは 外して いる 間 使えない が、ここには 残す) */
+  private techSet: string[] = ['', '', '', ''];
+  private charmSeen: string | null = null;
   private slotCount = 4;
   private devTechs = false;
   private onResize = () => this.resize();
@@ -212,10 +215,12 @@ export class AdventureScene extends Phaser.Scene {
       this.learned = rpgLearned(rpgSp(), this.level);
       // 2026-12-01 企画者「基本的に セッティング したら 勝手に 変更 しないで」→ 自分で セットした 技が あれば その まま(はじめて だけ 新しい 技を 入れる)
       const mine = loadLife().adv?.inv?.[rpgSp()]?.techs;
-      const names = new Map(this.learned.map((id) => [getTech(id).name, id]));
+      // 2026-12-02 お守りの スキルも セットの まま 残す(つけて いない 間は 使えない)
+      const names = new Map([...this.learned, ...Object.values(CHARM_SKILL)].map((id) => [getTech(id).name, id]));
       equipped = mine ? [0, 1, 2, 3].map((i) => (i < this.slotCount && mine[i] && names.has(mine[i]) ? names.get(mine[i])! : '')) : this.learned.slice(-this.slotCount);
       this.devTechs = true;
     }
+    this.techSet = [0, 1, 2, 3].map((i) => equipped[i] ?? '');
     const techs: (AdvTech | null)[] = [0, 1, 2, 3].map((i) => advTech(equipped[i]));
     this.techNames = techs.map((t) => (t ? getTech(t.id).name : ''));
     this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species);
@@ -615,6 +620,11 @@ export class AdventureScene extends Phaser.Scene {
       }
       else if (e.kind === 'full') this.message('BAG FULL!');
     }
+    // お守りを 付けかえた: スキルを 使える／使えない に
+    if (rpgTest() && (s.gear.charm?.name ?? '') !== this.charmSeen) {
+      this.charmSeen = s.gear.charm?.name ?? '';
+      this.applyTechs(this.techSet);
+    }
     this.view.render(s, s.events, dt);
     this.hud();
     if (s.result !== 'play' && !this.done) this.finish();
@@ -856,7 +866,8 @@ export class AdventureScene extends Phaser.Scene {
           return id;
         }
       };
-      const eq = s.techs.map((t) => (t ? nm(t.id) : ''));
+      // 擬人化: セットした まま の 並び(お守りを 外して いる 間の スキルも 残す)
+      const eq = rpgTest() ? this.techSet.map((n) => (n ? nm(n) : '')) : s.techs.map((t) => (t ? nm(t.id) : ''));
       const chip = (id: string) => {
         const t = getTech(id);
         return `<i style="background:${EL_CSS[t.element] ?? '#fff'}">${t.element}</i>`;
@@ -876,17 +887,20 @@ export class AdventureScene extends Phaser.Scene {
           .map((i) => {
             const id = eq[i];
             const lock = i >= this.slotCount;
-            const ds = id ? rpgTechDesc(getTech(id).name) ?? techDesc(getTech(id).name) : '';
+            const off = !!id && isCharmSkill(getTech(id).name) && getTech(id).name !== this.charmSkill();
+            const ds = off ? 'お守りを つけて いない ので 使えない' : id ? rpgTechDesc(getTech(id).name) ?? techDesc(getTech(id).name) : '';
             return `<button class="ts ${sel === i ? 'on' : ''} ${lock ? 'lock' : ''}" data-s="${i}" style="position:relative">${'ABCD'[i]}<br>${lock ? 'まだ 使えない' : id ? `${chip(id)}${getTech(id).name}${pow(id)}<small style="display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3">${ds}</small>` : '― なし'}</button>`;
           })
           .join('')}</div>
         <h3>おぼえている わざ<span style="font-size:12px;color:#fff">${this.learned.length}こ</span></h3>
-        <div class="tl">${this.learned
+        <div class="tl">${[...this.learned, ...(this.charmSkill() ? [this.charmSkill()] : [])]
           .map((id) => {
             const u = eq.indexOf(nm(id));
             const nmv = getTech(id).name;
             const ds = rpgTechDesc(nmv) ?? techDesc(nmv);
-            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}" style="position:relative;padding-right:62px">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${nmv}${pow(id)}<small>${ds}</small></button>`;
+            // 2026-12-02 お守りの スキル: しるしを つける
+            const tag = isCharmSkill(nmv) ? '<b style="display:inline-block;margin-right:4px;padding:0 5px;border-radius:5px;font-size:10px;background:#c89a2a;color:#fff">お守り</b>' : '';
+            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}" style="position:relative;padding-right:62px">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${tag}${nmv}${pow(id)}<small>${ds}</small></button>`;
           })
           .join('')}</div>
         <div class="note">枠を さわってから わざを さわると 入れかわる（同じ わざを もう一度 さわると はずす）</div>
@@ -1154,7 +1168,27 @@ export class AdventureScene extends Phaser.Scene {
 
   /** 技を 入れかえる(冒険の 中の 4つ・ボタン。ふだんは 保存して MONZ RUMBLE と 同じ セットに する) */
   private setTechs(eq: string[]): void {
+    if (rpgTest()) this.techSet = [0, 1, 2, 3].map((i) => eq[i] || '');
+    this.applyTechs(eq);
+    if (!this.devTechs) new LifeRecord(loadLife()).setTechs(eq.filter(Boolean));
+    // 擬人化: キャラごとに 技の 並びを 保存(つぎも この まま)
+    if (rpgTest()) {
+      const rec = new LifeRecord(loadLife());
+      const cur = rec.adv.inv?.[rpgSp()] ?? { bag: [], gear: {}, quick: [] };
+      rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...cur, techs: [0, 1, 2, 3].map((i) => eq[i] || '') } } });
+    }
+  }
+
+  /** いま つけて いる お守りの スキル(なければ '') */
+  private charmSkill(): string {
+    return rpgTest() ? CHARM_SKILL[this.state.gear.charm?.name ?? ''] ?? '' : '';
+  }
+
+  /** 技を 冒険の 中の 4つ・ボタンに 入れる(保存は しない)。お守りの スキルは つけて いる 間だけ */
+  private applyTechs(eq0: string[]): void {
     const s = this.state;
+    const ok = this.charmSkill();
+    const eq = eq0.map((n) => (n && isCharmSkill(n) && n !== ok ? '' : n));
     for (let i = 0; i < 4; i++) {
       const id = eq[i] || undefined;
       if ((s.techs[i] ? getTech(s.techs[i]!.id).name : undefined) === id) continue;
@@ -1169,13 +1203,6 @@ export class AdventureScene extends Phaser.Scene {
       b.classList.toggle('summon', !!t && !!RPG_SPECIAL[getTech(t.id).name]?.minion);
       b.title = this.techNames[Number(b.dataset.i)];
     });
-    if (!this.devTechs) new LifeRecord(loadLife()).setTechs(eq.filter(Boolean));
-    // 擬人化: キャラごとに 技の 並びを 保存(つぎも この まま)
-    if (rpgTest()) {
-      const rec = new LifeRecord(loadLife());
-      const cur = rec.adv.inv?.[rpgSp()] ?? { bag: [], gear: {}, quick: [] };
-      rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...cur, techs: [0, 1, 2, 3].map((i) => eq[i] || '') } } });
-    }
   }
 
   private finish(): void {

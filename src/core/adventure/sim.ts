@@ -486,6 +486,8 @@ export interface Shot {
   onHit?: 'burn' | 'blast' | 'curse' | 'heal' | 'chain' | 'chill';
   /** はじける 時に 炎の 大爆発の 見た目 */
   boom?: boolean;
+  /** はじけた 所が 少しの 間 燃える(紅蓮の火球・2026-12-02) */
+  ignite?: boolean;
   /** はじける 時に まわりの 敵を 引きこむ(深淵の杖) */
   pull?: boolean;
   /** 追いかける 強さ(ない 時 7)・はじけると 3つに 割れる・少し あとに もう一度 はじける */
@@ -1269,7 +1271,8 @@ function fireTech(s: AdvState, slot: number): void {
       buffText(s, ['DEF↑']);
       break;
     case 'buff':
-      if (!RPG_SPECIAL[techName(tc.id)]?.noAtk) s.atkUpUntil = s.t + T.buff.time;
+      // 2026-12-02 黒影の気(お守り): 決まった 秒数(time)
+      if (!RPG_SPECIAL[techName(tc.id)]?.noAtk) s.atkUpUntil = s.t + (RPG_SPECIAL[techName(tc.id)]?.time ?? T.buff.time);
       {
         const h = RPG_SPECIAL[techName(tc.id)]?.haste;
         if (h) {
@@ -1278,7 +1281,7 @@ function fireTech(s: AdvState, slot: number): void {
         }
         const SPb = RPG_SPECIAL[techName(tc.id)];
         // 攻撃の 速さだけ 少し 上げる(電気のリズム)
-        if (SPb?.aspd) (s.aspdUntil = s.t + T.buff.time), (s.aspd = SPb.aspd);
+        if (SPb?.aspd) (s.aspdUntil = s.t + (SPb.time ?? T.buff.time)), (s.aspd = SPb.aspd);
         buffText(s, [...(SPb?.noAtk ? [] : ['ATK↑']), ...(h ? ['SPD↑'] : []), ...(SPb?.hawk || SPb?.aspd ? ['ASPD↑'] : []), ...(SPb?.bless ? ['DEF↑'] : []), ...(SPb?.mana ? ['CT↓'] : [])]);
       }
       ev('buff', 1.6);
@@ -1443,6 +1446,8 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       shootOrb(s, f, mul * 1.2, tc, { len: 9.5, big: true, splash: 2.6, speed: 11, boom: true });
       s.shots[s.shots.length - 1].art = 'fireball';
       s.shots[s.shots.length - 1].r = 0.7;
+      // 紅蓮の火球(お守り): 壁か 敵に 当たった 所が 少しの 間 燃える
+      if (RPG_SPECIAL[techName(tc.id)]?.ignite) s.shots[s.shots.length - 1].ignite = true;
       ev('fireball', 1);
       break;
     }
@@ -2454,6 +2459,12 @@ function orbPop(s: AdvState, sh: Shot, skip?: Actor): void {
       const sp = 9;
       s.shots.push({ id: ++s.seq, x: sh.x, z: sh.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.35, life: 2.6 / sp, mul: sh.mul * 0.35, tech: sh.tech, art: 'orb', splash: 0.8 });
     }
+  }
+  // 紅蓮の火球: はじけた 所が 3秒 燃える(0.35秒 ごとに 当たる)
+  if (sh.ignite) {
+    const x = sh.x - Math.cos(Math.atan2(sh.vz, sh.vx)) * 0.4;
+    const z = sh.z - Math.sin(Math.atan2(sh.vz, sh.vx)) * 0.4;
+    s.fields.push({ id: ++s.seq, x, z, r: 1.5, t: 0, life: 3, next: 0, tech: sh.tech, every: 0.35, mul: sh.mul * 0.3 });
   }
   // 時計塔の杖: 0.6秒 あとに 同じ 所で もう一度 はじける
   if (sh.echo) (s.blasts ??= []).push({ at: s.t + 0.6, x: sh.x, z: sh.z, r: sh.splash!, mul: sh.mul * 0.6, tech: sh.tech, fx: 'echo' });

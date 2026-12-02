@@ -85,6 +85,11 @@ const RPG_ROWS: TechRow[] = [
   // CROWNIE の オリジナル技(2026-11-30 企画者「悪魔 じゃなくて 影の 鎧を 着た 影の 剣士」←「オリジナル技の 悪魔の 手下を 出そう。ネクロマンサーと 同じく 体力を 使って 召喚。ドラゴンと 同じ 強さ ぐらい」)。名前・レベル【仮】
   { species: 'crownie_rpg', name: 'サモン・シャドウナイト', type: '強化', element: '闇', strength: '大技', level: 60, condition: 'なし', effect: 'なし', memo: '体力を 使って 影の 鎧を 着た 影の 剣士を 呼ぶ。影の 剣で まわりの 敵を まとめて なぎはらう' },
   // 2026-11-30 企画者「サモン ぷにキング やめて 自己回復に。癒しの 綿毛 みたいな 感じ」(名前【仮】)
+  // お守りの スキル(2026-12-02 企画者「お守りは 装備 して いると スキル 1つ 使える。技セットに 出る。外すと 使えない」)。名前【仮】
+  { species: 'charm_rpg', name: '黒鉄の守り', type: '守り', element: '無', strength: '弱', level: 1, condition: 'なし', effect: 'なし', memo: 'しばらく 受ける ダメージが ほんの 少し 減る（黒鉄のメダルを つけて いる 間だけ）' },
+  { species: 'charm_rpg', name: '王者のいやし', type: '回復', element: '光', strength: '中', level: 1, condition: 'なし', effect: 'なし', memo: 'いやしのしずくと 同じ。緑の 光の 玉を 3つ 出して 回復（王者の首飾りを つけて いる 間だけ）' },
+  { species: 'charm_rpg', name: '紅蓮の火球', type: '弾', element: '炎', strength: '中', level: 1, condition: 'なし', effect: 'やけど', memo: '火の玉を 飛ばす。壁か 敵に 当たると、そこが 少しの 間 燃える（紅蓮の宝珠を つけて いる 間だけ）' },
+  { species: 'charm_rpg', name: '黒影の気', type: '強化', element: '闇', strength: '中', level: 1, condition: 'なし', effect: 'なし', memo: '10秒 ほど 攻撃力と 攻撃の 速さが 上がる（黒影の数珠を つけて いる 間だけ）' },
   { species: 'puni_rpg', name: 'ぷにぷに再生', type: '回復', element: '闇', strength: '中', level: 60, condition: 'なし', effect: 'なし', memo: '回復の 玉を 出して 自分を 回復' },
 ];
 addTechRows(RPG_ROWS);
@@ -351,7 +356,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
 export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'tidewall' | 'frostorb' | 'icefield' | 'blizzard' | 'abszero' | 'summon' | 'curse' | 'sleeporb';
-export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean; noAtk?: boolean; aspd?: number }> = {
+export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean; noAtk?: boolean; aspd?: number; time?: number; ignite?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
   バンクバッシュ: { move: 'tackle' },
@@ -431,6 +436,11 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   爆走牙: { move: 'through', windup: 0.2 },
   王者の爪: { move: 'kingclaw', windup: 0.35 },
   'サモン・ぷにキング': { move: 'summon', minion: 'king', windup: 0.6, cd: 40 },
+  // お守りの スキル(2026-12-02 企画者)【仮】: 黒鉄 = ほんの 少し 守り・王者 = いやしのしずくと 同じ・紅蓮 = 当たった 所が 燃える 火の玉・黒影 = 10秒 攻撃と 速さ
+  黒鉄の守り: { guard: { time: 10, cut: 0.15 }, cd: 20 },
+  王者のいやし: { move: 'healorb', healK: 0.15, shots: 3, windup: 0.2 },
+  紅蓮の火球: { move: 'fireball', windup: 0.2, ignite: true, cd: 8 },
+  黒影の気: { aspd: 0.75, time: 10, cd: 25 },
   ぷにぷに再生: { move: 'healorb', healK: 0.35, shots: 4, windup: 0.3, cd: 20 },
   万象ねむりぷに玉: { move: 'sleeporb', windup: 0.4 },
   鷹の目: { hawk: true },
@@ -532,6 +542,9 @@ export const BODY_BACKFILL: Record<string, boolean> = { 騎士の鎧: true, 黒�
 export const HEAD_DROP: Record<string, number> = { 黒鉄のかぶと: 0.2, 紅蓮のかぶと: 0.2 };
 /** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「1番 下は パーカーセットアップ」)。名前は【仮】 */
 /** 2026-12-02 お守り(絵 だけ・体には 出さない)。名前は【仮】。弱い 順・さいごの 2つは ガチャ だけ */
+/** お守りで 使える スキル(つけて いる 間だけ 技セットに 出る・2026-12-02 企画者) */
+export const CHARM_SKILL: Record<string, string> = { 黒鉄のメダル: '黒鉄の守り', 王者の首飾り: '王者のいやし', 紅蓮の宝珠: '紅蓮の火球', 黒影の数珠: '黒影の気' };
+export const isCharmSkill = (name: string): boolean => Object.values(CHARM_SKILL).includes(name);
 export const CHARM_LIST = ['路地のお守り', '鎖のチャーム', '騎士の紋章', '黒鉄のメダル', '王者の首飾り', '紅蓮の宝珠', '黒影の数珠'];
 export const BODY_LIST = ['パーカーセットアップ', '鎖かたびら', '騎士の鎧', '黒鉄の鎧', '王者の鎧', '紅蓮の鎧', '黒影の鎧']; // 2026-12-02 企画者「黒影の鎧」(冥王の鎧 から)
 export const BODY_MODEL: Record<string, string> = { パーカーセットアップ: 'assets/rpg/gear/b1_setup.glb', 黒影の鎧: 'assets/rpg/gear/b7_kokuei.glb', 鎖かたびら: 'assets/rpg/gear/b2_chain.glb', 騎士の鎧: 'assets/rpg/gear/b3_knight.glb', 黒鉄の鎧: 'assets/rpg/gear/b4_kurogane.glb', 王者の鎧: 'assets/rpg/gear/b5_king.glb', 紅蓮の鎧: 'assets/rpg/gear/b6_guren.glb' };
