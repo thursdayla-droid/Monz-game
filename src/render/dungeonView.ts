@@ -1297,6 +1297,41 @@ function fieldProp(kind: string, seed: number): THREE.Group {
   }
   return g;
 }
+/** ワールド2 の たての 門(立体の 木の さく。上から 見ても 門に 見える。鍵の 門は 金の 南京錠) */
+function woodFence(lock: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: 0xe0a060 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x5a3418 });
+  const iron = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+    // 黒い ふち(少し 大きい 箱)+ 木
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, d + 0.08), dark);
+    o.position.set(x, y, z);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    b.position.set(x, y, z);
+    b.castShadow = true;
+    g.add(o, b);
+  };
+  // 上から 見る ので、生けがきの はば いっぱいの 板を すき間の 長さ ぶん ならべる(板の 上と 手前が 見える)
+  const W = CELL * 0.85;
+  for (const z of [-CELL * 1.5, CELL * 1.5]) {
+    box(W + 0.2, 2.1, 0.6, wood, 0, 1.05, z);
+    box(W + 0.4, 0.35, 0.8, new THREE.MeshLambertMaterial({ color: 0x9a9aa0 }), 0, 0.17, z);
+  }
+  for (let k = 0; k < 7; k++) box(W, 1.6 - (k % 2) * 0.12, 0.5, wood, 0, 0.8, -CELL * 1.5 + 0.75 + k * 0.65);
+  // 横木(上を 通る 2本)と 鉄の 金具
+  for (const x of [-W * 0.3, W * 0.3]) box(0.28, 0.22, CELL * 3, wood, x, 1.72, 0);
+  for (const z of [-CELL * 0.8, CELL * 0.8]) box(W * 0.8, 0.12, 0.3, iron, 0, 1.86, z);
+  if (lock) {
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x6a4a00 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.55), gold);
+    body.position.set(0, 2.1, 0.3);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 16, Math.PI), gold);
+    loop.position.set(0, 2.35, 0.3);
+    g.add(body, loop);
+  }
+  return g;
+}
 /** ワールド2 の 門(木の さく)。鐘の ゾーンは 上に 小さな 金の 鐘 */
 function woodGate(mark: '' | 'bell' | 'key'): THREE.Group {
   const g = new THREE.Group();
@@ -2833,7 +2868,8 @@ export class DungeonView {
         // ワールド2: 噴水の ゾーンは 水の かべ(噴水の 水が 道を ふさぐ)・ほかは 木の 門【仮】
         // 2026-12-02 企画者の 絵(門・噴水)。すき間(たて 3マス)に カメラに 向いた 板を ならべる
         const art = kind === 'fountain' ? 'w2_fountain' : 'w2_gate';
-        const g = this.gimArt(art) ? this.fieldDoorBoards(art, kind === 'fountain', kind === 'key') : kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
+        // 2026-12-02 企画者「木の ドア 縦の とき 変」→ たての すき間の 門は 絵の 板では なく 立体の 木の さく
+        const g = kind !== 'fountain' && d.horiz ? woodFence(kind === 'key') : this.gimArt(art) ? this.fieldDoorBoards(art, kind === 'fountain', kind === 'key') : kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
         g.position.set(d.x, 0, d.z);
         g.userData.base = 0;
         g.visible = !s.puzzles[i]?.solved;
