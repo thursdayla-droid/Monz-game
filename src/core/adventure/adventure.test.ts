@@ -1490,6 +1490,38 @@ describe('ワールド2 の 敵(2026-12-02)', () => {
     for (const k of ['acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem']) expect(all.has(k as MobKind)).toBe(true);
     expect(all.has('sprinky')).toBe(false);
     expect(MOB_KINDS.statue.resist).toEqual({ blow: 0.5, magic: 1.5 });
-    expect(MOB_KINDS.bubble.resist).toEqual({ blow: 1.5, magic: 0.5 });
+    expect(MOB_KINDS.pixie.resist).toEqual({ blow: 1.5, magic: 0.5 });
+    // 2026-12-02 カブトムシと バブルは ふつう
+    expect(MOB_KINDS.armorbug.resist).toBeUndefined();
+    expect(MOB_KINDS.bubble.resist).toBeUndefined();
+  });
+  it('BEEZ は ぐるっと 回る・PIXIE は 予告の あと 燃える 場所を 作る', () => {
+    const s = newAdventure(5, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
+    s.mobs = s.mobs.slice(0, 1);
+    s.mobRoom = s.mobRoom.slice(0, 1);
+    const m = s.mobs[0];
+    const p = s.player;
+    m.x = p.x + 2;
+    m.z = p.z;
+    m.awake = true;
+    m.mobKind = 'pixie';
+    m.atkN = 1;
+    m.coolUntil = 0;
+    let fires = 0;
+    for (let i = 0; i < 120; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      fires = Math.max(fires, s.mobFires?.length ?? 0);
+    }
+    expect(fires).toBeGreaterThan(0);
+    m.mobKind = 'beez';
+    m.atkN = 1;
+    m.coolUntil = 0;
+    m.act = 'free';
+    let orbit = false;
+    for (let i = 0; i < 120 && !orbit; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+      orbit = !!m.orbit;
+    }
+    expect(orbit).toBe(true);
   });
 });

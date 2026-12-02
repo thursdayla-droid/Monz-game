@@ -1518,6 +1518,14 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   ratz: { file: 'assets/adventure/mob_ratz.webp', h: 1.2, fly: false },
   pige: { file: 'assets/adventure/mob_pige.webp', h: 1.4, fly: true },
   batz: { file: 'assets/adventure/mob_batz.webp', h: 1.2, fly: true },
+  // ワールド2(2026-12-02 企画者の 絵)
+  acorn: { file: 'assets/adventure/mob_acorn.webp', h: 1.5, fly: false },
+  ducky: { file: 'assets/adventure/mob_ducky.webp', h: 1.5, fly: false },
+  beez: { file: 'assets/adventure/mob_beez.webp', h: 1.2, fly: true },
+  statue: { file: 'assets/adventure/mob_statue.webp', h: 2.7, fly: false },
+  armorbug: { file: 'assets/adventure/mob_armorbug.webp', h: 1.6, fly: false },
+  bubble: { file: 'assets/adventure/mob_bubble.webp', h: 1.5, fly: true },
+  pixie: { file: 'assets/adventure/mob_pixie.webp', h: 1.4, fly: true },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1807,6 +1815,7 @@ export class DungeonView {
   private shotObjs = new Map<number, THREE.Object3D>();
   private mobShotObjs = new Map<number, THREE.Object3D>();
   private fieldObjs = new Map<number, THREE.Object3D>();
+  private mobFireObjs = new Map<number, THREE.Object3D>();
   private trapObjs = new Map<number, THREE.Object3D>();
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
@@ -3593,6 +3602,13 @@ export class DungeonView {
       }
       else if (e.kind === 'status') this.burst(e.x, e.z, 0xc080ff, 6);
       else if (e.kind === 'bossWarn') this.bossWarn(e);
+      // BEEZ の ぐるっと 回る 攻撃: 回る 道すじを 黄色く
+      else if (e.kind === 'mobFx' && e.style === 'orbit') this.groundRing(e.x, e.z, e.r, 0xffd23a, 1.4, 0.08);
+      // PIXIE の 炎: 火の 柱
+      else if (e.kind === 'mobFx' && e.style === 'fireburst') {
+        this.fxBill('flame', 0xff7a1a, e.x, 1.2, e.z, 2.6, 0.5, 0.4, 0, 0.7);
+        this.burst(e.x, e.z, 0xff9a3a, 10);
+      }
       else if (e.kind === 'mobFx' && (e.style === 'counter' || e.style === 'finale')) {
         // 擬人化RPG 拳闘士: よけて 反撃・連打の さいごの アッパー
         if (e.style === 'counter') {
@@ -4406,6 +4422,53 @@ export class DungeonView {
         this.scene.remove(o);
         this.mobShotObjs.delete(id);
       }
+    // 敵の 炎の 魔法(PIXIE・2026-12-02 企画者「敵の 魔法は わかりやすく」): 燃える 前は 赤い 輪が 点滅・燃えて いる 間は 炎
+    const liveMF = new Set<number>();
+    for (const f of s.mobFires ?? []) {
+      liveMF.add(f.id);
+      let o = this.mobFireObjs.get(f.id);
+      if (!o) {
+        const g = new THREE.Group();
+        const warn = new THREE.Mesh(new THREE.CircleGeometry(f.r, 32), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false }));
+        warn.rotation.x = -Math.PI / 2;
+        warn.position.y = 0.05;
+        const edge = new THREE.Mesh(new THREE.RingGeometry(f.r * 0.9, f.r, 40), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.9, depthWrite: false }));
+        edge.rotation.x = -Math.PI / 2;
+        edge.position.y = 0.06;
+        const fire = new THREE.Group();
+        for (let k = 0; k < 7; k++) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('flame'), color: k % 2 ? 0xffb040 : 0xff5a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+          const a = (k / 7) * Math.PI * 2;
+          const rr = k === 0 ? 0 : f.r * 0.6;
+          sp.position.set(Math.cos(a) * rr, 0.6, Math.sin(a) * rr);
+          sp.userData.ph = k;
+          fire.add(sp);
+        }
+        fire.visible = false;
+        g.add(warn, edge, fire);
+        g.position.set(f.x, 0, f.z);
+        g.userData = { warn, edge, fire };
+        this.scene.add(g);
+        this.mobFireObjs.set(f.id, g);
+        o = g;
+      }
+      const lit = s.t >= f.at;
+      const { warn, edge, fire } = o.userData as { warn: THREE.Mesh; edge: THREE.Mesh; fire: THREE.Group };
+      (warn.material as THREE.MeshBasicMaterial).color.setHex(lit ? 0xff7a1a : 0xff2a1a);
+      (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 18));
+      edge.visible = !lit;
+      fire.visible = lit;
+      if (lit) for (const sp of fire.children as THREE.Sprite[]) {
+        const k = sp.userData.ph as number;
+        const h = 1.1 + 0.35 * Math.sin(now * 9 + k);
+        sp.scale.set(0.9, h, 1);
+        sp.position.y = h * 0.45;
+      }
+    }
+    for (const [id, o] of this.mobFireObjs) if (!liveMF.has(id)) {
+      this.scene.remove(o);
+      this.mobFireObjs.delete(id);
+    }
     // 場(魔法陣): 回る 輪
     const liveF = new Set<number>();
     for (const f of s.fields) {

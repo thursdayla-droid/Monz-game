@@ -45,7 +45,7 @@ export interface MobSpec {
   alt?: { style: MobAltStyle; range: number; windup: number; every: number };
 }
 /** 2つめの 技の 形: shot 弾・shot3 3方向の 弾・lunge とびかかり・blink うしろへ 回って 打つ・ring まわりに 衝撃 */
-export type MobAltStyle = 'shot' | 'shot3' | 'lunge' | 'blink' | 'ring';
+export type MobAltStyle = 'shot' | 'shot3' | 'lunge' | 'blink' | 'ring' | 'orbit' | 'fire';
 /** 2つめの 技(敵ごと)【仮】 */
 const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   slime: { style: 'shot', range: 5, windup: 0.7, every: 3 }, // ねばねば 弾を はく
@@ -61,12 +61,14 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   // ワールド2(公園・2026-12-02)【仮】
   acorn: { style: 'lunge', range: 4.5, windup: 0.45, every: 3 }, // 遠くから 体当たり
   ducky: { style: 'shot3', range: 7, windup: 0.8, every: 3 }, // 水の 玉を 3方向
-  beez: { style: 'lunge', range: 4.5, windup: 0.4, every: 2 }, // 急降下で 刺す
+  // 2026-12-02 企画者「ハチの 攻撃は 円に ぐるーっと 回ったり」→ 自分の まわりを ぐるっと 1周 飛んで 刺す
+  beez: { style: 'orbit', range: 5, windup: 0.5, every: 2 },
   sprinky: { style: 'shot', range: 6, windup: 0.7, every: 2 }, // 水を とばす
   statue: { style: 'ring', range: 3.4, windup: 1.2, every: 3 }, // 足ぶみで 衝撃波
   armorbug: { style: 'lunge', range: 6, windup: 0.6, every: 2 }, // 長い 突進
   bubble: { style: 'blink', range: 8, windup: 0.7, every: 3 }, // はじけて うしろに 出る
-  pixie: { style: 'shot3', range: 8, windup: 0.8, every: 3 }, // 花びらを 3方向
+  // 2026-12-02 企画者「ピクシーは 炎の 魔法。そこが 燃える。敵の 魔法は わかりやすく」→ 足もとに 赤い 予告の 輪 → 火の 柱 → しばらく 燃える
+  pixie: { style: 'fire', range: 8, windup: 0.6, every: 2 },
 };
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
@@ -86,8 +88,8 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   beez: { name: 'BEEZ', hp: 0.6, atk: 1.0, speed: 4.0, tough: 0.5, style: 'wave', range: 3.8, arc: 0.55, windup: 0.5, cool: 1.5, keep: 2.8, knock: 2, fly: true },
   sprinky: { name: 'SPRINKY', hp: 1.2, atk: 0.8, speed: 1.4, tough: 1.2, style: 'spore', range: 2.8, arc: Math.PI, windup: 0.9, cool: 2.2, knock: 2 },
   statue: { name: 'STATUE', hp: 2.4, atk: 1.5, speed: 1.6, tough: 2, style: 'smash', range: 2.0, arc: 1.3, windup: 1.0, cool: 2.2, knock: 5.5, resist: { blow: 0.5, magic: 1.5 } },
-  armorbug: { name: 'ARMORBUG', hp: 1.6, atk: 1.2, speed: 2.8, tough: 2, style: 'lunge', range: 3.2, arc: 1.0, windup: 0.55, cool: 1.6, knock: 4, resist: { blow: 0.5, magic: 1.5 } },
-  bubble: { name: 'BUBBLE', hp: 1.0, atk: 1.0, speed: 2.2, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 2, fly: true, resist: { blow: 1.5, magic: 0.5 } },
+  armorbug: { name: 'ARMORBUG', hp: 1.6, atk: 1.2, speed: 2.8, tough: 2, style: 'lunge', range: 3.2, arc: 1.0, windup: 0.55, cool: 1.6, knock: 4 }, // 2026-12-02 企画者「カブトムシと バブルは 魔法と 打撃 ふつう」
+  bubble: { name: 'BUBBLE', hp: 1.0, atk: 1.0, speed: 2.2, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 2, fly: true },
   pixie: { name: 'PIXIE', hp: 0.9, atk: 1.2, speed: 3.0, tough: 0.5, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, fly: true, resist: { blow: 1.5, magic: 0.5 } },
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
@@ -459,6 +461,9 @@ export interface Actor {
   defDownUntil?: number;
   /** スライムの とびかかり(2026-11-26 企画者「瞬間移動して 攻撃は やめて」→ 少しずつ とぶ) */
   hop?: { t: number; dur: number; dist: number; dir: number; hit: boolean };
+  orbitHitAt?: number;
+  /** 自分の まわりを ぐるっと 回る(BEEZ・2026-12-02): 中心・半径・はじめの 角度・回る 向き */
+  orbit?: { t: number; dur: number; cx: number; cz: number; r: number; a0: number; turn: number; hit: number };
   /** ボスの 毒の 雨の 落ちる 場所 */
   spots?: { x: number; z: number }[];
   /** 攻撃の 回数・2つめの 技を 出して いるか */
@@ -621,6 +626,8 @@ export interface Crate {
 }
 
 export interface AdvState {
+  /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */
+  mobFires?: { id: number; x: number; z: number; r: number; at: number; until: number; next: number; from: Actor; lit?: boolean }[];
   floor: Floor;
   /** モンスター部屋(2026-11-27 企画者): idle → 入ると wait(10秒) → locked(とじこめ・敵が いっぱい) → done(全部 倒す か 1分) */
   house: { state: 'idle' | 'wait' | 'locked' | 'done'; t: number } | null;
@@ -3394,6 +3401,26 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         }
         if (h.t >= h.dur) m.hop = undefined;
       }
+      if (m.orbit) {
+        // 自分の まわりを 1周 飛ぶ。ぶつかると 刺す(1周で 2回 まで)
+        const o = m.orbit;
+        o.t += dt;
+        const a = o.a0 + o.turn * Math.PI * 2 * Math.min(1, o.t / o.dur);
+        const nx = o.cx + Math.cos(a) * o.r;
+        const nz = o.cz + Math.sin(a) * o.r;
+        if (fits(s.floor, nx, nz, mobR(m))) {
+          m.face = Math.atan2(nz - m.z, nx - m.x);
+          m.x = nx;
+          m.z = nz;
+        }
+        if (o.hit < 2 && Math.hypot(p.x - m.x, p.z - m.z) < mobR(m) + P.r + 0.35 && s.t >= (m.orbitHitAt ?? 0)) {
+          o.hit++;
+          m.orbitHitAt = s.t + 0.5;
+          damage(s, m, p, 0.8);
+        }
+        if (o.t >= o.dur) m.orbit = undefined;
+        continue;
+      }
       if (!m.struck && m.actT >= W) {
         m.struck = true;
         if (K.style === 'boss') bossStrike(s, m, K);
@@ -3486,6 +3513,21 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     }
   }
   stepMobShots(s, dt);
+  // 敵の 炎の 魔法(PIXIE): 燃えて いる 間 中に いると 0.5秒 ごとに ダメージ
+  if (s.mobFires?.length) {
+    for (const f of s.mobFires) {
+      if (s.t < f.at || s.t < f.next) continue;
+      if (!f.lit) {
+        f.lit = true;
+        s.events.push({ kind: 'mobFx', style: 'fireburst', x: f.x, z: f.z, dir: 0, r: f.r, arc: 0 });
+      }
+      if (p.act !== 'dead' && Math.hypot(p.x - f.x, p.z - f.z) < f.r + P.r * 0.5) {
+        f.next = s.t + 0.5;
+        damage(s, f.from, p, 0.45);
+      }
+    }
+    s.mobFires = s.mobFires.filter((f) => s.t < f.until);
+  }
   // モブどうし・自分と 重ならない
   const all = [p, ...s.mobs.filter((m) => m.act !== 'dead')];
   for (let i = 0; i < all.length; i++)
@@ -3704,6 +3746,18 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
     m.face = Math.atan2(p.z - m.z, p.x - m.x);
     s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 1, arc: 0 });
     if (Math.hypot(p.x - m.x, p.z - m.z) < 2) damage(s, m, p);
+    return;
+  }
+  if (st === 'orbit') {
+    // 2026-12-02 BEEZ: 自分の まわりを ぐるっと 1周(半径は 今の 距離から 2.2 へ)
+    const a0 = Math.atan2(m.z - p.z, m.x - p.x);
+    m.orbit = { t: 0, dur: 1.4, cx: p.x, cz: p.z, r: 2.2, a0, turn: s.rng() < 0.5 ? 1 : -1, hit: 0 };
+    s.events.push({ kind: 'mobFx', style: 'orbit', x: p.x, z: p.z, dir: 0, r: 2.2, arc: 0 });
+    return;
+  }
+  if (st === 'fire') {
+    // 2026-12-02 PIXIE: 自分の 足もとに 予告の 赤い 輪(1秒)→ 火の 柱 → 4秒 燃える(0.5秒 ごと)
+    (s.mobFires ??= []).push({ id: ++s.seq, x: p.x, z: p.z, r: 1.6, at: s.t + 1.0, until: s.t + 5.0, next: 0, from: m });
     return;
   }
   if (st === 'ring') {
