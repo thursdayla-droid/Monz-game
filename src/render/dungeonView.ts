@@ -1856,7 +1856,6 @@ export class DungeonView {
   private auraMat: THREE.MeshBasicMaterial;
   /** カメラで 見せる 場所(案内の 時だけ。null = キャラに ついていく) */
   camFocus: { x: number; z: number } | null = null;
-  private resistAt = -9;
   private camAt: { x: number; z: number } | null = null;
   /** 黒影の鎧の 黒い もや */
   private mist: THREE.Sprite[] = [];
@@ -3582,11 +3581,7 @@ export class DungeonView {
     for (const e of events) {
       // 打撃・魔法に 強い / 弱い 敵(2026-12-02)。つづけて 出しすぎない
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
-      // 2026-12-02 企画者「こうかばつぐんも いらない」→ 文字は 出さない(ダメージの 強い・弱いは そのまま)
-      if (e.kind === 'resist' && false && now - this.resistAt > 0.6) {
-        this.resistAt = now;
-        this.pop(e.weak ? 'こうかばつぐん！' : 'かたい！', e.weak ? '#ffd23a' : '#b8b8c8', e.x, 2.6, e.z, 0.7);
-      }
+      // 2026-12-02 企画者「打撃 きかなくて カタイ とか」「こうかばつぐんも いらない」→ 打撃・魔法の 文字は 出さない(ダメージの 強い・弱いは そのまま)
       if (e.kind === 'hit') {
         const toMe = e.target === 0;
         // 2026-11-07 企画者「エフェクトで 文字は 出さない・critical 小さく」→「ダメージ数は 出して」
