@@ -1792,8 +1792,11 @@ class MobView {
 }
 
 /** 3D の ボス(2026-12-02 企画者「中ボスと 大ボスは 3D で 作る」)。file・高さ(世界の 長さ) */
+/** 敵の 魔法の 弾(紫の モヤを つける) */
+const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost']);
 const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
+  titan: { file: 'assets/rpg/boss_titan.glb', h: 4.8 },
 };
 
 export class DungeonView {
@@ -2113,6 +2116,15 @@ export class DungeonView {
     this.addFx(m, e.time, (k) => {
       (m.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.3 * k;
     });
+    // ボスの 魔法(水柱・ツタ・竜巻): うすい 紫の モヤ
+    if (e.move === 'geyser' || e.move === 'vine' || e.move === 'tornado') {
+      const hz = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7a2ad0, transparent: true, opacity: 0, depthWrite: false }));
+      hz.position.set(e.x, 0.6, e.z);
+      hz.scale.setScalar(e.move === 'tornado' ? 2.4 : e.r * 2.4);
+      this.addFx(hz, e.time, (k) => {
+        hz.material.opacity = 0.28 * Math.sin(Math.PI * Math.min(1, k * 1.2));
+      });
+    }
   }
 
   /** 通常攻撃の 見た目(2D: 床に 平らな 光。段ごとに 左・右・大きく) */
@@ -4499,11 +4511,21 @@ export class DungeonView {
         this.mobShotObjs.set(sh.id, sp);
         o = sp;
       }
+      // 2026-12-02 企画者「敵の 魔法は 味方と 敵の 攻撃 わかりやすい ように 紫の モヤ。邪魔に ならない ように」
+      if (ENEMY_MAGIC.has(sh.kind) && !o.userData.haze) {
+        const hz = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7a2ad0, transparent: true, opacity: 0.35, depthWrite: false }));
+        hz.scale.set(2.2, 2.2, 1);
+        hz.position.set(sh.x, 0.85, sh.z);
+        this.scene.add(hz);
+        o.userData.haze = hz;
+      }
+      if (o.userData.haze) (o.userData.haze as THREE.Sprite).position.set(sh.x - sh.vx * 0.04, 0.85, sh.z - sh.vz * 0.04);
       o.position.set(sh.x, 0.9, sh.z);
     }
     for (const [id, o] of this.mobShotObjs)
       if (!liveM.has(id)) {
         this.scene.remove(o);
+        if (o.userData.haze) this.scene.remove(o.userData.haze as THREE.Object3D);
         this.mobShotObjs.delete(id);
       }
     // 敵の 炎の 魔法(PIXIE・2026-12-02 企画者「敵の 魔法は わかりやすく」): 燃える 前は 赤い 輪が 点滅・燃えて いる 間は 炎
@@ -4529,6 +4551,14 @@ export class DungeonView {
           fire.add(sp);
         }
         fire.visible = false;
+        // 敵の 魔法の しるし: うすい 紫の モヤ
+        for (let k = 0; k < 4; k++) {
+          const hz = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7a2ad0, transparent: true, opacity: 0.22, depthWrite: false }));
+          const a = (k / 4) * Math.PI * 2;
+          hz.position.set(Math.cos(a) * f.r * 0.8, 0.5, Math.sin(a) * f.r * 0.8);
+          hz.scale.setScalar(f.r * 1.1);
+          g.add(hz);
+        }
         g.add(warn, edge, fire);
         g.position.set(f.x, 0, f.z);
         g.userData = { warn, edge, fire };

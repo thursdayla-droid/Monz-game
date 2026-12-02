@@ -252,7 +252,8 @@ export const ADV = {
     // 2026-12-02 企画者「やっぱり 落とす 確率は 0.1%・中ボス 10%・ボス 25%」(ランクの 割合は 前の まま)
     table: { mob: [0.065, 0.026, 0.0068, 0.0018, 0.0004], mid: [5.5, 2.8, 1.4, 0.25, 0.05], boss: [11.7, 7.8, 3.9, 1.2, 0.4] } as Record<'mob' | 'mid' | 'boss', number[]>,
     /** 2026-12-02 企画者「5階の 中ボスは 2%・10階の ボスは 5%」: 階ごとに 合計の % を かえる(ランクの 割合は 表の まま)【仮】 */
-    floorTotal: { mid: { 5: 2 }, boss: { 10: 5 } } as Partial<Record<'mob' | 'mid' | 'boss', Record<number, number>>>,
+    // 2026-12-02 企画者「ステージ15 の 装備 ドロップ率は 8%・ステージ20 の ボスは 18%」
+    floorTotal: { mid: { 5: 2, 15: 8 }, boss: { 10: 5, 20: 18 } } as Partial<Record<'mob' | 'mid' | 'boss', Record<number, number>>>,
     rank: [60, 30, 10],
     cap: [[1, 0], [4, 1], [Infinity, 2]] as [number, number][],
   },
@@ -1006,6 +1007,15 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   if (boss) {
     forceKind = boss;
     addMob(floor.rooms[bossRoom], bossRoom);
+    // ワールド2: ボスの まわり(半径 5マス)の 木・花だん・ベンチを どける(戦う 広場に する)
+    if (field) {
+      const b = mobs[mobs.length - 1];
+      floor.props = floor.props.filter((pr) => {
+        const far = Math.hypot((pr.cx + 0.5) * CELL - b.x, (pr.cy + 0.5) * CELL - b.z) > CELL * 5;
+        if (!far) floor.tiles[pr.cy * floor.w + pr.cx] = FLOOR;
+        return far;
+      });
+    }
   }
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
   return {
@@ -2432,13 +2442,17 @@ export function rollGearRank(s: AdvState, table: readonly number[]): Rank | null
 /** ランクが 決まった あと、落とす 装備を 1つ えらぶ(武器・アタマ・ヨロイ・オマモリ) */
 /**
  * 階で 落とす 装備の 種類と ランクを しぼる(2026-12-02 企画者)。idx = 下から 何番目の 種類か(null = しぼらない)
- * 1〜10階: いちばん 下の 1種類・D〜B ／ 11〜20階: いちばん 下の 1種類の C〜A か 下から 2番目の D〜B(半々)
+ * 1〜10階: いちばん 下の 1種類・D〜B ／ 11〜20階: 下から 3種類(1・2種目 D〜B・3種目 D〜C で 出にくい)
  */
 function floorPick(s: AdvState, rank: Rank): { rank: Rank; idx: number | null } {
   const r = RANKS.indexOf(rank);
   const clamp = (lo: number, hi: number) => RANKS[Math.max(lo, Math.min(hi, r))];
   if (s.floorNo <= WEAPON_LOW.untilFloor) return { rank: clamp(0, 2), idx: 0 };
-  if (s.floorNo <= WEAPON_LOW.midFloor) return s.rng() < 0.5 ? { rank: clamp(1, 3), idx: 0 } : { rank: clamp(0, 2), idx: 1 };
+  // 2026-12-02 企画者「ステージ 11〜20 で 落とす 装備は 下位 3種類。下位 2種の 方が 出やすくて ランクは D〜B。3種類目は 出にくく ランクは D か C」→ 1・2種目 各 40%(D〜B)・3種目 20%(D〜C)【仮】
+  if (s.floorNo <= WEAPON_LOW.midFloor) {
+    const r = s.rng();
+    return r < 0.4 ? { rank: clamp(0, 2), idx: 0 } : r < 0.8 ? { rank: clamp(0, 2), idx: 1 } : { rank: clamp(0, 1), idx: 2 };
+  }
   return { rank, idx: null };
 }
 

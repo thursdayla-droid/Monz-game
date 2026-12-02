@@ -261,29 +261,34 @@ describe('冒険の 動き', () => {
     };
     const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 1)))].sort();
     expect(names(10)).toEqual(low);
-    // 2026-12-02 11〜20階は 下から 2種類まで・21階から ぜんぶ
-    expect(names(15)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)))].sort());
+    // 2026-12-02 11〜20階は 下から 3種類まで・21階から ぜんぶ
+    expect(names(15)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
     expect(names(21).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
   });
-  it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 いちばん下は C〜A・2番目は D〜B', () => {
+  it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 下から 3種類(3種目は D〜C で 出にくい)', () => {
     const look = (floor: number) => {
       const s = newAdventure(4, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, floor);
       equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
-      for (let i = 0; i < 4000; i++) dropAt(s, 0, 0, 1, 0);
-      const out: Record<string, Set<string>> = {};
+      for (let i = 0; i < 6000; i++) dropAt(s, 0, 0, 1, 0);
+      const out: Record<number, { ranks: Set<string>; n: number }> = {};
       for (const d of s.drops) {
         const it = d.item;
-        if (it.kind === 'gear' && it.slot === 'weapon') (out[Object.values(WEAPON_LIST).some((l) => l[0] === it.name) ? 'low' : 'two'] ??= new Set()).add(it.rank);
+        if (it.kind !== 'gear' || it.slot !== 'weapon') continue;
+        const idx = Math.max(...Object.values(WEAPON_LIST).map((l) => l.indexOf(it.name!)));
+        const o = (out[idx] ??= { ranks: new Set(), n: 0 });
+        o.ranks.add(it.rank);
+        o.n++;
       }
       return out;
     };
-    // 置き物の 装備は B まで(cap)なので ランクの 上限だけ 見る
     const f5 = look(5);
-    expect([...f5.low].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
+    expect(Object.keys(f5)).toEqual(['0']);
+    expect([...f5[0].ranks].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
     const f15 = look(15);
-    expect([...f15.low].every((r) => ['C', 'B', 'A'].includes(r))).toBe(true);
-    expect(f15.low.has('D')).toBe(false);
-    expect([...f15.two].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
+    expect(Object.keys(f15).sort()).toEqual(['0', '1', '2']);
+    for (const k of [0, 1]) expect([...f15[k].ranks].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
+    expect([...f15[2].ranks].every((r) => ['D', 'C'].includes(r))).toBe(true);
+    expect(f15[2].n).toBeLessThan(f15[0].n);
   });
   it('持てない 武器は 装備 できない(拾える)', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1);
@@ -1126,6 +1131,8 @@ describe('冒険の 動き', () => {
   it('5階の 中ボスは 2%・10階の ボスは 5%(2026-12-02)', () => {
     const sum = (t: Record<number, number> | undefined, f: number) => t?.[f];
     expect(sum(ADV.drop.floorTotal.mid, 5)).toBe(2);
+    expect(sum(ADV.drop.floorTotal.mid, 15)).toBe(8);
+    expect(sum(ADV.drop.floorTotal.boss, 20)).toBe(18);
     expect(sum(ADV.drop.floorTotal.boss, 10)).toBe(5);
   });
   it('置き物の 装備: 1階は D だけ・ずっと B まで', () => {
