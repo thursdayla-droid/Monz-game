@@ -668,11 +668,11 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     // ワールドの はじめ・中ボスの あと(例 ワールド2 = 11・16)
     const b = (w - 1) * 10;
     const opts = [
-      { f: b + 1, ok: true, note: '' },
-      { f: b + 6, ok: reach >= b + 5, note: `ステージ ${b + 5}の 中ボスを 倒すと えらべる` },
-    ];
+      { f: b + 1, ok: true },
+      { f: b + 6, ok: reach >= b + 5 },
+    ].filter((o) => o.ok); // 2026-12-02 企画者「ステージ5を クリアすると 選べる って いらない。クリアしたら 6から 選べる ように。全ステージ 共通」→ まだ 選べない ステージは 出さない(ボスの あと だけ)
     pn.innerHTML = `<button class="close">とじる</button><h2>WORLD ${w}</h2><div class="say">どの ステージから 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの ステージから えらべる</small></div>
-      ${opts.map((o) => `<button class="bt fl" data-f="${o.f}" ${o.ok ? '' : 'disabled'}>ステージ ${o.f}から<small>${o.ok ? '' : o.note}</small></button>`).join('')}`;
+      ${opts.map((o) => `<button class="bt fl" data-f="${o.f}">ステージ ${o.f}から</button>`).join('')}`;
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelectorAll<HTMLButtonElement>('.fl').forEach((b) =>
       b.addEventListener('click', () => {
