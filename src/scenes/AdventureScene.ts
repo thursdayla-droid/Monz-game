@@ -77,7 +77,8 @@ const CSS = `
 .adv .ib{width:50px;height:50px;background:#2a8a3acc;font-size:12px;line-height:1.05}
 .adv .ib b{display:block;font-size:15px}
 .adv .ib:disabled{opacity:.4}
-.adv .cancel{position:absolute;right:calc(env(safe-area-inset-right) + 34px);bottom:calc(env(safe-area-inset-bottom) + 214px);width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:#16101ccc;color:#fff;font:900 12px ${UI_FONT};display:none;align-items:center;justify-content:center;pointer-events:none;z-index:6}
+/* 2026-12-02 企画者「D の ボタンで 上に 打ちたいのに キャンセルに なる」→ 技ボタンの 上から はなして 画面の 上の まん中へ */
+.adv .cancel{position:absolute;left:50%;margin-left:-33px;top:calc(env(safe-area-inset-top) + 64px);width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:#16101ccc;color:#fff;font:900 12px ${UI_FONT};display:none;align-items:center;justify-content:center;pointer-events:none;z-index:6}
 .adv .cancel.over{background:#e0303a;transform:scale(1.12)}
 .adv .tb:active,.adv .ib:active{transform:translateY(2px);box-shadow:0 1px 0 #16101c}
 .adv .bagBtn{background:#16101ccc;border:2px solid #ffffff60;color:#fff;font:900 14px ${UI_FONT};padding:7px 12px;border-radius:12px}
@@ -181,6 +182,8 @@ export class AdventureScene extends Phaser.Scene {
   create(): void {
     this.done = false;
     this.granted = false;
+    this.runKey = `${Date.now()}`;
+    this.rewardN = 0;
     this.stick = { x: 0, y: 0 };
     this.attack = false;
     const partner = partnerEntrant();
@@ -599,6 +602,9 @@ export class AdventureScene extends Phaser.Scene {
     // 拳闘士の 技は 1発 1発 重く(長めに 止める)
     for (const e of s.events) if (e.kind === 'hit' && e.target !== 0) this.hitStop = Math.max(this.hitStop, s.brawler && s.player.act === 'tech' ? 0.12 : e.crit || s.chain === 3 ? 0.09 : 0.05);
     if (this.bagOpen && s.events.some((e) => e.kind === 'pick')) this.bagRedraw?.();
+    // 2026-12-02 企画者「敵を 倒して ゲット したら そのまま 入って ほしい」→ 倒した その場で 経験値と コインを 受け取る
+    for (const e of s.events)
+      if (e.kind === 'mobFx' && e.style === 'reward' && (e.r || e.arc)) new LifeRecord(loadLife()).grant({ runId: `adv:${this.runKey}:${++this.rewardN}`, source: 'adventure', coins: e.arc, exp: e.r });
     for (const e of s.events) {
       if (e.kind === 'attack' && e.id === 0) audio.se('swing');
       else if (e.kind === 'hit') audio.se(e.target === 0 ? 'punch' : 'b3dPunchHit', e.crit ? { pitch: 0.8 } : undefined);
@@ -1319,11 +1325,14 @@ export class AdventureScene extends Phaser.Scene {
 
   /** 倒した 敵で もらった ごほうびを 受け取る(1回 だけ)。2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値」→ 途中で もどっても もらえる */
   private grantEarned(): { exp: number; coins: number } {
-    const got = adventureReward(this.state);
-    if (!this.granted && (got.exp || got.coins)) new LifeRecord(loadLife()).grant({ runId: `adv:${Date.now()}`, source: 'adventure', coins: got.coins, exp: got.exp });
+    // 2026-12-02 倒した 時に もう 受け取って いる(ここでは 合計を 見せる だけ)
+    void this.granted;
     this.granted = true;
-    return got;
+    return adventureReward(this.state);
   }
+  /** この 冒険の 番号(ごほうびを 2回 受け取らない ため)と 受け取った 回数 */
+  private runKey = `${Date.now()}`;
+  private rewardN = 0;
 
   private leave(): void {
     if (this.state) this.grantEarned();
