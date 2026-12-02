@@ -69,9 +69,9 @@ if B3D:
                 core = ('h1_mask.glb', 'b1_setup.glb', 'h2_chain.glb')
                 wear = lambda q: os.path.basename(q)[:1] in ('h', 'b') and q.startswith('assets/rpg/gear/') and q.endswith('.glb')
                 # はじめの 話の 起きる 絵: 冒険の ページは BUNK だけ・はじめの 話の ページは ぜんぶ
-                # 2026-12-02 ボスの 3D で 15MB を こえた → 冒険の ページには 起きる 絵を 入れない(はじめの話の ページで 見る)
+                # 2026-12-02 ボスの 3D で 15MB を こえた → 冒険の ページには はじめの 話の 一枚絵を 入れない(はじめの話の ページで 見る)
                 if not INTRO:
-                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_wake_')]
+                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_')]
                 if INTRO:
                     paths = [q for q in paths if not (q.startswith('assets/rpg/gear/') and q.endswith('.glb'))]
                 elif GEARP:
@@ -137,7 +137,7 @@ for p in paths:
         if (ADV or RPG) and p.startswith('assets/rpg/'):
             # 2026-12-01 装備(武器・頭・体)は 小さく 見える ので もっと へらす(15MB に 入れる ため)
             # 2026-12-02 ボスの 3D は 冒険の ページ では 形を 0.25 に
-            raw = lighter_glb(raw, 0.18 if p.startswith('assets/rpg/gear/') else 0.25 if os.path.basename(p).startswith('boss_') else 0.5)
+            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
@@ -157,7 +157,8 @@ for p in paths:
                         lim = 256
                     # 2026-12-01 装備の 3D(武器・頭・体)は 小さく 見える ので 確認用ページは 色の 絵も 256
                     if (ADV or RPG) and p.startswith('assets/rpg/gear/'):
-                        lim = 192
+                        # 2026-12-02 ボスの 3D で 15MB を こえた → 128
+                        lim = 128
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()
