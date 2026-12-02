@@ -10,7 +10,7 @@ import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
 import { ALL_GACHA, ALL_WEAPONS, WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
-import { USE_ICON } from './advIcons';
+import { useArtHtml } from './advIcons';
 
 export const TOWN_CSS = `
 .adv .ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0b0712c8;font-family:${UI_FONT}}
@@ -206,7 +206,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const gem = x.kind === 'use' && x.gem;
         const can = gem ? ctx.gems() >= x.price : ctx.coins() >= x.price;
         const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D</small>';
-        return `<div class="row"><span>${x.kind === 'use' ? `${USE_ICON[x.use]} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
+        return `<div class="row"><span>${x.kind === 'use' ? `${useArtHtml(x.use, 22)} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
@@ -276,7 +276,7 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
   pn.style.width = 'min(860px,94vw)';
   const cell = (it: AdvItem | undefined, i: number, side: string) => {
     if (!it) return `<div class="bxc"></div>`;
-    const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${USE_ICON[it.use ?? 'berry']}</span>`;
+    const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${useArtHtml(it.use ?? 'berry', 30)}</span>`;
     const tag = it.kind === 'gear' ? `<b style="color:#${RANK_HEX[it.rank].toString(16).padStart(6, '0')}">${it.rank}</b>` : `<b>${itemCount(it)}</b>`;
     return `<button class="bxc on" data-s="${side}" data-i="${i}">${a}${tag}</button>`;
   };

@@ -10,6 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
+import { USE_ART } from '../core/rpg/gearInfo';
 import { BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
@@ -1760,7 +1761,8 @@ export class DungeonView {
     const name = item.kind === 'herb' ? (use === 'berry' ? 'herb' : use!) : item.name && GEAR_ICON[item.name] ? item.name : item.slot;
     let tex = this.propTex.get(`item_${name}`);
     if (!tex) {
-      const MARK: Record<string, string> = { weapon: '⚔️', potion: '🧪', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
+      // 2026-12-02 ポーションは 企画者の 絵(USE_ART)
+      const MARK: Record<string, string> = { weapon: '⚔️', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
       if (MARK[name]) {
         // 絵が まだ ない 時は しるし(企画者の 絵 待ち)
         const cv = document.createElement('canvas');
@@ -1771,7 +1773,7 @@ export class DungeonView {
         cx.textBaseline = 'middle';
         cx.fillText(MARK[name], 64, 70);
         tex = new THREE.CanvasTexture(cv);
-      } else tex = new THREE.TextureLoader().load(assetUrl(GEAR_ICON[name] ?? `assets/adventure/item_${name}.webp`));
+      } else tex = new THREE.TextureLoader().load(assetUrl(GEAR_ICON[name] ?? USE_ART[name] ?? `assets/adventure/item_${name}.webp`));
       tex.colorSpace = THREE.SRGBColorSpace;
       this.propTex.set(`item_${name}`, tex);
     }

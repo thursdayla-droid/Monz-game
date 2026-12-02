@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
-import { USE_ICON, USE_CSS } from './advIcons';
+import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
@@ -778,7 +778,7 @@ export class AdventureScene extends Phaser.Scene {
       const key = on.join(',');
       if (bf.dataset.k !== key) {
         bf.dataset.k = key;
-        bf.innerHTML = on.map((k) => `<span data-b="${USE_ITEMS[k].buff}" style="font-size:15px;margin-right:3px">${USE_ICON[k]}</span>`).join('');
+        bf.innerHTML = on.map((k) => `<span data-b="${USE_ITEMS[k].buff}" style="font-size:15px;margin-right:3px">${useArtHtml(k, 16)}</span>`).join('');
       }
       bf.querySelectorAll<HTMLElement>('span').forEach((el) => {
         const left = (s.itemBuff?.[el.dataset.b as 'atk'] ?? 0) - s.t;
@@ -818,7 +818,7 @@ export class AdventureScene extends Phaser.Scene {
   private itemImg(it: AdvItem | GearSlot, px = 34): string {
     // ポーション・救急箱は 絵が まだ ない(企画者の 絵 待ち)→ しるし
     const uk = typeof it === 'string' ? null : useKindOf(it);
-    if (uk && uk !== 'berry') return `<span style="display:block;width:${px}px;height:${px}px;font-size:${Math.round(px * 0.78)}px;line-height:${px}px;text-align:center;pointer-events:none">${USE_ICON[uk]}</span>`;
+    if (uk && uk !== 'berry') return useArtHtml(uk, px).replace('display:inline-block', 'display:block');
     const n = typeof it === 'string' ? it : it.kind === 'herb' ? 'herb' : it.slot;
     // 名前の ある 装備は その 絵(2026-11-28 企画者の 絵)
     const named = typeof it === 'string' ? this.state.gear[it]?.name : it.kind === 'gear' ? it.name : undefined;
@@ -1134,7 +1134,7 @@ export class AdventureScene extends Phaser.Scene {
         <button class="dHide" style="position:absolute;right:10px;top:10px;font:900 13px ${UI_FONT};padding:4px 10px;border-radius:9px;border:2px solid #ffffff60;background:#2a2040;color:#fff">とじて 見る</button>
         <div style="font:900 22px ${UI_FONT};margin:2px 0 4px;color:#ff8aa0">たおれた…</div>
         <div style="font-size:14px;margin-bottom:8px"><b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる</div>
-        ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${USE_ICON.leaf} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
+        ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${useArtHtml('leaf', 20)} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
         <button class="dGem" ${gems >= SHOP.reviveGem ? '' : 'disabled'} style="${B};background:${gems >= SHOP.reviveGem ? '#7ad8ff' : '#5a5068'};color:${gems >= SHOP.reviveGem ? '#16101c' : '#c8bcd8'}">復活　💎 ${SHOP.reviveGem}<small style="display:block;font-size:11px">${gems >= SHOP.reviveGem ? `もっている ジェム ${gems}` : 'ジェムが たりない'}</small></button>
         <button class="dGive" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">あきらめる</button></div>`;
     }
