@@ -1091,12 +1091,12 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 3000; i++) dropAt(s, 0, 0, 1, 0);
     for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') expect(isGachaWeapon(d.item.name!)).toBe(false);
   });
-  it('敵の 装備ドロップ: 表の とおり(2026-12-02 雑魚 2.286%・中ボス 14.48%・ボス 32%)・雑魚からも S が 出る', () => {
+  it('敵の 装備ドロップ: 表の とおり(2026-12-02 雑魚 0.1%・中ボス 10%・ボス 25%)・雑魚からも S が 出る', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 });
     const sum = (t: number[]) => t.reduce((a, b) => a + b, 0);
-    expect(sum(ADV.drop.table.mob)).toBeCloseTo(2.286, 5);
-    expect(sum(ADV.drop.table.mid)).toBeCloseTo(14.48, 5);
-    expect(sum(ADV.drop.table.boss)).toBeCloseTo(32, 5);
+    expect(sum(ADV.drop.table.mob)).toBeCloseTo(0.1, 5);
+    expect(sum(ADV.drop.table.mid)).toBeCloseTo(10, 5);
+    expect(sum(ADV.drop.table.boss)).toBeCloseTo(25, 5);
     for (const tier of ['mob', 'mid', 'boss'] as const) {
       const N = 200000;
       const got: Record<string, number> = {};
@@ -1107,9 +1107,9 @@ describe('冒険の 動き', () => {
       ['D', 'C', 'B'].forEach((rk, i) => expect(Math.abs((got[rk] ?? 0) / N * 100 - ADV.drop.table[tier][i])).toBeLessThan(0.35));
       expect(Math.abs((got.none ?? 0) / N * 100 - (100 - sum(ADV.drop.table[tier])))).toBeLessThan(0.5);
     }
-    // 雑魚の S(0.006%)も 出る
+    // 雑魚の S(0.0004%)も 出る
     let sHit = false;
-    for (let i = 0; i < 500000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
+    for (let i = 0; i < 3000000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
     expect(sHit).toBe(true);
   });
   it('置き物の 装備: 1階は D だけ・ずっと B まで', () => {
