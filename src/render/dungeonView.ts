@@ -2929,7 +2929,7 @@ export class DungeonView {
     // ワールド2: 鐘と 噴水の 元栓【仮】(企画者の 絵が とどくまで 3D の 形)
     for (const z of s.puzzles) {
       for (const b of z.bells ?? []) {
-        const { g, mat } = bellMesh();
+        const { g, mat } = this.gimArt('w2_bell') ? this.bellBoard() : bellMesh();
         g.position.set(b.x, 0, b.z);
         this.scene.add(g);
         this.bellObjs.push({ g, mat, b });
@@ -2952,6 +2952,29 @@ export class DungeonView {
     this.scene.add(this.warpRing);
   }
 
+  /** ワールド2 の 絵が あるか */
+  private gimArt(name: string): boolean {
+    const path = `assets/adventure/${name}.webp`;
+    return !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(path) === path);
+  }
+  /** 鐘の 絵(カメラに 向いた 板)。鳴らすと 緑っぽく・ゆれる */
+  private bellBoard(): { g: THREE.Group; mat: THREE.MeshLambertMaterial } {
+    const t = new THREE.TextureLoader().load(assetUrl('assets/adventure/w2_bell.webp'));
+    t.colorSpace = THREE.SRGBColorSpace;
+    const w = 2.0;
+    const h = (w / (1151 / 1230)) * Math.SQRT2;
+    const geo = new THREE.PlaneGeometry(w, h);
+    geo.translate(0, h / 2, 0);
+    const mat = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.35, emissive: 0x000000 });
+    const m = new THREE.Mesh(geo, mat);
+    const g = new THREE.Group();
+    const hang = new THREE.Group();
+    hang.add(m);
+    g.add(hang);
+    g.userData.bell = hang;
+    g.userData.art = true;
+    return { g, mat };
+  }
   private propTex = new Map<string, THREE.Texture>();
   /** 置き物(floor.props の 番号 → 見た目)。こわれた 木箱は 消す */
   private propObjs = new Map<number, THREE.Object3D>();
@@ -2982,7 +3005,7 @@ export class DungeonView {
     // ワールド2 の レンガは 大きく 貼る(2026-12-02)
     const FLOOR_UV = this.field ? 13 : 8;
     const WALL_UV = 4;
-    const SIDE_UV = 6;
+    const SIDE_UV = this.field ? 2.2 : 6;
     const H = this.field ? 1.4 : 2.0;
     const fp: number[] = [];
     const fu: number[] = [];
@@ -3023,9 +3046,9 @@ export class DungeonView {
       const z1 = z0 + CELL;
       const t = (x: number, z: number) => [x / WALL_UV, -z / WALL_UV];
       quad(tp, tu, [x0, H, z0], [x0, H, z1], [x1, H, z1], [x1, H, z0], t(x0, z0), t(x0, z1), t(x1, z1), t(x1, z0));
-      // レンガは 少し 大きく 見せる
+      // レンガは 少し 大きく 見せる。ワールド2 の 生けがきは 絵 1枚を 高さ ぴったりに
       const v0 = 0;
-      const v1 = H / SIDE_UV;
+      const v1 = this.field ? 1 : H / SIDE_UV;
       // 南(+z)・北(-z)・東(+x)・西(-x) の 面。となりが 床の ときだけ
       if (!isWall(cx, cy + 1)) quad(sp, su, [x0, 0, z1], [x1, 0, z1], [x1, H, z1], [x0, H, z1], [x0 / SIDE_UV, v0], [x1 / SIDE_UV, v0], [x1 / SIDE_UV, v1], [x0 / SIDE_UV, v1]);
       if (!isWall(cx, cy - 1)) quad(sp, su, [x1, 0, z0], [x0, 0, z0], [x0, H, z0], [x1, H, z0], [x1 / SIDE_UV, v0], [x0 / SIDE_UV, v0], [x0 / SIDE_UV, v1], [x1 / SIDE_UV, v1]);
@@ -3043,8 +3066,8 @@ export class DungeonView {
       this.scene.add(m);
     };
     if (this.field) {
-      mk(tp, tu, hedgeTexture(true), 1);
-      mk(sp, su, hedgeTexture(false), 1);
+      mk(tp, tu, this.tileTex('w2_walltop', () => hedgeTexture(true)), 1);
+      mk(sp, su, this.tileTex('w2_wall', () => hedgeTexture(false)), 1);
     } else {
       mk(tp, tu, this.tileTex('tile_walltop', wallTexture), 1.3);
       mk(sp, su, this.tileTex('tile_wall', wallTexture), 1.7);
@@ -3084,7 +3107,24 @@ export class DungeonView {
       lamp: { h: 3.4, aspect: 105 / 384 },
     };
     const STAND = Math.SQRT2;
+    // ワールド2 の 置き物の 絵(2026-12-02 企画者)。はば は 1マスより 少し 広く(木は 大きく)
+    SIZE.tree = { h: 3.4, aspect: 1106 / 1228 };
+    SIZE.flower = { h: 1.05, aspect: 1225 / 659 };
+    SIZE.bench = { h: 1.15, aspect: 1215 / 838 };
     for (const [pi, p] of f.props.entries()) {
+      if (FIELD_PROPS.includes(p.kind) && has(`w2_${p.kind}`)) {
+        const z = SIZE[p.kind];
+        const w = Math.min(CELL * (p.kind === 'tree' ? 1.7 : 1.15), z.h * z.aspect);
+        const h = (w / z.aspect) * STAND;
+        const g = new THREE.PlaneGeometry(w, h);
+        g.translate(0, h / 2, 0);
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex(`w2_${p.kind}`), transparent: true, alphaTest: 0.35 }));
+        const jx = (((p.cx * 73 + p.cy * 37) % 7) / 7 - 0.5) * 0.3;
+        m.position.set((p.cx + 0.5) * CELL + jx, 0.01, (p.cy + 0.5) * CELL + 0.15);
+        this.scene.add(m);
+        this.propObjs.set(pi, m);
+        continue;
+      }
       if (FIELD_PROPS.includes(p.kind)) {
         const o = fieldProp(p.kind, p.cx * 7 + p.cy * 13);
         o.position.set((p.cx + 0.5) * CELL, 0, (p.cy + 0.5) * CELL);
@@ -3864,10 +3904,15 @@ export class DungeonView {
     this.warpRing.scale.setScalar(1 + Math.sin(now * 3) * (this.warpRing.userData.art ? 0.03 : 0.08));
     // 鐘(鳴らすと 金から 緑・ゆれる)・元栓(しめると まわって 緑)・水の かべ(ゆれる)
     for (const o of this.bellObjs) {
-      o.mat.color.setHex(o.b.rung ? 0x6aff8a : 0xffc83a);
-      o.mat.emissive.setHex(o.b.rung ? 0x2a8a4a : 0x6a4a00);
+      if (o.g.userData.art) {
+        o.mat.color.setHex(o.b.rung ? 0xb0ffb8 : 0xffffff);
+        o.mat.emissive.setHex(o.b.rung ? 0x1a6a2a : 0x000000);
+      } else {
+        o.mat.color.setHex(o.b.rung ? 0x6aff8a : 0xffc83a);
+        o.mat.emissive.setHex(o.b.rung ? 0x2a8a4a : 0x6a4a00);
+      }
       const bell = o.g.userData.bell as THREE.Object3D;
-      bell.rotation.z = o.b.rung ? Math.sin(now * 7) * 0.18 : Math.sin(now * 2) * 0.05;
+      bell.rotation.z = o.b.rung ? Math.sin(now * 7) * (o.g.userData.art ? 0.05 : 0.18) : Math.sin(now * 2) * (o.g.userData.art ? 0.01 : 0.05);
     }
     for (const o of this.valveObjs) {
       o.mat.color.setHex(o.v.on ? 0xd83a3a : 0x5ad05a);
