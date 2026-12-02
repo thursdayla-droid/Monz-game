@@ -852,7 +852,7 @@ function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
   // 2026-12-02 企画者「ギミックは こんなに 頻繁に なくて 良い。もっと 戦闘を 楽しみたい」→ しかけは 1つだけ(鐘・噴水・鍵の どれか)・のこりは 敵を 倒す 門
   // 2026-12-02 企画者「仕掛けは 1つ じゃなくても 良い。ステージに 1から 3で ランダム」→ 1〜3つ(鐘・噴水・鍵から ちがう 物)・のこりは 敵を 倒す
   const pool = (['bell', 'fountain', 'key'] as PuzzleKind[]).sort(() => rng() - 0.5);
-  const slots = boss ? 3 : 4;
+  const slots = f.doors.length - (boss ? 1 : 0);
   const n = 1 + Math.floor(rng() * 3);
   const kinds: PuzzleKind[] = [...pool.slice(0, n), ...Array<PuzzleKind>(slots - n).fill('kill')];
   for (let i = kinds.length - 1; i > 0; i--) {
@@ -959,7 +959,8 @@ export function nearSpot(s: AdvState): PlaceSpot | null {
 
 export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk'): AdvState {
   const field = isField(level);
-  const floor = field ? generateField(seed) : generateFloor(seed, { level });
+  // 2026-12-02 企画者「ボスまで 早すぎた。その ステージ すぐ クリア できちゃう から、クリアまで 倍 ぐらいの 長さ」→ ワールド2 の 原っぱを 倍(5 → 10 ゾーン)
+  const floor = field ? generateField(seed, 10) : generateFloor(seed, { level });
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const P = ADV.player;
   const p = actor(0, floor.start.x, floor.start.z);

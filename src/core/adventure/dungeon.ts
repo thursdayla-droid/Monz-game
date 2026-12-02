@@ -348,7 +348,7 @@ function decorate(f: Floor, seed: number): void {
 
 /** 広場の 1つの ゾーンの はば・ゾーンの 数・たての 長さ(マス) */
 const ZONE_W = 14;
-const ZONES = 5;
+const ZONES_BASE = 5;
 const FIELD_H = 26;
 
 /**
@@ -356,7 +356,7 @@ const FIELD_H = 26;
  * 部屋と 通路 では なく、横に 長い 1枚の 原っぱ。生けがき(かべ)で 5つの ゾーンに ゆるく 分け、すき間(はば 3)が 扉。
  * ゾーンの 中は 木・花だん・ベンチを まばらに 置く(入口と 出口を むすぶ 道の まわりは あける)【仮】
  */
-export function generateField(seed: number): Floor {
+export function generateField(seed: number, ZONES = ZONES_BASE): Floor {
   const rng = mulberry32(seed ^ 0x5eed2);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const w = ZONES * ZONE_W + 1;
