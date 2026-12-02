@@ -338,3 +338,4 @@
 - 2026-12-02 直した: 体の 装備と グローブを いっしょに つけると グローブが 大きく なりすぎた（着て いる 服を キャラの 体と まちがえて 手の 大きさを 測って いた）
 - 2026-12-02 体② 鎖かたびらの 絵と 3D が とどいた（`design/rpg/gear/b2_chain_tripo_original.glb` → `public/assets/rpg/gear/b2_chain.glb` 約 420KB・絵 `icons/b2_chain.png` → `b2_chain.webp`）。3D は 装備確認の ページ だけ
 - 2026-12-02 体③ 騎士の鎧の 絵と 3D が とどいた（`design/rpg/gear/b3_knight_tripo_original.glb` → `public/assets/rpg/gear/b3_knight.glb` 約 445KB・絵 `icons/b3_knight.png` → `b3_knight.webp`）。企画者「背中 出ちゃってる から 補正して 着せて」→ 胸の 板を 体の まん中で 前後 反対に うつして 背中に 足す（`BODY_BACKFILL`）。3D は 装備確認の ページ だけ
+- 2026-12-02 体④ 黒鉄の鎧の 絵と 3D が とどいた（`design/rpg/gear/b4_kurogane_tripo_original.glb` → `public/assets/rpg/gear/b4_kurogane.glb` 約 427KB・絵 `icons/b4_kurogane.png` → `b4_kurogane.webp`）。企画者「背中 出ないように 補正」→ 騎士の鎧と 同じく 胸の 板を 背中へ うつす（`BODY_BACKFILL`）。3D は 装備確認の ページ だけ
