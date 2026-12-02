@@ -329,3 +329,4 @@
 - 2026-12-01 頭③ 騎士のかぶとの 絵と 3D が とどいた（`design/rpg/gear/h3_knight_tripo_original.glb` → `public/assets/rpg/gear/h3_knight.glb` 約 250KB・絵 `icons/h3_knight.png` → `h3_knight.webp`）
 - 2026-12-01 確認用ページが 15MB に 入らない ので 11こめ「装備確認」（`--gear`）を 作った。頭・体の 3D は ぜんぶ ここ（剣・弓・杖の 3D は 入れない・グローブは 入れる）。冒険・擬人化RPG の ページは 前から ある 頭・体（目出し帽・パーカーセットアップ・鎖のずきん）だけ。確認用に「頭：」「体：」の ボタン（3D の ある 頭・体を じゅんに 着る）
 - 装備確認の ページ: https://claude.ai/artifact/ErPoNZnFoUj48s5FTYsuui
+- 2026-12-02 頭⑤ 王者のかぶとの 絵と 3D が とどいた（`design/rpg/gear/h5_king_tripo_original.glb` → `public/assets/rpg/gear/h5_king.glb` 約 300KB・絵 `icons/h5_king.png` → `h5_king.webp`）。3D は 装備確認の ページ だけ
