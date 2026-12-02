@@ -361,3 +361,4 @@
 - 2026-12-02 消費アイテムの 絵: ポーションが とどいた（`design/adventure/items/potion.png` → `public/assets/adventure/item_potion.webp`）。持ち物・すぐ使う 枠・店・落ちている 物に 出る（`USE_ART`）
 - 2026-12-02 企画者「1Fから 10Fは 回復は きのみ だけ ドロップ」→ 10階 までは 回復の 物は 木の実 だけ（ポーション・救急箱は 11階から。強く なる アイテムは そのまま まれに 出る）
 - 2026-12-02 消費アイテムの 絵: 救急箱が とどいた（`design/adventure/items/kit.png` → `item_kit.webp`）。回復 3つの 絵が そろった
+- 2026-12-02 消費アイテムの 絵: ちからのアメ・まもりのクッキー・はやあしドリンク・ひらめきガムが とどいた（`design/adventure/items/` → `item_candy/cookie/drink/gum.webp`）。強く なって いる 間の しるしにも 出る
