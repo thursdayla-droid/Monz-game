@@ -381,3 +381,4 @@
 - 2026-12-02 はじめの 話 ② 起きる 絵: KLAK が とどいた（`intro_wake_klak.webp`）。冒険の ページは 15MB ぎりぎり なので、起きる 絵 ぜんぶは 12こめの 確認用ページ「はじめの話」（`--intro`・https://claude.ai/artifact/NAQApBeEvPEFHUr1cPXKAN）。冒険・擬人化RPG の ページは BUNK の 絵 だけ。確認用で 種族を かえた 時は はじめの 話の 名前も その 種族に
 - 2026-12-02 はじめの 話 ② 起きる 絵: SNEK が とどいた（`intro_wake_snek.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: CROWNIE が とどいた（`intro_wake_crownie.webp`）
+- 2026-12-02 はじめの 話 ② 起きる 絵: MOFU が とどいた（`intro_wake_mofu.webp`）
