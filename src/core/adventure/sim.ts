@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { BODY_LIST, BODY_MODEL, HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
+import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
@@ -2321,6 +2321,11 @@ function gearItem(s: AdvState, rank: Rank): AdvItem {
   }
   if (slot === 'armor') {
     const ok = BODY_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => BODY_MODEL[n]);
+    if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
+  }
+  // お守り(2026-12-02)。絵が できた 物だけ 名前つき【仮】
+  if (slot === 'charm') {
+    const ok = CHARM_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => GEAR_ICON[n]);
     if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
   }
   return item;

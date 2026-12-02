@@ -6,7 +6,7 @@
  */
 import type { Rng } from '../rng';
 import type { AdvItem, GearSlot, Rank, UseKind } from './sim';
-import { BODY_LIST, BODY_MODEL, HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
+import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
 
 /** 店の 品物 */
 export type ShopItem =
@@ -63,7 +63,7 @@ export function shopStock(level: number, weapons: string[]): ShopItem[] {
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
   // 頭は 名前つき(武器と 同じく Lv で 増える・3D が できた 物だけ)。まだ ない 時は ふつうの 頭【仮】
-  const named: Partial<Record<string, string[]>> = { head: HEAD_LIST.slice(0, n).filter((h) => HEAD_MODEL[h]), armor: BODY_LIST.slice(0, n).filter((h) => BODY_MODEL[h]) };
+  const named: Partial<Record<string, string[]>> = { head: HEAD_LIST.slice(0, n).filter((h) => HEAD_MODEL[h]), armor: BODY_LIST.slice(0, n).filter((h) => BODY_MODEL[h]), charm: CHARM_LIST.slice(0, n).filter((h) => GEAR_ICON[h]) };
   for (const slot of ARMOR) {
     const list = named[slot] ?? [];
     if (list.length) for (const h of list) out.push({ kind: 'armor', slot, price: SHOP.armorPrice, name: h });
