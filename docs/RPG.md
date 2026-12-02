@@ -385,3 +385,4 @@
 - 2026-12-02 はじめの 話 ② 起きる 絵: PUNI が とどいた（`intro_wake_puni.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: ZIPP が とどいた（`intro_wake_zipp.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: RIOT が とどいた（`intro_wake_riot.webp`）
+- 2026-12-02 はじめの 話 ② 起きる 絵: GRIT が とどいた（`intro_wake_grit.webp`）
