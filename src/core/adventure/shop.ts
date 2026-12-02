@@ -103,11 +103,22 @@ export function buyItem(_rng: Rng, _level: number, it: ShopItem): AdvItem {
   return { kind: 'gear', slot: it.slot, rank, ...(it.name ? { name: it.name } : {}) };
 }
 
-/** ガチャ 1回。weapon = 武器ガチャ(持てる 武器 ＋ ガチャ だけの 武器)・gear = 装備ガチャ(頭・体・お守り) */
+/**
+ * ガチャ 1回。weapon = 武器ガチャ・gear = 装備ガチャ(頭・体・お守り)。
+ * 2026-12-02 企画者「7種類は ダメで 下から 3番目から 7番目の 武器・装備が 出る」→ 下の 2つは 出ない。
+ * 6・7番目(ガチャ だけ = 紅蓮・黒影)は gachaSpecial の 割合【仮】、のこりは 3〜5番目
+ */
 export function gachaPull(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], special: string[]): AdvItem {
   const rank = pick<Rank>(rng, ['D', 'C', 'B', 'A', 'S'], SHOP.gachaOdds);
-  if (kind === 'gear') return { kind: 'gear', slot: ARMOR[Math.floor(rng() * ARMOR.length)], rank };
+  const one = <T,>(l: readonly T[]): T => l[Math.floor(rng() * l.length)];
+  if (kind === 'gear') {
+    const slot = one(ARMOR);
+    const list = slot === 'head' ? HEAD_LIST : slot === 'armor' ? BODY_LIST : CHARM_LIST;
+    const sp = rng() < SHOP.gachaSpecial;
+    return { kind: 'gear', slot, rank, name: one(sp ? list.slice(5, 7) : list.slice(2, 5)) };
+  }
+  const low = new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)));
   const sp = special.length && rng() < SHOP.gachaSpecial;
-  const pool = sp ? special : weapons;
-  return { kind: 'gear', slot: 'weapon', rank, name: pool[Math.floor(rng() * pool.length)] };
+  const pool = sp ? special : weapons.filter((w) => !low.has(w));
+  return { kind: 'gear', slot: 'weapon', rank, name: one(pool.length ? pool : weapons) };
 }

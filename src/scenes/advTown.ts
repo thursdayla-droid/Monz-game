@@ -8,7 +8,7 @@ import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '.
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
-import { ALL_GACHA, ALL_WEAPONS, WEAPON_LIST } from '../core/rpg/roles';
+import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, HEAD_LIST, WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 import { useArtHtml } from './advIcons';
 
@@ -345,7 +345,8 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   const pick: { slot: string; name?: string; tag: string }[] =
     kind === 'weapon'
       ? [...ALL_GACHA.map((n) => ({ slot: 'weapon', name: n, tag: `ガチャ だけ${mine(n) ? '' : '・このキャラは 使えない'}` })), ...[...new Set(tops)].map((n) => ({ slot: 'weapon', name: n, tag: mine(n) ? '' : 'このキャラは 使えない' }))]
-      : (['head', 'armor', 'charm'] as const).map((sl) => ({ slot: sl, tag: '' }));
+      : // 2026-12-02 装備ガチャ: ガチャ だけの 紅蓮・黒影(頭・体・お守り)
+        ([['head', HEAD_LIST], ['armor', BODY_LIST], ['charm', CHARM_LIST]] as const).flatMap(([sl, l]) => l.slice(5, 7).map((n) => ({ slot: sl as string, name: n as string | undefined, tag: 'ガチャ だけ' })));
   const pickHtml = `<div class="gpick"><h3>ピックアップ</h3>${pick
     .map((x) => `<div class="pi">${artHtml(x.slot, x.name, 40)}<span><b>${x.name ?? SLOT_NAMES[x.slot as 'head']}${x.tag ? ` <span style="color:#ff6ab0;font-size:11px">${x.tag}</span>` : ''}</b><small>${gearDesc(x.slot, x.name)}</small></span></div>`)
     .join('')}<div style="font-size:11px;color:#c8bcd8;margin-top:6px;text-align:center">${kind === 'weapon' ? 'ほかの 武器も 出る' : 'A・S ランクも 出る'}</div></div>`;

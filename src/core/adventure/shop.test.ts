@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../rng';
 import { buyItem, gachaPull, shopStock } from './shop';
 import { newPlace, nearSpot, stepAdventure } from './sim';
-import { WEAPON_LIST, GACHA_WEAPONS } from '../rpg/roles';
+import { WEAPON_LIST, GACHA_WEAPONS, HEAD_LIST, BODY_LIST, CHARM_LIST } from '../rpg/roles';
 import { GEAR_DESC } from '../rpg/gearInfo';
 
 describe('冒険の 街(2026-11-30 企画者)', () => {
@@ -35,6 +35,20 @@ describe('冒険の 街(2026-11-30 企画者)', () => {
     expect(special).toBeGreaterThan(30);
     const g = gachaPull(rng, 'gear', [], []);
     expect(g.kind === 'gear' && g.slot !== 'weapon').toBe(true);
+  });
+  it('ガチャは 下から 3〜7番目 だけ(2026-12-02)', () => {
+    const rng = mulberry32(7);
+    const got = new Set<string>();
+    for (let i = 0; i < 4000; i++) {
+      const w = gachaPull(rng, 'weapon', [...new Set(Object.values(WEAPON_LIST).flat())], [...new Set(Object.values(GACHA_WEAPONS).flat())]);
+      const g = gachaPull(rng, 'gear', [], []);
+      for (const x of [w, g]) if (x.kind === 'gear') got.add(x.name!);
+    }
+    for (const l of [...Object.values(WEAPON_LIST), HEAD_LIST, BODY_LIST, CHARM_LIST]) {
+      expect(got.has(l[0]) || got.has(l[1])).toBe(false);
+      expect(got.has(l[2])).toBe(true);
+    }
+    for (const n of ['紅蓮のかぶと', '黒影の鎧', '黒影の数珠', '紅蓮剣']) expect(got.has(n), n).toBe(true);
   });
   it('全部の 武器に 説明が ある(数字は 書かない)', () => {
     for (const n of [...Object.values(WEAPON_LIST).flat(), ...Object.values(GACHA_WEAPONS).flat()]) {
