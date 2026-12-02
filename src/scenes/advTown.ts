@@ -202,7 +202,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
       ${tab === 'sell' ? sellRows : items.map((x, i) => {
         const gem = x.kind === 'use' && x.gem;
         const can = gem ? ctx.gems() >= x.price : ctx.coins() >= x.price;
-        const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D〜B</small>';
+        const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D</small>';
         return `<div class="row"><span>${x.kind === 'use' ? `${USE_ICON[x.use]} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>

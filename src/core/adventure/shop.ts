@@ -87,10 +87,10 @@ const pick = <T,>(rng: Rng, list: readonly T[], weights: readonly number[]): T =
   return list[list.length - 1];
 };
 
-/** 店で 買った 物(ランクは ここで 決まる・最高 B) */
-export function buyItem(rng: Rng, level: number, it: ShopItem): AdvItem {
+/** 店で 買った 物(2026-12-02 企画者「ショップに 売ってる 装備は D ランク」→ いつも D) */
+export function buyItem(_rng: Rng, _level: number, it: ShopItem): AdvItem {
   if (it.kind === 'use') return { kind: 'herb', use: it.use };
-  const rank = pick<Rank>(rng, ['D', 'C', 'B'], SHOP.rankOdds(level));
+  const rank: Rank = 'D';
   if (it.kind === 'weapon') return { kind: 'gear', slot: 'weapon', rank, name: it.name };
   return { kind: 'gear', slot: it.slot, rank, ...(it.name ? { name: it.name } : {}) };
 }
