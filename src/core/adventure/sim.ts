@@ -783,15 +783,16 @@ function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number 
 
 /**
  * ワールド2 の しかけ(2026-12-02 企画者「鐘を 鳴らす・噴水の 水を 止めると 進める」)。
- * ゾーン 0 は ひらいて いる・1〜3 に 鐘・噴水・敵を 倒す を 1つずつ(順は ばらばら)【仮】
+ * 2026-12-02 企画者「ワールド1 に あった 鍵を とって 開く ギミックも。鍵は ドアの 近く じゃなく 離れた 場所」
+ * → ゾーン 0〜3 の 門に 鐘・噴水・敵を 倒す・鍵 を 1つずつ(順は ばらばら)【仮】
  */
 function makeFieldPuzzles(f: Floor, rng: Rng): Puzzle[] {
-  const kinds: PuzzleKind[] = ['bell', 'fountain', 'kill'];
+  const kinds: PuzzleKind[] = ['bell', 'fountain', 'kill', 'key'];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
-  const list: PuzzleKind[] = ['none', ...kinds];
+  const list: PuzzleKind[] = kinds.slice(0, f.doors.length);
   return list.map((kind, room) => {
     const r = f.rooms[room];
     const z: Puzzle = { room, kind, solved: kind === 'none' };
@@ -803,6 +804,16 @@ function makeFieldPuzzles(f: Floor, rng: Rng): Puzzle[] {
       });
     }
     if (kind === 'fountain') z.valve = { ...freeSpot(f, r, rng, 2), on: true };
+    if (kind === 'key') {
+      // 鍵は 門から いちばん 遠い 所(ゾーンの はんたいの はし)
+      const d = f.doors[room];
+      let best = freeSpot(f, r, rng, 1);
+      for (let t = 0; t < 30; t++) {
+        const c = freeSpot(f, r, rng, 1);
+        if (Math.hypot(c.x - d.x, c.z - d.z) > Math.hypot(best.x - d.x, best.z - d.z)) best = c;
+      }
+      z.key = { ...best, taken: false };
+    }
     if (!z.solved) setDoor(f, room, true);
     return z;
   });

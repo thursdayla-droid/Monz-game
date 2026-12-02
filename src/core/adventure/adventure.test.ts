@@ -1461,6 +1461,11 @@ describe('ワールド2(2026-12-02)', () => {
     const kinds = s.puzzles.map((z) => z.kind);
     expect(kinds).toContain('bell');
     expect(kinds).toContain('fountain');
+    expect(kinds).toContain('key');
+    // 鍵は 門から はなれた 所
+    const kz = s.puzzles.find((z) => z.kind === 'key')!;
+    const kd = s.floor.doors[kz.room];
+    expect(Math.hypot(kz.key!.x - kd.x, kz.key!.z - kd.z)).toBeGreaterThan(10);
     const bell = s.puzzles.find((z) => z.kind === 'bell')!;
     expect(bell.bells!.length).toBe(3);
     // 元栓を さわると 噴水の 水が 止まって 進める

@@ -1296,7 +1296,7 @@ function fieldProp(kind: string, seed: number): THREE.Group {
   return g;
 }
 /** ワールド2 の 門(木の さく)。鐘の ゾーンは 上に 小さな 金の 鐘 */
-function woodGate(bell: boolean): THREE.Group {
+function woodGate(mark: '' | 'bell' | 'key'): THREE.Group {
   const g = new THREE.Group();
   const wood = new THREE.MeshLambertMaterial({ color: 0x9a6a3a });
   for (let k = -1; k <= 1; k++) {
@@ -1309,10 +1309,20 @@ function woodGate(bell: boolean): THREE.Group {
     bar.position.set(0, y, 0);
     g.add(bar);
   }
-  if (bell) {
+  if (mark === 'bell') {
     const b = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.45, 10), new THREE.MeshLambertMaterial({ color: 0xffc83a, emissive: 0x6a4a00 }));
     b.position.set(0, 2.1, 0);
     g.add(b);
+  }
+  if (mark === 'key') {
+    // 金の 南京錠
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x6a4a00 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 0.55), gold);
+    body.position.set(0.15, 0.85, 0);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 8, 16, Math.PI), gold);
+    loop.rotation.y = Math.PI / 2;
+    loop.position.set(0.15, 1.08, 0);
+    g.add(body, loop);
   }
   return g;
 }
@@ -2819,7 +2829,7 @@ export class DungeonView {
       const kind = s.puzzles[i]?.kind ?? 'none';
       if (this.field) {
         // ワールド2: 噴水の ゾーンは 水の かべ(噴水の 水が 道を ふさぐ)・ほかは 木の 門【仮】
-        const g = kind === 'fountain' ? waterWall() : woodGate(kind === 'bell');
+        const g = kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
         g.position.set(d.x, 0, d.z);
         g.userData.base = 0;
         g.visible = !s.puzzles[i]?.solved;
