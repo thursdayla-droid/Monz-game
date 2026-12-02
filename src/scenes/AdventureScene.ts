@@ -955,7 +955,10 @@ export class AdventureScene extends Phaser.Scene {
         <div class="gear">${slots
           .map((k) => {
             const g = s.gear[k];
-            return `<button class="gs ${g ? 'on' : ''}" data-g="${k}" style="${g ? `border-color:${this.itemLabel(g).color}` : ''}"><span style="display:flex;justify-content:center;opacity:${g ? 1 : 0.35}">${this.itemImg(k, 24)}</span>${SLOT_NAMES[k]}${g?.name ? `・<span style="font-size:11px">${g.name}</span>` : ''}<br>${g ? `<b style="color:${this.itemLabel(g).color};font-size:14px">${g.rank}ランク</b>` : 'なし'}</button>`;
+            // えらんで いる 装備を つけられる 欄を 光らせる(2026-12-02)
+            const pk = pick !== null ? s.bag[pick] : undefined;
+            const hint = pk?.kind === 'gear' && pk.slot === k && canUse(pick);
+            return `<button class="gs ${g ? 'on' : ''}" data-g="${k}" style="${hint ? 'border-color:#ffd23a;box-shadow:0 0 0 2px #ffd23a,0 0 12px #ffd23a' : g ? `border-color:${this.itemLabel(g).color}` : ''}"><span style="display:flex;justify-content:center;opacity:${g ? 1 : 0.35}">${this.itemImg(k, 24)}</span>${SLOT_NAMES[k]}${g?.name ? `・<span style="font-size:11px">${g.name}</span>` : ''}<br>${g ? `<b style="color:${this.itemLabel(g).color};font-size:14px">${g.rank}ランク</b>` : 'なし'}</button>`;
           })
           .join('')}</div>
         <h3><span>すぐ使う <span style="font-size:12px;color:#fff">${qSel === null ? '枠を さわって 回復の 物を えらぶ' : `${qSel + 1} に セットする 物を さわる（もう一度 さわると からに）`}</span></span></h3>
@@ -983,7 +986,19 @@ export class AdventureScene extends Phaser.Scene {
         mode = 'techs';
         drawTechs();
       });
-      box.querySelector('.mUse')?.addEventListener('click', () => {
+      box.querySelector('.mUse')?.addEventListener('click', () => doUse());
+      wire2();
+    };
+    // 2026-12-02 企画者「えらんだ 物を もう一度 タップで 使う・装備を えらんで 上の 装備欄を タップで 装備」
+    /** えらんだ 物を 使う(装備は 装備 する)。使えない 物は false */
+    const canUse = (i: number | null): boolean => {
+      const it = i !== null ? this.state.bag[i] : undefined;
+      if (!it) return false;
+      if (it.kind === 'herb') return !USE_ITEMS[it.use ?? 'berry'].revive;
+      return !(it.slot === 'weapon' && !canEquip(this.state, it.name));
+    };
+    const doUse = (): void => {
+      {
         const it0 = pick !== null ? this.state.bag[pick] : undefined;
         const ok = pick !== null && useBagItem(this.state, pick);
         // 回復・強く なる 物は 回復の 音
@@ -993,7 +1008,9 @@ export class AdventureScene extends Phaser.Scene {
         // 街の 中だけ すぐ 保存(冒険の 中は 今まで どおり 帰った 時)
         if (this.state.place) this.saveInv();
         draw();
-      });
+      }
+    };
+    const wire2 = (): void => {
       box.querySelector('.mDrop')?.addEventListener('click', () => {
         audio.se('tap');
         dropMode = true;
@@ -1048,8 +1065,9 @@ export class AdventureScene extends Phaser.Scene {
             draw();
             return;
           }
-          // さわった 物を えらぶ → 下に「使う / 落とす」
+          // さわった 物を えらぶ → 下に「使う / 落とす」。えらんで いる 物を もう一度 さわると 使う(装備する)
           const i = Number((el as HTMLElement).dataset.i);
+          if (pick === i && !dropMode && canUse(i)) return doUse();
           pick = pick === i ? null : i;
           dropMode = false;
           dropN = 1;
@@ -1059,7 +1077,15 @@ export class AdventureScene extends Phaser.Scene {
       );
       box.querySelectorAll('.gs:not(.qs)').forEach((el) =>
         el.addEventListener('click', () => {
-          const ok = unequip(this.state, (el as HTMLElement).dataset.g as GearSlot);
+          const slot = (el as HTMLElement).dataset.g as GearSlot;
+          // 装備を えらんで いる 時: その 装備欄を さわると 装備する
+          const it = pick !== null ? this.state.bag[pick] : undefined;
+          if (it?.kind === 'gear') {
+            if (it.slot === slot && canUse(pick)) return doUse();
+            audio.se('back');
+            return;
+          }
+          const ok = unequip(this.state, slot);
           audio.se(ok ? 'tap' : 'back');
           draw();
         }),
@@ -1070,7 +1096,7 @@ export class AdventureScene extends Phaser.Scene {
       const it = pick !== null ? this.state.bag[pick] : undefined;
       if (!it) {
         pick = null;
-        return 'さわると「使う」か「落とす」を えらべる（装備の 枠を さわると はずす）。S が いちばん 強い';
+        return 'さわって えらぶ → もう一度 さわると 使う・装備する。装備は 上の 装備欄を さわっても つけられる（何も えらばずに 装備欄を さわると はずす）。S が いちばん 強い';
       }
       const nm = it.kind === 'herb' ? `${USE_ITEMS[it.use ?? 'berry'].name} ×${itemCount(it)}` : `${it.name ?? SLOT_NAMES[it.slot]} ${it.rank}ランク`;
       const B = `font:900 14px ${UI_FONT.replace(/"/g, "'")};padding:5px 14px;border-radius:9px;border:2px solid #16101c;margin-left:6px`;
