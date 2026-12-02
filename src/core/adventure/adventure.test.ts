@@ -250,7 +250,7 @@ describe('冒険の 動き', () => {
     expect(r.shook).toBe(true);
     expect(r.open).toBe(false);
   });
-  it('武器: 10階 までは 各ロールの 下位の 2つ だけ・11階から ぜんぶ(持てない 武器も 落ちる。2026-12-01 企画者)', () => {
+  it('武器: 10階 までは 各ロールの 下位の 1つ だけ(2026-12-02)・11階から ぜんぶ(持てない 武器も 落ちる。2026-12-01 企画者)', () => {
     const names = (floor: number) => {
       const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, floor);
       equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
@@ -259,7 +259,7 @@ describe('冒険の 動き', () => {
       for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') got.add(d.item.name!);
       return [...got].sort();
     };
-    const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)))].sort();
+    const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 1)))].sort();
     expect(names(10)).toEqual(low);
     expect(names(11).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
   });
@@ -1069,12 +1069,12 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 3000; i++) dropAt(s, 0, 0, 1, 0);
     for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') expect(isGachaWeapon(d.item.name!)).toBe(false);
   });
-  it('敵の 装備ドロップ: 表の とおり(雑魚 7.62%・中ボス 36.2%・ボス 64%)・雑魚からも S が 出る', () => {
+  it('敵の 装備ドロップ: 表の とおり(2026-12-02 雑魚 2.286%・中ボス 14.48%・ボス 32%)・雑魚からも S が 出る', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 });
     const sum = (t: number[]) => t.reduce((a, b) => a + b, 0);
-    expect(sum(ADV.drop.table.mob)).toBeCloseTo(7.62, 5);
-    expect(sum(ADV.drop.table.mid)).toBeCloseTo(36.2, 5);
-    expect(sum(ADV.drop.table.boss)).toBeCloseTo(64, 5);
+    expect(sum(ADV.drop.table.mob)).toBeCloseTo(2.286, 5);
+    expect(sum(ADV.drop.table.mid)).toBeCloseTo(14.48, 5);
+    expect(sum(ADV.drop.table.boss)).toBeCloseTo(32, 5);
     for (const tier of ['mob', 'mid', 'boss'] as const) {
       const N = 200000;
       const got: Record<string, number> = {};
@@ -1085,9 +1085,9 @@ describe('冒険の 動き', () => {
       ['D', 'C', 'B'].forEach((rk, i) => expect(Math.abs((got[rk] ?? 0) / N * 100 - ADV.drop.table[tier][i])).toBeLessThan(0.35));
       expect(Math.abs((got.none ?? 0) / N * 100 - (100 - sum(ADV.drop.table[tier])))).toBeLessThan(0.5);
     }
-    // 雑魚の S(0.02%)も 出る
+    // 雑魚の S(0.006%)も 出る
     let sHit = false;
-    for (let i = 0; i < 100000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
+    for (let i = 0; i < 500000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
     expect(sHit).toBe(true);
   });
   it('置き物の 装備: 1階は D だけ・ずっと B まで', () => {
