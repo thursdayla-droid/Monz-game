@@ -637,7 +637,8 @@ export interface Crate {
   hits?: number;
 }
 /** 2026-12-02 企画者「木と 花壇 壊せる ように。木は 3回 攻撃。敵の 攻撃でも 壊れる。ボスは 1発」→ 花だんは 2回【仮】・ベンチは こわれない */
-export const FIELD_HITS: Partial<Record<string, number>> = { tree: 3, flower: 2 };
+// 2026-12-02 企画者「ベンチも 壊せる ように」→ 2回【仮】
+export const FIELD_HITS: Partial<Record<string, number>> = { tree: 3, flower: 2, bench: 2 };
 
 export interface AdvState {
   /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */

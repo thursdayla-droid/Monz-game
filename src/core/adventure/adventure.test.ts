@@ -1562,7 +1562,7 @@ describe('ワールド2 の 木・花だん(2026-12-02)', () => {
     const flower = s.crates.find((c) => s.floor.props[c.prop].kind === 'flower')!;
     expect(tree.hits).toBe(3);
     expect(flower.hits).toBe(2);
-    expect(s.crates.some((c) => s.floor.props[c.prop].kind === 'bench')).toBe(false);
+    expect(s.crates.find((c) => s.floor.props[c.prop].kind === 'bench')?.hits).toBe(2);
     for (const m of s.mobs) (m.hp = 0), (m.act = 'dead');
     const p = s.player;
     const tx = (tree.cx + 0.5) * 2;
