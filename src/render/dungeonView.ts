@@ -1793,6 +1793,8 @@ class MobView {
 
 /** 3D の ボス(2026-12-02 企画者「中ボスと 大ボスは 3D で 作る」)。file・高さ(世界の 長さ) */
 /** 敵の 魔法の 弾(紫の モヤを つける) */
+/** ボスの 弾(下に 当たる 広さの 輪を 出す) */
+const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime']);
 const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost']);
 const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
@@ -1811,6 +1813,74 @@ export class DungeonView {
   private rig: MonsterRig;
   private puppet: AnimeMon;
   private entrant: AnimeEntrant;
+  /** ボスの 攻撃が 出た 瞬間: 当たる 広さ(扇 か 円)が 白く 光って 消える */
+  private bossFlash(x: number, z: number, r: number, dir: number, arc: number): void {
+    const geo = arc >= Math.PI ? new THREE.CircleGeometry(r, 40) : new THREE.CircleGeometry(r, 24, -arc, arc * 2);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = -dir;
+    m.position.set(x, 0.08, z);
+    this.addFx(m, 0.35, (k) => {
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k);
+      m.scale.setScalar(0.9 + 0.15 * k);
+    });
+    const edge = new THREE.Mesh(arc >= Math.PI ? new THREE.RingGeometry(r * 0.94, r, 48) : new THREE.RingGeometry(r * 0.94, r, 24, 1, -arc, arc * 2), new THREE.MeshBasicMaterial({ color: 0xc01a10, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.rotation.z = -dir;
+    edge.position.set(x, 0.09, z);
+    this.addFx(edge, 0.45, (k) => ((edge.material as THREE.MeshBasicMaterial).opacity = 1 - k));
+  }
+  /** 回転の 風の 渦(輪に そって 回る すじと 土けむり) */
+  private swirl(x: number, z: number, r: number): void {
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r * (0.55 + k * 0.18), r * (0.62 + k * 0.18), 40, 1, 0, Math.PI * 1.2), new THREE.MeshBasicMaterial({ color: k === 1 ? 0xff8a3a : 0xc8501a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.3 + k * 0.25, z);
+      const z0 = Math.random() * 6;
+      this.addFx(m, 0.4, (t) => {
+        m.rotation.z = z0 - t * 7;
+        (m.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - t);
+      });
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + Math.random();
+      this.fxBill('smoke', 0x8a7a68, x + Math.cos(a) * r * 0.85, 0.5, z + Math.sin(a) * r * 0.85, 1.4, 0.45, 0.6);
+    }
+  }
+  /** ツタ: 地面から 緑の ツタが 生えて ゆれ、1.6秒 で ちぢんで 消える */
+  private vines(x: number, z: number, r: number): void {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshLambertMaterial({ color: 0x1f6a24 });
+    const light = new THREE.MeshLambertMaterial({ color: 0x4ac83e });
+    const leafM = new THREE.MeshLambertMaterial({ color: 0x7ae05a, side: THREE.DoubleSide });
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + Math.random() * 0.4;
+      const d = k === 0 ? 0 : r * (0.35 + Math.random() * 0.55);
+      const h = 1.1 + Math.random() * 0.9;
+      const v = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, h, 6), k % 2 ? dark : light);
+      stem.position.y = h / 2;
+      stem.rotation.z = (Math.random() - 0.5) * 0.5;
+      v.add(stem);
+      for (let l = 0; l < 2; l++) {
+        const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.22, 6), leafM);
+        leaf.scale.y = 0.5;
+        leaf.position.set((l ? 1 : -1) * 0.16, h * (0.45 + l * 0.25), 0);
+        leaf.rotation.set(-0.4, 0, (l ? -1 : 1) * 0.6);
+        v.add(leaf);
+      }
+      v.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
+      g.add(v);
+    }
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+    this.addFx(g, 1.8, (t) => {
+      const grow = t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1;
+      g.scale.set(1, Math.max(0.01, grow), 1);
+      g.children.forEach((c, k) => (c.rotation.z = Math.sin(t * 20 + k) * 0.12));
+    });
+    this.burst(x, z, 0x5ae06a, 8);
+  }
   /** 3D の ボス(敵の 番号 → 体と 動かす 人形) */
   private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon }>();
   private mobs: MobView[] = [];
@@ -3658,8 +3728,9 @@ export class DungeonView {
         this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
         this.burst(e.x, e.z, 0x6ac8ff, 12);
       } else if (e.kind === 'mobFx' && e.style === 'vine') {
-        this.groundRing(e.x, e.z, e.r, 0x3ad05a, 1.6, 0.3);
-        this.burst(e.x, e.z, 0x5ae06a, 10);
+        // 2026-12-02 企画者「ツタ縛りは ちゃんと 草 出して」→ 地面から ツタが にょきにょき 生えて しばらく のこる
+        this.vines(e.x, e.z, e.r);
+        this.groundRing(e.x, e.z, e.r, 0x3ad05a, 0.5, 0.2);
       }
       else if (e.kind === 'mobFx' && e.style === 'orbit') this.groundRing(e.x, e.z, e.r, 0xffd23a, 1.4, 0.08);
       // PIXIE の 炎: 火の 柱
@@ -3893,26 +3964,19 @@ export class DungeonView {
         const c = e.style === 'quake' ? 0xffb03a : e.style === 'spit' ? 0x9aff5a : e.style === 'summon' ? 0xc07aff : 0xff6a3a;
         if (e.style !== 'spit' && e.style !== 'press') this.groundRing(e.x, e.z, e.r, c, e.style === 'quake' ? 0.6 : 0.4, e.style === 'quake' ? 0.12 : 0.25);
         if (e.style === 'quake' || e.style === 'club') this.shake = Math.max(this.shake, 0.4);
-        // 2026-12-02 企画者「ステージ20 の ボス 攻撃 エフェクト 分かりやすく。エフェクト ないと 当たったのか 分からない」
-        // こん棒: 前の 地面が 割れて 土けむり・大きな 斬撃の 光
+        // 2026-12-02 企画者「ボスの 攻撃の エフェクト 全然 まだ わかりづらい」→ 当たる 広さ そのままの 形が 白く 光って はじける
         if (e.style === 'club') {
+          this.bossFlash(e.x, e.z, e.r, e.dir, e.arc);
           const fx = e.x + Math.cos(e.dir) * e.r * 0.6;
           const fz = e.z + Math.sin(e.dir) * e.r * 0.6;
-          this.enemyFx({ ...e, style: 'smash', x: e.x, z: e.z, dir: e.dir, r: e.r * 0.6 });
-          this.fxBill('burst', 0xffc07a, fx, 0.9, fz, 3.2, 0.35, 0.5);
-          this.splinters(fx, fz, 14, [0xb8a890, 0x6a5a48]);
-          this.groundRing(fx, fz, 2.2, 0xffe0a0, 0.45, 0.2);
+          this.enemyFx({ ...e, style: 'smash', x: fx, z: fz, dir: e.dir, r: 1.6 });
+          this.splinters(fx, fz, 16, [0xb8a890, 0x6a5a48]);
         }
-        // 回転: まわりに 風の 輪が 広がり、土けむりが 輪に そって 舞う
-        if (e.style === 'spin') {
-          this.groundRing(e.x, e.z, e.r, 0xffffff, 0.5, 0.12);
-          this.groundRing(e.x, e.z, e.r * 0.7, 0xffd8a0, 0.4, 0.18);
-          for (let k = 0; k < 8; k++) {
-            const a = (k / 8) * Math.PI * 2;
-            this.fxBill('smoke', 0xd8c8b0, e.x + Math.cos(a) * e.r * 0.8, 0.6, e.z + Math.sin(a) * e.r * 0.8, 1.6, 0.5, 0.6);
-          }
-          this.shake = Math.max(this.shake, 0.3);
-        }
+      } else if (e.kind === 'mobFx' && e.style === 'spintick') {
+        // 大ボスの 回転(つづく 間 0.4秒 ごと): 当たる 輪が 白く 光り、風の 渦と 土けむり
+        this.bossFlash(e.x, e.z, e.r, 0, Math.PI);
+        this.swirl(e.x, e.z, e.r);
+        this.shake = Math.max(this.shake, 0.2);
       } else if (e.kind === 'mobFx' && ['ring', 'blink', 'bite', 'ambush', 'slash', 'smash', 'wave', 'spore'].includes(e.style)) {
         this.enemyFx(e);
       } else if (e.kind === 'mobFx') {
@@ -4511,20 +4575,30 @@ export class DungeonView {
         void c;
         // 2026-12-02 ワールド2: 水の 玉(DUCKY・噴水の王)は 青い 光・花びらの 竜巻(大ボス)・花の 魔法(PIXIE)【仮】
         const W2: Partial<Record<string, number>> = { ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
-        if (W2[sh.kind] !== undefined) {
-          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sh.kind === 'titan' ? lightTexture('flame') : glowTexture(), color: W2[sh.kind], transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-          const sz = sh.kind === 'titan' ? 3.0 : Math.max(0.9, sh.r * 3.2);
-          sp.scale.set(sz, sh.kind === 'titan' ? sz * 1.5 : sz, 1);
-          // 花びらの 竜巻: 花びらが まわりを 回る
-          if (sh.kind === 'titan') {
-            for (let k = 0; k < 6; k++) {
-              const pt = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: k % 2 ? 0xffb0e0 : 0xffffff, transparent: true, depthWrite: false, depthTest: false }));
-              pt.scale.setScalar(0.12);
-              pt.userData.ph = k;
-              sp.add(pt);
-            }
+        if (sh.kind === 'titan') {
+          // 2026-12-02 企画者「花びらの 竜巻 エフェクトが 変」→ 光の 輪を 重ねた 竜巻(上ほど 広い)と まわりを 回る 花びら
+          const g = new THREE.Group();
+          for (let k = 0; k < 6; k++) {
+            const rr = 0.35 + k * 0.17;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.07, 6, 24, Math.PI * 1.5), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffc0e8 : 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = -0.7 + k * 0.42;
+            ring.userData.spd = 6 + k;
+            g.add(ring);
           }
-          sp.userData.spin = sh.kind === 'titan';
+          for (let k = 0; k < 10; k++) {
+            const pt = new THREE.Mesh(new THREE.CircleGeometry(0.14, 5), new THREE.MeshBasicMaterial({ color: k % 3 ? 0xff8ad0 : 0xffe0f0, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+            pt.userData.ph = k;
+            g.add(pt);
+          }
+          g.userData.tornado = true;
+          this.scene.add(g);
+          this.mobShotObjs.set(sh.id, g);
+          o = g;
+        } else if (W2[sh.kind] !== undefined) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: W2[sh.kind], transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          const sz = Math.max(0.9, sh.r * 3.2);
+          sp.scale.set(sz, sz, 1);
           this.scene.add(sp);
           this.mobShotObjs.set(sh.id, sp);
           o = sp;
@@ -4551,14 +4625,30 @@ export class DungeonView {
         this.scene.add(hz);
         o.userData.haze = hz;
       }
-      if (o.userData.spin) {
+      if (o.userData.tornado) {
         const t = performance.now() / 1000;
-        (o as THREE.Sprite).material.rotation = Math.sin(t * 8) * 0.25;
-        for (const pt of o.children) {
-          const a = t * 6 + (pt.userData.ph as number) * 1.05;
-          pt.position.set(Math.cos(a) * 0.3, -0.3 + ((pt.userData.ph as number) % 3) * 0.25, 0);
+        for (const c of o.children) {
+          if (c.userData.spd) c.rotation.z = t * (c.userData.spd as number);
+          else {
+            const k = c.userData.ph as number;
+            const a = t * 5 + k * 0.63;
+            const rr = 0.5 + (k % 4) * 0.25;
+            c.position.set(Math.cos(a) * rr, -0.6 + (k % 5) * 0.5 + Math.sin(t * 3 + k) * 0.15, Math.sin(a) * rr);
+            c.rotation.set(t * 4 + k, t * 3, 0);
+          }
         }
       }
+      // 2026-12-02 企画者「どこが 当たるか 分からないから 球の 下に 当たるの 分かる エフェクト」→ ボスの 弾の 下に 当たる 広さの 赤い 輪
+      if (BOSS_SHOT.has(sh.kind) && !o.userData.mark) {
+        const mk = new THREE.Group();
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(sh.r + 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.22, depthWrite: false }));
+        const edge = new THREE.Mesh(new THREE.RingGeometry(sh.r + 0.38, sh.r + 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.85, depthWrite: false }));
+        for (const m of [disc, edge]) m.rotation.x = -Math.PI / 2;
+        mk.add(disc, edge);
+        this.scene.add(mk);
+        o.userData.mark = mk;
+      }
+      if (o.userData.mark) (o.userData.mark as THREE.Object3D).position.set(sh.x, 0.05, sh.z);
       if (o.userData.haze) (o.userData.haze as THREE.Sprite).position.set(sh.x - sh.vx * 0.04, 0.85, sh.z - sh.vz * 0.04);
       o.position.set(sh.x, 0.9, sh.z);
     }
@@ -4566,6 +4656,7 @@ export class DungeonView {
       if (!liveM.has(id)) {
         this.scene.remove(o);
         if (o.userData.haze) this.scene.remove(o.userData.haze as THREE.Object3D);
+        if (o.userData.mark) this.scene.remove(o.userData.mark as THREE.Object3D);
         this.mobShotObjs.delete(id);
       }
     // 敵の 炎の 魔法(PIXIE・2026-12-02 企画者「敵の 魔法は わかりやすく」): 燃える 前は 赤い 輪が 点滅・燃えて いる 間は 炎

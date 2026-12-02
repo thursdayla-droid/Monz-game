@@ -470,6 +470,9 @@ export interface Actor {
   /** スライムの とびかかり(2026-11-26 企画者「瞬間移動して 攻撃は やめて」→ 少しずつ とぶ) */
   hop?: { t: number; dur: number; dist: number; dir: number; hit: boolean };
   orbitHitAt?: number;
+  /** ボスの 回転 攻撃(つづく 間)・次に 当たる 時 */
+  spinUntil?: number;
+  spinNext?: number;
   /** ツタしばり(大ボス): この 時まで 動けない */
   rootUntil?: number;
   /** 自分の まわりを ぐるっと 回る(BEEZ・2026-12-02): 中心・半径・はじめの 角度・回る 向き */
@@ -3466,6 +3469,18 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         }
         if (h.t >= h.dur) m.hop = undefined;
       }
+      if ((m.spinUntil ?? 0) > s.t) {
+        // ボスの 回転: 体が 回り、まわりに 0.4秒 ごとに 当たる
+        m.face += dt * 14;
+        if (s.t >= (m.spinNext ?? 0)) {
+          m.spinNext = s.t + 0.4;
+          const r = bossReach('spin');
+          s.events.push({ kind: 'mobFx', style: 'spintick', x: m.x, z: m.z, dir: m.face, r, arc: 0 });
+          mobHitsProps(s, m.x, m.z, r, true);
+          if (Math.hypot(p.x - m.x, p.z - m.z) < r + P.r) damage(s, m, p, 0.6);
+        }
+        continue;
+      }
       if (m.orbit) {
         // 自分の まわりを 1周 飛ぶ。ぶつかると 刺す(1周で 2回 まで)
         const o = m.orbit;
@@ -3941,7 +3956,11 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
     const g = Math.atan2(p.z - m.z, p.x - m.x);
     if (d() < r + P.r && Math.abs(angDiff(g, m.face)) < K.arc) damage(s, m, p, 1.5);
   } else if (mv === 'spin') {
-    if (d() < r + P.r) damage(s, m, p, 1.0);
+    // 2026-12-02 企画者「回転の 攻撃は もう少し 長く」→ 大ボスは 1.6秒 回り つづける(0.4秒 ごとに 当たる)
+    if (m.mobKind === 'titan') {
+      m.spinUntil = s.t + 1.6;
+      m.spinNext = s.t;
+    } else if (d() < r + P.r) damage(s, m, p, 1.0);
   } else if (mv === 'quake') {
     // 衝撃波: 広い 輪。近いほど 強い
     if (d() < r + P.r) damage(s, m, p, d() < 2.5 ? 1.0 : 0.6);
