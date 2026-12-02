@@ -244,7 +244,7 @@ for p in paths:
             # 2026-11-22 姿が ふえて 15MB を こえた → 34・高さ 220
             im.resize((round(im.width * 220 / im.height), 220), Image.LANCZOS).save(bb, 'WEBP', quality=34, method=6)
             data = bb.getvalue()
-        elif p == 'assets/adventure/world_map.webp':
+        elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
             # 2026-12-02 ワールドマップの 一枚絵(画面 いっぱい)は あまり 圧縮 しない
             bb = io.BytesIO()
             Image.open(pub + p).save(bb, 'WEBP', quality=62, method=6)
