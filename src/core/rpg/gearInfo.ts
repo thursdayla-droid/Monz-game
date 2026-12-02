@@ -70,7 +70,7 @@ export const ARMOR_DESC: Record<'head' | 'armor' | 'charm', string> = {
 export const gearDesc = (slot: string, name?: string): string => (name ? GEAR_DESC[name] ?? '' : ARMOR_DESC[slot as keyof typeof ARMOR_DESC] ?? '');
 /** 装備の 絵(企画者の 絵が あれば その 道・なければ しるし) */
 /** 消費アイテムの 絵(企画者の 絵が ある 物だけ。ない 物は しるし)。2026-12-02 ポーション */
-export const USE_ART: Partial<Record<string, string>> = { berry: 'assets/adventure/item_herb.webp', potion: 'assets/adventure/item_potion.webp' };
+export const USE_ART: Partial<Record<string, string>> = { berry: 'assets/adventure/item_herb.webp', potion: 'assets/adventure/item_potion.webp', kit: 'assets/adventure/item_kit.webp' };
 export const gearArt = (slot: string, name?: string): { img?: string; emoji?: string } => {
   if (name && GEAR_ICON[name]) return { img: GEAR_ICON[name] };
   if (slot !== 'weapon') return { img: `assets/adventure/item_${slot}.webp` };

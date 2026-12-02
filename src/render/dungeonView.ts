@@ -1762,7 +1762,7 @@ export class DungeonView {
     let tex = this.propTex.get(`item_${name}`);
     if (!tex) {
       // 2026-12-02 ポーションは 企画者の 絵(USE_ART)
-      const MARK: Record<string, string> = { weapon: '⚔️', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
+      const MARK: Record<string, string> = { weapon: '⚔️', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
       if (MARK[name]) {
         // 絵が まだ ない 時は しるし(企画者の 絵 待ち)
         const cv = document.createElement('canvas');
