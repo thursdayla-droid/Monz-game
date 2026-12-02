@@ -439,7 +439,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
         ([['head', HEAD_LIST], ['armor', BODY_LIST], ['charm', CHARM_LIST]] as const).flatMap(([sl, l]) => l.slice(5, 7).map((n) => ({ slot: sl as string, name: n as string | undefined, tag: '' })));  // 2026-12-02 企画者「ピックアップは ガチャ だけって 表示 いらない」
   const pickHtml = `<div class="gpick"><h3>ピックアップ</h3>${pick
     .map((x) => `<div class="pi">${artHtml(x.slot, x.name, 40)}<span><b>${x.name ?? SLOT_NAMES[x.slot as 'head']}${x.tag ? ` <span style="color:#ff6ab0;font-size:11px">${x.tag}</span>` : ''}</b><small>${gearDesc(x.slot, x.name)}</small></span></div>`)
-    .join('')}<div style="font-size:11px;color:#c8bcd8;margin-top:6px;text-align:center">${kind === 'weapon' ? 'ほかの 武器も 出る' : 'A・S ランクも 出る'}</div></div>`;
+    .join('')}<div style="font-size:11px;color:#c8bcd8;margin-top:6px;text-align:center">${kind === 'weapon' ? 'ほかの 武器も 出る' : 'ほかの 装備も 出る'}</div></div>`;
   ov.innerHTML = `${pickHtml}<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
@@ -461,7 +461,8 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     go1.disabled = busy || ctx.gems() < SHOP.gachaCost;
     go10.disabled = busy || ctx.gems() < SHOP.gachaCost * SHOP.gachaTen;
   };
-  upd(kind === 'weapon' ? '武器が 出る ガシャポン。A・S ランクや、ガチャ だけの 武器も 出る！' : '頭・体・お守りが 出る ガシャポン。A・S ランクも 出る！');
+  // 2026-12-02 企画者「右上の A ランクも S ランクも 出るって いらない」
+  upd(kind === 'weapon' ? '武器が 出る ガシャポン。' : '頭・体・お守りが 出る ガシャポン。');
   ov.querySelector('.close')!.addEventListener('click', () => {
     if (busy) return;
     audio.se('back');
