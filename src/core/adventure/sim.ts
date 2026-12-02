@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, DOOR, FLOOR, fits, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
+import { CELL, DOOR, FIELD_PROPS, FLOOR, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -254,7 +254,7 @@ export const ADV = {
   /** スライムの とびかかりの 時間(秒) */
   hop: { dur: 0.32 },
   /** しかけ【仮】: 箱の 半分の 大きさ・スイッチに のる きょり・鍵で 扉を あける きょり・はまった 箱を もどす 秒 */
-  puzzle: { box: 0.85, plate: 0.8, keyDoor: 2.6, stuckReset: 1.6, warp: 1.4 },
+  puzzle: { box: 0.85, plate: 0.8, keyDoor: 2.6, stuckReset: 1.6, warp: 1.4, bellCall: 14 },
 } as const;
 
 export type ActKind = 'free' | 'attack' | 'tech' | 'hurt' | 'dead';
@@ -559,7 +559,7 @@ export type AdvEvent =
  * しかけ(2026-11-24 企画者「ギミックと 敵を どんどん 倒して いく」)。部屋 i の しかけを 解くと 扉 i(部屋 i → i+1)が ひらく。
  * kill = 部屋の 敵を 全部 倒す・switch = スイッチを ふむ・box = 箱を おして スイッチに のせる・key = 鍵を ひろって 扉に さわる・none = さいしょから ひらいている
  */
-export type PuzzleKind = 'none' | 'kill' | 'switch' | 'box' | 'key';
+export type PuzzleKind = 'none' | 'kill' | 'switch' | 'box' | 'key' | 'bell' | 'fountain';
 export interface Puzzle {
   room: number;
   kind: PuzzleKind;
@@ -570,6 +570,10 @@ export interface Puzzle {
   box?: { x: number; z: number; sx: number; sz: number; stuck: number };
   /** 鍵(key) */
   key?: { x: number; z: number; taken: boolean };
+  /** 鐘(bell・ワールド2): 全部 鳴らすと ひらく */
+  bells?: { x: number; z: number; rung: boolean }[];
+  /** 噴水の 元栓(fountain・ワールド2): 止めると 水の かべが 消える */
+  valve?: { x: number; z: number; on: boolean };
 }
 
 /** こわせる 木箱(2026-11-26 企画者「木箱は 壊れて アイテムが 出る」)。prop = floor.props の 番号 */
@@ -764,6 +768,46 @@ export const jabStyleOf = (species: string): string => ({ mofu: 'whip', puni: 's
 const WATER_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, element: '水', effect: 'なし', strength: '弱' };
 
 /** 部屋ごとの しかけを 決める(はじまりの 部屋は none・さいごの 部屋は ワープ)。kill・switch・box・key を 1つずつは 入れる */
+/** ワールド2 か(ステージ 11〜20。2026-12-02 企画者「ワールド2 は 開放的な マップ・ギミックも 全く ちがう」) */
+export const isField = (stage: number): boolean => stage > ALLEY_TOP && stage <= ALLEY_TOP * 2;
+
+/** 部屋の 中の 歩ける マス(置き物の 上は さける) */
+function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number } {
+  for (let t = 0; t < 40; t++) {
+    const cx = r.x + pad + Math.floor(rng() * Math.max(1, r.w - pad * 2));
+    const cy = r.y + pad + Math.floor(rng() * Math.max(1, r.h - pad * 2));
+    if (f.tiles[cy * f.w + cx] === FLOOR) return cellToWorld(cx, cy);
+  }
+  return cellToWorld(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
+}
+
+/**
+ * ワールド2 の しかけ(2026-12-02 企画者「鐘を 鳴らす・噴水の 水を 止めると 進める」)。
+ * ゾーン 0 は ひらいて いる・1〜3 に 鐘・噴水・敵を 倒す を 1つずつ(順は ばらばら)【仮】
+ */
+function makeFieldPuzzles(f: Floor, rng: Rng): Puzzle[] {
+  const kinds: PuzzleKind[] = ['bell', 'fountain', 'kill'];
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const list: PuzzleKind[] = ['none', ...kinds];
+  return list.map((kind, room) => {
+    const r = f.rooms[room];
+    const z: Puzzle = { room, kind, solved: kind === 'none' };
+    if (kind === 'bell') {
+      // 鐘 3つ(ゾーンの 上・まん中・下に ちらす)
+      z.bells = [0, 1, 2].map((k) => {
+        const part = { ...r, y: r.y + Math.floor((r.h * k) / 3), h: Math.floor(r.h / 3) };
+        return { ...freeSpot(f, part, rng, 1), rung: false };
+      });
+    }
+    if (kind === 'fountain') z.valve = { ...freeSpot(f, r, rng, 2), on: true };
+    if (!z.solved) setDoor(f, room, true);
+    return z;
+  });
+}
+
 function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
   const n = f.doors.length;
   // 2026-11-24 企画者「部屋の ギミックは そんな いらない」→ しかけ(スイッチ・箱・鍵)は 1階に 1つ。ほかは 敵を 倒す 部屋と ひらいた 部屋【仮】
@@ -835,7 +879,8 @@ export function nearSpot(s: AdvState): PlaceSpot | null {
 }
 
 export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk'): AdvState {
-  const floor = generateFloor(seed, { level });
+  const field = isField(level);
+  const floor = field ? generateField(seed) : generateFloor(seed, { level });
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const P = ADV.player;
   const p = actor(0, floor.start.x, floor.start.z);
@@ -847,10 +892,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const mobRoom: number[] = [];
   const boss = BOSS_AT[level];
   const bossRoom = floor.rooms.length - 2;
-  const puzzles = makePuzzles(floor, rng, !!boss);
+  const puzzles = field ? makeFieldPuzzles(floor, rng) : makePuzzles(floor, rng, !!boss);
   let forceKind: MobKind | null = null;
   const addMob = (r: Room, room: number) => {
-    const c = cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
+    const c = field ? freeSpot(floor, r, rng, 2) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
     const list = FLOOR_MOBS[Math.min(ALLEY_TOP, Math.max(1, level))] ?? ALLEY_MOBS;
@@ -896,7 +941,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
   return {
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
-    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i })), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
+    // 広場の 木・花だん・ベンチは こわせない
+    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind)), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
     shots: [], mobShots: [], fields: [], shieldUntil: 0, atkUpUntil: 0, dash: null, combo: null, jumpTo: null, aimed: false, growType, jab: jabStyleOf(species), chain: 0, lastAtk: -9,
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
@@ -2667,6 +2713,20 @@ function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1
   // 一撃の 強さ(防御 なし)。hp は こわすのに いる 一撃の ダメージ
   const p = s.player;
   const hit = p.atk * mul * (s.t < s.atkUpUntil ? ADV.tech.buff.up : 1);
+  // ワールド2: 鐘を 鳴らす・噴水の 元栓を しめる(こうげきで)
+  for (const z of s.puzzles) {
+    for (const b of z.bells ?? []) {
+      if (b.rung || !test(b.x, b.z)) continue;
+      b.rung = true;
+      s.events.push({ kind: 'press', x: b.x, z: b.z });
+      // 鳴らすと 近くの 敵が 集まって くる
+      for (const m of s.mobs) if (m.act !== 'dead' && Math.hypot(m.x - b.x, m.z - b.z) < ADV.puzzle.bellCall) m.awake = true;
+    }
+    if (z.valve?.on && test(z.valve.x, z.valve.z)) {
+      z.valve.on = false;
+      s.events.push({ kind: 'press', x: z.valve.x, z: z.valve.z });
+    }
+  }
   for (const c of s.crates) {
     if (c.hp <= 0) continue;
     const x = (c.cx + 0.5) * CELL;
@@ -3518,6 +3578,15 @@ function stepPuzzles(s: AdvState, dt: number): void {
           b.stuck = 0;
         }
       }
+    } else if (z.kind === 'bell' && z.bells) {
+      done = z.bells.every((b) => b.rung);
+    } else if (z.kind === 'fountain' && z.valve) {
+      // さわっても しめられる
+      if (z.valve.on && Math.hypot(p.x - z.valve.x, p.z - z.valve.z) < ADV.pickR) {
+        z.valve.on = false;
+        s.events.push({ kind: 'press', x: z.valve.x, z: z.valve.z });
+      }
+      done = !z.valve.on;
     } else if (z.kind === 'key' && z.key) {
       const k = z.key;
       if (!k.taken && Math.hypot(p.x - k.x, p.z - k.z) < ADV.pickR) {

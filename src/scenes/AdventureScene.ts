@@ -343,11 +343,12 @@ export class AdventureScene extends Phaser.Scene {
     $('.again').addEventListener('click', () => {
       audio.se('tap');
       // クリア → 次の 階へ(持ち物と 装備を 持ちこす)。負け → 同じ 階を もう一度
-      if (this.state.result === 'clear' && advRun.floor < ALLEY_TOP) {
+      // ワールドの さいご(ステージ 10・20)の あとは その ワールドの はじめから
+      if (this.state.result === 'clear' && advRun.floor % ALLEY_TOP !== 0) {
         advRun.floor++;
         advRun.carry = { bag: this.state.bag, gear: this.state.gear, quick: this.state.quick };
       } else if (this.state.result === 'clear') {
-        advRun.floor = 1;
+        advRun.floor = advRun.floor - ALLEY_TOP + 1;
         advRun.carry = null;
       }
       this.scene.restart();
@@ -447,8 +448,12 @@ export class AdventureScene extends Phaser.Scene {
         this.scene.restart();
       });
       $('.devFl').addEventListener('click', () => {
-        advRun.floor = (advRun.floor % ALLEY_TOP) + 1;
+        // 2026-12-02 確認用: ワールド2(ステージ 11〜20)も
+        // 街に いる 時は 1つめを 押すと その ステージへ(街の 外へ)
+        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (ALLEY_TOP * 2)) + 1;
         advRun.carry = null;
+        advPlace.kind = 'dungeon';
+        advPlace.from = '';
         this.scene.restart();
       });
       $('.devSp').addEventListener('click', () => {
@@ -1305,8 +1310,8 @@ export class AdventureScene extends Phaser.Scene {
     this.saveInv();
     const res = this.root!.querySelector('.result') as HTMLElement;
     res.classList.toggle('lose', s.result === 'lose');
-    (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor >= ALLEY_TOP ? '路地裏 CLEAR' : `STAGE ${advRun.floor} CLEAR`) : 'LOSE';
-    (res.querySelector('.again') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor < ALLEY_TOP ? `ステージ ${advRun.floor + 1}へ ▶` : 'ステージ 1から') : 'もう一度';
+    (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor === ALLEY_TOP ? '路地裏 CLEAR' : advRun.floor === ALLEY_TOP * 2 ? '広場 CLEAR' : `STAGE ${advRun.floor} CLEAR`) : 'LOSE';
+    (res.querySelector('.again') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor % ALLEY_TOP !== 0 ? `ステージ ${advRun.floor + 1}へ ▶` : `ステージ ${advRun.floor - ALLEY_TOP + 1}から`) : 'もう一度';
     (res.querySelector('.prize') as HTMLElement).textContent = `EXP +${got.exp}　コイン +${got.coins}`;
     window.setTimeout(() => (res.style.display = 'flex'), 700);
     audio.se(s.result === 'clear' ? 'cheer' : 'back');

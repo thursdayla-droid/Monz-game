@@ -1453,3 +1453,24 @@ describe('お守りの スキル(2026-12-02)', () => {
     expect(s.fields[s.fields.length - 1].life).toBe(3);
   });
 });
+
+describe('ワールド2(2026-12-02)', () => {
+  it('ステージ 11〜20 は 広い 原っぱ・鐘と 噴水の しかけ', () => {
+    const s = newAdventure(9, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
+    expect(s.floor.w).toBeGreaterThan(60);
+    const kinds = s.puzzles.map((z) => z.kind);
+    expect(kinds).toContain('bell');
+    expect(kinds).toContain('fountain');
+    const bell = s.puzzles.find((z) => z.kind === 'bell')!;
+    expect(bell.bells!.length).toBe(3);
+    // 元栓を さわると 噴水の 水が 止まって 進める
+    const f = s.puzzles.find((z) => z.kind === 'fountain')!;
+    for (const m of s.mobs) m.atk = 0;
+    s.player.x = f.valve!.x;
+    s.player.z = f.valve!.z;
+    for (let i = 0; i < 5; i++) stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+    expect(f.solved).toBe(true);
+    // ステージ 10 は 今まで どおり
+    expect(newAdventure(9, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 10).puzzles.some((z) => z.kind === 'bell')).toBe(false);
+  });
+});

@@ -8,11 +8,11 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { assetUrl } from '../assetUrl';
 import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
-import { CELL, WALL } from '../core/adventure/dungeon';
+import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -1212,6 +1212,172 @@ function tileTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** ワールド2 の 草(明るい 緑・まだらの 濃い 草) */
+function grassTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#7ccf5a';
+  g.fillRect(0, 0, 64, 64);
+  let seed = 3;
+  const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = i % 3 ? '#6abf4c' : '#94dc6a';
+    g.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 2, 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** ワールド2 の 生けがき(上 = 明るい 葉・横 = 濃い 葉) */
+function hedgeTexture(top: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = top ? '#4aa83a' : '#2f7a2a';
+  g.fillRect(0, 0, 64, 64);
+  let seed = top ? 7 : 11;
+  const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = i % 2 ? (top ? '#62c048' : '#3c8f32') : top ? '#3a9030' : '#24601f';
+    g.beginPath();
+    g.arc(r() * 64, r() * 64, 3 + r() * 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** ワールド2 の 置き物(木・花だん・ベンチ)【仮】 */
+function fieldProp(kind: string, seed: number): THREE.Group {
+  const g = new THREE.Group();
+  const lam = (c: number) => new THREE.MeshLambertMaterial({ color: c });
+  if (kind === 'tree') {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.2, 8), lam(0x7a4a2a));
+    trunk.position.y = 0.6;
+    g.add(trunk);
+    const s = 0.9 + (seed % 5) * 0.08;
+    for (const [x, y, z, r] of [[0, 1.9, 0, 0.95], [-0.45, 1.55, 0.2, 0.65], [0.45, 1.6, 0.15, 0.7], [0, 2.45, 0, 0.6]] as const) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(r * s, 10, 8), lam(seed % 2 ? 0x3e9a34 : 0x4aa83e));
+      leaf.position.set(x, y * s, z);
+      leaf.castShadow = true;
+      g.add(leaf);
+    }
+  } else if (kind === 'flower') {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 1.7), lam(0x9a6a4a));
+    bed.position.y = 0.17;
+    g.add(bed);
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 1.5), lam(0x5a3a2a));
+    soil.position.y = 0.36;
+    g.add(soil);
+    const cols = [0xff6a8a, 0xffd23a, 0xffffff, 0xb08aff, 0xff9a3a];
+    for (let i = 0; i < 9; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lam(cols[(seed + i) % cols.length]));
+      f.position.set(-0.5 + (i % 3) * 0.5, 0.5, -0.5 + Math.floor(i / 3) * 0.5);
+      g.add(f);
+    }
+  } else {
+    const wood = lam(0xb07a4a);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.55), wood);
+    seat.position.y = 0.5;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.1), wood);
+    back.position.set(0, 0.85, -0.25);
+    g.add(seat, back);
+    for (const x of [-0.75, 0.75]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.5), lam(0x3a3a44));
+      leg.position.set(x, 0.25, 0);
+      g.add(leg);
+    }
+  }
+  return g;
+}
+/** ワールド2 の 門(木の さく)。鐘の ゾーンは 上に 小さな 金の 鐘 */
+function woodGate(bell: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: 0x9a6a3a });
+  for (let k = -1; k <= 1; k++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, 0.35), wood);
+    post.position.set(0, 0.9, k * 2.2);
+    g.add(post);
+  }
+  for (const y of [0.5, 1.2]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 6.4), wood);
+    bar.position.set(0, y, 0);
+    g.add(bar);
+  }
+  if (bell) {
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.45, 10), new THREE.MeshLambertMaterial({ color: 0xffc83a, emissive: 0x6a4a00 }));
+    b.position.set(0, 2.1, 0);
+    g.add(b);
+  }
+  return g;
+}
+/** ワールド2 の 水の かべ(噴水の 水が 道を ふさぐ) */
+function waterWall(): THREE.Group {
+  const g = new THREE.Group();
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.5, 20), new THREE.MeshLambertMaterial({ color: 0xc8c0b8 }));
+  basin.scale.z = 2.2;
+  basin.position.y = 0.25;
+  g.add(basin);
+  const mat = new THREE.MeshLambertMaterial({ color: 0x6ac8ff, emissive: 0x1a5aa0, transparent: true, opacity: 0.75 });
+  const water: THREE.Mesh[] = [];
+  for (let k = -2; k <= 2; k++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 2.2, 10), mat);
+    col.position.set(0, 0.9, k * 1.2);
+    g.add(col);
+    water.push(col);
+  }
+  g.userData.water = water;
+  return g;
+}
+/** 鐘(柱の 上に 金の 鐘) */
+function bellMesh(): { g: THREE.Group; mat: THREE.MeshLambertMaterial } {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2a });
+  for (const x of [-0.55, 0.55]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), wood);
+    p.position.set(x, 1.2, 0);
+    g.add(p);
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 0.3), wood);
+  top.position.y = 2.4;
+  g.add(top);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffc83a, emissive: 0x6a4a00 });
+  const hang = new THREE.Group();
+  hang.position.y = 2.3;
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.48, 0.7, 14, 1, true), mat);
+  bell.position.y = -0.45;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+  cap.position.y = -0.1;
+  hang.add(bell, cap);
+  g.add(hang);
+  g.userData.bell = hang;
+  return { g, mat };
+}
+/** 噴水の 元栓(柱に 赤い ハンドル。しめると 緑) */
+function valveMesh(): { g: THREE.Group; wheel: THREE.Object3D; mat: THREE.MeshLambertMaterial } {
+  const g = new THREE.Group();
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.0, 10), new THREE.MeshLambertMaterial({ color: 0x8a92a0 }));
+  pipe.position.y = 0.5;
+  g.add(pipe);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xd83a3a, emissive: 0x401010 });
+  const wheel = new THREE.Group();
+  wheel.position.set(0, 1.1, 0.2);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 8, 20), mat);
+  wheel.add(ring);
+  for (const a of [0, Math.PI / 2]) {
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.08), mat);
+    sp.rotation.z = a;
+    wheel.add(sp);
+  }
+  g.add(wheel);
+  return { g, wheel, mat };
+}
+
 /** 壁(れんが) */
 function wallTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -1568,7 +1734,11 @@ export class DungeonView {
   private exit: THREE.Mesh;
   private exitMat: THREE.MeshBasicMaterial;
   /** しかけ(2026-11-24): 扉・スイッチ・箱・鍵・ワープの 光 */
-  private doorObjs: THREE.Mesh[] = [];
+  private doorObjs: THREE.Object3D[] = [];
+  /** ワールド2 か・鐘・元栓の 見た目 */
+  private field = false;
+  private bellObjs: { g: THREE.Group; mat: THREE.MeshLambertMaterial; b: { rung: boolean } }[] = [];
+  private valveObjs: { g: THREE.Group; wheel: THREE.Object3D; mat: THREE.MeshLambertMaterial; v: { on: boolean } }[] = [];
   private houseDoor: THREE.Mesh | null = null;
   private plateObjs: (THREE.Mesh | null)[] = [];
   private boxObjs: (THREE.Object3D | null)[] = [];
@@ -1639,8 +1809,11 @@ export class DungeonView {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     // 街(2026-12-01 企画者「街が 暗すぎる。ドラクエの 街とか 村 みたいな 感じ」)は 昼の 空
-    const town = s.place === 'town';
-    this.scene.background = new THREE.Color(town ? 0x9ad8ff : 0x0b0712);
+    // 2026-12-02 ワールド2(明るい 広場)も 昼の 空
+    const town = s.place === 'town' || (!s.place && isField(s.floorNo));
+    this.field = !s.place && isField(s.floorNo);
+    // ワールド2 は 地図の 外を 森の 色に
+    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : 0x0b0712);
     
     // 2026-11-07 企画者「もっと 2D 感」→ 光は 平らに(明るさの むらを なくす)。床は 光の 当たらない 絵の タイル
     // 2026-11-26 企画者「暗すぎて あんまり 見えない」→ あかりを 強く・床と 壁の 絵を 明るく
@@ -1659,7 +1832,7 @@ export class DungeonView {
     this.moon = moon;
     // 自分の まわりを 照らす あかり(ダンジョンの 雰囲気)
 
-    if (town) this.buildTown(s);
+    if (s.place === 'town') this.buildTown(s);
     else this.buildFloor(s);
     // 出口(全部 倒すと 光る)
     this.exitMat = new THREE.MeshBasicMaterial({ color: 0x4a3a5a, transparent: true, opacity: 0.6 });
@@ -2644,6 +2817,16 @@ export class DungeonView {
     const DOOR_HEX: Record<string, number> = { kill: 0xff4a5a, switch: 0x4aa8ff, box: 0xff9a2a, key: 0xffd23a, none: 0x888888 };
     s.floor.doors.forEach((d, i) => {
       const kind = s.puzzles[i]?.kind ?? 'none';
+      if (this.field) {
+        // ワールド2: 噴水の ゾーンは 水の かべ(噴水の 水が 道を ふさぐ)・ほかは 木の 門【仮】
+        const g = kind === 'fountain' ? waterWall() : woodGate(kind === 'bell');
+        g.position.set(d.x, 0, d.z);
+        g.userData.base = 0;
+        g.visible = !s.puzzles[i]?.solved;
+        this.scene.add(g);
+        this.doorObjs.push(g);
+        return;
+      }
       const dt = this.gimTex('door');
       const g = d.horiz ? new THREE.BoxGeometry(0.6, 2.2, CELL * 2) : new THREE.BoxGeometry(CELL * 2, 2.2, 0.6);
       // 横へ のびる 通路の 扉は カメラから 見ると 細いので はばを せまく
@@ -2731,6 +2914,21 @@ export class DungeonView {
         this.keyObjs.push(g);
       } else this.keyObjs.push(null);
     });
+    // ワールド2: 鐘と 噴水の 元栓【仮】(企画者の 絵が とどくまで 3D の 形)
+    for (const z of s.puzzles) {
+      for (const b of z.bells ?? []) {
+        const { g, mat } = bellMesh();
+        g.position.set(b.x, 0, b.z);
+        this.scene.add(g);
+        this.bellObjs.push({ g, mat, b });
+      }
+      if (z.valve) {
+        const { g, wheel, mat } = valveMesh();
+        g.position.set(z.valve.x, 0, z.valve.z);
+        this.scene.add(g);
+        this.valveObjs.push({ g, wheel, mat, v: z.valve });
+      }
+    }
     // ワープ(さいごの 部屋)。まわる 光の 輪
     const wt = this.gimTex('warp');
     this.warpRing = wt
@@ -2772,7 +2970,7 @@ export class DungeonView {
     const FLOOR_UV = 8;
     const WALL_UV = 4;
     const SIDE_UV = 6;
-    const H = 2.0;
+    const H = this.field ? 1.4 : 2.0;
     const fp: number[] = [];
     const fu: number[] = [];
     for (const i of floors) {
@@ -2788,7 +2986,8 @@ export class DungeonView {
     fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
     fg.computeVertexNormals();
-    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: new THREE.Color(1.45, 1.45, 1.5), map: this.tileTex('tile_floor', tileTexture) }));
+    // ワールド2: 草の 原っぱ・生けがき【仮】(企画者の 絵が とどくまで)
+    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? grassTexture() : this.tileTex('tile_floor', tileTexture) }));
     fl.receiveShadow = true;
     this.scene.add(fl);
     // 壁: 上の 面(コンクリート)と、床に 向いた 横の 面(レンガ)
@@ -2830,8 +3029,13 @@ export class DungeonView {
       m.receiveShadow = true;
       this.scene.add(m);
     };
-    mk(tp, tu, this.tileTex('tile_walltop', wallTexture), 1.3);
-    mk(sp, su, this.tileTex('tile_wall', wallTexture), 1.7);
+    if (this.field) {
+      mk(tp, tu, hedgeTexture(true), 1);
+      mk(sp, su, hedgeTexture(false), 1);
+    } else {
+      mk(tp, tu, this.tileTex('tile_walltop', wallTexture), 1.3);
+      mk(sp, su, this.tileTex('tile_wall', wallTexture), 1.7);
+    }
     this.buildProps(s);
   }
 
@@ -2868,6 +3072,13 @@ export class DungeonView {
     };
     const STAND = Math.SQRT2;
     for (const [pi, p] of f.props.entries()) {
+      if (FIELD_PROPS.includes(p.kind)) {
+        const o = fieldProp(p.kind, p.cx * 7 + p.cy * 13);
+        o.position.set((p.cx + 0.5) * CELL, 0, (p.cy + 0.5) * CELL);
+        this.scene.add(o);
+        this.propObjs.set(pi, o);
+        continue;
+      }
       const z = SIZE[p.kind];
       const name = `prop_${p.kind}`;
       const x = (p.cx + 0.5) * CELL;
@@ -3638,6 +3849,18 @@ export class DungeonView {
     // 絵の ワープは ゆっくり 回る・少し 光る
     this.warpRing.rotation.z = now * (this.warpRing.userData.art ? 0.4 : 1.5);
     this.warpRing.scale.setScalar(1 + Math.sin(now * 3) * (this.warpRing.userData.art ? 0.03 : 0.08));
+    // 鐘(鳴らすと 金から 緑・ゆれる)・元栓(しめると まわって 緑)・水の かべ(ゆれる)
+    for (const o of this.bellObjs) {
+      o.mat.color.setHex(o.b.rung ? 0x6aff8a : 0xffc83a);
+      o.mat.emissive.setHex(o.b.rung ? 0x2a8a4a : 0x6a4a00);
+      const bell = o.g.userData.bell as THREE.Object3D;
+      bell.rotation.z = o.b.rung ? Math.sin(now * 7) * 0.18 : Math.sin(now * 2) * 0.05;
+    }
+    for (const o of this.valveObjs) {
+      o.mat.color.setHex(o.v.on ? 0xd83a3a : 0x5ad05a);
+      if (!o.v.on) o.wheel.rotation.z += dt * 2 * Math.max(0, o.wheel.rotation.z < Math.PI * 4 ? 1 : 0);
+    }
+    for (const d of this.doorObjs) if (d.userData.water) (d.userData.water as THREE.Mesh[]).forEach((m, k) => (m.position.y = 0.9 + Math.sin(now * 6 + k) * 0.08));
     // しかけ
     s.puzzles.forEach((z, i) => {
       const b = this.boxObjs[i];

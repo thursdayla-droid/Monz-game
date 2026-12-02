@@ -22,7 +22,9 @@ export const DOOR = 2;
 export const PROP = 3;
 
 /** 路地裏の 置き物(2026-11-25 企画者の 絵 ④〜⑩)。lamp は 街灯 */
-export type PropKind = 'trash' | 'dumpster' | 'boxes' | 'bags' | 'drum' | 'crate' | 'lamp';
+export type PropKind = 'trash' | 'dumpster' | 'boxes' | 'bags' | 'drum' | 'crate' | 'lamp' | 'tree' | 'flower' | 'bench';
+/** ワールド2(広場)の 置き物(こわせない) */
+export const FIELD_PROPS: PropKind[] = ['tree', 'flower', 'bench'];
 export interface FloorProp {
   kind: PropKind;
   /** マス */
@@ -342,6 +344,88 @@ function decorate(f: Floor, seed: number): void {
       if (w) f.decals.push({ kind: 'manhole', x: w.x, z: w.z, rot: rng() * Math.PI * 2, size: 1.7 });
     }
   });
+}
+
+/** 広場の 1つの ゾーンの はば・ゾーンの 数・たての 長さ(マス) */
+const ZONE_W = 14;
+const ZONES = 5;
+const FIELD_H = 26;
+
+/**
+ * ワールド2(明るい 広場)の 地図(2026-12-02 企画者「マップも ダンジョンじゃなくて 開放的に」)。
+ * 部屋と 通路 では なく、横に 長い 1枚の 原っぱ。生けがき(かべ)で 5つの ゾーンに ゆるく 分け、すき間(はば 3)が 扉。
+ * ゾーンの 中は 木・花だん・ベンチを まばらに 置く(入口と 出口を むすぶ 道の まわりは あける)【仮】
+ */
+export function generateField(seed: number): Floor {
+  const rng = mulberry32(seed ^ 0x5eed2);
+  const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
+  const w = ZONES * ZONE_W + 1;
+  const h = FIELD_H;
+  const tiles = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) tiles[y * w + x] = FLOOR;
+  const rooms: Room[] = [];
+  const doors: FloorDoor[] = [];
+  // すき間の 高さ(ゾーンごと)。前の すき間 → 次の すき間 が 道
+  const gaps: number[] = [];
+  for (let i = 0; i < ZONES; i++) {
+    const x0 = 1 + i * ZONE_W;
+    rooms.push({ x: x0, y: 1, w: ZONE_W - 1, h: h - 2 });
+    if (i === ZONES - 1) break;
+    // 生けがき(たて 1列)。すき間 3マス
+    const bx = x0 + ZONE_W - 1;
+    const gy = ri(4, h - 7);
+    gaps.push(gy);
+    const cells: number[] = [];
+    for (let y = 1; y < h - 1; y++) {
+      if (y >= gy && y < gy + 3) {
+        cells.push(y * w + bx);
+        continue;
+      }
+      tiles[y * w + bx] = WALL;
+    }
+    const c = cellToWorld(bx, gy + 1);
+    doors.push({ cells, x: c.x, z: c.z, horiz: true });
+  }
+  const start = cellToWorld(3, Math.floor(h / 2));
+  const last = rooms[ZONES - 1];
+  const exit = cellToWorld(last.x + Math.floor(last.w / 2) + 2, Math.floor(h / 2));
+  const f: Floor = { w, h, tiles, rooms, doors, start, exit, props: [], decals: [], signs: [], sides: [] };
+  // 置き物: 道(入口 → 出口)から はなれた 所に まばらに。木は かたまりで
+  const pathPts: [number, number][] = [];
+  const ins = [Math.floor(h / 2), ...gaps.map((g) => g + 1)];
+  const outs = [...gaps.map((g) => g + 1), Math.floor(h / 2)];
+  for (let i = 0; i < ZONES; i++) {
+    const ax = i === 0 ? 3 : 1 + i * ZONE_W;
+    const bx = i === ZONES - 1 ? last.x + Math.floor(last.w / 2) + 2 : 1 + i * ZONE_W + ZONE_W - 1;
+    for (let k = 0; k <= 20; k++) pathPts.push([ax + ((bx - ax) * k) / 20, ins[i] + ((outs[i] - ins[i]) * k) / 20]);
+  }
+  const nearPath = (x: number, y: number, r: number) => pathPts.some(([px, py]) => Math.hypot(px - x, py - y) < r);
+  const put = (x: number, y: number, kind: PropKind) => {
+    if (x < 2 || y < 2 || x > w - 3 || y > h - 3) return;
+    const i = y * w + x;
+    if (tiles[i] !== FLOOR || nearPath(x, y, 3.2)) return;
+    // 生けがきの すぐ となりは あける(すき間を ふさがない)
+    if (tiles[i - 1] === WALL || tiles[i + 1] === WALL) return;
+    tiles[i] = PROP;
+    f.props.push({ kind, cx: x, cy: y });
+  };
+  for (const r of rooms) {
+    // 木の かたまり 2〜3
+    for (let k = ri(2, 3); k > 0; k--) {
+      const cx = ri(r.x + 1, r.x + r.w - 2);
+      const cy = ri(2, h - 3);
+      for (let t = ri(3, 6); t > 0; t--) put(cx + ri(-2, 2), cy + ri(-2, 2), 'tree');
+    }
+    // 花だん・ベンチ
+    for (let k = ri(2, 4); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(2, h - 3), 'flower');
+    for (let k = ri(1, 2); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(2, h - 3), 'bench');
+  }
+  // 外がわの ふちに 木を ならべる(原っぱの はし)
+  for (let x = 2; x < w - 2; x += 2) {
+    if (rng() < 0.6) put(x, 2, 'tree');
+    if (rng() < 0.6) put(x, h - 3, 'tree');
+  }
+  return f;
 }
 
 /** 扉を しめる / ひらく */
