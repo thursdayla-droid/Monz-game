@@ -3582,6 +3582,12 @@ export class DungeonView {
       // 打撃・魔法に 強い / 弱い 敵(2026-12-02)。つづけて 出しすぎない
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか」「こうかばつぐんも いらない」→ 打撃・魔法の 文字は 出さない(ダメージの 強い・弱いは そのまま)
+      // 自分が 大きな ダメージを 受けた: 赤く はじける(当たった ことが 分かる)
+      if (e.kind === 'hit' && e.target === 0 && e.dmg >= s.player.maxHp * 0.08) {
+        this.fxBill('burst', 0xff4a3a, e.x, 1.0, e.z, 2.4, 0.3, 0.5);
+        this.burst(e.x, e.z, 0xff5a4a, 10);
+        this.shake = Math.max(this.shake, 0.3);
+      }
       if (e.kind === 'hit') {
         const toMe = e.target === 0;
         // 2026-11-07 企画者「エフェクトで 文字は 出さない・critical 小さく」→「ダメージ数は 出して」
@@ -3887,6 +3893,26 @@ export class DungeonView {
         const c = e.style === 'quake' ? 0xffb03a : e.style === 'spit' ? 0x9aff5a : e.style === 'summon' ? 0xc07aff : 0xff6a3a;
         if (e.style !== 'spit' && e.style !== 'press') this.groundRing(e.x, e.z, e.r, c, e.style === 'quake' ? 0.6 : 0.4, e.style === 'quake' ? 0.12 : 0.25);
         if (e.style === 'quake' || e.style === 'club') this.shake = Math.max(this.shake, 0.4);
+        // 2026-12-02 企画者「ステージ20 の ボス 攻撃 エフェクト 分かりやすく。エフェクト ないと 当たったのか 分からない」
+        // こん棒: 前の 地面が 割れて 土けむり・大きな 斬撃の 光
+        if (e.style === 'club') {
+          const fx = e.x + Math.cos(e.dir) * e.r * 0.6;
+          const fz = e.z + Math.sin(e.dir) * e.r * 0.6;
+          this.enemyFx({ ...e, style: 'smash', x: e.x, z: e.z, dir: e.dir, r: e.r * 0.6 });
+          this.fxBill('burst', 0xffc07a, fx, 0.9, fz, 3.2, 0.35, 0.5);
+          this.splinters(fx, fz, 14, [0xb8a890, 0x6a5a48]);
+          this.groundRing(fx, fz, 2.2, 0xffe0a0, 0.45, 0.2);
+        }
+        // 回転: まわりに 風の 輪が 広がり、土けむりが 輪に そって 舞う
+        if (e.style === 'spin') {
+          this.groundRing(e.x, e.z, e.r, 0xffffff, 0.5, 0.12);
+          this.groundRing(e.x, e.z, e.r * 0.7, 0xffd8a0, 0.4, 0.18);
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            this.fxBill('smoke', 0xd8c8b0, e.x + Math.cos(a) * e.r * 0.8, 0.6, e.z + Math.sin(a) * e.r * 0.8, 1.6, 0.5, 0.6);
+          }
+          this.shake = Math.max(this.shake, 0.3);
+        }
       } else if (e.kind === 'mobFx' && ['ring', 'blink', 'bite', 'ambush', 'slash', 'smash', 'wave', 'spore'].includes(e.style)) {
         this.enemyFx(e);
       } else if (e.kind === 'mobFx') {
@@ -4487,8 +4513,17 @@ export class DungeonView {
         const W2: Partial<Record<string, number>> = { ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
         if (W2[sh.kind] !== undefined) {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sh.kind === 'titan' ? lightTexture('flame') : glowTexture(), color: W2[sh.kind], transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-          const sz = sh.kind === 'titan' ? 2.4 : Math.max(0.9, sh.r * 3.2);
-          sp.scale.set(sz, sh.kind === 'titan' ? sz * 1.4 : sz, 1);
+          const sz = sh.kind === 'titan' ? 3.0 : Math.max(0.9, sh.r * 3.2);
+          sp.scale.set(sz, sh.kind === 'titan' ? sz * 1.5 : sz, 1);
+          // 花びらの 竜巻: 花びらが まわりを 回る
+          if (sh.kind === 'titan') {
+            for (let k = 0; k < 6; k++) {
+              const pt = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: k % 2 ? 0xffb0e0 : 0xffffff, transparent: true, depthWrite: false, depthTest: false }));
+              pt.scale.setScalar(0.12);
+              pt.userData.ph = k;
+              sp.add(pt);
+            }
+          }
           sp.userData.spin = sh.kind === 'titan';
           this.scene.add(sp);
           this.mobShotObjs.set(sh.id, sp);
@@ -4515,6 +4550,14 @@ export class DungeonView {
         hz.position.set(sh.x, 0.85, sh.z);
         this.scene.add(hz);
         o.userData.haze = hz;
+      }
+      if (o.userData.spin) {
+        const t = performance.now() / 1000;
+        (o as THREE.Sprite).material.rotation = Math.sin(t * 8) * 0.25;
+        for (const pt of o.children) {
+          const a = t * 6 + (pt.userData.ph as number) * 1.05;
+          pt.position.set(Math.cos(a) * 0.3, -0.3 + ((pt.userData.ph as number) % 3) * 0.25, 0);
+        }
       }
       if (o.userData.haze) (o.userData.haze as THREE.Sprite).position.set(sh.x - sh.vx * 0.04, 0.85, sh.z - sh.vz * 0.04);
       o.position.set(sh.x, 0.9, sh.z);
