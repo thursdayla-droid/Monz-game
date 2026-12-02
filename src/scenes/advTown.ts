@@ -149,6 +149,8 @@ export function showIntro(root: HTMLElement, name: string, done: () => void): vo
 
 export interface TownCtx {
   level: number;
+  /** 10階の ボスを 倒した(店の 品物が 増える) */
+  opened: boolean;
   weapons: string[];
   special: string[];
   coins: () => number;
@@ -183,8 +185,9 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? x.name ?? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
-  const draw = (msg = 'いらっしゃい！ ランクは 買って からの お楽しみだ。') => {
-    const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons).filter((x) => x.kind === tab);
+  // 2026-12-02 企画者「ランクは 買って からの お楽しみ も やめて」
+  const draw = (msg = 'いらっしゃい！') => {
+    const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons, ctx.opened).filter((x) => x.kind === tab);
     const bag = ctx.bag();
     // 2026-12-01 企画者「装備屋で 売っている 装備は ランクは D〜B 表示で いい」
     const sellRows = bag.length
@@ -205,8 +208,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D</small>';
         return `<div class="row"><span>${x.kind === 'use' ? `${USE_ICON[x.use]} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
-      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
-      <div style="font-size:12px;color:#c8bcd8;margin-top:4px">Lv30・Lv50 で 品物が 増える</div>`;
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();

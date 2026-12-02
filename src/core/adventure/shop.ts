@@ -50,9 +50,12 @@ export function sellPrice(it: AdvItem): number {
 
 const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
 
-/** 店の 品ぞろえ。weapons = その キャラが 持てる 武器(ロールの 順。全部 持てる キャラは 全ロール) */
-export function shopStock(level: number, weapons: string[]): ShopItem[] {
-  const n = SHOP.weaponCount(level);
+/**
+ * 店の 品ぞろえ。weapons = その キャラが 持てる 武器(ロールの 順。全部 持てる キャラは 全ロール)。
+ * opened = 10階の ボスを 倒した か(2026-12-02 企画者「10Fの ボスを クリア するまで 下位 1種の 武器だけ・装備は 目出し帽と セットアップ・アイテムは 木の実だけ」)
+ */
+export function shopStock(level: number, weapons: string[], opened = true): ShopItem[] {
+  const n = opened ? SHOP.weaponCount(level) : 1;
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
   const seen = new Set<string>();
   const out: ShopItem[] = [];
@@ -63,6 +66,11 @@ export function shopStock(level: number, weapons: string[]): ShopItem[] {
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
   // 頭は 名前つき(武器と 同じく Lv で 増える・3D が できた 物だけ)。まだ ない 時は ふつうの 頭【仮】
+  if (!opened) {
+    out.push({ kind: 'armor', slot: 'head', price: SHOP.armorPrice, name: HEAD_LIST[0] }, { kind: 'armor', slot: 'armor', price: SHOP.armorPrice, name: BODY_LIST[0] });
+    out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
+    return out;
+  }
   const named: Partial<Record<string, string[]>> = { head: HEAD_LIST.slice(0, n).filter((h) => HEAD_MODEL[h]), armor: BODY_LIST.slice(0, n).filter((h) => BODY_MODEL[h]), charm: CHARM_LIST.slice(0, n).filter((h) => GEAR_ICON[h]) };
   for (const slot of ARMOR) {
     const list = named[slot] ?? [];

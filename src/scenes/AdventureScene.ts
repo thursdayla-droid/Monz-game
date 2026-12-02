@@ -667,6 +667,7 @@ export class AdventureScene extends Phaser.Scene {
     };
     const ctx: TownCtx = {
       level: this.level,
+      opened: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP,
       weapons: this.state.weapons ?? [],
       special: ANY_WEAPON.has(rpgSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'],
       coins: () => loadLife().coins,

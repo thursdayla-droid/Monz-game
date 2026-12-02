@@ -53,3 +53,12 @@ describe('冒険の 街(2026-11-30 企画者)', () => {
     expect(nearSpot(s)?.id).toBe('shop');
   });
 });
+
+describe('10階の ボスを 倒す まで(2026-12-02)', () => {
+  it('武器は いちばん下 1種・防具は 目出し帽と セットアップ・道具は 木の実 だけ', () => {
+    const st = shopStock(50, WEAPON_LIST.剣士, false);
+    expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual([WEAPON_LIST.剣士[0]]);
+    expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', 'セットアップ']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry']);
+  });
+});
