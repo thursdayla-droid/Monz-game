@@ -340,3 +340,4 @@
 - 2026-12-02 体③ 騎士の鎧の 絵と 3D が とどいた（`design/rpg/gear/b3_knight_tripo_original.glb` → `public/assets/rpg/gear/b3_knight.glb` 約 445KB・絵 `icons/b3_knight.png` → `b3_knight.webp`）。企画者「背中 出ちゃってる から 補正して 着せて」→ 胸の 板を 体の まん中で 前後 反対に うつして 背中に 足す（`BODY_BACKFILL`）。3D は 装備確認の ページ だけ
 - 2026-12-02 体④ 黒鉄の鎧の 絵と 3D が とどいた（`design/rpg/gear/b4_kurogane_tripo_original.glb` → `public/assets/rpg/gear/b4_kurogane.glb` 約 427KB・絵 `icons/b4_kurogane.png` → `b4_kurogane.webp`）。企画者「背中 出ないように 補正」→ 騎士の鎧と 同じく 胸の 板を 背中へ うつす（`BODY_BACKFILL`）。3D は 装備確認の ページ だけ
 - 2026-12-02 体⑤ 王者の鎧の 絵と 3D が とどいた（`design/rpg/gear/b5_king_tripo_original.glb` → `public/assets/rpg/gear/b5_king.glb` 約 426KB・絵 `icons/b5_king.png` → `b5_king.webp`）。背中は マントで かくれる ので 補正なし。3D は 装備確認の ページ だけ
+- 2026-12-02 体⑥ 紅蓮の鎧の 絵と 3D が とどいた（`design/rpg/gear/b6_guren_tripo_original.glb` → `public/assets/rpg/gear/b6_guren.glb` 約 459KB・絵 `icons/b6_guren.png` → `b6_guren.webp`）。背中は ふさがって いる ので 補正なし。これで 体は 7種 そろった。3D は 装備確認の ページ だけ

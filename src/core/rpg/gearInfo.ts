@@ -52,6 +52,7 @@ export const GEAR_DESC: Record<string, string> = {
   騎士の鎧: '銀色の 板の よろいと 青い 布。受ける ダメージが 減る',
   黒鉄の鎧: '黒い 鉄の とげの よろいと 赤い 布。受ける ダメージが 減る',
   王者の鎧: '金の かざりの よろいと 赤い マント。受ける ダメージが 減る',
+  紅蓮の鎧: '炎の ひびが 光る 黒い よろい。受ける ダメージが 減る',
 };
 export const ARMOR_DESC: Record<'head' | 'armor' | 'charm', string> = {
   head: 'かぶる 防具。攻撃の 力が 上がる',
