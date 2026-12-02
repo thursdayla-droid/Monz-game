@@ -325,7 +325,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="msg"></div>
        <button class="act"></button>
        ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
-       <div class="result"><h1></h1><p class="prize"></p><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
+       <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
     document.body.appendChild(root);
@@ -1301,7 +1301,7 @@ export class AdventureScene extends Phaser.Scene {
   private finish(): void {
     this.done = true;
     const s = this.state;
-    const got = this.grantEarned();
+    this.grantEarned();
     // 擬人化の 冒険: 負けたら ワールド(アジトの 地図)へ もどる(2026-12-01 企画者)
     if (rpgTest() && s.result === 'lose') {
       this.root?.querySelector('.downUi')?.remove();
@@ -1326,7 +1326,7 @@ export class AdventureScene extends Phaser.Scene {
     res.classList.toggle('lose', s.result === 'lose');
     (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor === ALLEY_TOP ? '路地裏 CLEAR' : advRun.floor === ALLEY_TOP * 2 ? '広場 CLEAR' : `STAGE ${advRun.floor} CLEAR`) : 'LOSE';
     (res.querySelector('.again') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor % ALLEY_TOP !== 0 || advRun.floor < OPEN_TOP ? `ステージ ${advRun.floor + 1}へ ▶` : `ステージ ${advRun.floor - ALLEY_TOP + 1}から`) : 'もう一度';
-    (res.querySelector('.prize') as HTMLElement).textContent = `EXP +${got.exp}　コイン +${got.coins}`;
+    // 2026-12-02 企画者「ややこしい から 入れないで いい」→ クリア画面の EXP・コインの 合計は 出さない(倒した 時に もう 入って いる)
     window.setTimeout(() => (res.style.display = 'flex'), 700);
     audio.se(s.result === 'clear' ? 'cheer' : 'back');
   }
