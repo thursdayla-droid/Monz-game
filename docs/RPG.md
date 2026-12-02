@@ -336,3 +336,4 @@
 - 2026-12-02 頭⑥ 紅蓮のかぶと（ガチャ）の 絵と 3D が とどいた（`design/rpg/gear/h6_guren_tripo_original.glb` → `public/assets/rpg/gear/h6_guren.glb` 約 285KB・絵 `icons/h6_guren.png` → `h6_guren.webp`）。後ろから 首が 見えた ので 少し 下げる（`HEAD_DROP`）。これで 頭 7つ ぜんぶ 3D。3D は 装備確認の ページ だけ
 - 2026-12-02 企画者「黒影の鎧」→ 体の ガチャ（闇）の 名前を 冥王の鎧 → 黒影の鎧（前の 保存は 読みかえる）。黒影の鎧（侍の 形）の 絵と 3D が とどいた（`design/rpg/gear/b7_kokuei_tripo_original.glb` → `public/assets/rpg/gear/b7_kokuei.glb` 約 470KB・絵 `icons/b7_kokuei.png` → `b7_kokuei.webp`）。3D は 装備確認の ページ だけ
 - 2026-12-02 直した: 体の 装備と グローブを いっしょに つけると グローブが 大きく なりすぎた（着て いる 服を キャラの 体と まちがえて 手の 大きさを 測って いた）
+- 2026-12-02 体② 鎖かたびらの 絵と 3D が とどいた（`design/rpg/gear/b2_chain_tripo_original.glb` → `public/assets/rpg/gear/b2_chain.glb` 約 420KB・絵 `icons/b2_chain.png` → `b2_chain.webp`）。3D は 装備確認の ページ だけ

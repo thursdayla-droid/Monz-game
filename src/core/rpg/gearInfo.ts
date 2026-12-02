@@ -48,6 +48,7 @@ export const GEAR_DESC: Record<string, string> = {
   // 体(2026-12-01)
   パーカーセットアップ: 'パーカーと スウェットと スニーカーの セット。受ける ダメージが 減る',
   黒影の鎧: '黒い 板を 紫の ひもで つないだ 侍の よろい。受ける ダメージが 減る',
+  鎖かたびら: '鉄の 鎖を 編んだ 上着と ズボンと 革の ブーツ。受ける ダメージが 減る',
 };
 export const ARMOR_DESC: Record<'head' | 'armor' | 'charm', string> = {
   head: 'かぶる 防具。攻撃の 力が 上がる',
