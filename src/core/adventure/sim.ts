@@ -2326,6 +2326,8 @@ function stepTechs(s: AdvState, dt: number): void {
     if (s.combo.left <= 0) s.combo = null;
   }
   for (const sh of s.shots) {
+    // 2026-12-02 企画者「弓矢だと 鐘を 鳴らせない」→ 弾(矢・魔法の 玉)が 鐘・元栓の 上を 通っても 鳴らす/しめる
+    if (s.puzzles.some((z) => z.bells || z.valve)) ringAt(s, (x, z) => Math.hypot(x - sh.x, z - sh.z) < sh.r + 0.9);
     if (sh.home) {
       // 近くの 敵へ 少しずつ 向きを 変える
       const t = nearestMobFrom(s, sh.x, sh.z, 7);
@@ -2829,11 +2831,8 @@ function hitOneCrate(s: AdvState, c: Crate, n: number): void {
     dropAt(s, x, z, ADV.crate.gear, ADV.crate.herb);
   }
 }
-function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1): void {
-  // 一撃の 強さ(防御 なし)。hp は こわすのに いる 一撃の ダメージ
-  const p = s.player;
-  const hit = p.atk * mul * (s.t < s.atkUpUntil ? ADV.tech.buff.up : 1);
-  // ワールド2: 鐘を 鳴らす・噴水の 元栓を しめる(こうげきで)
+/** 鐘を 鳴らす・噴水の 元栓を しめる(こうげき・弾で) */
+function ringAt(s: AdvState, test: (x: number, z: number) => boolean): void {
   for (const z of s.puzzles) {
     for (const b of z.bells ?? []) {
       if (b.rung || !test(b.x, b.z)) continue;
@@ -2847,6 +2846,12 @@ function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1
       s.events.push({ kind: 'press', x: z.valve.x, z: z.valve.z });
     }
   }
+}
+function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1): void {
+  // 一撃の 強さ(防御 なし)。hp は こわすのに いる 一撃の ダメージ
+  const p = s.player;
+  const hit = p.atk * mul * (s.t < s.atkUpUntil ? ADV.tech.buff.up : 1);
+  ringAt(s, test);
   for (const c of s.crates) {
     if (c.hp <= 0) continue;
     const x = (c.cx + 0.5) * CELL;
