@@ -1487,7 +1487,8 @@ describe('ワールド2 の 敵(2026-12-02)', () => {
       for (const m of s.mobs) expect([...FLOOR_MOBS[st], 'kingslime', 'troll']).toContain(m.mobKind);
     }
     const all = new Set(Object.values(FLOOR_MOBS).slice(10).flat());
-    for (const k of ['acorn', 'ducky', 'beez', 'sprinky', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem']) expect(all.has(k as MobKind)).toBe(true);
+    for (const k of ['acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem']) expect(all.has(k as MobKind)).toBe(true);
+    expect(all.has('sprinky')).toBe(false);
     expect(MOB_KINDS.statue.resist).toEqual({ blow: 0.5, magic: 1.5 });
     expect(MOB_KINDS.bubble.resist).toEqual({ blow: 1.5, magic: 0.5 });
   });

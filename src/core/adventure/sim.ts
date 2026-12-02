@@ -113,13 +113,14 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
   8: ['ghost', 'spider', 'spider', 'mimic', 'skele', 'skele'],
   9: ['spider', 'spider', 'mimic', 'skele', 'skele', 'golem'],
   10: ['ghost', 'spider', 'mimic', 'skele', 'skele', 'golem'],
+  // 2026-12-02 企画者「スプリンクラーの 敵は 無しで」→ SPRINKY は 出さない(データは のこす)
   // ワールド2(公園)。2026-12-02 企画者「ワールド1 の クモと ゴーレムも」。進むほど 打撃・魔法に 強い 敵が ふえる【仮】
-  11: ['acorn', 'acorn', 'ducky', 'beez', 'sprinky', 'spider'],
-  12: ['acorn', 'ducky', 'ducky', 'beez', 'sprinky', 'spider'],
+  11: ['acorn', 'acorn', 'ducky', 'beez', 'beez', 'spider'],
+  12: ['acorn', 'ducky', 'ducky', 'beez', 'acorn', 'spider'],
   13: ['acorn', 'ducky', 'beez', 'beez', 'statue', 'bubble'],
-  14: ['ducky', 'beez', 'sprinky', 'statue', 'bubble', 'spider'],
+  14: ['ducky', 'beez', 'statue', 'bubble', 'spider'],
   15: ['acorn', 'ducky', 'beez', 'statue', 'bubble'],
-  16: ['beez', 'sprinky', 'statue', 'armorbug', 'bubble', 'pixie', 'golem'],
+  16: ['beez', 'statue', 'armorbug', 'bubble', 'pixie', 'golem'],
   17: ['ducky', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem'],
   18: ['statue', 'armorbug', 'armorbug', 'bubble', 'pixie', 'pixie', 'golem'],
   19: ['statue', 'armorbug', 'bubble', 'pixie', 'pixie', 'spider', 'golem', 'golem'],
