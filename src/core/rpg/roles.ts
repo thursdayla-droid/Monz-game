@@ -525,6 +525,8 @@ export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 
 export const HEAD_LIST = ['目出し帽', '鎖のずきん', '騎士のかぶと', '黒鉄のかぶと', '王者のかぶと', '紅蓮のかぶと', '黒影のかぶと'];
 export const HEAD_MODEL: Record<string, string> = { 目出し帽: 'assets/rpg/gear/h1_mask.glb', 鎖のずきん: 'assets/rpg/gear/h2_chain.glb', 騎士のかぶと: 'assets/rpg/gear/h3_knight.glb', 王者のかぶと: 'assets/rpg/gear/h5_king.glb', 黒鉄のかぶと: 'assets/rpg/gear/h4_kurogane.glb', 黒影のかぶと: 'assets/rpg/gear/h7_kokuei.glb', 紅蓮のかぶと: 'assets/rpg/gear/h6_guren.glb' };
 /** 背中が あいて いる 体の 装備(胸の 板を 背中へ うつして ふさぐ)。2026-12-02 企画者「騎士の 鎧 背中 出ちゃってる から 補正して」 */
+// 2026-12-02 企画者「黒影の鎧 背景みたいな もやもや いらない。エフェクトで 黒い もや 出して」→ 3D の もやは けずり、体の まわりに 黒い もやの 光を 出す
+export const BODY_MIST: Record<string, number> = { 黒影の鎧: 0x06050a };
 export const BODY_BACKFILL: Record<string, boolean> = { 騎士の鎧: true, 黒鉄の鎧: true };
 /** かぶとを 下げる 量(頭の 高さの 何倍)。後ろが 短くて 首が 見える かぶと 用【仮】 */
 export const HEAD_DROP: Record<string, number> = { 黒鉄のかぶと: 0.2, 紅蓮のかぶと: 0.2 };

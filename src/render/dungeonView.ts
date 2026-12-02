@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { BODY_BACKFILL, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -1597,6 +1597,8 @@ export class DungeonView {
   /** 装備の ランクの 光(企画者「装備の 見た目 A」: ランクごとに 体の まわりが 光る) */
   private aura: THREE.Mesh;
   private auraMat: THREE.MeshBasicMaterial;
+  /** 黒影の鎧の 黒い もや */
+  private mist: THREE.Sprite[] = [];
   ready = false;
 
   private shotArts = new Map<string, THREE.Texture | null>();
@@ -1678,6 +1680,12 @@ export class DungeonView {
     this.aura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 32), this.auraMat);
     this.aura.rotation.x = -Math.PI / 2;
     this.scene.add(this.aura);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+      m.visible = false;
+      this.scene.add(m);
+      this.mist.push(m);
+    }
     // 守りの ドーム(頑丈ドーム など)・強くなった 光
     // 2D: 守りは 床の 青い 六角の わく・強化は 赤い 輪
     this.dome = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.45, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
@@ -2976,7 +2984,21 @@ export class DungeonView {
   /** 武器の 3D を 読んで 右手に 持たせる */
   private weaponName = '';
   private emberT = 0;
+  /** 2026-12-02 読みこみ中の 装備の 数(そろうまで キャラを かくす) */
+  private gearWait = 0;
+  private shown = false;
+  private born = -1;
+  private waitGear(): () => void {
+    this.gearWait++;
+    let fin = false;
+    return () => {
+      if (fin) return;
+      fin = true;
+      this.gearWait--;
+    };
+  }
   private loadWeapon(file: string, name = ''): void {
+    const end = this.waitGear();
     const url = assetUrl(file);
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
@@ -3020,12 +3042,13 @@ export class DungeonView {
         const cib = w.createImageBitmap;
         w.createImageBitmap = undefined;
         try {
-          loader.parse(buf.buffer, '', done, () => {});
+          loader.parse(buf.buffer, '', (g) => { try { done(g); } finally { end(); } }, end);
         } finally {
           w.createImageBitmap = cib;
         }
-      } else loader.load(url, done);
+      } else loader.load(url, (g) => { try { done(g); } finally { end(); } }, undefined, end);
     } catch {
+      end();
       // 武器が 読めない ときは 手ぶら
     }
   }
@@ -3037,6 +3060,7 @@ export class DungeonView {
     this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o, HEAD_DROP[name] ?? 0));
   }
   private loadGear(file: string, still: () => boolean, use: (o: THREE.Object3D | null) => void): void {
+    const end = this.waitGear();
     const url = assetUrl(file);
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
@@ -3058,12 +3082,13 @@ export class DungeonView {
         const cib = w.createImageBitmap;
         w.createImageBitmap = undefined;
         try {
-          loader.parse(buf.buffer, '', done, () => {});
+          loader.parse(buf.buffer, '', (g) => { try { done(g); } finally { end(); } }, end);
         } finally {
           w.createImageBitmap = cib;
         }
-      } else loader.load(url, done);
+      } else loader.load(url, (g) => { try { done(g); } finally { end(); } }, undefined, end);
     } catch {
+      end();
       // 読めない 時は かぶらない
     }
   }
@@ -3566,9 +3591,31 @@ export class DungeonView {
     }
     // 装備の ランクの 光(いちばん 高い ランク)
     const best = (['head', 'armor', 'charm'] as const).reduce((r, k) => Math.max(r, s.gear[k] ? RANKS.indexOf(s.gear[k]!.rank) : -1), -1);
+    // 2026-12-02 企画者「アジト・装備屋・ダンジョンに 入る 時 一瞬 そのままの 見た目が 出るの 嫌」→ 装備の 3D が そろうまで かくす(4秒で あきらめて 出す)
+    if (this.born < 0) this.born = now;
+    if (!this.shown) {
+      this.shown = (this.ready && this.gearWait === 0) || now - this.born > 4;
+      this.rig.root.visible = this.shown;
+    }
     this.auraMat.opacity = best < 0 ? 0 : 0.25 + best * 0.1 + Math.sin(now * 4) * 0.08;
     if (best >= 0) this.auraMat.color.setHex(RANK_HEX[RANKS[best]]);
+    if (!this.shown) this.auraMat.opacity = 0;
     this.aura.position.set(p.x, 0.06, p.z);
+    // 黒い もや(下から ゆっくり 立ちのぼって 消える)
+    const mistCol = BODY_MIST[this.bodyName];
+    for (let i = 0; i < this.mist.length; i++) {
+      const m = this.mist[i];
+      m.visible = mistCol !== undefined && this.rig.root.visible;
+      if (!m.visible) continue;
+      const t = (now * 0.45 + i / this.mist.length) % 1;
+      const a = i * 2.39996 + now * 0.4;
+      const r = 0.45 + t * 0.2;
+      m.position.set(p.x + Math.cos(a) * r, 0.05 + t * 1.2, p.z + Math.sin(a) * r);
+      m.scale.setScalar(0.45 + t * 0.5);
+      const mat = m.material as THREE.SpriteMaterial;
+      mat.color.setHex(mistCol!);
+      mat.opacity = 0.9 * Math.sin(Math.PI * t);
+    }
     this.aura.scale.setScalar(1 + best * 0.12);
     // ボスが 呼んだ 敵
     while (this.mobs.length < s.mobs.length) {

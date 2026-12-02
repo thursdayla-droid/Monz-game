@@ -341,3 +341,5 @@
 - 2026-12-02 体④ 黒鉄の鎧の 絵と 3D が とどいた（`design/rpg/gear/b4_kurogane_tripo_original.glb` → `public/assets/rpg/gear/b4_kurogane.glb` 約 427KB・絵 `icons/b4_kurogane.png` → `b4_kurogane.webp`）。企画者「背中 出ないように 補正」→ 騎士の鎧と 同じく 胸の 板を 背中へ うつす（`BODY_BACKFILL`）。3D は 装備確認の ページ だけ
 - 2026-12-02 体⑤ 王者の鎧の 絵と 3D が とどいた（`design/rpg/gear/b5_king_tripo_original.glb` → `public/assets/rpg/gear/b5_king.glb` 約 426KB・絵 `icons/b5_king.png` → `b5_king.webp`）。背中は マントで かくれる ので 補正なし。3D は 装備確認の ページ だけ
 - 2026-12-02 体⑥ 紅蓮の鎧の 絵と 3D が とどいた（`design/rpg/gear/b6_guren_tripo_original.glb` → `public/assets/rpg/gear/b6_guren.glb` 約 459KB・絵 `icons/b6_guren.png` → `b6_guren.webp`）。背中は ふさがって いる ので 補正なし。これで 体は 7種 そろった。3D は 装備確認の ページ だけ
+- 2026-12-02 企画者「黒影の鎧 背景みたいな もやもや いらない。エフェクトで 黒い もや 出して」→ 3D の 後ろの もや(体と つながって いない 2つの 板)を けずった(前の 3D は `unused/rpg_gear/b7_kokuei_with_mist.glb`)。着て いる 間 体の まわりに 黒い もやが 下から 立ちのぼる(`BODY_MIST`)
+- 2026-12-02 企画者「アジト・装備屋・ダンジョンに 入る 時 一瞬 そのままの 見た目が 出るの 嫌」→ 装備の 3D が そろうまで キャラを かくす(4秒 たっても そろわ なければ 出す)
