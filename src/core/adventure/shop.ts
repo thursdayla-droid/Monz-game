@@ -1,12 +1,12 @@
 /**
  * 冒険の 街の 装備屋と ガチャ(2026-11-30 企画者)。Phaser に 依存しない。
- * - 装備屋: 武器・防具・道具を MONZ コインで 買う。はじめは 下位 2種類、Lv30・Lv50 で 増える。ランクは 買うまで 分からない。最高 B
+ * - 装備屋: 武器・防具・道具を MONZ コインで 買う。いつも D ランク。10階の ボスを 倒すと 下位 2種目が 増える(shopStock)
  * - ガチャ: 武器 と 装備(頭・体・お守り)。課金の ジェム だけで 回す。A・S は ガチャか ドロップ だけ
  * 値段・確率は【仮】
  */
 import type { Rng } from '../rng';
 import type { AdvItem, GearSlot, Rank, UseKind } from './sim';
-import { BODY_LIST, BODY_MODEL, CHARM_LIST, GACHA_WEAPONS, GEAR_ICON, HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
+import { BODY_LIST, CHARM_LIST, GACHA_WEAPONS, HEAD_LIST, WEAPON_LIST } from '../rpg/roles';
 
 /** 店の 品物 */
 export type ShopItem =
@@ -55,10 +55,13 @@ const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
 
 /**
  * 店の 品ぞろえ。weapons = その キャラが 持てる 武器(ロールの 順。全部 持てる キャラは 全ロール)。
- * opened = 10階の ボスを 倒した か(2026-12-02 企画者「10Fの ボスを クリア するまで 下位 1種の 武器だけ・装備は 目出し帽と セットアップ・アイテムは 木の実だけ」)
+ * opened = 10階の ボスを 倒した か
+ * - 倒す まで(2026-12-02 企画者「下位 1種の 武器だけ・装備は 目出し帽と セットアップ・アイテムは 木の実だけ」)
+ * - 倒したら(2026-12-02 企画者「武器・装備は 下位 2種目の ランクD・アイテムは ポーションと ちからのあめ を 増やす」)
+ * お守り・ほかの アイテム・よみがえりの葉は まだ 売らない【仮】。level は 今は 使わない
  */
-export function shopStock(level: number, weapons: string[], opened = true): ShopItem[] {
-  const n = opened ? SHOP.weaponCount(level) : 1;
+export function shopStock(_level: number, weapons: string[], opened = true): ShopItem[] {
+  const n = opened ? 2 : 1;
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
   const seen = new Set<string>();
   const out: ShopItem[] = [];
@@ -68,23 +71,10 @@ export function shopStock(level: number, weapons: string[], opened = true): Shop
         seen.add(w);
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
-  // 頭は 名前つき(武器と 同じく Lv で 増える・3D が できた 物だけ)。まだ ない 時は ふつうの 頭【仮】
-  if (!opened) {
-    out.push({ kind: 'armor', slot: 'head', price: SHOP.armorPrice, name: HEAD_LIST[0] }, { kind: 'armor', slot: 'armor', price: SHOP.armorPrice, name: BODY_LIST[0] });
-    out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
-    return out;
-  }
-  const named: Partial<Record<string, string[]>> = { head: HEAD_LIST.slice(0, n).filter((h) => HEAD_MODEL[h]), armor: BODY_LIST.slice(0, n).filter((h) => BODY_MODEL[h]), charm: CHARM_LIST.slice(0, n).filter((h) => GEAR_ICON[h]) };
-  for (const slot of ARMOR) {
-    const list = named[slot] ?? [];
-    if (list.length) for (const h of list) out.push({ kind: 'armor', slot, price: SHOP.armorPrice, name: h });
-    else out.push({ kind: 'armor', slot, price: SHOP.armorPrice });
-  }
+  for (const h of HEAD_LIST.slice(0, n)) out.push({ kind: 'armor', slot: 'head', price: SHOP.armorPrice, name: h });
+  for (const h of BODY_LIST.slice(0, n)) out.push({ kind: 'armor', slot: 'armor', price: SHOP.armorPrice, name: h });
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
-  if (level >= 30) out.push({ kind: 'use', use: 'potion', price: SHOP.usePrice.potion });
-  if (level >= 50) out.push({ kind: 'use', use: 'kit', price: SHOP.usePrice.kit });
-  for (const u of ['candy', 'cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
-  out.push({ kind: 'use', use: 'leaf', price: SHOP.leafGem, gem: true });
+  if (opened) for (const u of ['potion', 'candy'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   return out;
 }
 

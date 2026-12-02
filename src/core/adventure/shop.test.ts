@@ -6,18 +6,11 @@ import { WEAPON_LIST, GACHA_WEAPONS, HEAD_LIST, BODY_LIST, CHARM_LIST } from '..
 import { GEAR_DESC } from '../rpg/gearInfo';
 
 describe('冒険の 街(2026-11-30 企画者)', () => {
-  it('装備屋: はじめは 下位 2種類・Lv30 で 3・Lv50 で 4。いちばん 上は ない。ランクは 最高 B', () => {
-    const w = (lv: number) => shopStock(lv, WEAPON_LIST.剣士).filter((x) => x.kind === 'weapon').length;
-    expect(w(1)).toBe(2);
-    expect(w(30)).toBe(3);
-    expect(w(50)).toBe(4);
-    expect(shopStock(1, WEAPON_LIST.剣士).some((x) => x.kind === 'use' && x.use === 'potion')).toBe(false);
-    expect(shopStock(30, WEAPON_LIST.剣士).some((x) => x.kind === 'use' && x.use === 'potion')).toBe(true);
+  it('装備屋: 売る 物は いつも D ランク', () => {
     const rng = mulberry32(1);
-    const it = shopStock(50, WEAPON_LIST.剣士)[0];
-    for (let i = 0; i < 500; i++) {
+    for (const it of shopStock(50, WEAPON_LIST.剣士)) {
       const got = buyItem(rng, 50, it);
-      expect(got.kind === 'gear' && ['D', 'C', 'B'].includes(got.rank)).toBe(true);
+      if (got.kind === 'gear') expect(got.rank).toBe('D');
     }
   });
   it('ガチャ: A・S も 出る・武器ガチャは ときどき ガチャ だけの 武器', () => {
@@ -97,5 +90,11 @@ describe('10階の ボスを 倒す まで(2026-12-02)', () => {
     expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual([WEAPON_LIST.剣士[0]]);
     expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', 'セットアップ']);
     expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry']);
+  });
+  it('倒したら 下位 2種目の 武器・目出し帽 鎖のずきん・セットアップ 鎖かたびら・ポーション と ちからのアメ が 増える', () => {
+    const st = shopStock(1, WEAPON_LIST.剣士, true);
+    expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 2));
+    expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', 'セットアップ', '鎖かたびら']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy']);
   });
 });

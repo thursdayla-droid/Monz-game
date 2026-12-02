@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_BUFF, USE_ITEMS, buffOn, giveUp, reviveLeaf, downLeft, DOWN_WAIT, setQuick, quickOf, boxCap, nextBoxCap, BOX_MAX, addToBag, dropBagItem, itemCount, newAdventure, stackBag, stepAdventure, takeFromBag, useBagItem, useCount, useQuick, STACK_MAX, type AdvItem } from './sim';
-import { sellPrice, shopStock, SHOP } from './shop';
+import { sellPrice, SHOP } from './shop';
 
 const st = () => newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 5);
 const idle = { mx: 0, mz: 0, attack: false, tech: null };
@@ -122,8 +122,7 @@ describe('持ち物(2026-12-01 企画者)', () => {
     expect(USE_ITEMS.potion.heal).toBeLessThan(0.5);
   });
   it('よみがえりの葉は ジェムで 買う・売れない・すぐ使う に 入れない', () => {
-    const leaf = shopStock(1, ['レザーグローブ']).find((x) => x.kind === 'use' && x.use === 'leaf');
-    expect(leaf && leaf.kind === 'use' && leaf.gem).toBe(true);
+    expect(SHOP.leafGem).toBeGreaterThan(0);
     expect(sellPrice({ kind: 'herb', use: 'leaf' })).toBe(0);
     const s = st();
     setQuick(s, 1, 'leaf');
