@@ -236,7 +236,8 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
             const btn = p <= 0 ? '<small style="color:#c8bcd8">売れない</small>' : ask === i ? `<button class="sl" data-i="${i}" data-n="1" style="background:#ff4a5a;color:#fff">本当に 売る</button>` : `<button class="sl" data-i="${i}" data-n="1">${n > 1 ? '1こ ' : ''}売る</button>${n > 1 ? ` <button class="sl" data-i="${i}" data-n="${n}">ぜんぶ</button>` : ''}`;
             const on = sel.has(i);
             const pick = p > 0 ? `<button class="pk" data-i="${i}" style="min-width:34px;padding:4px 8px;${on ? 'background:#ffd23a;color:#16101c' : 'background:#2a2040;color:#fff;border-color:#ffffff60'}">${on ? '✓' : '□'}</button> ` : '';
-            return `<div class="row" style="${on ? 'background:#ffd23a22' : ''}"><span>${pick}${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
+            const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : useArtHtml(it.use ?? 'berry', 26);
+            return `<div class="row" style="${on ? 'background:#ffd23a22' : ''}"><span style="display:flex;align-items:center;gap:6px">${pick}${art}<span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span></span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
           })
           .join('')
       : '<div class="say" style="font-size:15px;color:#c8bcd8">売れる 物が ない。（そうびして いる 物は はずして から）</div>';
@@ -255,7 +256,9 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const qUi = x.kind === 'use' ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${q}</b>${qBtn('1', '＋')}${qBtn('10', '+10')} ` : '';
         const total = x.price * (x.kind === 'use' ? q : 1);
         const can2 = gem ? ctx.gems() >= total : ctx.coins() >= total;
-        return `<div class="row"><span>${x.kind === 'use' ? `${useArtHtml(x.use, 22)} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${qUi}${gem ? `💎 ${total}` : `${total} コイン`} <button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>${x.kind === 'use' && q > 1 ? `${q}こ 買う` : '買う'}</button></span></div>`;
+        // 2026-12-02 企画者「ショップ 武器・装備 イメージ 画像 出して」
+        const art = x.kind === 'use' ? useArtHtml(x.use, 28) : artHtml(x.kind === 'weapon' ? 'weapon' : x.slot, x.name, 34);
+        return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${name(x)}${desc}</span></span><span style="white-space:nowrap">${qUi}${gem ? `💎 ${total}` : `${total} コイン`} <button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>${x.kind === 'use' && q > 1 ? `${q}こ 買う` : '買う'}</button></span></div>`;
       }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
