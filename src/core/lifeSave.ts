@@ -136,6 +136,8 @@ export interface AdvSave {
   box?: unknown[];
   /** 倉庫の 枠(30〜100。課金で 10ずつ) */
   boxMax?: number;
+  /** CROWNIE の 人に ジェムを 渡したか(1回 だけ。2026-12-02 企画者) */
+  crownGift?: boolean;
 }
 /** 装備の 名前を 変えた 時の 読みかえ(古い 名前 → 新しい 名前) */
 const GEAR_RENAME: Record<string, string> = { 強盗マスク: '目出し帽', 冥王の鎧: '黒影の鎧', パーカーセットアップ: 'セットアップ' }; // 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」・2026-12-02「パーカーセットアップを セットアップに」
@@ -159,7 +161,7 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}) };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */

@@ -21,6 +21,8 @@ import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
 const rpgTest = () => !!(window as { __MONZ_RPG?: boolean }).__MONZ_RPG || RPG_SPECIES.includes(partnerEntrant().entrant.species);
+/** CROWNIE の 人に 1回 だけ 渡す ジェム(2026-12-02 企画者) */
+const CROWN_GIFT = 100_000;
 /** 試作の 見た目: false = 3D(B)・true = 3D から 写した ドット(C) */
 const rpgPixel = { on: false };
 /** 試作で 動かす 擬人化の 種族 */
@@ -279,6 +281,15 @@ export class AdventureScene extends Phaser.Scene {
       }
     }
     this.buildDom(me);
+    // 2026-12-02 企画者「クラウニー 使ってる 人に だけ ジェム 渡せる？ 1回 だけ」「ジェム 100,000」→ 自分の MONZ が CROWNIE なら 冒険に 入った 時に 1回 だけ
+    {
+      const rec = new LifeRecord(loadLife());
+      if (me.species === 'crownie' && !rec.adv.crownGift) {
+        rec.setAdv({ gems: (rec.adv.gems ?? 0) + CROWN_GIFT, crownGift: true });
+        this.wallet();
+        window.setTimeout(() => this.message(`ジェム ${CROWN_GIFT.toLocaleString()} プレゼント！`), 600);
+      }
+    }
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
     if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
       showIntro(
