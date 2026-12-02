@@ -3,7 +3,7 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
-import { SLOT_NAMES, USE_ITEMS, BAG_LIMIT, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
+import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPull, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -75,6 +75,10 @@ export const TOWN_CSS = `
 .adv .gprize p{font-size:14px;font-weight:700;color:#e8dcf8;margin:8px 0 4px;line-height:1.5}
 .adv .gprize small{font-size:12px;color:#a898c0}
 .adv .gprize.on{transform:translate(-50%,-50%) scale(1);opacity:1}
+.adv .gprize.ten{width:min(560px,92vw);padding:12px 14px;font-size:16px}
+.adv .gprize.ten .grid10{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}
+.adv .gprize.ten .grid10>div{background:#2a2040;border:3px solid #ffffff40;border-radius:10px;padding:4px 2px;font-size:11px;line-height:1.25}
+.adv .gprize.ten .art{width:44px;height:44px;margin:0 auto 2px;font-size:34px}
 .adv .gprize.S,.adv .gprize.A{box-shadow:0 0 0 6px #ffd23a55,0 0 40px 10px #ffe08a}
 .adv .gstar{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
 @keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
@@ -353,6 +357,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   ov.innerHTML = `${pickHtml}<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
+    <button class="bt go10">10連で 回す<small>${SHOP.gachaCost * SHOP.gachaTen} ジェム</small></button>
     <div class="gem" style="font-weight:900;margin:6px 0"></div>
     ${dev ? '<button class="bt dev" style="background:#7ad8ff">確認用：ジェム +1000</button>' : ''}
     <button class="bt close" style="background:#2a2040;color:#fff;border-color:#ffffff60">とじる</button></div>`;
@@ -361,12 +366,14 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   const knob = ov.querySelector('.knob') as HTMLElement;
   const say = ov.querySelector('.say') as HTMLElement;
   const go1 = ov.querySelector('.go1') as HTMLButtonElement;
+  const go10 = ov.querySelector('.go10') as HTMLButtonElement;
   let turn = 0;
   let busy = false;
   const upd = (msg?: string) => {
     if (msg !== undefined) say.innerHTML = msg;
     (ov.querySelector('.gem') as HTMLElement).textContent = `もっている ジェム 💎 ${ctx.gems()}`;
     go1.disabled = busy || ctx.gems() < SHOP.gachaCost;
+    go10.disabled = busy || ctx.gems() < SHOP.gachaCost * SHOP.gachaTen;
   };
   upd(kind === 'weapon' ? '武器が 出る ガシャポン。A・S ランクや、ガチャ だけの 武器も 出る！' : '頭・体・お守りが 出る ガシャポン。A・S ランクも 出る！');
   ov.querySelector('.close')!.addEventListener('click', () => {
@@ -379,14 +386,22 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     ctx.refresh();
     upd();
   });
-  go1.addEventListener('click', () => {
-    if (busy || !ctx.spendGems(SHOP.gachaCost)) return;
-    const got = gachaPull(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : []);
-    if (!ctx.give(got)) {
-      ctx.spendGems(-SHOP.gachaCost);
+  // 2026-12-02 企画者「ガチャは 10連も できる ように」: n 回 まとめて 回す
+  const run = (n: number) => {
+    if (busy || !ctx.spendGems(SHOP.gachaCost * n)) return;
+    const all: AdvItem[] = [];
+    for (let i = 0; i < n; i++) {
+      const g = gachaPull(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : []);
+      if (!ctx.give(g)) break;
+      all.push(g);
+    }
+    // 持ち物に 入らなかった ぶんは ジェムを もどす
+    if (all.length < n) ctx.spendGems(-SHOP.gachaCost * (n - all.length));
+    if (!all.length) {
       upd('持ち物が いっぱいです。');
       return;
     }
+    const got = all[0];
     ctx.refresh();
     busy = true;
     ov.querySelectorAll('.gcap,.gprize,.gstar').forEach((e) => e.remove());
@@ -399,7 +414,8 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     window.setTimeout(() => {
       gp.classList.remove('spin');
       // カプセルが 転がり 出る(色は ランク)
-      const rank = got.kind === 'gear' ? got.rank : 'D';
+      const rk = (x: AdvItem) => (x.kind === 'gear' ? x.rank : 'D');
+      const rank = all.map(rk).reduce((a, b) => (RANKS.indexOf(b) > RANKS.indexOf(a) ? b : a), 'D' as (typeof RANKS)[number]);
       const cap = document.createElement('div');
       cap.className = 'gcap';
       cap.innerHTML = `<div class="t" style="background:${RANK_CAP[rank]}"></div><div class="b"></div>`;
@@ -412,10 +428,14 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
           cap.classList.add('open');
           // 中身: 装備の 絵・名前・説明(ランクの 説明は なし)。タップで とじる
           const pr = document.createElement('div');
-          pr.className = `gprize ${rank}`;
+          pr.className = `gprize ${rank}${all.length > 1 ? ' ten' : ''}`;
           const sl = got.kind === 'gear' ? got.slot : 'weapon';
           const nm = got.kind === 'gear' ? got.name : undefined;
-          pr.innerHTML = `${artHtml(sl, nm, 96)}<div>${itemLabel(got)}</div><p>${gearDesc(sl, nm)}</p><small>タップで とじる</small>`;
+          // 10連: 出た 物を ならべる(いっぱいで 入らなかった ぶんは ジェムを もどした)
+          pr.innerHTML =
+            all.length > 1
+              ? `<div>${all.length}こ 出た！</div><div class="grid10">${all.map((x) => (x.kind === 'gear' ? `<div style="border-color:${RANK_CAP[x.rank]}">${artHtml(x.slot, x.name, 44)}${itemLabel(x)}</div>` : '')).join('')}</div>${all.length < n ? `<p>持ち物が いっぱいで ${n - all.length}回 ぶんの ジェムを もどした</p>` : ''}<small>タップで とじる</small>`
+              : `${artHtml(sl, nm, 96)}<div>${itemLabel(got)}</div><p>${gearDesc(sl, nm)}</p><small>タップで とじる</small>`;
           ov.appendChild(pr);
           pr.addEventListener('click', () => pr.remove());
           requestAnimationFrame(() => pr.classList.add('on'));
@@ -432,12 +452,14 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
             }
           } else audio.se('select');
           busy = false;
-          upd(`${itemLabel(got)} が 出た！`);
+          upd(all.length > 1 ? `${all.length}こ 出た！` : `${itemLabel(got)} が 出た！`);
         },
         { once: true },
       );
     }, 950);
-  });
+  };
+  go1.addEventListener('click', () => run(1));
+  go10.addEventListener('click', () => run(SHOP.gachaTen));
 }
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */

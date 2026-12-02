@@ -6,7 +6,7 @@
  */
 import type { Rng } from '../rng';
 import type { AdvItem, GearSlot, Rank, UseKind } from './sim';
-import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
+import { BODY_LIST, BODY_MODEL, CHARM_LIST, GACHA_WEAPONS, GEAR_ICON, HEAD_LIST, HEAD_MODEL, WEAPON_LIST } from '../rpg/roles';
 
 /** 店の 品物 */
 export type ShopItem =
@@ -33,8 +33,11 @@ export const SHOP = {
   gachaCost: 100,
   /** ガチャの ランクの 出やすさ(D・C・B・A・S)【仮】 */
   gachaOdds: [30, 30, 25, 11, 4],
-  /** 武器ガチャで ガチャ だけの 武器(炎・闇)が 出る 割合【仮】 */
-  gachaSpecial: 0.06,
+  /** ガチャ だけの 物が 出る 割合(2026-12-02 企画者「紅蓮と 黒影は 出にくく。3%ずつ ぐらい」)【仮】 */
+  gachaFire: 0.03,
+  gachaDark: 0.03,
+  /** 10連(2026-12-02 企画者)。ジェムは 10回 ぶん【仮】 */
+  gachaTen: 10,
   /** 売る 値段(2026-12-01 企画者「装備屋で いらない 装備や アイテムを 売れる ように」)【仮】: 装備は ランクで・道具は 買う 値段の 半分 */
   sellGear: { D: 40, C: 80, B: 150, A: 300, S: 600 } as Record<Rank, number>,
   sellUseRate: 0.5,
@@ -106,7 +109,7 @@ export function buyItem(_rng: Rng, _level: number, it: ShopItem): AdvItem {
 /**
  * ガチャ 1回。weapon = 武器ガチャ・gear = 装備ガチャ(頭・体・お守り)。
  * 2026-12-02 企画者「7種類は ダメで 下から 3番目から 7番目の 武器・装備が 出る」→ 下の 2つは 出ない。
- * 6・7番目(ガチャ だけ = 紅蓮・黒影)は gachaSpecial の 割合【仮】、のこりは 3〜5番目
+ * 6番目 = 紅蓮(gachaFire)・7番目 = 黒影(gachaDark)【仮】、のこりは 3〜5番目
  */
 export function gachaPull(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], special: string[]): AdvItem {
   const rank = pick<Rank>(rng, ['D', 'C', 'B', 'A', 'S'], SHOP.gachaOdds);
@@ -114,11 +117,13 @@ export function gachaPull(rng: Rng, kind: 'weapon' | 'gear', weapons: string[], 
   if (kind === 'gear') {
     const slot = one(ARMOR);
     const list = slot === 'head' ? HEAD_LIST : slot === 'armor' ? BODY_LIST : CHARM_LIST;
-    const sp = rng() < SHOP.gachaSpecial;
-    return { kind: 'gear', slot, rank, name: one(sp ? list.slice(5, 7) : list.slice(2, 5)) };
+    const r = rng();
+    return { kind: 'gear', slot, rank, name: r < SHOP.gachaFire ? list[5] : r < SHOP.gachaFire + SHOP.gachaDark ? list[6] : one(list.slice(2, 5)) };
   }
   const low = new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)));
-  const sp = special.length && rng() < SHOP.gachaSpecial;
-  const pool = sp ? special : weapons.filter((w) => !low.has(w));
+  const r = rng();
+  const fire = special.filter((w) => Object.values(GACHA_WEAPONS).some((l) => l[0] === w));
+  const dark = special.filter((w) => Object.values(GACHA_WEAPONS).some((l) => l[1] === w));
+  const pool = r < SHOP.gachaFire && fire.length ? fire : r >= SHOP.gachaFire && r < SHOP.gachaFire + SHOP.gachaDark && dark.length ? dark : weapons.filter((w) => !low.has(w));
   return { kind: 'gear', slot: 'weapon', rank, name: one(pool.length ? pool : weapons) };
 }

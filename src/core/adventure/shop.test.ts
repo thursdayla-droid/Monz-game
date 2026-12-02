@@ -36,6 +36,21 @@ describe('冒険の 街(2026-11-30 企画者)', () => {
     const g = gachaPull(rng, 'gear', [], []);
     expect(g.kind === 'gear' && g.slot !== 'weapon').toBe(true);
   });
+  it('ガチャ: 紅蓮 3%・黒影 3%(2026-12-02)', () => {
+    const rng = mulberry32(11);
+    const N = 40000;
+    let fire = 0;
+    let dark = 0;
+    let wf = 0;
+    for (let i = 0; i < N; i++) {
+      const g = gachaPull(rng, 'gear', [], []);
+      if (g.kind === 'gear' && g.name?.startsWith('紅蓮')) fire++;
+      if (g.kind === 'gear' && g.name?.startsWith('黒影')) dark++;
+      const w = gachaPull(rng, 'weapon', WEAPON_LIST.剣士, GACHA_WEAPONS.剣士);
+      if (w.kind === 'gear' && w.name === '紅蓮剣') wf++;
+    }
+    for (const v of [fire, dark, wf]) expect(Math.abs(v / N - 0.03)).toBeLessThan(0.005);
+  });
   it('ガチャは 下から 3〜7番目 だけ(2026-12-02)', () => {
     const rng = mulberry32(7);
     const got = new Set<string>();
