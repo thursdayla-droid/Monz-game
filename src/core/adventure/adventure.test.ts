@@ -1462,22 +1462,28 @@ describe('お守りの スキル(2026-12-02)', () => {
 });
 
 describe('ワールド2(2026-12-02)', () => {
-  it('ステージ 11〜20 は 広い 原っぱ・しかけは 1つ(鐘・噴水・鍵)・のこりは 敵を 倒す', () => {
+  it('ステージ 11〜20 は 広い 原っぱ・しかけは 1〜3つ(鐘・噴水・鍵)・のこりは 敵を 倒す', () => {
     const seen = new Set<string>();
+    const counts = new Set<number>();
     let s = newAdventure(9, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
     for (let seed = 1; seed < 80; seed++) {
       const t = newAdventure(seed, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
       const g = t.puzzles.filter((z) => z.kind !== 'kill');
-      expect(g.length).toBe(1);
-      seen.add(g[0].kind);
-      if (g[0].kind === 'fountain') s = t;
-      if (g[0].kind === 'bell') expect(g[0].bells!.length).toBe(3);
-      if (g[0].kind === 'key') {
-        const kd = t.floor.doors[g[0].room];
-        expect(Math.hypot(g[0].key!.x - kd.x, g[0].key!.z - kd.z)).toBeGreaterThan(10);
+      expect(g.length).toBeGreaterThanOrEqual(1);
+      expect(g.length).toBeLessThanOrEqual(3);
+      counts.add(g.length);
+      for (const z of g) {
+        seen.add(z.kind);
+        if (z.kind === 'fountain') s = t;
+        if (z.kind === 'bell') expect(z.bells!.length).toBe(3);
+        if (z.kind === 'key') {
+          const kd = t.floor.doors[z.room];
+          expect(Math.hypot(z.key!.x - kd.x, z.key!.z - kd.z)).toBeGreaterThan(10);
+        }
       }
     }
     expect([...seen].sort()).toEqual(['bell', 'fountain', 'key']);
+    expect([...counts].sort()).toEqual([1, 2, 3]);
     expect(s.floor.w).toBeGreaterThan(60);
     // 元栓を さわると 噴水の 水が 止まって 進める
     const f = s.puzzles.find((z) => z.kind === 'fountain')!;

@@ -847,8 +847,11 @@ function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number 
 function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
   // ボスの ステージ(15・20): さいごの 門は ボスを 倒すと ひらく(ほかの 3つは 鐘・噴水・鍵)
   // 2026-12-02 企画者「ギミックは こんなに 頻繁に なくて 良い。もっと 戦闘を 楽しみたい」→ しかけは 1つだけ(鐘・噴水・鍵の どれか)・のこりは 敵を 倒す 門
-  const gim = (['bell', 'fountain', 'key'] as PuzzleKind[])[Math.floor(rng() * 3)];
-  const kinds: PuzzleKind[] = boss ? [gim, 'kill', 'kill'] : [gim, 'kill', 'kill', 'kill'];
+  // 2026-12-02 企画者「仕掛けは 1つ じゃなくても 良い。ステージに 1から 3で ランダム」→ 1〜3つ(鐘・噴水・鍵から ちがう 物)・のこりは 敵を 倒す
+  const pool = (['bell', 'fountain', 'key'] as PuzzleKind[]).sort(() => rng() - 0.5);
+  const slots = boss ? 3 : 4;
+  const n = 1 + Math.floor(rng() * 3);
+  const kinds: PuzzleKind[] = [...pool.slice(0, n), ...Array<PuzzleKind>(slots - n).fill('kill')];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
