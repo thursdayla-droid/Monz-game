@@ -131,6 +131,8 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
  */
 const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null } = { floor: 1, carry: null };
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
+/** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
+const OPEN_TOP = 20;
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
 const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
@@ -347,7 +349,8 @@ export class AdventureScene extends Phaser.Scene {
       audio.se('tap');
       // クリア → 次の 階へ(持ち物と 装備を 持ちこす)。負け → 同じ 階を もう一度
       // ワールドの さいご(ステージ 10・20)の あとは その ワールドの はじめから
-      if (this.state.result === 'clear' && advRun.floor % ALLEY_TOP !== 0) {
+      // 2026-12-02 ワールド2 を 開けた: ステージ 10 の あとは ステージ 11 へ(つぎの ワールドが ある 時)
+      if (this.state.result === 'clear' && (advRun.floor % ALLEY_TOP !== 0 || advRun.floor < OPEN_TOP)) {
         advRun.floor++;
         advRun.carry = { bag: this.state.bag, gear: this.state.gear, quick: this.state.quick };
       } else if (this.state.result === 'clear') {
@@ -457,7 +460,7 @@ export class AdventureScene extends Phaser.Scene {
       $('.devFl').addEventListener('click', () => {
         // 2026-12-02 確認用: ワールド2(ステージ 11〜20)も
         // 街に いる 時は 1つめを 押すと その ステージへ(街の 外へ)
-        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (ALLEY_TOP * 2)) + 1;
+        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % OPEN_TOP) + 1;
         advRun.carry = null;
         advPlace.kind = 'dungeon';
         advPlace.from = '';
@@ -1313,7 +1316,7 @@ export class AdventureScene extends Phaser.Scene {
       return;
     }
     // ボスの 階を クリア: 次から その 先の 階を えらべる(中ボス 5階 → 6階から・ボス 10階 → 11階から)
-    if (rpgTest() && s.result === 'clear' && (advRun.floor === 5 || advRun.floor === 10)) {
+    if (rpgTest() && s.result === 'clear' && advRun.floor % 5 === 0) {
       const rec = new LifeRecord(loadLife());
       if ((rec.adv.reach ?? 0) < advRun.floor) rec.setAdv({ reach: advRun.floor });
     }
@@ -1321,7 +1324,7 @@ export class AdventureScene extends Phaser.Scene {
     const res = this.root!.querySelector('.result') as HTMLElement;
     res.classList.toggle('lose', s.result === 'lose');
     (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor === ALLEY_TOP ? '路地裏 CLEAR' : advRun.floor === ALLEY_TOP * 2 ? '広場 CLEAR' : `STAGE ${advRun.floor} CLEAR`) : 'LOSE';
-    (res.querySelector('.again') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor % ALLEY_TOP !== 0 ? `ステージ ${advRun.floor + 1}へ ▶` : `ステージ ${advRun.floor - ALLEY_TOP + 1}から`) : 'もう一度';
+    (res.querySelector('.again') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor % ALLEY_TOP !== 0 || advRun.floor < OPEN_TOP ? `ステージ ${advRun.floor + 1}へ ▶` : `ステージ ${advRun.floor - ALLEY_TOP + 1}から`) : 'もう一度';
     (res.querySelector('.prize') as HTMLElement).textContent = `EXP +${got.exp}　コイン +${got.coins}`;
     window.setTimeout(() => (res.style.display = 'flex'), 700);
     audio.se(s.result === 'clear' ? 'cheer' : 'back');

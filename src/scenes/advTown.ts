@@ -606,11 +606,12 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
  * open = 入れる(絵と 敵が そろった 物だけ 地図に 出す)。x・y = 一枚絵の 上の ピンの 場所(%)
  */
 const WORLDS = [
-  { w: 1, x: 13, y: 60, name: '路地裏', open: true },
-  { w: 2, x: 33, y: 33, name: '明るい広場', open: false },
-  { w: 3, x: 52, y: 52, name: '竜宮城', open: false },
-  { w: 4, x: 63, y: 8, name: '天空', open: false },
-  { w: 5, x: 86, y: 14, name: 'マグマ', open: false },
+  // need = 倒した ボスの ステージ(この ステージの ボスを 倒すと 地図に 出る)。2026-12-02 企画者「ワールド2 開けて」
+  { w: 1, x: 13, y: 60, name: '路地裏', open: true, need: 0 },
+  { w: 2, x: 33, y: 33, name: '明るい広場', open: true, need: 10 },
+  { w: 3, x: 52, y: 52, name: '竜宮城', open: false, need: 20 },
+  { w: 4, x: 63, y: 8, name: '天空', open: false, need: 30 },
+  { w: 5, x: 86, y: 14, name: 'マグマ', open: false, need: 40 },
 ];
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
@@ -641,7 +642,7 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     mp.className = 'wmap';
     // 2026-12-02 企画者の 一枚絵(横長)。画面に あわせて 切りとり、ピンは 絵の 上に 置く
     mp.innerHTML = `<div class="wimg" style="background-image:url('${assetUrl('assets/adventure/world_map.webp')}')">
-      ${WORLDS.filter((o) => o.open)
+      ${WORLDS.filter((o) => o.open && reach >= o.need)
         .map((o) => `<button class="spot" data-w="${o.w}" style="left:${o.x}%;top:${o.y}%"><i></i><b>WORLD ${o.w}<small>${o.name}</small></b></button>`)
         .join('')}</div>
       <div class="ttl">WORLD MAP<small>ホストが えらぶ</small></div>
@@ -659,17 +660,18 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
         }
         audio.se('select');
         mp.remove();
-        step2();
+        step2(Number(b.dataset.w));
       }),
     );
   };
-  const step2 = () => {
+  const step2 = (w = 1) => {
+    // ワールドの はじめ・中ボスの あと(例 ワールド2 = 11・16)
+    const b = (w - 1) * 10;
     const opts = [
-      { f: 1, ok: true, note: '' },
-      { f: 6, ok: reach >= 5, note: 'ステージ 5の 中ボスを 倒すと えらべる' },
-      { f: 11, ok: false, note: reach >= 10 ? 'ステージ 11から 先は まだ ない' : 'ステージ 10の ボスを 倒すと えらべる' },
+      { f: b + 1, ok: true, note: '' },
+      { f: b + 6, ok: reach >= b + 5, note: `ステージ ${b + 5}の 中ボスを 倒すと えらべる` },
     ];
-    pn.innerHTML = `<button class="close">とじる</button><h2>WORLD 1</h2><div class="say">どの ステージから 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの ステージから えらべる</small></div>
+    pn.innerHTML = `<button class="close">とじる</button><h2>WORLD ${w}</h2><div class="say">どの ステージから 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの ステージから えらべる</small></div>
       ${opts.map((o) => `<button class="bt fl" data-f="${o.f}" ${o.ok ? '' : 'disabled'}>ステージ ${o.f}から<small>${o.ok ? '' : o.note}</small></button>`).join('')}`;
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelectorAll<HTMLButtonElement>('.fl').forEach((b) =>
