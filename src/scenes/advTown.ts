@@ -27,6 +27,9 @@ export const TOWN_CSS = `
 .adv .ov .row button,.adv .ov .sellbar button{font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
 .adv .ov .row button[disabled],.adv .ov .sellbar button[disabled]{background:#5a5068;color:#c8bcd8}
 .adv .ov .close{float:right;font:900 15px ${UI_FONT};padding:5px 12px;border-radius:10px;border:2px solid #ffffff80;background:#2a2040;color:#fff}
+.adv .tour{position:absolute;inset:0;z-index:29}
+.adv .tour .cap{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);width:min(620px,86vw);background:#16101cee;border:3px solid #ffd23a;border-radius:14px;padding:12px 18px;color:#fff;font:900 min(22px,5vh) ${UI_FONT};text-align:center;line-height:1.5}
+.adv .tour .cap small{display:block;font-size:12px;color:#c8bcd8;margin-top:4px}
 .adv .story{position:absolute;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:900 min(34px,6vh) ${UI_FONT};text-align:center;gap:14px}
 .adv .story small{font-size:14px;color:#8a809a}
 .adv .story .art{font-size:min(110px,22vh)}
@@ -124,6 +127,31 @@ const panel = (root: HTMLElement, html: string): HTMLElement => {
   root.appendChild(ov);
   return ov;
 };
+
+/**
+ * はじめて 街に ついた 時の 案内(2026-12-02 企画者「装備屋・ガチャ・倉庫・アジトを 映して 説明。そのあと 街の 入口から」)。
+ * 画面 ぜんたいで タップを うけて(その 間は 動けない)、見せる 場所へ カメラを 動かす
+ */
+export function showTour(root: HTMLElement, steps: { text: string; at: { x: number; z: number } }[], focus: (at: { x: number; z: number } | null) => void, done: () => void): void {
+  const el = document.createElement('div');
+  el.className = 'tour';
+  root.appendChild(el);
+  let i = 0;
+  const show = () => {
+    focus(steps[i].at);
+    el.innerHTML = `<div class="cap">${steps[i].text}<small>タップで つぎへ</small></div>`;
+  };
+  show();
+  el.addEventListener('click', () => {
+    audio.se('tap');
+    i++;
+    if (i >= steps.length) {
+      el.remove();
+      focus(null);
+      done();
+    } else show();
+  });
+}
 
 /** はじめの ストーリー(一枚絵 3枚。絵は 企画者が 用意する まで 文字だけの 仮) */
 export function showIntro(root: HTMLElement, name: string, done: () => void): void {

@@ -3,7 +3,7 @@ import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
-import { showBox, showGacha, showHideout, showIntro, showShop, TOWN_CSS, type TownCtx } from './advTown';
+import { showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
@@ -275,8 +275,11 @@ export class AdventureScene extends Phaser.Scene {
     this.buildDom(me);
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
     if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
-      showIntro(this.root!, me.name, () => new LifeRecord(loadLife()).setAdv({ intro: true }));
-    }
+      showIntro(this.root!, me.name, () => {
+        new LifeRecord(loadLife()).setAdv({ intro: true });
+        this.townTour();
+      });
+    } else if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.tour) this.townTour();
     // 倒れて ワールドに もどった(2026-12-01 企画者「60秒後に 自動的に ワールドに 戻す」)→ アジトで 地図を 開く
     if (rpgTest() && advPlace.kind === 'hideout' && advPlace.openMap) {
       advPlace.openMap = false;
@@ -324,7 +327,7 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + 1000 });
         this.wallet();
       });
-      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => undefined));
+      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => this.townTour(true)));
       this.wallet();
     }
     $('.back').addEventListener('click', () => this.leave());
@@ -835,6 +838,44 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   /** 持ち物と 装備(企画者「今 持ってる アイテム一覧と 装備を 変更できる アイテムボタン」)。2026-12-01〜 開いている 間も ゲームは 進む */
+  /**
+   * はじめて 街に ついた 時の 案内(2026-12-02 企画者)。装備屋 → ガチャ → 倉庫 → アジトを 映す → 街の 入口から。
+   * again = 確認用の「はじめの話」から(保存は かえない)
+   */
+  private townTour(again = false): void {
+    const s = this.state;
+    const root = this.root;
+    if (!root || !this.view || s.place !== 'town') return;
+    const at = (id: string, dz = 0) => {
+      const ps = (s.spots ?? []).filter((x) => x.id === id);
+      if (!ps.length) return { x: s.player.x, z: s.player.z };
+      return { x: ps.reduce((a, b) => a + b.x, 0) / ps.length, z: ps.reduce((a, b) => a + b.z, 0) / ps.length + dz };
+    };
+    const gw = at('gachaW');
+    const gg = at('gachaG');
+    // 街の 入口(はじめの 場所)に 立たせて おく
+    const start = s.floor.start;
+    s.player.x = start.x;
+    // 広場の いちばん 手前(南の はし)= 街の 入口
+    s.player.z = start.z + 4.5;
+    s.player.face = -Math.PI / 2;
+    showTour(
+      root,
+      [
+        { text: 'ここは 装備屋。<br>武器や 防具が 買える。', at: at('shop', -2.5) },
+        { text: 'こっちは ガチャ。<br>ジェムで ガチャを 回せる。', at: { x: (gw.x + gg.x) / 2, z: (gw.z + gg.z) / 2 - 2.2 } },
+        { text: 'これは 倉庫。<br>持ち物を しまって おける。', at: at('box', -0.5) },
+        { text: 'そして アジト。<br>ここから 旅に 出れる らしい。<br>とりあえず 行って みろ。', at: at('hideout', -3) },
+      ],
+      (p) => {
+        if (this.view) this.view.camFocus = p;
+      },
+      () => {
+        if (!again) new LifeRecord(loadLife()).setAdv({ tour: true });
+      },
+    );
+  }
+
   private openBag(): void {
     if (this.done) return;
     audio.se('tap');

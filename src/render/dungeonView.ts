@@ -1598,6 +1598,9 @@ export class DungeonView {
   /** 装備の ランクの 光(企画者「装備の 見た目 A」: ランクごとに 体の まわりが 光る) */
   private aura: THREE.Mesh;
   private auraMat: THREE.MeshBasicMaterial;
+  /** カメラで 見せる 場所(案内の 時だけ。null = キャラに ついていく) */
+  camFocus: { x: number; z: number } | null = null;
+  private camAt: { x: number; z: number } | null = null;
   /** 黒影の鎧の 黒い もや */
   private mist: THREE.Sprite[] = [];
   ready = false;
@@ -4568,9 +4571,17 @@ export class DungeonView {
     // あかりと カメラ(ななめ上から ついていく)
     this.moon.position.set(p.x - 4, 20, p.z + 8);
     this.moon.target.position.set(p.x, 0, p.z);
-    const cx = p.x + (Math.random() - 0.5) * this.shake;
-    // 街・建物の 中: 少し 奥(北の 建物の 方)を 見る
-    const cz = p.z + (Math.random() - 0.5) * this.shake - (s.place === 'town' ? 4 : 0);
+    // 街・建物の 中: 少し 奥(北の 建物の 方)を 見る。camFocus = 案内で 見せる 場所(ゆっくり 動く。2026-12-02)
+    const tx = this.camFocus ? this.camFocus.x : p.x;
+    const tz = this.camFocus ? this.camFocus.z : p.z - (s.place === 'town' ? 4 : 0);
+    if (!this.camAt || (!this.camFocus && Math.hypot(this.camAt.x - tx, this.camAt.z - tz) < 0.05)) this.camAt = { x: tx, z: tz };
+    else {
+      const k = 1 - Math.exp(-dt * 3.5);
+      this.camAt.x += (tx - this.camAt.x) * k;
+      this.camAt.z += (tz - this.camAt.z) * k;
+    }
+    const cx = this.camAt.x + (Math.random() - 0.5) * this.shake;
+    const cz = this.camAt.z + (Math.random() - 0.5) * this.shake;
     this.shake *= Math.exp(-dt * 12);
     // 角度は 最初の 試作と 同じ(約58度。2026-11-07 企画者「真上からは嫌・角度は最初のぐらい」)
     this.camera.position.set(cx, 17, cz + 17); // 同じ日「若干 真上っぽい」→ 45度に
