@@ -261,7 +261,26 @@ describe('冒険の 動き', () => {
     };
     const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 1)))].sort();
     expect(names(10)).toEqual(low);
-    expect(names(11).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+    // 2026-12-02 11〜20階は 下から 2種類まで・21階から ぜんぶ
+    expect(names(15)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 2)))].sort());
+    expect(names(21).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+  });
+  it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 いちばん下は C〜A・2番目は D〜B', () => {
+    const look = (floor: number) => {
+      const s = newAdventure(4, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, floor);
+      equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
+      for (let i = 0; i < 4000; i++) dropAt(s, 0, 0, 1, 0);
+      const out: Record<string, Set<string>> = {};
+      for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') (out[Object.values(WEAPON_LIST).some((l) => l[0] === d.item.name) ? 'low' : 'two'] ??= new Set()).add((d.item as { rank: string }).rank);
+      return out;
+    };
+    // 置き物の 装備は B まで(cap)なので ランクの 上限だけ 見る
+    const f5 = look(5);
+    expect([...f5.low].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
+    const f15 = look(15);
+    expect([...f15.low].every((r) => ['C', 'B', 'A'].includes(r))).toBe(true);
+    expect(f15.low.has('D')).toBe(false);
+    expect([...f15.two].every((r) => ['D', 'C', 'B'].includes(r))).toBe(true);
   });
   it('持てない 武器は 装備 できない(拾える)', () => {
     const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1);

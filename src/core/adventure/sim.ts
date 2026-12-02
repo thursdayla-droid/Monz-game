@@ -2307,33 +2307,38 @@ export function rollGearRank(s: AdvState, table: readonly number[]): Rank | null
 }
 
 /** ランクが 決まった あと、落とす 装備を 1つ えらぶ(武器・アタマ・ヨロイ・オマモリ) */
-function gearItem(s: AdvState, rank: Rank): AdvItem {
+/**
+ * 階で 落とす 装備の 種類と ランクを しぼる(2026-12-02 企画者)。idx = 下から 何番目の 種類か(null = しぼらない)
+ * 1〜10階: いちばん 下の 1種類・D〜B ／ 11〜20階: いちばん 下の 1種類の C〜A か 下から 2番目の D〜B(半々)
+ */
+function floorPick(s: AdvState, rank: Rank): { rank: Rank; idx: number | null } {
+  const r = RANKS.indexOf(rank);
+  const clamp = (lo: number, hi: number) => RANKS[Math.max(lo, Math.min(hi, r))];
+  if (s.floorNo <= WEAPON_LOW.untilFloor) return { rank: clamp(0, 2), idx: 0 };
+  if (s.floorNo <= WEAPON_LOW.midFloor) return s.rng() < 0.5 ? { rank: clamp(1, 3), idx: 0 } : { rank: clamp(0, 2), idx: 1 };
+  return { rank, idx: null };
+}
+
+function gearItem(s: AdvState, rank0: Rank): AdvItem {
+  const { rank, idx } = floorPick(s, rank0);
   const slots: GearSlot[] = s.weapons?.length ? ['weapon', 'head', 'armor', 'charm'] : ['head', 'armor', 'charm'];
   const slot = slots[Math.floor(s.rng() * slots.length)];
   const item: AdvItem & { kind: 'gear' } = { kind: 'gear', slot, rank };
   if (slot === 'weapon') {
-    // 10階 までは 下位の 武器 だけ(2026-11-28 企画者)。ガチャの 武器は 落ちない
-    // 下の 階は 下の 武器 だけ(全部 持てる キャラは ロールごとに 下の 武器)
+    // 下の 階は 下の 武器 だけ(各ロールの idx 番目)。ガチャの 武器は 落ちない
     // 2026-12-01 企画者「敵が 落とす 武器は 装備 できない ものも 出て いい(オンラインで 交換 できる)」→ ぜんぶの ロールの 武器から
-    const all = [...new Set(Object.values(WEAPON_LIST).flat())];
-    const low = (n: string) => Object.values(WEAPON_LIST).some((l) => l.includes(n) && l.indexOf(n) < WEAPON_LOW.count);
-    const pool = s.floorNo <= WEAPON_LOW.untilFloor ? all.filter(low) : all;
+    const lists = Object.values(WEAPON_LIST);
+    const pool = idx === null ? [...new Set(lists.flat())] : [...new Set(lists.map((l) => l[Math.min(idx, l.length - 1)]))];
     item.name = pool[Math.floor(s.rng() * pool.length)];
   }
-  // 頭(2026-12-01 企画者「1階から 10階は 下の 1種類」)。3D が できた 物だけ 名前つき【仮】
-  if (slot === 'head') {
-    const ok = HEAD_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => HEAD_MODEL[n]);
-    if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
-  }
-  if (slot === 'armor') {
-    const ok = BODY_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => BODY_MODEL[n]);
-    if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
-  }
-  // お守り(2026-12-02)。絵が できた 物だけ 名前つき【仮】
-  if (slot === 'charm') {
-    const ok = CHARM_LIST.slice(0, s.floorNo <= WEAPON_LOW.untilFloor ? 1 : 5).filter((n) => GEAR_ICON[n]);
-    if (ok.length) item.name = ok[Math.floor(s.rng() * ok.length)];
-  }
+  // 頭・体・お守り: 3D(お守りは 絵)が できた 物だけ 名前つき【仮】。しぼる 時は idx 番目(まだ ない 時は それより 下で いちばん 上)
+  const named = (list: string[], ok: (n: string) => boolean): void => {
+    const c = idx === null ? list.slice(0, 5).filter(ok) : list.slice(0, idx + 1).filter(ok).slice(-1);
+    if (c.length) item.name = c[Math.floor(s.rng() * c.length)];
+  };
+  if (slot === 'head') named(HEAD_LIST, (n) => !!HEAD_MODEL[n]);
+  if (slot === 'armor') named(BODY_LIST, (n) => !!BODY_MODEL[n]);
+  if (slot === 'charm') named(CHARM_LIST, (n) => !!GEAR_ICON[n]);
   return item;
 }
 
