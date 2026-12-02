@@ -2831,7 +2831,9 @@ export class DungeonView {
       const kind = s.puzzles[i]?.kind ?? 'none';
       if (this.field) {
         // ワールド2: 噴水の ゾーンは 水の かべ(噴水の 水が 道を ふさぐ)・ほかは 木の 門【仮】
-        const g = kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
+        // 2026-12-02 企画者の 絵(門・噴水)。すき間(たて 3マス)に カメラに 向いた 板を ならべる
+        const art = kind === 'fountain' ? 'w2_fountain' : 'w2_gate';
+        const g = this.gimArt(art) ? this.fieldDoorBoards(art, kind === 'fountain', kind === 'key') : kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
         g.position.set(d.x, 0, d.z);
         g.userData.base = 0;
         g.visible = !s.puzzles[i]?.solved;
@@ -2935,7 +2937,7 @@ export class DungeonView {
         this.bellObjs.push({ g, mat, b });
       }
       if (z.valve) {
-        const { g, wheel, mat } = valveMesh();
+        const { g, wheel, mat } = this.gimArt('w2_valve') ? this.valveBoard() : valveMesh();
         g.position.set(z.valve.x, 0, z.valve.z);
         this.scene.add(g);
         this.valveObjs.push({ g, wheel, mat, v: z.valve });
@@ -2956,6 +2958,50 @@ export class DungeonView {
   private gimArt(name: string): boolean {
     const path = `assets/adventure/${name}.webp`;
     return !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(path) === path);
+  }
+  /** ワールド2 の 門・噴水の 絵を すき間に ならべる(鍵の 門は 金の 南京錠を 足す) */
+  private fieldDoorBoards(art: string, water: boolean, lock: boolean): THREE.Group {
+    const t = new THREE.TextureLoader().load(assetUrl(`assets/adventure/${art}.webp`));
+    t.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    const aspect = water ? 1128 / 1242 : 1243 / 1105;
+    const zs = water ? [-CELL * 0.75, CELL * 0.75] : [-CELL, 0, CELL];
+    const w = water ? 3.0 : 2.3;
+    const h = (w / aspect) * Math.SQRT2;
+    const boards: THREE.Mesh[] = [];
+    for (const dz of zs) {
+      const geo = new THREE.PlaneGeometry(w, h);
+      geo.translate(0, h / 2, 0);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35 }));
+      m.position.z = dz;
+      g.add(m);
+      boards.push(m);
+    }
+    if (water) g.userData.water = [];
+    if (lock) {
+      const gold = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x6a4a00 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.2), gold);
+      body.position.set(0, 1.4, CELL + 0.3);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.06, 8, 16, Math.PI), gold);
+      loop.position.set(0, 1.68, CELL + 0.3);
+      g.add(body, loop);
+    }
+    return g;
+  }
+  /** 元栓の 絵(しめると 緑っぽく) */
+  private valveBoard(): { g: THREE.Group; wheel: THREE.Object3D; mat: THREE.MeshLambertMaterial } {
+    const t = new THREE.TextureLoader().load(assetUrl('assets/adventure/w2_valve.webp'));
+    t.colorSpace = THREE.SRGBColorSpace;
+    const w = 1.2;
+    const h = (w / (855 / 1190)) * Math.SQRT2;
+    const geo = new THREE.PlaneGeometry(w, h);
+    geo.translate(0, h / 2, 0);
+    const mat = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.35 });
+    const m = new THREE.Mesh(geo, mat);
+    const g = new THREE.Group();
+    g.add(m);
+    g.userData.art = true;
+    return { g, wheel: m, mat };
   }
   /** 鐘の 絵(カメラに 向いた 板)。鳴らすと 緑っぽく・ゆれる */
   private bellBoard(): { g: THREE.Group; mat: THREE.MeshLambertMaterial } {
@@ -3915,6 +3961,11 @@ export class DungeonView {
       bell.rotation.z = o.b.rung ? Math.sin(now * 7) * (o.g.userData.art ? 0.05 : 0.18) : Math.sin(now * 2) * (o.g.userData.art ? 0.01 : 0.05);
     }
     for (const o of this.valveObjs) {
+      if (o.g.userData.art) {
+        // しめると 緑っぽく
+        o.mat.color.setHex(o.v.on ? 0xffffff : 0x9aff9a);
+        continue;
+      }
       o.mat.color.setHex(o.v.on ? 0xd83a3a : 0x5ad05a);
       if (!o.v.on) o.wheel.rotation.z += dt * 2 * Math.max(0, o.wheel.rotation.z < Math.PI * 4 ? 1 : 0);
     }
