@@ -400,3 +400,4 @@
 - 2026-12-02 ワールド2 ① 床（レンガの 石だたみ）の 絵が とどいた（`design/adventure/world2/floor.png` → `public/assets/adventure/w2_floor.webp`）。大きめに 貼る
 - 2026-12-02 ワールド2 の 絵: ② 生けがきの 横・③ 生けがきの 上・④ 木・⑤ 花だん・⑥ ベンチ・⑦ 鐘 が とどいた（`design/adventure/world2/` → `public/assets/adventure/w2_*.webp`）。置き物と 鐘は カメラに 向いた 板。鐘は 鳴らすと 緑っぽく なって ゆれる。のこり: ⑧ 元栓・⑨ 噴水・⑩ 木の 門
 - 2026-12-02 企画者「ガチャガチャ してて 床 見えにくい。黄土色で 統一」→ 床の 絵を 黄土色 1色に して 模様を うすく（元の 絵は `design/adventure/world2/floor.png` に のこす。ゲームの 絵 `w2_floor.webp` は そこから 作り直し）
+- 2026-12-02 ワールド2 ① 床を 企画者の 黄土色の レンガの 絵に 差しかえ（前の 赤い レンガの 絵は `unused/adventure_world2/floor_brick_v1_2026-12-02.png`）
