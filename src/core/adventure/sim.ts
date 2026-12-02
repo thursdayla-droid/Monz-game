@@ -846,7 +846,9 @@ function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number 
  */
 function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
   // ボスの ステージ(15・20): さいごの 門は ボスを 倒すと ひらく(ほかの 3つは 鐘・噴水・鍵)
-  const kinds: PuzzleKind[] = boss ? ['bell', 'fountain', 'key'] : ['bell', 'fountain', 'kill', 'key'];
+  // 2026-12-02 企画者「ギミックは こんなに 頻繁に なくて 良い。もっと 戦闘を 楽しみたい」→ しかけは 1つだけ(鐘・噴水・鍵の どれか)・のこりは 敵を 倒す 門
+  const gim = (['bell', 'fountain', 'key'] as PuzzleKind[])[Math.floor(rng() * 3)];
+  const kinds: PuzzleKind[] = boss ? [gim, 'kill', 'kill'] : [gim, 'kill', 'kill', 'kill'];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
@@ -999,7 +1001,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   floor.rooms.forEach((r, i) => {
     if (i === 0 || i === floor.rooms.length - 1 || (boss && i === bossRoom)) return;
     const kind = puzzles[i]?.kind;
-    const n = kind === 'kill' ? 4 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
+    // ワールド2 は 敵を 多めに(倒す 門 5〜6・ほか 3〜4)【仮】
+    const n = field ? (kind === 'kill' ? 5 + Math.floor(rng() * 2) : 3 + Math.floor(rng() * 2)) : kind === 'kill' ? 4 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
     for (let k = 0; k < n; k++) addMob(r, i);
   });
   // わき道の 部屋: 敵 2〜3体(モンスター部屋は はじめ からっぽ)【仮】(2026-11-28 1〜3 → 2〜3)
