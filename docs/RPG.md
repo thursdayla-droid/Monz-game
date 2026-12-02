@@ -387,3 +387,4 @@
 - 2026-12-02 はじめの 話 ② 起きる 絵: RIOT が とどいた（`intro_wake_riot.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: GRIT が とどいた（`intro_wake_grit.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: VYBE が とどいた（`intro_wake_vybe.webp`）
+- 2026-12-02 はじめの 話 ② 起きる 絵: SHELLZ が とどいた（`intro_wake_shellz.webp`）
