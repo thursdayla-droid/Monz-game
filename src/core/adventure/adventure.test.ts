@@ -1484,7 +1484,7 @@ describe('ワールド2 の 敵(2026-12-02)', () => {
   it('ステージ 11〜20 は 公園の 敵と クモ・ゴーレム。STATUE は 打撃に 強く 魔法に 弱い・BUBBLE は その 逆', () => {
     for (let st = 11; st <= 20; st++) {
       const s = newAdventure(st * 7, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, st);
-      for (const m of s.mobs) expect([...FLOOR_MOBS[st], 'kingslime', 'troll']).toContain(m.mobKind);
+      for (const m of s.mobs) expect([...FLOOR_MOBS[st], 'acorn', 'fountking', 'titan']).toContain(m.mobKind);
     }
     const all = new Set(Object.values(FLOOR_MOBS).slice(10).flat());
     for (const k of ['acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem']) expect(all.has(k as MobKind)).toBe(true);
@@ -1523,5 +1523,27 @@ describe('ワールド2 の 敵(2026-12-02)', () => {
       orbit = !!m.orbit;
     }
     expect(orbit).toBe(true);
+  });
+});
+
+describe('ワールド2 の ボス(2026-12-02)', () => {
+  it('ステージ15 は FOUNTAIN KING・20 は GARDEN TITAN。技を ぜんぶ 出しても こわれない', () => {
+    for (const [st, kind] of [[15, 'fountking'], [20, 'titan']] as const) {
+      const s = newAdventure(st * 3, { hp: 30, power: 10, tough: 30, speed: 10, tech: 10 }, st);
+      const b = s.mobs.find((m) => m.mobKind === kind)!;
+      expect(b).toBeTruthy();
+      expect(isBoss(b)).toBe(true);
+      s.player.hp = s.player.maxHp = 99999;
+      s.player.x = b.x - 3;
+      s.player.z = b.z;
+      b.awake = true;
+      const moves = new Set<string>();
+      for (let i = 0; i < 60 * 40; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 60);
+        if (b.bossMove) moves.add(b.bossMove);
+        s.player.hp = 99999;
+      }
+      for (const mv of MOB_KINDS[kind].moves!) expect(moves.has(mv), `${kind} ${mv}`).toBe(true);
+    }
   });
 });

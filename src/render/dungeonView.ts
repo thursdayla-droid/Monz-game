@@ -1542,6 +1542,8 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   kingslime: { color: 0x8a3ad0, size: 2.6, shape: 'flat' },
   troll: { color: 0x7a9070, size: 2.6, shape: 'block' },
   // ワールド2【仮】(絵が とどくまで)
+  fountking: { color: 0xb8c8d8, size: 2.6, shape: 'can' },
+  titan: { color: 0xa8a898, size: 2.8, shape: 'block' },
   acorn: { color: 0xa0683a, size: 0.8, shape: 'ball' },
   ducky: { color: 0xffe04a, size: 0.8, shape: 'ball' },
   beez: { color: 0xffc02a, size: 0.6, shape: 'ball' },
@@ -2074,19 +2076,21 @@ export class DungeonView {
 
   /** ボスの 技の 前の 赤い 印(よける 合図) */
   private bossWarn(e: Extract<AdvEvent, { kind: 'bossWarn' }>): void {
-    if (e.move === 'spit' || e.move === 'summon') return;
+    if (e.move === 'spit' || e.move === 'summon' || e.move === 'wave3') return;
     let geo: THREE.BufferGeometry;
     if (e.move === 'club') geo = new THREE.CircleGeometry(e.r, 24, -0.8, 1.6);
     else if (e.move === 'quake') geo = new THREE.RingGeometry(e.r - 0.3, e.r, 48);
-    else if (e.move === 'roll' || e.move === 'charge' || e.move === 'rock') {
+    else if (e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado') {
       // 走る・投げる 道すじ(帯)
       const wd = e.move === 'rock' ? 1.6 : 2.6;
       geo = new THREE.PlaneGeometry(e.r, wd);
       geo.translate(e.r / 2, 0, 0);
     } else geo = new THREE.CircleGeometry(e.r, 32);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    // 2026-12-02 ワールド2: 水柱は 青・ツタは 緑・竜巻は 道すじ
+    const wc = e.move === 'geyser' ? 0x3a9aff : e.move === 'vine' ? 0x3ad05a : 0xff2a3a;
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: wc, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2;
-    if (e.move === 'club' || e.move === 'roll' || e.move === 'charge' || e.move === 'rock') m.rotation.z = -e.dir;
+    if (e.move === 'club' || e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado') m.rotation.z = -e.dir;
     m.position.set(e.x, 0.06, e.z);
     this.addFx(m, e.time, (k) => {
       (m.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.3 * k;
@@ -3603,6 +3607,14 @@ export class DungeonView {
       else if (e.kind === 'status') this.burst(e.x, e.z, 0xc080ff, 6);
       else if (e.kind === 'bossWarn') this.bossWarn(e);
       // BEEZ の ぐるっと 回る 攻撃: 回る 道すじを 黄色く
+      // 大ボス・中ボスの 技の 見た目【仮】
+      else if (e.kind === 'mobFx' && e.style === 'geyser') {
+        this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
+        this.burst(e.x, e.z, 0x6ac8ff, 12);
+      } else if (e.kind === 'mobFx' && e.style === 'vine') {
+        this.groundRing(e.x, e.z, e.r, 0x3ad05a, 1.6, 0.3);
+        this.burst(e.x, e.z, 0x5ae06a, 10);
+      }
       else if (e.kind === 'mobFx' && e.style === 'orbit') this.groundRing(e.x, e.z, e.r, 0xffd23a, 1.4, 0.08);
       // PIXIE の 炎: 火の 柱
       else if (e.kind === 'mobFx' && e.style === 'fireburst') {
@@ -4403,6 +4415,19 @@ export class DungeonView {
       if (!o) {
         const c = sh.kind === 'ghost' ? 0x6ae8ff : sh.slow ? 0xf0f0ff : sh.kind === 'slime' ? 0xb05aff : sh.kind === 'shroom' ? 0xff5ab0 : sh.kind === 'skele' ? 0xf0e8d0 : sh.kind === 'troll' ? 0x9a8a70 : sh.kind === 'kingslime' ? 0x9aff5a : 0xd8d0ff;
         void c;
+        // 2026-12-02 ワールド2: 水の 玉(DUCKY・噴水の王)は 青い 光・花びらの 竜巻(大ボス)・花の 魔法(PIXIE)【仮】
+        const W2: Partial<Record<string, number>> = { ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
+        if (W2[sh.kind] !== undefined) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sh.kind === 'titan' ? lightTexture('flame') : glowTexture(), color: W2[sh.kind], transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+          const sz = sh.kind === 'titan' ? 2.4 : Math.max(0.9, sh.r * 3.2);
+          sp.scale.set(sz, sh.kind === 'titan' ? sz * 1.4 : sz, 1);
+          sp.userData.spin = sh.kind === 'titan';
+          this.scene.add(sp);
+          this.mobShotObjs.set(sh.id, sp);
+          o = sp;
+        }
+      }
+      if (!o) {
         const nm = sh.slow ? 'web' : sh.kind === 'pige' ? 'feather' : MOB_SHOT[sh.kind] ?? 'goo';
         // 2026-11-27 企画者の 絵(design/adventure/shots)。なければ プログラムで 描いた 絵
         const art = this.shotArt(nm);

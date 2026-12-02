@@ -14,10 +14,10 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, fits, generateField, generateFloor, lin
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
-export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock';
+export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine';
 export interface MobSpec {
   name: string;
   hp: number;
@@ -93,6 +93,11 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   pixie: { name: 'PIXIE', hp: 0.9, atk: 1.2, speed: 3.0, tough: 0.5, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, fly: true, resist: { blow: 1.5, magic: 0.5 } },
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
+  // ワールド2 の ボス(2026-12-02 企画者 OK・3D は 企画者が Tripo で 作る。名前・数字は【仮】)
+  // ステージ15 中ボス: 水の 玉 3連射・水柱(予告 3か所)・ジャンプで どしん・ACORN を 呼ぶ
+  fountking: { name: 'FOUNTAIN KING', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.4, moves: ['wave3', 'geyser', 'press', 'wave3', 'geyser', 'summon'] },
+  // ステージ20 大ボス: こん棒・回転・花びらの 竜巻(追いかける)・ツタしばり(予告 → 動けない)。打撃に 強く 魔法に 弱い。HP 半分で 速く(怒り)
+  titan: { name: 'GARDEN TITAN', hp: 22, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.4, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.6, moves: ['club', 'tornado', 'spin', 'vine', 'club', 'tornado'], resist: { blow: 0.5, magic: 1.5 } },
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
   troll: { name: 'ALLEY TROLL', hp: 21, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.2, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'rock', 'charge', 'club', 'spin', 'quake'] }, // HP 7 → 14(2026-11-28 企画者)→ 21・攻撃 1.0 → 1.4(2026-11-30)→ 1.7(2026-12-01)
 };
@@ -131,14 +136,14 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
 /** ワールド2 の 敵の 強さの 倍(2026-12-02 企画者「ステージ 11 は Lv25・20 は Lv40 ぐらいで クリア」)。攻撃 ×1.3・体力 ×1.0(11)→ ×0.8(20)【仮】 */
 export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
-export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll' };
+export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan' };
 /** 路地裏の いちばん 上の 階 */
 export const ALLEY_TOP = 10;
 /** 敵の 体の 大きさ */
 export const mobR = (m: Actor): number => mobSpec(m).size ?? ADV.mob.r;
 export const isBoss = (m: Actor): boolean => mobSpec(m).style === 'boss';
 /** 階の さいごの ボス(中ボスは ふくまない) */
-export const isTopBoss = (m: Actor): boolean => isBoss(m) && m.mobKind === BOSS_AT[ALLEY_TOP];
+export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2]);
 /** 敵の 弾(羽・エネルギー弾・クモの 糸) */
 export interface MobShot {
   id: number;
@@ -151,6 +156,8 @@ export interface MobShot {
   life: number;
   from: Actor;
   slow: boolean;
+  /** 自分を 追いかける(花びらの 竜巻) */
+  home?: boolean;
 }
 export const mobSpec = (m: Actor): MobSpec => MOB_KINDS[(m.mobKind ?? 'slime') as MobKind] ?? MOB_KINDS.slime;
 
@@ -462,6 +469,8 @@ export interface Actor {
   /** スライムの とびかかり(2026-11-26 企画者「瞬間移動して 攻撃は やめて」→ 少しずつ とぶ) */
   hop?: { t: number; dur: number; dist: number; dir: number; hit: boolean };
   orbitHitAt?: number;
+  /** ツタしばり(大ボス): この 時まで 動けない */
+  rootUntil?: number;
   /** 自分の まわりを ぐるっと 回る(BEEZ・2026-12-02): 中心・半径・はじめの 角度・回る 向き */
   orbit?: { t: number; dur: number; cx: number; cz: number; r: number; a0: number; turn: number; hit: number };
   /** ボスの 毒の 雨の 落ちる 場所 */
@@ -829,12 +838,14 @@ function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number 
  * 2026-12-02 企画者「ワールド1 に あった 鍵を とって 開く ギミックも。鍵は ドアの 近く じゃなく 離れた 場所」
  * → ゾーン 0〜3 の 門に 鐘・噴水・敵を 倒す・鍵 を 1つずつ(順は ばらばら)【仮】
  */
-function makeFieldPuzzles(f: Floor, rng: Rng): Puzzle[] {
-  const kinds: PuzzleKind[] = ['bell', 'fountain', 'kill', 'key'];
+function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
+  // ボスの ステージ(15・20): さいごの 門は ボスを 倒すと ひらく(ほかの 3つは 鐘・噴水・鍵)
+  const kinds: PuzzleKind[] = boss ? ['bell', 'fountain', 'key'] : ['bell', 'fountain', 'kill', 'key'];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
+  if (boss) kinds.push('kill');
   const list: PuzzleKind[] = kinds.slice(0, f.doors.length);
   return list.map((kind, room) => {
     const r = f.rooms[room];
@@ -946,7 +957,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const mobRoom: number[] = [];
   const boss = BOSS_AT[level];
   const bossRoom = floor.rooms.length - 2;
-  const puzzles = field ? makeFieldPuzzles(floor, rng) : makePuzzles(floor, rng, !!boss);
+  const puzzles = field ? makeFieldPuzzles(floor, rng, !!boss) : makePuzzles(floor, rng, !!boss);
   let forceKind: MobKind | null = null;
   const addMob = (r: Room, room: number) => {
     const c = field ? freeSpot(floor, r, rng, 2) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
@@ -3120,7 +3131,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const webbed = (p.slowUntil ?? 0) > s.t ? ADV.webSlow : 1;
     const haste = ((s.hasteUntil ?? 0) > s.t ? s.haste ?? 1 : 1) * (buffOn(s, 'spd') ? ITEM_BUFF.spd : 1);
     // その場で 出す 技(剛力クラッシュ など)の 間は 動かない(2026-11-30 企画者)
-    const rooted = (p.act === 'tech' || !!s.combo) && !!RPG_SPECIAL[techName(s.techs[s.techSlot]?.id ?? '')]?.rooted;
+    // ツタしばり(大ボス)の 間も 動けない
+    const rooted = ((p.act === 'tech' || !!s.combo) && !!RPG_SPECIAL[techName(s.techs[s.techSlot]?.id ?? '')]?.rooted) || (p.rootUntil ?? 0) > s.t;
     // グリットプレス(ラリアット)で 回って いる 間は ふつうに 歩ける(2026-11-30 企画者)
     const spinning = (s.spinUntil ?? 0) > s.t;
     const sp = rooted ? 0 : p.speed * len * run * webbed * haste * (spinning ? 1 : p.act === 'attack' || p.act === 'tech' ? 0.35 : p.act === 'hurt' ? 0.4 : 1);
@@ -3476,7 +3488,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
           const dist = Math.hypot(p.x - m.x, p.z - m.z);
           m.hop = { t: 0, dur: bw, dist, dir: g, hit: true };
         }
-        if (mv === 'rain') {
+        if (mv === 'rain' || mv === 'geyser' || mv === 'vine') {
           // 毒の 雨: 自分の 足もと + まわり 2か所
           m.spots = [{ x: p.x, z: p.z }];
           for (let k = 0; k < 2; k++) {
@@ -3779,12 +3791,12 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
 
 /** ボスの 技の ため時間 */
 function bossWindup(m: Actor): number {
-  const W: Record<BossMove, number> = { press: 1.0, spit: 0.7, summon: 0.8, club: 0.85, spin: 0.9, quake: 1.3, rain: 1.1, roll: 0.8, charge: 0.85, rock: 0.75 };
+  const W: Record<BossMove, number> = { press: 1.0, spit: 0.7, summon: 0.8, club: 0.85, spin: 0.9, quake: 1.3, rain: 1.1, roll: 0.8, charge: 0.85, rock: 0.75, wave3: 0.7, geyser: 1.1, tornado: 0.8, vine: 1.2 };
   return W[m.bossMove ?? 'club'];
 }
 /** ボスの 技の 広さ */
 function bossReach(mv: BossMove): number {
-  return ({ press: 2.6, spit: 7, summon: 2, club: 3.4, spin: 3.0, quake: 5.5, rain: 1.7, roll: 8, charge: 8, rock: 9 } as Record<BossMove, number>)[mv];
+  return ({ press: 2.6, spit: 7, summon: 2, club: 3.4, spin: 3.0, quake: 5.5, rain: 1.7, roll: 8, charge: 8, rock: 9, wave3: 8, geyser: 1.7, tornado: 9, vine: 1.6 } as Record<BossMove, number>)[mv];
 }
 function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
   const p = s.player;
@@ -3815,8 +3827,10 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
       const z = m.z + Math.sin(a) * 2;
       if (!fits(s.floor, x, z, ADV.mob.r)) continue;
       const c = actor(Math.max(...s.mobs.map((o) => o.id)) + 1, x, z);
-      const S = MOB_KINDS.slime;
-      c.mobKind = 'slime';
+      // ワールド2 の 中ボスは ACORN を 呼ぶ
+      const ck: MobKind = m.mobKind === 'fountking' ? 'acorn' : 'slime';
+      const S = MOB_KINDS[ck];
+      c.mobKind = ck;
       c.maxHp = c.hp = Math.round(ADV.mob.hp * S.hp * 0.6 * (1 + (s.floorNo - 1) * ADV.grow.hp));
       c.atk = ADV.mob.atk * S.atk * (1 + (s.floorNo - 1) * ADV.grow.atk);
       c.tough = ADV.grow.tough * s.floorNo;
@@ -3826,6 +3840,26 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
       s.mobs.push(c);
       s.mobRoom.push(room);
     }
+  } else if (mv === 'wave3') {
+    // 水の 玉 3連射(速さを かえて 順に とどく)
+    for (const [k, sp] of [8, 10.5, 13].entries()) {
+      const a = m.face + (k - 1) * 0.12;
+      s.mobShots.push({ id: ++s.seq, kind: 'fountking', x: m.x + Math.cos(a) * 1.4, z: m.z + Math.sin(a) * 1.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.55, life: r / sp + 0.2, from: m, slow: false });
+    }
+  } else if (mv === 'tornado') {
+    // 花びらの 竜巻: ゆっくり 自分を 追いかける(4秒)
+    s.mobShots.push({ id: ++s.seq, kind: 'titan', x: m.x + Math.cos(m.face) * 1.6, z: m.z + Math.sin(m.face) * 1.6, vx: Math.cos(m.face) * 3.2, vz: Math.sin(m.face) * 3.2, r: 0.9, life: 4, from: m, slow: false, home: true });
+  } else if (mv === 'geyser' || mv === 'vine') {
+    // 水柱(ジャンプで ふき上がる)・ツタしばり(当たると 少しの 間 動けない)
+    for (const sp of m.spots ?? []) {
+      s.events.push({ kind: 'mobFx', style: mv, x: sp.x, z: sp.z, dir: 0, r, arc: 0 });
+      if (Math.hypot(p.x - sp.x, p.z - sp.z) < r + P.r) {
+        damage(s, m, p, mv === 'vine' ? 0.6 : 1.0);
+        if (mv === 'vine') p.rootUntil = s.t + 1.6;
+        break;
+      }
+    }
+    m.spots = undefined;
   } else if (mv === 'rain') {
     for (const sp of m.spots ?? []) {
       s.events.push({ kind: 'mobFx', style: 'smash', x: sp.x, z: sp.z, dir: 0, r, arc: Math.PI });
@@ -3855,6 +3889,15 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
 function stepMobShots(s: AdvState, dt: number): void {
   const p = s.player;
   for (const sh of s.mobShots) {
+    if (sh.home) {
+      // 自分の ほうへ 少しずつ 向きを かえる
+      const want = Math.atan2(p.z - sh.z, p.x - sh.x);
+      const cur = Math.atan2(sh.vz, sh.vx);
+      const na = cur + Math.max(-1.6 * dt, Math.min(1.6 * dt, angDiff(want, cur)));
+      const sp = Math.hypot(sh.vx, sh.vz);
+      sh.vx = Math.cos(na) * sp;
+      sh.vz = Math.sin(na) * sp;
+    }
     sh.x += sh.vx * dt;
     sh.z += sh.vz * dt;
     sh.life -= dt;
