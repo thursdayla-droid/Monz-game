@@ -1780,8 +1780,21 @@ class MobView {
     this.bar.quaternion.copy(cam.quaternion);
     this.bar.translateX(-(1 - r) * 0.5);
     this.barBg.visible = this.bar.visible = m.hp < m.maxHp && m.act !== 'dead';
+    // 3D の ボス(2026-12-02): 仮の 形と 絵は かくす(体力の 棒は のこす)
+    if (this.hidden) {
+      this.body.visible = false;
+      if (this.art) this.art.visible = false;
+      if (this.crown) this.crown.visible = false;
+    }
   }
+  /** 3D の 体に 入れかえた(仮の 形・絵を 出さない) */
+  hidden = false;
 }
+
+/** 3D の ボス(2026-12-02 企画者「中ボスと 大ボスは 3D で 作る」)。file・高さ(世界の 長さ) */
+const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
+  fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
+};
 
 export class DungeonView {
   private renderer: THREE.WebGLRenderer;
@@ -1794,6 +1807,9 @@ export class DungeonView {
   private grad = toonGradient();
   private rig: MonsterRig;
   private puppet: AnimeMon;
+  private entrant: AnimeEntrant;
+  /** 3D の ボス(敵の 番号 → 体と 動かす 人形) */
+  private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon }>();
   private mobs: MobView[] = [];
   private mobTex = new Map<string, MobArt>();
   private moon!: THREE.DirectionalLight;
@@ -1916,10 +1932,12 @@ export class DungeonView {
     this.rig.human = !!pixel;
     this.scene.add(this.rig.root);
     this.puppet = newAnimeBattle(entrant, entrant, 1).f[0];
+    this.entrant = entrant;
     for (let i = 0; i < s.mobs.length; i++) {
       const v = new MobView(this.grad, this.mobArt(s.mobs[i].mobKind), s.mobs[i].mobKind);
       this.mobs.push(v);
       this.scene.add(v.root);
+      this.bossModel(s.mobs[i], v);
     }
     this.auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     this.aura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 32), this.auraMat);
@@ -3430,6 +3448,19 @@ export class DungeonView {
   /** 頭・体の 装備の 3D を 読んで 付ける(2026-12-01) */
   private headName = '';
   private bodyName = '';
+  /** ボスの 3D を 読んで 仮の 形と 入れかえる */
+  private bossModel(m: Actor, v: MobView): void {
+    const B = BOSS_MODEL[m.mobKind ?? ''];
+    if (!B) return;
+    this.loadGear(B.file, () => true, (o) => {
+      if (!o) return;
+      const rig = new MonsterRig(0x8fb4e8, 0xe8f0ff, 0xffd23a, this.grad);
+      rig.useModel(o, B.h, 0, true, 1, 'auto');
+      this.scene.add(rig.root);
+      v.hidden = true;
+      this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0] });
+    });
+  }
   private loadHead(file: string, name: string): void {
     this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o, HEAD_DROP[name] ?? 0));
   }
@@ -4017,8 +4048,36 @@ export class DungeonView {
       const v = new MobView(this.grad, this.mobArt(m.mobKind), m.mobKind);
       this.mobs.push(v);
       this.scene.add(v.root);
+      this.bossModel(m, v);
     }
     s.mobs.forEach((m, i) => this.mobs[i].update(m, dt, this.camera, now));
+    // 3D の ボスを 動かす(自分の キャラと 同じ 体の 動き)
+    for (const [id, b] of this.bossRigs) {
+      const m = s.mobs.find((x) => x.id === id);
+      if (!m) continue;
+      const f = b.f;
+      f.x = m.x;
+      f.z = m.z;
+      f.y = 0;
+      f.vy = 0;
+      f.vx = m.vx;
+      f.vz = m.vz;
+      f.face = m.face;
+      f.speed = m.act === 'free' ? Math.hypot(m.x - (b.rig.root.userData.lx ?? m.x), m.z - (b.rig.root.userData.lz ?? m.z)) / Math.max(dt, 1e-3) : 0;
+      b.rig.root.userData.lx = m.x;
+      b.rig.root.userData.lz = m.z;
+      const W = 0.9;
+      f.act =
+        m.act === 'attack'
+          ? { k: 'tech', id: 'punch', t: m.actT, dir: m.face, fired: !!m.struck, hit: false, tx: m.x, tz: m.z, windup: W, n: m.struck ? 1 : 0, next: W + 0.16 }
+          : m.act === 'hurt'
+            ? { k: 'hurt', t: m.actT, until: ADV.hurtTime }
+            : m.act === 'dead'
+              ? { k: 'ko', t: m.actT }
+              : { k: 'free' };
+      if (m.act === 'dead' && m.actT > 1.6) b.rig.root.visible = false;
+      b.rig.update(f, dt);
+    }
     // ワープ: ボスを たおすまで 暗い
     this.warpRing.visible = this.exit.visible = s.exitOpen;
     // 出口(ワープ)
