@@ -94,13 +94,17 @@ export const TOWN_CSS = `
 .adv .bxc b{position:absolute;right:3px;bottom:1px;font:900 12px ${UI_FONT};color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
 .adv .wmap{position:absolute;inset:0;z-index:25;overflow:hidden;font-family:${UI_FONT};color:#fff}
 .adv .wmap .sea{position:absolute;inset:0;background:radial-gradient(circle at 30% 40%,#5ac8ff,#1a6ab0 70%)}
-.adv .wmap .land{position:absolute;left:12%;top:18%;width:62%;height:64%;border-radius:42% 58% 46% 54%/50% 40% 60% 50%;background:radial-gradient(circle at 40% 40%,#8ad860,#4aa040 70%,#d8c080 72%);box-shadow:0 0 0 10px #f0e0a0aa}
-.adv .wmap .road{position:absolute;left:18%;top:46%;width:44%;height:14%;border-top:6px dashed #fff8;border-radius:50%}
+.adv .wmap .land{position:absolute;left:6%;top:16%;width:88%;height:74%;border-radius:42% 58% 46% 54%/50% 40% 60% 50%;background:radial-gradient(circle at 40% 40%,#8ad860,#4aa040 70%,#d8c080 72%);box-shadow:0 0 0 10px #f0e0a0aa}
+.adv .wmap .road{position:absolute;left:16%;top:40%;width:70%;height:30%;border-top:6px dashed #fff8;border-radius:50%}
 .adv .wmap .ttl{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 10px);text-align:center;font:900 26px ${UI_FONT};color:#ffd23a;text-shadow:0 3px 0 #16101c}
 .adv .wmap .ttl small{display:block;font-size:13px;color:#fff}
 .adv .wmap .spot{position:absolute;transform:translate(-50%,-100%);background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;animation:wmBob 1.2s ease-in-out infinite alternate}
 .adv .wmap .spot i{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ff4a7a;border:4px solid #16101c}
-.adv .wmap .spot b{font:900 16px ${UI_FONT};background:#16101c;color:#ffd23a;padding:3px 10px;border-radius:9px}
+.adv .wmap .spot b{font:900 16px ${UI_FONT};background:#16101c;color:#ffd23a;padding:3px 10px;border-radius:9px;white-space:nowrap}
+.adv .wmap .spot b small{display:block;font-size:11px;color:#fff;text-align:center}
+.adv .wmap .spot.off{animation:none;cursor:default}
+.adv .wmap .spot.off i{background:#8a8298}
+.adv .wmap .spot.off b{color:#c8bcd8}
 @keyframes wmBob{to{margin-top:-8px}}
 .adv .wmap .memo{position:absolute;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:11px;color:#fffc;background:#0006;padding:3px 8px;border-radius:6px}
 .adv .wmap .wback{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 12px);font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
@@ -607,7 +611,16 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     mp.className = 'wmap';
     mp.innerHTML = `<div class="sea"></div><div class="land"></div><div class="road"></div>
       <div class="ttl">WORLD MAP<small>ホストが えらぶ</small></div>
-      <button class="spot" data-w="1" style="left:30%;top:52%"><i></i><b>WORLD 1</b></button>
+      ${[
+        // 2026-12-02 企画者「準備中に しよう」: WORLD 2〜5 は 絵と 敵が そろうまで 入れない。場所は 一枚絵の 命令文に あわせた【仮】
+        { w: 1, x: 18, y: 80, name: '路地裏' },
+        { w: 2, x: 36, y: 58, name: '明るい広場' },
+        { w: 3, x: 52, y: 84, name: '竜宮城' },
+        { w: 4, x: 72, y: 42, name: '天空' },
+        { w: 5, x: 86, y: 34, name: 'マグマ' },
+      ]
+        .map((o) => `<button class="spot ${o.w > 1 ? 'off' : ''}" data-w="${o.w}" style="left:${o.x}%;top:${o.y}%"><i></i><b>WORLD ${o.w}<small>${o.w > 1 ? '準備中' : o.name}</small></b></button>`)
+        .join('')}
       <div class="memo">【仮】企画者の 一枚絵が とどいたら 入れかえ</div>
       <button class="wback">◀ もどる</button>`;
     root.appendChild(mp);
@@ -615,11 +628,17 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
       audio.se('back');
       mp.remove();
     });
-    mp.querySelector('.spot')!.addEventListener('click', () => {
-      audio.se('select');
-      mp.remove();
-      step2();
-    });
+    mp.querySelectorAll<HTMLElement>('.spot').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (b.classList.contains('off')) {
+          audio.se('back');
+          return;
+        }
+        audio.se('select');
+        mp.remove();
+        step2();
+      }),
+    );
   };
   const step2 = () => {
     const opts = [
