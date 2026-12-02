@@ -570,11 +570,15 @@ export class AdventureScene extends Phaser.Scene {
 
   private resize(): void {
     if (!this.root || !this.view) return;
+    this.sized = `${this.root.clientWidth}x${this.root.clientHeight}`;
     this.view.resize(this.root.clientWidth, this.root.clientHeight);
   }
+  /** さいごに カメラを 合わせた 画面の 大きさ。2026-12-02 企画者「お世話画面から 冒険 2回目 入った 時 カメラが アップ」→ 大きさが 変わったら 毎回 合わせ直す */
+  private sized = '';
 
   update(_time: number, delta: number): void {
     if (!this.root || !this.view) return;
+    if (this.sized !== `${this.root.clientWidth}x${this.root.clientHeight}`) this.resize();
     if (this.root.clientWidth < this.root.clientHeight) return;
     const dt = Math.min(0.05, delta / 1000);
     const s = this.state;
