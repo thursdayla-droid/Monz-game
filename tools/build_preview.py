@@ -153,7 +153,8 @@ for p in paths:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()
                         # 2026-11-24 STREET KING の ページが 冒険の しかけで 15MB を こえた → 74
-                        pim.save(bb, 'WEBP', quality=70 if B3D2 else 74 if STORY else 82, method=6)
+                        # 2026-12-02 黒鉄の鎧で 冒険の ページが 15MB を こえた → 装備の 色の 絵は 70
+                        pim.save(bb, 'WEBP', quality=70 if B3D2 or ((ADV or RPG) and p.startswith('assets/rpg/gear/')) else 74 if STORY else 82, method=6)
                         data = bb.getvalue()
                         im['mimeType'] = 'image/webp'
                 except Exception:
