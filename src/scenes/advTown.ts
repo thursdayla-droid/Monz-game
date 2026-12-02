@@ -33,6 +33,9 @@ export const TOWN_CSS = `
 .adv .story{position:absolute;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:900 min(34px,6vh) ${UI_FONT};text-align:center;gap:14px}
 .adv .story small{font-size:14px;color:#8a809a}
 .adv .story .art{font-size:min(110px,22vh)}
+.adv .story.pic{justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 18px);background-size:cover;background-position:center}
+.adv .story.pic>div{background:#000a;padding:8px 22px;border-radius:12px}
+.adv .story.pic small{background:#000a;padding:2px 10px;border-radius:8px;color:#c8bcd8}
 .adv .act{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 40px);font:900 22px ${UI_FONT};padding:16px 26px;border-radius:18px;border:4px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 6px 0 #16101c;display:none}
 /* 2026-12-01 企画者「コインと ジェムは 右上の 邪魔に ならない ところ 表示で いい」 */
 .adv .wallet{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);font:900 14px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:5px 12px;display:flex;gap:12px;align-items:center;pointer-events:none}
@@ -158,20 +161,34 @@ export function showTour(root: HTMLElement, steps: { text: string; at: { x: numb
   });
 }
 
-/** はじめの ストーリー(一枚絵 3枚。絵は 企画者が 用意する まで 文字だけの 仮) */
-export function showIntro(root: HTMLElement, name: string, done: () => void): void {
+/** はじめの 話の 一枚絵で とどいた 物(ゲーム 本体用。確認用ページは 入って いる 絵で きめる) */
+const INTRO_ART = new Set<string>([]);
+
+/**
+ * はじめの ストーリー(2026-12-02 企画者「最初は 暗い 中 文字だけ・次に 各キャラが 擬人化して 起きる・家から 追い出される のは 共通で ジジイが ドアから 追い出して 怒鳴ってる(キャラは 入れない)」)。
+ * 一枚絵: public/assets/adventure/intro_wake_<種族>.webp・intro_out.webp(横長)。まだ ない 時は 文字と しるしの 仮
+ */
+export function showIntro(root: HTMLElement, name: string, done: () => void, species = ''): void {
+  const has = (p: string) => {
+    const m = (window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS;
+    return m ? !!m[p] : INTRO_ART.has(p);
+  };
+  const wake = `assets/adventure/intro_wake_${species}.webp`;
+  const out = 'assets/adventure/intro_out.webp';
   const pages = [
     { art: '', text: 'おい…<br>おい 起きろ！' },
-    { art: '🛏️', text: `${name}は ベッドから 起きあがった`, note: `【仮】${name}の 一枚絵（擬人化して 起きる）` },
-    { art: '🗺️', text: 'わけが わからない まま<br>旅に 出された…' },
-  ];
+    { art: '🛏️', pic: has(wake) ? wake : '', text: `${name}は ベッドから 起きあがった`, note: has(wake) ? '' : `【仮】${name}の 一枚絵（擬人化して 起きる）` },
+    { art: '🗺️', pic: has(out) ? out : '', text: 'わけが わからない まま<br>旅に 出された…' },
+  ] as { art: string; pic?: string; text: string; note?: string }[];
   const el = document.createElement('div');
   el.className = 'story';
   root.appendChild(el);
   let i = 0;
   const show = () => {
     const p = pages[i];
-    el.innerHTML = `${p.art ? `<div class="art">${p.art}</div>` : ''}<div>${p.text}</div>${p.note ? `<small>${p.note}</small>` : ''}<small>タップで つぎへ</small>`;
+    el.classList.toggle('pic', !!p.pic);
+    el.style.backgroundImage = p.pic ? `url('${assetUrl(p.pic)}')` : '';
+    el.innerHTML = `${p.art && !p.pic ? `<div class="art">${p.art}</div>` : ''}<div>${p.text}</div>${p.note ? `<small>${p.note}</small>` : ''}<small>タップで つぎへ</small>`;
   };
   show();
   el.addEventListener('click', () => {

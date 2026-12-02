@@ -275,10 +275,15 @@ export class AdventureScene extends Phaser.Scene {
     this.buildDom(me);
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
     if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
-      showIntro(this.root!, me.name, () => {
-        new LifeRecord(loadLife()).setAdv({ intro: true });
-        this.townTour();
-      });
+      showIntro(
+        this.root!,
+        me.name,
+        () => {
+          new LifeRecord(loadLife()).setAdv({ intro: true });
+          this.townTour();
+        },
+        rpgSp(),
+      );
     } else if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.tour) this.townTour();
     // 倒れて ワールドに もどった(2026-12-01 企画者「60秒後に 自動的に ワールドに 戻す」)→ アジトで 地図を 開く
     if (rpgTest() && advPlace.kind === 'hideout' && advPlace.openMap) {
@@ -327,7 +332,7 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + 1000 });
         this.wallet();
       });
-      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => this.townTour(true)));
+      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => this.townTour(true), rpgSp()));
       this.wallet();
     }
     $('.back').addEventListener('click', () => this.leave());
