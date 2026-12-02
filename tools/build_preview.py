@@ -257,7 +257,15 @@ for p in paths:
             im = Image.open(pub + p)
             if p.startswith('assets/adventure/intro_wake_'):
                 im.thumbnail((1280, 1280), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 62, method=6)
+            # 2026-12-02 ワールド2 の 絵で 15MB を こえた → 62 → 50
+            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 50, method=6)
+            data = bb.getvalue()
+        elif (ADV or RPG) and p.startswith('assets/adventure/w2_'):
+            # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
+            bb = io.BytesIO()
+            im = Image.open(pub + p)
+            im.thumbnail((256, 256), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=60, method=6)
             data = bb.getvalue()
         elif (ADV or RPG) and (p.startswith('assets/rpg/gear/') or p.startswith('assets/adventure/item_')):
             # 2026-12-02 装備・アイテムの アイコン(約 60枚)で 冒険の ページが 15MB ぎりぎり → 確認用ページ だけ 160・quality 70(画面では 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
