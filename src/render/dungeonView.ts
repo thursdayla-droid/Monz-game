@@ -3582,7 +3582,8 @@ export class DungeonView {
     for (const e of events) {
       // 打撃・魔法に 強い / 弱い 敵(2026-12-02)。つづけて 出しすぎない
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
-      if (e.kind === 'resist' && e.weak && now - this.resistAt > 0.6) {
+      // 2026-12-02 企画者「こうかばつぐんも いらない」→ 文字は 出さない(ダメージの 強い・弱いは そのまま)
+      if (e.kind === 'resist' && false && now - this.resistAt > 0.6) {
         this.resistAt = now;
         this.pop(e.weak ? 'こうかばつぐん！' : 'かたい！', e.weak ? '#ffd23a' : '#b8b8c8', e.x, 2.6, e.z, 0.7);
       }
