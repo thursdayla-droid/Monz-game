@@ -26,7 +26,8 @@ const rpgPixel = { on: false };
 /** 試作で 動かす 擬人化の 種族 */
 const rpgPick = { i: -1 };
 /** ロールの 名前(画面用)。クラウニーは 全部の 武器【仮】 */
-const roleLabel = (sp: string): string => (ANY_WEAPON.has(sp) ? 'オールラウンダー' : ROLE_OF[sp] ?? '');
+// 2026-12-02 企画者「クラウニーの ロールは オールラウンダー じゃなくて ゲームマスター」
+const roleLabel = (sp: string): string => (ANY_WEAPON.has(sp) ? 'ゲームマスター' : ROLE_OF[sp] ?? '');
 const rpgSp = (): string => {
   // はじめは 自分の MONZ の 種族(擬人化の モデルが あれば)
   if (rpgPick.i < 0) rpgPick.i = Math.max(0, RPG_SPECIES.indexOf(partnerEntrant().entrant.species));
