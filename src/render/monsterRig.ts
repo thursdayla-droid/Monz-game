@@ -399,8 +399,11 @@ export class MonsterRig {
   /** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「体は 足と 靴も 含めて」) */
   private bodySrc: THREE.Object3D | null = null;
   private bodyObj: THREE.Object3D | null = null;
-  setBody(obj: THREE.Object3D | null): void {
+  /** 背中が あいて いる 服: 胸の 板を 背中へ うつして ふさぐ(2026-12-02 企画者「騎士の 鎧 背中 出ちゃってる から 補正」) */
+  private bodyBackfill = false;
+  setBody(obj: THREE.Object3D | null, backfill = false): void {
     this.bodySrc = obj;
+    this.bodyBackfill = backfill;
     this.applyWear();
   }
   /**
@@ -558,7 +561,7 @@ export class MonsterRig {
     const og = om.geometry.clone();
     og.applyMatrix4(om.matrixWorld);
     const opos = og.attributes.position as THREE.BufferAttribute;
-    const M = opos.count;
+    let M = opos.count;
     const op: THREE.Vector3[] = [];
     for (let i = 0; i < M; i++) op.push(new THREE.Vector3().fromBufferAttribute(opos, i));
     // 面の 向き(光の 当たり方)。形を 変える たびに 同じ ように 回す
@@ -620,6 +623,46 @@ export class MonsterRig {
       for (const i of idx) {
         out[i] = out[i].clone().sub(pivot).applyQuaternion(q).multiplyScalar(ks).add(sh);
         on[i].applyQuaternion(q);
+      }
+    }
+    // 背中を ふさぐ: 胴の 前の 三角を 体の まん中で 前後 反対に うつして 足す
+    if (this.bodyBackfill) {
+      const yLo = sole + (cShY - sole) * 0.42;
+      const yHi = cShY + (cShY - sole) * 0.06;
+      const zHalf = cHalfZ * 1.25;
+      const front = (i: number) => out[i].x > cMidX + cHalfX * 0.15 && out[i].y > yLo && out[i].y < yHi && Math.abs(out[i].z - cMidZ) < zHalf;
+      const idx = og.index ? Array.from(og.index.array as ArrayLike<number>) : Array.from({ length: M }, (_, i) => i);
+      const uv = og.attributes.uv as THREE.BufferAttribute | undefined;
+      const add: number[] = [];
+      const newIdx: number[] = [];
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        const tri = [idx[t], idx[t + 1], idx[t + 2]];
+        if (!tri.every(front)) continue;
+        for (const v of [tri[0], tri[2], tri[1]]) {
+          add.push(v);
+          newIdx.push(M + add.length - 1);
+        }
+      }
+      if (add.length) {
+        // 絵の 位置は 小さい 数に 縮めて 入って いる ことが ある → getX で 読む
+        const uvs: number[] = [];
+        if (uv) for (let i = 0; i < uv.count; i++) uvs.push(uv.getX(i), uv.getY(i));
+        for (const v of add) {
+          const p = out[v].clone();
+          // 前の 板を うしろへ(体の 前後の まん中で ひっくり返す・少し 外へ)
+          p.x = cMidX - (p.x - cMidX) * 1.02;
+          out.push(p);
+          op.push(op[v].clone());
+          const n = on[v].clone();
+          n.x = -n.x;
+          on.push(n);
+          oPart.push('body');
+          if (uv) uvs.push(uv.getX(v), uv.getY(v));
+        }
+        const all = [...idx, ...newIdx];
+        M += add.length;
+        if (uv) og.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        og.setIndex(all);
       }
     }
     // 骨の つき方を うつす(近い 点を さがす: 格子に わける)

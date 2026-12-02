@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
 import { CELL, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
-import { BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { BODY_BACKFILL, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -3554,7 +3554,7 @@ export class DungeonView {
     const bName = s.gear.armor?.name ?? '';
     if (bName !== this.bodyName && this.ready) {
       this.bodyName = bName;
-      if (BODY_MODEL[bName]) this.loadGear(BODY_MODEL[bName], () => this.bodyName === bName, (o) => this.rig.setBody(o));
+      if (BODY_MODEL[bName]) this.loadGear(BODY_MODEL[bName], () => this.bodyName === bName, (o) => this.rig.setBody(o, !!BODY_BACKFILL[bName]));
       else this.rig.setBody(null);
     }
     // 頭の 装備(3D が ある 物だけ かぶる)
