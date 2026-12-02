@@ -24,8 +24,8 @@ export const TOWN_CSS = `
 .adv .ov .tabs button{flex:1;font:900 15px ${UI_FONT};padding:7px;border-radius:10px;border:2px solid #ffffff50;background:#2a2040;color:#fff}
 .adv .ov .tabs button.on{background:#ffd23a;color:#16101c;border-color:#16101c}
 .adv .ov .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #ffffff22;font-weight:900}
-.adv .ov .row button{font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
-.adv .ov .row button[disabled]{background:#5a5068;color:#c8bcd8}
+.adv .ov .row button,.adv .ov .sellbar button{font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
+.adv .ov .row button[disabled],.adv .ov .sellbar button[disabled]{background:#5a5068;color:#c8bcd8}
 .adv .ov .close{float:right;font:900 15px ${UI_FONT};padding:5px 12px;border-radius:10px;border:2px solid #ffffff80;background:#2a2040;color:#fff}
 .adv .story{position:absolute;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:900 min(34px,6vh) ${UI_FONT};text-align:center;gap:14px}
 .adv .story small{font-size:14px;color:#8a809a}
@@ -186,6 +186,12 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
   let tab: 'weapon' | 'armor' | 'use' | 'sell' = 'weapon';
   // 売る 前の 確かめ(装備は 2回 さわる)
   let ask: number | null = null;
+  // 2026-12-02 企画者「ショップは アイテム まとめて 買える・売る 時も いろいろ まとめて 売れる」
+  /** 道具を 買う 数(品物の 番号 → 数) */
+  const qty = new Map<number, number>();
+  /** まとめて 売る ために えらんだ 持ち物(番号)。消費アイテムは 重なって いる 数 ぜんぶ */
+  const sel = new Set<number>();
+  let askAll = false;
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? x.name ?? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
@@ -200,17 +206,28 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
             const n = itemCount(it);
             const p = sellPrice(it);
             const btn = p <= 0 ? '<small style="color:#c8bcd8">売れない</small>' : ask === i ? `<button class="sl" data-i="${i}" data-n="1" style="background:#ff4a5a;color:#fff">本当に 売る</button>` : `<button class="sl" data-i="${i}" data-n="1">${n > 1 ? '1こ ' : ''}売る</button>${n > 1 ? ` <button class="sl" data-i="${i}" data-n="${n}">ぜんぶ</button>` : ''}`;
-            return `<div class="row"><span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
+            const on = sel.has(i);
+            const pick = p > 0 ? `<button class="pk" data-i="${i}" style="min-width:34px;padding:4px 8px;${on ? 'background:#ffd23a;color:#16101c' : 'background:#2a2040;color:#fff;border-color:#ffffff60'}">${on ? '✓' : '□'}</button> ` : '';
+            return `<div class="row" style="${on ? 'background:#ffd23a22' : ''}"><span>${pick}${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
           })
           .join('')
       : '<div class="say" style="font-size:15px;color:#c8bcd8">売れる 物が ない。（そうびして いる 物は はずして から）</div>';
+    // えらんだ 物の 合計
+    const selSum = [...sel].reduce((a, i) => (bag[i] ? a + sellPrice(bag[i]) * itemCount(bag[i]) : a), 0);
+    const sellAll = tab === 'sell' && bag.length ? `<div class="sellbar" style="display:flex;gap:8px;align-items:center;margin:4px 0 6px;flex-wrap:wrap"><button class="pkAll" style="background:#2a2040;color:#fff;border-color:#ffffff60">${sel.size ? 'えらぶのを やめる' : 'ぜんぶ えらぶ'}</button><button class="slAll" ${sel.size ? '' : 'disabled'} style="${askAll ? 'background:#ff4a5a;color:#fff' : ''}">${askAll ? '本当に 売る' : 'えらんだ 物を 売る'}（${sel.size}こ・${selSum} コイン）</button></div>` : '';
     pn.innerHTML = `<button class="close">とじる</button><h2>装備屋</h2><div class="say">${msg}</div>
       <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}" style="${tab === 'sell' ? '' : 'border-color:#7ad8ff;color:#7ad8ff'}">売る</button></div>
-      ${tab === 'sell' ? sellRows : items.map((x, i) => {
+      ${tab === 'sell' ? sellAll + sellRows : items.map((x, i) => {
         const gem = x.kind === 'use' && x.gem;
         const can = gem ? ctx.gems() >= x.price : ctx.coins() >= x.price;
         const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D</small>';
-        return `<div class="row"><span>${x.kind === 'use' ? `${useArtHtml(x.use, 22)} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${gem ? `💎 ${x.price}` : `${x.price} コイン`} <button data-i="${i}" ${can ? '' : 'disabled'}>買う</button></span></div>`;
+        // 道具は 数を えらんで まとめて 買う
+        const q = qty.get(i) ?? 1;
+        const qBtn = (d: string, t: string) => `<button class="qn" data-i="${i}" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
+        const qUi = x.kind === 'use' ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${q}</b>${qBtn('1', '＋')}${qBtn('10', '+10')} ` : '';
+        const total = x.price * (x.kind === 'use' ? q : 1);
+        const can2 = gem ? ctx.gems() >= total : ctx.coins() >= total;
+        return `<div class="row"><span>${x.kind === 'use' ? `${useArtHtml(x.use, 22)} ` : ''}${name(x)}${desc}</span><span style="white-space:nowrap">${qUi}${gem ? `💎 ${total}` : `${total} コイン`} <button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>${x.kind === 'use' && q > 1 ? `${q}こ 買う` : '買う'}</button></span></div>`;
       }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
@@ -221,6 +238,8 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
       b.addEventListener('click', () => {
         tab = b.dataset.t as typeof tab;
         ask = null;
+        sel.clear();
+        askAll = false;
         draw(tab === 'sell' ? 'いらない 物が あれば 買い取るぜ。' : undefined);
       }),
     );
@@ -237,6 +256,8 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
           return;
         }
         ask = null;
+        sel.clear();
+        askAll = false;
         const got = ctx.take(i, Number(b.dataset.n));
         if (!got) return;
         const coins = sellPrice(got) * itemCount(got);
@@ -246,24 +267,89 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         draw(`まいど！ ${itemLabel(got)}${itemCount(got) > 1 ? ` ×${itemCount(got)}` : ''} を ${coins} コインで 買い取った。`);
       }),
     );
-    pn.querySelectorAll<HTMLButtonElement>('.row button:not(.sl)').forEach((b) =>
+    // まとめて 売る: えらぶ・ぜんぶ えらぶ・売る(装備が 入って いる 時は もう一度 さわる)
+    pn.querySelectorAll<HTMLButtonElement>('.row .pk').forEach((b) =>
       b.addEventListener('click', () => {
-        const x = items[Number(b.dataset.i)];
+        const i = Number(b.dataset.i);
+        if (sel.has(i)) sel.delete(i);
+        else sel.add(i);
+        askAll = false;
+        audio.se('tap');
+        draw('えらんだ 物を まとめて 買い取るぜ。');
+      }),
+    );
+    pn.querySelector('.pkAll')?.addEventListener('click', () => {
+      if (sel.size) sel.clear();
+      else ctx.bag().forEach((it, i) => sellPrice(it) > 0 && sel.add(i));
+      askAll = false;
+      audio.se('tap');
+      draw('えらんだ 物を まとめて 買い取るぜ。');
+    });
+    pn.querySelector('.slAll')?.addEventListener('click', () => {
+      const bag = ctx.bag();
+      if (!sel.size) return;
+      if ([...sel].some((i) => bag[i]?.kind === 'gear') && !askAll) {
+        askAll = true;
+        audio.se('tap');
+        draw('装備も 入って いるぞ。本当に 売るのか？');
+        return;
+      }
+      let coins = 0;
+      let n = 0;
+      // うしろから 取る(番号が ずれない ように)
+      for (const i of [...sel].sort((a, b) => b - a)) {
+        const it = ctx.bag()[i];
+        if (!it || sellPrice(it) <= 0) continue;
+        const got = ctx.take(i, itemCount(it));
+        if (!got) continue;
+        coins += sellPrice(got) * itemCount(got);
+        n += itemCount(got);
+      }
+      sel.clear();
+      askAll = false;
+      ctx.spendCoins(-coins);
+      audio.se('select');
+      ctx.refresh();
+      draw(`まいど！ ${n}こ を ${coins} コインで 買い取った。`);
+    });
+    // 道具の 数
+    pn.querySelectorAll<HTMLButtonElement>('.row .qn').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        qty.set(i, Math.max(1, Math.min(99, (qty.get(i) ?? 1) + Number(b.dataset.d))));
+        audio.se('tap');
+        draw();
+      }),
+    );
+    pn.querySelectorAll<HTMLButtonElement>('.row .by').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        const x = items[i];
+        const want = x.kind === 'use' ? qty.get(i) ?? 1 : 1;
         // よみがえりの葉は ジェム
         const gem = x.kind === 'use' && !!x.gem;
-        if (!(gem ? ctx.spendGems(x.price) : ctx.spendCoins(x.price))) return;
-        const got = buyItem(ctx.rng, ctx.level, x);
-        if (!ctx.give(got)) {
-          // 持ち物が いっぱい: 返金
-          if (gem) ctx.spendGems(-x.price);
-          else ctx.spendCoins(-x.price);
+        if (!(gem ? ctx.spendGems(x.price * want) : ctx.spendCoins(x.price * want))) return;
+        let got: AdvItem | null = null;
+        let n = 0;
+        for (; n < want; n++) {
+          const g = buyItem(ctx.rng, ctx.level, x);
+          if (!ctx.give(g)) break;
+          got = g;
+        }
+        // 持ち物に 入らなかった ぶんは 返金
+        if (n < want) {
+          if (gem) ctx.spendGems(-x.price * (want - n));
+          else ctx.spendCoins(-x.price * (want - n));
+        }
+        if (!got) {
           audio.se('back');
           draw('持ち物が いっぱいだ。');
           return;
         }
         audio.se('select');
         ctx.refresh();
-        draw(`まいど！ ${itemLabel(got)} を 手に 入れた！`);
+        qty.delete(i);
+        draw(`まいど！ ${itemLabel(got)}${n > 1 ? ` ×${n}` : ''} を 手に 入れた！${n < want ? `（持ち物が いっぱいで ${want - n}こ ぶんは 返した）` : ''}`);
       }),
     );
   };
