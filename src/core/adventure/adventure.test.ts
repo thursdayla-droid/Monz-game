@@ -1112,6 +1112,17 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 3000000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
     expect(sHit).toBe(true);
   });
+  it('1〜10階の 回復は 木の実 だけ(2026-12-02)', () => {
+    const uses = (floor: number) => {
+      const s = newAdventure(6, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, floor);
+      for (let i = 0; i < 3000; i++) dropAt(s, 0, 0, 0, 1);
+      return new Set(s.drops.map((d) => (d.item.kind === 'herb' ? d.item.use : '')));
+    };
+    const low = uses(10);
+    expect(low.has('berry')).toBe(true);
+    expect(low.has('potion') || low.has('kit')).toBe(false);
+    expect(uses(11).has('potion')).toBe(true);
+  });
   it('5階の 中ボスは 2%・10階の ボスは 5%(2026-12-02)', () => {
     const sum = (t: Record<number, number> | undefined, f: number) => t?.[f];
     expect(sum(ADV.drop.floorTotal.mid, 5)).toBe(2);

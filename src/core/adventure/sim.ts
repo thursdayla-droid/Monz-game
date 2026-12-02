@@ -2300,6 +2300,8 @@ export type DropTier = 'mob' | 'mid' | 'boss';
 function rollUse(s: AdvState): UseKind {
   // 2026-12-01 強く なる アイテムも まれに 落ちる【仮】(よみがえりの葉は 落ちない)
   if (s.rng() < ADV.drop.buffUse) return (['candy', 'cookie', 'drink', 'gum'] as const)[Math.floor(s.rng() * 4)];
+  // 2026-12-02 企画者「1Fから 10Fは 回復は きのみ だけ ドロップ」
+  if (s.floorNo <= WEAPON_LOW.untilFloor) return 'berry';
   const r = s.rng() * 100;
   const [b, p] = ADV.drop.use;
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
