@@ -960,7 +960,8 @@ export function nearSpot(s: AdvState): PlaceSpot | null {
 export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk'): AdvState {
   const field = isField(level);
   // 2026-12-02 企画者「ボスまで 早すぎた。その ステージ すぐ クリア できちゃう から、クリアまで 倍 ぐらいの 長さ」→ ワールド2 の 原っぱを 倍(5 → 10 ゾーン)
-  const floor = field ? generateField(seed, 10) : generateFloor(seed, { level });
+  // 2026-12-02 企画者「ワールド1 も 少しだけ 長く」→ 部屋 7 → 8
+  const floor = field ? generateField(seed, 10) : generateFloor(seed, { level, rooms: 8 });
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const P = ADV.player;
   const p = actor(0, floor.start.x, floor.start.z);

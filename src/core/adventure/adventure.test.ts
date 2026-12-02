@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL, DOOR, FLOOR, generateFloor, type Floor } from './dungeon';
+import { CELL, DOOR, FLOOR, fits, generateFloor, type Floor } from './dungeon';
 import { ALL_WEAPONS, GACHA_WEAPONS, isGachaWeapon, RPG_LEARN, rpgLearned, WEAPON_LIST } from '../rpg/roles';
 import { ADV, atkCool, rpgJabReach, adventureReward, quickOf, setQuick, useQuick, USE_ITEMS, bagCap, discardBagItem, nextBagCap, dropAt, equipStartWeapon, rollGearRank, ALLEY_MOBS, ALLEY_TOP, BAG_MAX, BOSS_AT, FLOOR_MOBS, isBoss, MOB_KINDS, newAdventure, type MobKind, type Shot, stepAdventure, unequip, useBagItem, useHerb, type AdvState } from './sim';
 
@@ -632,8 +632,9 @@ describe('冒険の 動き', () => {
       return { id: name, kind: t.kind, power: t.power ?? 0, cooldown: 2, element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
     };
     const idle = { mx: 0, mz: 0, attack: false, tech: null, techDir: null };
-    const s = newAdventure(3, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('ぷに分裂弾'), mk('カース'), mk('サモン・シャドウドラゴン')], null, 'puni');
-    const m = s.mobs.find((x) => x.act !== 'dead')!;
+    const s = newAdventure(11, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 1, [mk('ぷに分裂弾'), mk('カース'), mk('サモン・シャドウドラゴン')], null, 'puni');
+    // 壁の 近くに いない 敵(手下が 出られる 場所)
+    const m = s.mobs.find((x) => x.act !== 'dead' && fits(s.floor, x.x - 3, x.z, 1.2) && fits(s.floor, x.x - 1.5, x.z, 1.2))!;
     for (const o of s.mobs) if (o !== m) (o.hp = 0), (o.act = 'dead');
     m.atk = 0;
     m.hp = m.maxHp = 9999;
@@ -1590,5 +1591,31 @@ describe('ワールド2 の 木・花だん(2026-12-02)', () => {
     }
     expect(tree.hp).toBe(0);
     expect(n).toBe(0);
+  });
+});
+
+describe('ワールド2 の 迷路(2026-12-02)', () => {
+  it('一本道が 上下にも 曲がる・行き止まりの わき道が ある・ワープまで 歩いて 行ける', () => {
+    let turns = 0;
+    for (let seed = 1; seed < 30; seed++) {
+      const s = newAdventure(seed, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 12);
+      const f = s.floor;
+      expect(f.rooms.length).toBe(10);
+      expect(f.sides.length).toBeGreaterThanOrEqual(1);
+      if (f.doors.some((d) => !d.horiz)) turns++;
+      // 門を ぜんぶ ひらくと 入口から 出口まで 歩ける
+      for (const d of f.doors) for (const c of d.cells) f.tiles[c] = FLOOR;
+      const W = f.w;
+      const seen = new Uint8Array(f.tiles.length);
+      const st = Math.floor(f.start.z / CELL) * W + Math.floor(f.start.x / CELL);
+      const q = [st];
+      seen[st] = 1;
+      while (q.length) {
+        const i = q.pop()!;
+        for (const j of [i + 1, i - 1, i + W, i - W]) if (!seen[j] && f.tiles[j] === FLOOR) (seen[j] = 1), q.push(j);
+      }
+      expect(seen[Math.floor(f.exit.z / CELL) * W + Math.floor(f.exit.x / CELL)]).toBe(1);
+    }
+    expect(turns).toBeGreaterThan(20);
   });
 });

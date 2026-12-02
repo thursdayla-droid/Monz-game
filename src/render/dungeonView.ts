@@ -2991,7 +2991,7 @@ export class DungeonView {
         // 2026-12-02 企画者の 絵(門・噴水)。すき間(たて 3マス)に カメラに 向いた 板を ならべる
         const art = kind === 'fountain' ? 'w2_fountain' : 'w2_gate';
         // 2026-12-02 企画者「木の ドア 縦の とき 変」→ たての すき間の 門は 絵の 板では なく 立体の 木の さく
-        const g = kind !== 'fountain' && d.horiz ? woodFence(kind === 'key') : this.gimArt(art) ? this.fieldDoorBoards(art, kind === 'fountain', kind === 'key') : kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
+        const g = kind !== 'fountain' && d.horiz ? woodFence(kind === 'key') : this.gimArt(art) ? this.fieldDoorBoards(art, kind === 'fountain', kind === 'key', d.horiz) : kind === 'fountain' ? waterWall() : woodGate(kind === 'bell' ? 'bell' : kind === 'key' ? 'key' : '');
         g.position.set(d.x, 0, d.z);
         g.userData.base = 0;
         g.visible = !s.puzzles[i]?.solved;
@@ -3118,7 +3118,7 @@ export class DungeonView {
     return !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(path) === path);
   }
   /** ワールド2 の 門・噴水の 絵を すき間に ならべる(鍵の 門は 金の 南京錠を 足す) */
-  private fieldDoorBoards(art: string, water: boolean, lock: boolean): THREE.Group {
+  private fieldDoorBoards(art: string, water: boolean, lock: boolean, horiz = true): THREE.Group {
     const t = new THREE.TextureLoader().load(assetUrl(`assets/adventure/${art}.webp`));
     t.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.Group();
@@ -3131,7 +3131,9 @@ export class DungeonView {
       const geo = new THREE.PlaneGeometry(w, h);
       geo.translate(0, h / 2, 0);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35 }));
-      m.position.z = dz;
+      // 横の 生けがきの 門(上下に 進む)は 板を 横に ならべる
+      if (horiz) m.position.z = dz;
+      else m.position.x = dz;
       g.add(m);
       boards.push(m);
     }
@@ -3139,9 +3141,9 @@ export class DungeonView {
     if (lock) {
       const gold = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x6a4a00 });
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.2), gold);
-      body.position.set(0, 1.4, CELL + 0.3);
+      body.position.set(horiz ? 0 : 0, 1.4, horiz ? CELL + 0.3 : 0.3);
       const loop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.06, 8, 16, Math.PI), gold);
-      loop.position.set(0, 1.68, CELL + 0.3);
+      loop.position.set(0, 1.68, horiz ? CELL + 0.3 : 0.3);
       g.add(body, loop);
     }
     return g;

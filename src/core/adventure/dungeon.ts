@@ -346,84 +346,128 @@ function decorate(f: Floor, seed: number): void {
   });
 }
 
-/** 広場の 1つの ゾーンの はば・ゾーンの 数・たての 長さ(マス) */
-const ZONE_W = 14;
-const ZONES_BASE = 5;
-const FIELD_H = 26;
+/** ワールド2 の 広場 1つの 大きさ(マス・生けがき ふくむ) */
+const FIELD_SLOT = 13;
 
 /**
  * ワールド2(明るい 広場)の 地図(2026-12-02 企画者「マップも ダンジョンじゃなくて 開放的に」)。
  * 部屋と 通路 では なく、横に 長い 1枚の 原っぱ。生けがき(かべ)で 5つの ゾーンに ゆるく 分け、すき間(はば 3)が 扉。
  * ゾーンの 中は 木・花だん・ベンチを まばらに 置く(入口と 出口を むすぶ 道の まわりは あける)【仮】
  */
-export function generateField(seed: number, ZONES = ZONES_BASE): Floor {
+export function generateField(seed: number, want = 10): Floor {
+  // 2026-12-02 企画者「ずっと 右に 進むのは 単調。ワールド1 みたいに 行き止まり・モンスターハウス・上下に 進んで 迷路 要素」
+  // → 5×5 の ます目に 広場を 一本道(上下左右に 曲がる)で ならべる。となりの 空いた ます目に わき道の 広場(行き止まり)・モンスターハウス。
+  //   広場どうしは 生けがき 1列で 区切り、すき間(はば 3)が 門【仮】
   const rng = mulberry32(seed ^ 0x5eed2);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
-  const w = ZONES * ZONE_W + 1;
-  const h = FIELD_H;
-  const tiles = new Uint8Array(w * h);
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) tiles[y * w + x] = FLOOR;
-  const rooms: Room[] = [];
-  const doors: FloorDoor[] = [];
-  // すき間の 高さ(ゾーンごと)。前の すき間 → 次の すき間 が 道
-  const gaps: number[] = [];
-  for (let i = 0; i < ZONES; i++) {
-    const x0 = 1 + i * ZONE_W;
-    rooms.push({ x: x0, y: 1, w: ZONE_W - 1, h: h - 2 });
-    if (i === ZONES - 1) break;
-    // 生けがき(たて 1列)。すき間 3マス
-    const bx = x0 + ZONE_W - 1;
-    const gy = ri(4, h - 7);
-    gaps.push(gy);
-    const cells: number[] = [];
-    for (let y = 1; y < h - 1; y++) {
-      if (y >= gy && y < gy + 3) {
-        cells.push(y * w + bx);
-        continue;
-      }
-      tiles[y * w + bx] = WALL;
+  const G = 5;
+  const S = FIELD_SLOT;
+  let path: [number, number][] = [];
+  for (let tries = 0; tries < 800 && path.length < want; tries++) {
+    path = [[0, ri(0, G - 1)]];
+    while (path.length < want) {
+      const [cx, cy] = path[path.length - 1];
+      const next = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        .map(([dx, dy]) => [cx + dx, cy + dy] as [number, number])
+        .filter(([x, y]) => x >= 0 && y >= 0 && x < G && y < G && !path.some(([px, py]) => px === x && py === y));
+      if (!next.length) break;
+      path.push(next[Math.floor(rng() * next.length)]);
     }
-    const c = cellToWorld(bx, gy + 1);
-    doors.push({ cells, x: c.x, z: c.z, horiz: true });
   }
-  const start = cellToWorld(3, Math.floor(h / 2));
-  const last = rooms[ZONES - 1];
-  const exit = cellToWorld(last.x + Math.floor(last.w / 2) + 2, Math.floor(h / 2));
-  const f: Floor = { w, h, tiles, rooms, doors, start, exit, props: [], decals: [], signs: [], sides: [] };
-  // 置き物: 道(入口 → 出口)から はなれた 所に まばらに。木は かたまりで
-  const pathPts: [number, number][] = [];
-  const ins = [Math.floor(h / 2), ...gaps.map((g) => g + 1)];
-  const outs = [...gaps.map((g) => g + 1), Math.floor(h / 2)];
-  for (let i = 0; i < ZONES; i++) {
-    const ax = i === 0 ? 3 : 1 + i * ZONE_W;
-    const bx = i === ZONES - 1 ? last.x + Math.floor(last.w / 2) + 2 : 1 + i * ZONE_W + ZONE_W - 1;
-    for (let k = 0; k <= 20; k++) pathPts.push([ax + ((bx - ax) * k) / 20, ins[i] + ((outs[i] - ins[i]) * k) / 20]);
+  const w = G * S + 1;
+  const h = G * S + 1;
+  const tiles = new Uint8Array(w * h);
+  const slotRoom = (gx: number, gy: number): Room => ({ x: gx * S + 1, y: gy * S + 1, w: S - 1, h: S - 1 });
+  const dig = (r: Room) => {
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) tiles[y * w + x] = FLOOR;
+  };
+  // 2つの ます目の 間の 生けがきに すき間(はば 3)。門の マスと 場所
+  const gap = (a: [number, number], b: [number, number]): FloorDoor => {
+    const cells: number[] = [];
+    if (a[1] === b[1]) {
+      const bx = Math.max(a[0], b[0]) * S;
+      const y0 = a[1] * S + ri(3, S - 5);
+      for (let y = y0; y < y0 + 3; y++) {
+        tiles[y * w + bx] = FLOOR;
+        cells.push(y * w + bx);
+      }
+      const c = cellToWorld(bx, y0 + 1);
+      return { cells, x: c.x, z: c.z, horiz: true };
+    }
+    const by = Math.max(a[1], b[1]) * S;
+    const x0 = a[0] * S + ri(3, S - 5);
+    for (let x = x0; x < x0 + 3; x++) {
+      tiles[by * w + x] = FLOOR;
+      cells.push(by * w + x);
+    }
+    const c = cellToWorld(x0 + 1, by);
+    return { cells, x: c.x, z: c.z, horiz: false };
+  };
+  const rooms = path.map(([gx, gy]) => slotRoom(gx, gy));
+  rooms.forEach(dig);
+  const doors: FloorDoor[] = [];
+  for (let i = 1; i < path.length; i++) doors.push(gap(path[i - 1], path[i]));
+  // わき道の 広場(行き止まり)2〜3・その うち 1つは モンスターハウス【仮】
+  const used = new Set(path.map(([x, y]) => `${x},${y}`));
+  const sides: SideRoom[] = [];
+  const order = path.map((_, i) => i).filter((i) => i > 0 && i < path.length - 1).sort(() => rng() - 0.5);
+  const wantSides = ri(2, 3);
+  for (const pi of order) {
+    if (sides.length >= wantSides) break;
+    const [px, py] = path[pi];
+    const dirs = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([dx, dy]) => {
+      const x = px + dx;
+      const y = py + dy;
+      return x >= 0 && y >= 0 && x < G && y < G && !used.has(`${x},${y}`);
+    });
+    if (!dirs.length) continue;
+    const [dx, dy] = dirs[Math.floor(rng() * dirs.length)];
+    const g: [number, number] = [px + dx, py + dy];
+    used.add(`${g[0]},${g[1]}`);
+    const room = slotRoom(g[0], g[1]);
+    dig(room);
+    const d = gap(path[pi], g);
+    sides.push({ room, from: pi, door: d.cells, big: true, house: false });
   }
-  const nearPath = (x: number, y: number, r: number) => pathPts.some(([px, py]) => Math.hypot(px - x, py - y) < r);
+  if (sides.length) sides[Math.floor(rng() * sides.length)].house = rng() < 0.75;
+  const sc = cellToWorld(rooms[0].x + 3, rooms[0].y + Math.floor(rooms[0].h / 2));
+  const last = rooms[rooms.length - 1];
+  const exit = cellToWorld(last.x + Math.floor(last.w / 2), last.y + Math.floor(last.h / 2));
+  const f: Floor = { w, h, tiles, rooms, doors, start: sc, exit, props: [], decals: [], signs: [], sides };
+  // 置き物: 門と 門を むすぶ 道・広場の まん中から はなれた 所に まばらに。木は かたまりで
+  const keep: [number, number][] = [];
+  const line = (ax: number, ay: number, bx: number, by: number) => {
+    for (let k = 0; k <= 16; k++) keep.push([ax + ((bx - ax) * k) / 16, ay + ((by - ay) * k) / 16]);
+  };
+  const cellOf = (x: number, z: number): [number, number] => [x / CELL - 0.5, z / CELL - 0.5];
+  const all = [...rooms, ...sides.map((x) => x.room)];
+  for (const r of all) {
+    const c: [number, number] = [r.x + r.w / 2, r.y + r.h / 2];
+    keep.push(c);
+    for (const d of [...doors, ...sides.map((sd) => ({ ...cellToWorld(sd.door[1] % w, Math.floor(sd.door[1] / w)) }))]) {
+      const [dx, dz] = cellOf(d.x, d.z);
+      if (dx >= r.x - 1 && dx <= r.x + r.w && dz >= r.y - 1 && dz <= r.y + r.h) line(c[0], c[1], dx, dz);
+    }
+  }
+  line(...cellOf(sc.x, sc.z), rooms[0].x + rooms[0].w / 2, rooms[0].y + rooms[0].h / 2);
+  const near = (x: number, y: number, r: number) => keep.some(([px, py]) => Math.hypot(px - x, py - y) < r);
   const put = (x: number, y: number, kind: PropKind) => {
-    if (x < 2 || y < 2 || x > w - 3 || y > h - 3) return;
+    if (x < 1 || y < 1 || x > w - 2 || y > h - 2) return;
     const i = y * w + x;
-    if (tiles[i] !== FLOOR || nearPath(x, y, 3.2)) return;
-    // 生けがきの すぐ となりは あける(すき間を ふさがない)
-    if (tiles[i - 1] === WALL || tiles[i + 1] === WALL) return;
+    if (tiles[i] !== FLOOR || near(x, y, 2.6)) return;
+    if (tiles[i - 1] === WALL && tiles[i + 1] === WALL) return;
+    if (tiles[i - w] === WALL && tiles[i + w] === WALL) return;
     tiles[i] = PROP;
     f.props.push({ kind, cx: x, cy: y });
   };
-  for (const r of rooms) {
-    // 木の かたまり 2〜3
-    for (let k = ri(2, 3); k > 0; k--) {
+  for (const r of all) {
+    for (let k = ri(1, 2); k > 0; k--) {
       const cx = ri(r.x + 1, r.x + r.w - 2);
-      const cy = ri(2, h - 3);
-      for (let t = ri(3, 6); t > 0; t--) put(cx + ri(-2, 2), cy + ri(-2, 2), 'tree');
+      const cy = ri(r.y + 1, r.y + r.h - 2);
+      for (let t = ri(2, 5); t > 0; t--) put(cx + ri(-2, 2), cy + ri(-2, 2), 'tree');
     }
-    // 花だん・ベンチ
-    for (let k = ri(2, 4); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(2, h - 3), 'flower');
-    for (let k = ri(1, 2); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(2, h - 3), 'bench');
-  }
-  // 外がわの ふちに 木を ならべる(原っぱの はし)
-  for (let x = 2; x < w - 2; x += 2) {
-    if (rng() < 0.6) put(x, 2, 'tree');
-    if (rng() < 0.6) put(x, h - 3, 'tree');
+    for (let k = ri(1, 3); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(r.y + 1, r.y + r.h - 2), 'flower');
+    for (let k = ri(0, 2); k > 0; k--) put(ri(r.x + 1, r.x + r.w - 2), ri(r.y + 1, r.y + r.h - 2), 'bench');
   }
   return f;
 }
