@@ -245,9 +245,12 @@ for p in paths:
             im.resize((round(im.width * 220 / im.height), 220), Image.LANCZOS).save(bb, 'WEBP', quality=34, method=6)
             data = bb.getvalue()
         elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
-            # 2026-12-02 ワールドマップの 一枚絵(画面 いっぱい)は あまり 圧縮 しない
+            # 2026-12-02 ワールドマップ・はじめの 話の 一枚絵(画面 いっぱい)は あまり 圧縮 しない。起きる 絵(キャラごと)は 枚数が 多いので 少し 軽く
             bb = io.BytesIO()
-            Image.open(pub + p).save(bb, 'WEBP', quality=62, method=6)
+            im = Image.open(pub + p)
+            if p.startswith('assets/adventure/intro_wake_'):
+                im.thumbnail((1280, 1280), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 62, method=6)
             data = bb.getvalue()
         elif (ADV or RPG) and (p.startswith('assets/rpg/gear/') or p.startswith('assets/adventure/item_')):
             # 2026-12-02 装備・アイテムの アイコン(約 60枚)で 冒険の ページが 15MB ぎりぎり → 確認用ページ だけ 160・quality 70(画面では 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
