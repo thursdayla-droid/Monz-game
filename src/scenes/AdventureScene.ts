@@ -277,7 +277,8 @@ export class AdventureScene extends Phaser.Scene {
     if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.intro) {
       showIntro(
         this.root!,
-        me.name,
+        // 確認用で 種族を かえた 時は その 種族の 名前
+        rpgSp() !== me.species ? rpgSp().toUpperCase() : me.name,
         () => {
           new LifeRecord(loadLife()).setAdv({ intro: true });
           this.townTour();
@@ -332,7 +333,7 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + 1000 });
         this.wallet();
       });
-      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, me.name, () => this.townTour(true), rpgSp()));
+      root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, rpgSp() !== me.species ? rpgSp().toUpperCase() : me.name, () => this.townTour(true), rpgSp()));
       this.wallet();
     }
     $('.back').addEventListener('click', () => this.leave());

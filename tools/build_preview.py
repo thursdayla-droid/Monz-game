@@ -25,7 +25,9 @@ STORY = '--story' in sys.argv[2:]
 RPG = '--rpg' in sys.argv[2:]
 # 2026-12-01 11こめ: 装備確認(--gear)。冒険の ページに 入りきらない 頭・体の 3D。剣・弓・杖の 3D は 入れない
 GEARP = '--gear' in sys.argv[2:]
-RPG = RPG or GEARP
+# 2026-12-02 12こめ: はじめの 話(--intro)。キャラが 起きる 一枚絵 ぜんぶ。冒険の ページに 入りきらない(冒険の ページは BUNK だけ)。装備の 3D は 入れない
+INTRO = '--intro' in sys.argv[2:]
+RPG = RPG or GEARP or INTRO
 ADV = '--adv' in sys.argv[2:] or RPG
 B3D = '--b3d' in sys.argv[2:] or '--b3d2' in sys.argv[2:] or STORY or ADV
 # 2026-11-04: 10体の3Dモデルは 1ページ(15MB)に入らないので、新しい5体(RIOT など)は 2つめのページ(--b3d2)。相手の BUNK の3体は 両方に入れる
@@ -34,7 +36,7 @@ B3D2 = '--b3d2' in sys.argv[2:]
 CARE = '--care' in sys.argv[2:]
 NEW5 = ('riot', 'rioter', 'riotrax', 'grit', 'gritter', 'gritbull', 'snek', 'sneker', 'snekxus', 'vybe', 'vyga', 'vygard', 'shellz', 'sheld', 'sheldozer')
 if not os.path.exists(out):
-    open(out, 'w').write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + ('STREET KING 確認用' if STORY else '装備確認' if GEARP else '擬人化RPG 試作' if RPG else '冒険 確認用' if ADV else '3Dバトル 確認用2' if B3D2 else '3Dバトル 確認用' if B3D else 'MYTHCLASH 確認用' if MYTH else 'ROYAL JACKPOT 確認用' if SLOT else 'お世話 確認用' if CARE else 'MONZ') + '</title>'
+    open(out, 'w').write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + ('STREET KING 確認用' if STORY else 'はじめの話 確認用' if INTRO else '装備確認' if GEARP else '擬人化RPG 試作' if RPG else '冒険 確認用' if ADV else '3Dバトル 確認用2' if B3D2 else '3Dバトル 確認用' if B3D else 'MYTHCLASH 確認用' if MYTH else 'ROYAL JACKPOT 確認用' if SLOT else 'お世話 確認用' if CARE else 'MONZ') + '</title>'
                          '<style>html,body{margin:0;height:100%;background:#1b1024;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#game{width:100%;height:100%}</style></head>'
                          '<body><div id="boot" style="color:#fff;font:20px sans-serif;text-align:center;padding-top:40vh">よみこみ中…</div><div id="game"></div>\n<script type="module"></script></body></html>')
 js = open(glob.glob(root + '/dist/assets/index-*.js')[0]).read()
@@ -66,7 +68,12 @@ if B3D:
                 # 2026-12-01 15MB に 入らない ので 頭・体の 3D は 分ける。冒険の ページ = 前から ある 3つ だけ・装備確認 = 頭・体 ぜんぶ(剣・弓・杖の 3D は なし)
                 core = ('h1_mask.glb', 'b1_setup.glb', 'h2_chain.glb')
                 wear = lambda q: os.path.basename(q)[:1] in ('h', 'b') and q.startswith('assets/rpg/gear/') and q.endswith('.glb')
-                if GEARP:
+                # はじめの 話の 起きる 絵: 冒険の ページは BUNK だけ・はじめの 話の ページは ぜんぶ
+                if not INTRO:
+                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_wake_') or q.endswith('intro_wake_bunk.webp')]
+                if INTRO:
+                    paths = [q for q in paths if not (q.startswith('assets/rpg/gear/') and q.endswith('.glb'))]
+                elif GEARP:
                     paths = [q for q in paths if not (q.startswith('assets/rpg/gear/w_') and q.endswith('.glb') and 'glove' not in q)]
                 else:
                     paths = [q for q in paths if not wear(q) or os.path.basename(q) in core]

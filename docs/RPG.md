@@ -378,3 +378,4 @@
 - 2026-12-02 企画者「1番 最初だけ 表示される 一枚絵。最初は 暗い 中 文字だけ・次に 各キャラが 擬人化して 起きる シーン・家から 追い出されて 出発する シーンは 共通で ジジイが ドアから 追い出して 怒鳴ってる（キャラは 入れない）」→ はじめの 話 3枚: ① 暗い 中 文字だけ（今の まま）② `intro_wake_<種族>.webp`（11種族）③ `intro_out.webp`（共通）。絵が とどくまで 仮の 文字と しるし。命令文を 出した（横長 2340×1080・文字なし・下に 文字の すき間）
 - 2026-12-02 はじめの 話 ③ 追い出される 絵が とどいた（`design/adventure/intro_out.png` → `public/assets/adventure/intro_out.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: BUNK が とどいた（`design/adventure/intro_wake_bunk.png` → `intro_wake_bunk.webp`）。確認用ページでは 起きる 絵は 少し 軽く(1280・quality 44)
+- 2026-12-02 はじめの 話 ② 起きる 絵: KLAK が とどいた（`intro_wake_klak.webp`）。冒険の ページは 15MB ぎりぎり なので、起きる 絵 ぜんぶは 12こめの 確認用ページ「はじめの話」（`--intro`・https://claude.ai/artifact/NAQApBeEvPEFHUr1cPXKAN）。冒険・擬人化RPG の ページは BUNK の 絵 だけ。確認用で 種族を かえた 時は はじめの 話の 名前も その 種族に

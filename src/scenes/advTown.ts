@@ -162,7 +162,7 @@ export function showTour(root: HTMLElement, steps: { text: string; at: { x: numb
 }
 
 /** はじめの 話の 一枚絵で とどいた 物(ゲーム 本体用。確認用ページは 入って いる 絵で きめる) */
-const INTRO_ART = new Set<string>(['assets/adventure/intro_out.webp', 'assets/adventure/intro_wake_bunk.webp']);
+const INTRO_ART = new Set<string>(['assets/adventure/intro_out.webp', 'assets/adventure/intro_wake_bunk.webp', 'assets/adventure/intro_wake_klak.webp']);
 
 /**
  * はじめの ストーリー(2026-12-02 企画者「最初は 暗い 中 文字だけ・次に 各キャラが 擬人化して 起きる・家から 追い出される のは 共通で ジジイが ドアから 追い出して 怒鳴ってる(キャラは 入れない)」)。
