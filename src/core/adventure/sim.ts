@@ -14,7 +14,7 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, fits, generateField, generateFloor, lin
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock';
@@ -39,6 +39,8 @@ export interface MobSpec {
   size?: number;
   /** ボスの 技の 順番 */
   moves?: BossMove[];
+  /** 打撃(blow)・魔法(magic)の 受ける ダメージの 倍(2026-12-02 企画者「魔法に 強くて 打撃に 弱い 敵・その 逆」)。なし = 1 */
+  resist?: { blow: number; magic: number };
   /** 2つめの 技(2026-11-27 企画者「敵キャラに よって 技 変えて」)。every 回に 1回 */
   alt?: { style: MobAltStyle; range: number; windup: number; every: number };
 }
@@ -56,6 +58,15 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   shroom: { style: 'shot', range: 5.5, windup: 0.8, every: 2 }, // 毒の 胞子玉
   skele: { style: 'shot', range: 6.5, windup: 0.6, every: 3 }, // 骨を 投げる
   golem: { style: 'ring', range: 3.4, windup: 1.2, every: 3 }, // 地面を たたいて 衝撃波
+  // ワールド2(公園・2026-12-02)【仮】
+  acorn: { style: 'lunge', range: 4.5, windup: 0.45, every: 3 }, // 遠くから 体当たり
+  ducky: { style: 'shot3', range: 7, windup: 0.8, every: 3 }, // 水の 玉を 3方向
+  beez: { style: 'lunge', range: 4.5, windup: 0.4, every: 2 }, // 急降下で 刺す
+  sprinky: { style: 'shot', range: 6, windup: 0.7, every: 2 }, // 水を とばす
+  statue: { style: 'ring', range: 3.4, windup: 1.2, every: 3 }, // 足ぶみで 衝撃波
+  armorbug: { style: 'lunge', range: 6, windup: 0.6, every: 2 }, // 長い 突進
+  bubble: { style: 'blink', range: 8, windup: 0.7, every: 3 }, // はじけて うしろに 出る
+  pixie: { style: 'shot3', range: 8, windup: 0.8, every: 3 }, // 花びらを 3方向
 };
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
@@ -69,6 +80,15 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   shroom: { name: 'SHROOM', hp: 1.1, atk: 0.7, speed: 1.6, tough: 1, style: 'spore', range: 2.5, arc: Math.PI, windup: 0.9, cool: 2.4, knock: 1 },
   skele: { name: 'SKELE', hp: 1.0, atk: 1.1, speed: 3.0, tough: 1, style: 'slash', range: 1.9, arc: 1.5, windup: 0.45, cool: 1.2, knock: 2.5 },
   golem: { name: 'GOLEM', hp: 2.2, atk: 1.4, speed: 1.8, tough: 3, style: 'smash', range: 1.9, arc: 1.4, windup: 1.0, cool: 2.2, knock: 5.5 },
+  // ワールド2(公園)の ふつうの 敵(2026-12-02 企画者 OK・名前と 数字は【仮】)。STATUE・ARMORBUG = 打撃に 強く 魔法に 弱い・BUBBLE・PIXIE = その 逆
+  acorn: { name: 'ACORN', hp: 1.0, atk: 1.0, speed: 3.4, tough: 1, style: 'lunge', range: 2.4, arc: 1.1, windup: 0.45, cool: 1.2, knock: 2.5 },
+  ducky: { name: 'DUCKY', hp: 0.9, atk: 0.9, speed: 2.6, tough: 0.8, style: 'shot', range: 7, arc: 0, windup: 0.6, cool: 1.8, keep: 4.5, knock: 1.5 },
+  beez: { name: 'BEEZ', hp: 0.6, atk: 1.0, speed: 4.0, tough: 0.5, style: 'wave', range: 3.8, arc: 0.55, windup: 0.5, cool: 1.5, keep: 2.8, knock: 2, fly: true },
+  sprinky: { name: 'SPRINKY', hp: 1.2, atk: 0.8, speed: 1.4, tough: 1.2, style: 'spore', range: 2.8, arc: Math.PI, windup: 0.9, cool: 2.2, knock: 2 },
+  statue: { name: 'STATUE', hp: 2.4, atk: 1.5, speed: 1.6, tough: 2, style: 'smash', range: 2.0, arc: 1.3, windup: 1.0, cool: 2.2, knock: 5.5, resist: { blow: 0.5, magic: 1.5 } },
+  armorbug: { name: 'ARMORBUG', hp: 1.6, atk: 1.2, speed: 2.8, tough: 2, style: 'lunge', range: 3.2, arc: 1.0, windup: 0.55, cool: 1.6, knock: 4, resist: { blow: 0.5, magic: 1.5 } },
+  bubble: { name: 'BUBBLE', hp: 1.0, atk: 1.0, speed: 2.2, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 2, fly: true, resist: { blow: 1.5, magic: 0.5 } },
+  pixie: { name: 'PIXIE', hp: 0.9, atk: 1.2, speed: 3.0, tough: 0.5, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, fly: true, resist: { blow: 1.5, magic: 0.5 } },
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
@@ -93,7 +113,20 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
   8: ['ghost', 'spider', 'spider', 'mimic', 'skele', 'skele'],
   9: ['spider', 'spider', 'mimic', 'skele', 'skele', 'golem'],
   10: ['ghost', 'spider', 'mimic', 'skele', 'skele', 'golem'],
+  // ワールド2(公園)。2026-12-02 企画者「ワールド1 の クモと ゴーレムも」。進むほど 打撃・魔法に 強い 敵が ふえる【仮】
+  11: ['acorn', 'acorn', 'ducky', 'beez', 'sprinky', 'spider'],
+  12: ['acorn', 'ducky', 'ducky', 'beez', 'sprinky', 'spider'],
+  13: ['acorn', 'ducky', 'beez', 'beez', 'statue', 'bubble'],
+  14: ['ducky', 'beez', 'sprinky', 'statue', 'bubble', 'spider'],
+  15: ['acorn', 'ducky', 'beez', 'statue', 'bubble'],
+  16: ['beez', 'sprinky', 'statue', 'armorbug', 'bubble', 'pixie', 'golem'],
+  17: ['ducky', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem'],
+  18: ['statue', 'armorbug', 'armorbug', 'bubble', 'pixie', 'pixie', 'golem'],
+  19: ['statue', 'armorbug', 'bubble', 'pixie', 'pixie', 'spider', 'golem', 'golem'],
+  20: ['statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem'],
 };
+/** ワールド2 の 敵の 強さの 倍(2026-12-02 企画者「ステージ 11 は Lv25・20 は Lv40 ぐらいで クリア」)。攻撃 ×1.3・体力 ×1.0(11)→ ×0.8(20)【仮】 */
+export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
 export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll' };
 /** 路地裏の いちばん 上の 階 */
@@ -532,6 +565,8 @@ export type AdvEvent =
   /** 強化の 文字(頭の 上に 小さく。2026-11-30 企画者「バフ 何が 起きたか 分からない。ATK↑ みたいに」) */
   | { kind: 'buffText'; texts: string[]; x: number; z: number }
   | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean }
+  /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
+  | { kind: 'resist'; x: number; z: number; weak: boolean }
   | { kind: 'die'; id: number; x: number; z: number }
   | { kind: 'open'; x: number; z: number }
   | { kind: 'tech'; slot: number; x: number; z: number; fx: string; dir: number; r: number; len: number; element: string; tx: number; tz: number }
@@ -909,7 +944,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const c = field ? freeSpot(floor, r, rng, 2) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
-    const list = FLOOR_MOBS[Math.min(ALLEY_TOP, Math.max(1, level))] ?? ALLEY_MOBS;
+    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 2, Math.max(1, level))] ?? ALLEY_MOBS;
     const kind = forceKind ?? list[Math.floor(rng() * list.length)];
     forceKind = null;
     const K = MOB_KINDS[kind];
@@ -918,6 +953,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     m.maxHp = m.hp = Math.round(M.hp * K.hp * (1 + (level - 1) * G.hp));
     m.atk = M.atk * K.atk * (1 + (level - 1) * G.atk);
     m.tough = G.tough * level * K.tough;
+    if (field) {
+      m.atk *= FIELD_MOB.atk;
+      m.maxHp = m.hp = Math.round(m.maxHp * (FIELD_MOB.hp11 + ((FIELD_MOB.hp20 - FIELD_MOB.hp11) * (level - 11)) / 9));
+    }
     m.speed = K.speed;
     if (K.style === 'boss') {
       // ボスは 部屋の まん中
@@ -2999,6 +3038,16 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
     if (s.t < s.shieldUntil) m *= 1 - (s.shieldCut ?? ADV.tech.barrier.cut);
     if (s.growType === 'tough') m *= Y.toughCut;
     if (to.id === 0 && buffOn(s, 'def')) m *= ITEM_BUFF.def;
+  }
+  // 打撃・魔法(2026-12-02): 属性の ある 攻撃 = 魔法・ない 攻撃(剣・グローブ・弓・無の 技) = 打撃
+  if (from.id === 0 && to.id !== 0) {
+    const R = mobSpec(to).resist;
+    if (R) {
+      const magic = !!tech && tech.element !== '無';
+      const k = magic ? R.magic : R.blow;
+      m *= k;
+      if (k !== 1) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: k > 1 });
+    }
   }
   const tough = to.tough * ((to.defDownUntil ?? 0) > s.t ? S.defDownMul : 1);
   const dmg = Math.max(1, Math.round(from.atk * m * (ADV.defK / (ADV.defK + tough)) * (0.9 + s.rng() * 0.2) * (crit ? 1.5 : 1)));

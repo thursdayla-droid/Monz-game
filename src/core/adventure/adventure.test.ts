@@ -1479,3 +1479,16 @@ describe('ワールド2(2026-12-02)', () => {
     expect(newAdventure(9, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 10).puzzles.some((z) => z.kind === 'bell')).toBe(false);
   });
 });
+
+describe('ワールド2 の 敵(2026-12-02)', () => {
+  it('ステージ 11〜20 は 公園の 敵と クモ・ゴーレム。STATUE は 打撃に 強く 魔法に 弱い・BUBBLE は その 逆', () => {
+    for (let st = 11; st <= 20; st++) {
+      const s = newAdventure(st * 7, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, st);
+      for (const m of s.mobs) expect([...FLOOR_MOBS[st], 'kingslime', 'troll']).toContain(m.mobKind);
+    }
+    const all = new Set(Object.values(FLOOR_MOBS).slice(10).flat());
+    for (const k of ['acorn', 'ducky', 'beez', 'sprinky', 'statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem']) expect(all.has(k as MobKind)).toBe(true);
+    expect(MOB_KINDS.statue.resist).toEqual({ blow: 0.5, magic: 1.5 });
+    expect(MOB_KINDS.bubble.resist).toEqual({ blow: 1.5, magic: 0.5 });
+  });
+});

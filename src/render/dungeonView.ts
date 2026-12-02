@@ -1533,6 +1533,15 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   golem: { color: 0xa0583a, size: 1.45, shape: 'block' },
   kingslime: { color: 0x8a3ad0, size: 2.6, shape: 'flat' },
   troll: { color: 0x7a9070, size: 2.6, shape: 'block' },
+  // ワールド2【仮】(絵が とどくまで)
+  acorn: { color: 0xa0683a, size: 0.8, shape: 'ball' },
+  ducky: { color: 0xffe04a, size: 0.8, shape: 'ball' },
+  beez: { color: 0xffc02a, size: 0.6, shape: 'ball' },
+  sprinky: { color: 0x6ac8ff, size: 0.85, shape: 'can' },
+  statue: { color: 0xb8b8c0, size: 1.4, shape: 'block' },
+  armorbug: { color: 0x3a5a8a, size: 1.1, shape: 'flat' },
+  bubble: { color: 0xbfe8ff, size: 0.9, shape: 'ball', ghost: true },
+  pixie: { color: 0xff9ad8, size: 0.6, shape: 'ball' },
 };
 
 class MobView {
@@ -1817,6 +1826,7 @@ export class DungeonView {
   private auraMat: THREE.MeshBasicMaterial;
   /** カメラで 見せる 場所(案内の 時だけ。null = キャラに ついていく) */
   camFocus: { x: number; z: number } | null = null;
+  private resistAt = -9;
   private camAt: { x: number; z: number } | null = null;
   /** 黒影の鎧の 黒い もや */
   private mist: THREE.Sprite[] = [];
@@ -3514,6 +3524,11 @@ export class DungeonView {
           this.drops.delete(id);
         }
     for (const e of events) {
+      // 打撃・魔法に 強い / 弱い 敵(2026-12-02)。つづけて 出しすぎない
+      if (e.kind === 'resist' && now - this.resistAt > 0.6) {
+        this.resistAt = now;
+        this.pop(e.weak ? 'こうかばつぐん！' : 'かたい！', e.weak ? '#ffd23a' : '#b8b8c8', e.x, 2.6, e.z, 0.7);
+      }
       if (e.kind === 'hit') {
         const toMe = e.target === 0;
         // 2026-11-07 企画者「エフェクトで 文字は 出さない・critical 小さく」→「ダメージ数は 出して」
