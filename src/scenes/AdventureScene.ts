@@ -77,8 +77,8 @@ const CSS = `
 .adv .ib{width:50px;height:50px;background:#2a8a3acc;font-size:12px;line-height:1.05}
 .adv .ib b{display:block;font-size:15px}
 .adv .ib:disabled{opacity:.4}
-/* 2026-12-02 企画者「D の ボタンで 上に 打ちたいのに キャンセルに なる」→ 技ボタンの 上から はなして 画面の 上の まん中へ */
-.adv .cancel{position:absolute;left:50%;margin-left:-33px;top:calc(env(safe-area-inset-top) + 64px);width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:#16101ccc;color:#fff;font:900 12px ${UI_FONT};display:none;align-items:center;justify-content:center;pointer-events:none;z-index:6}
+/* 2026-12-02 企画者「D の ボタンで 上に 打ちたいのに キャンセルに なる」→ 上の まん中 →「右側の 上の 方。ドラッグ してる 時 持ち物と 技の ボタンは 消す」→ 右上(持ち物の ボタンの 場所) */
+.adv .cancel{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 6px);width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:#16101ccc;color:#fff;font:900 12px ${UI_FONT};display:none;align-items:center;justify-content:center;pointer-events:none;z-index:6}
 .adv .cancel.over{background:#e0303a;transform:scale(1.12)}
 .adv .tb:active,.adv .ib:active{transform:translateY(2px);box-shadow:0 1px 0 #16101c}
 .adv .bagBtn{background:#16101ccc;border:2px solid #ffffff60;color:#fff;font:900 14px ${UI_FONT};padding:7px 12px;border-radius:12px}
@@ -402,6 +402,7 @@ export class AdventureScene extends Phaser.Scene {
       });
       // ドラッグ 中だけ こうげきの 上に キャンセル(そこで はなすと うたない。2026-11-07 企画者)
       const cancel = $('.cancel');
+      const bagBtn = $('.bagBtn');
       const overCancel = (e: PointerEvent) => {
         const r = cancel.getBoundingClientRect();
         return cancel.style.display === 'flex' && Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.7;
@@ -412,6 +413,8 @@ export class AdventureScene extends Phaser.Scene {
         const dy = e.clientY - oy;
         this.aim.dir = Math.hypot(dx, dy) > 14 ? Math.atan2(dy, dx) : null;
         cancel.style.display = this.aim.dir !== null ? 'flex' : 'none';
+        // キャンセルが 出て いる 間は 持ち物&技の ボタンを かくす(同じ 場所)
+        bagBtn.style.visibility = this.aim.dir !== null ? 'hidden' : '';
         cancel.classList.toggle('over', overCancel(e));
       });
       const up = (e: PointerEvent, fire: boolean) => {
@@ -419,6 +422,7 @@ export class AdventureScene extends Phaser.Scene {
         pid = null;
         const canceled = overCancel(e);
         cancel.style.display = 'none';
+        bagBtn.style.visibility = '';
         cancel.classList.remove('over');
         if (canceled) audio.se('back');
         if (fire && this.aim && !canceled) {
