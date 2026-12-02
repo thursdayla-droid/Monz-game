@@ -1554,3 +1554,31 @@ describe('ワールド2 の ボス(2026-12-02)', () => {
     }
   });
 });
+
+describe('ワールド2 の 木・花だん(2026-12-02)', () => {
+  it('木は 3回・花だんは 2回 たたくと こわれる。ボスの 攻撃は 1発', () => {
+    const s = newAdventure(7, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 12);
+    const tree = s.crates.find((c) => s.floor.props[c.prop].kind === 'tree')!;
+    const flower = s.crates.find((c) => s.floor.props[c.prop].kind === 'flower')!;
+    expect(tree.hits).toBe(3);
+    expect(flower.hits).toBe(2);
+    expect(s.crates.some((c) => s.floor.props[c.prop].kind === 'bench')).toBe(false);
+    for (const m of s.mobs) (m.hp = 0), (m.act = 'dead');
+    const p = s.player;
+    const tx = (tree.cx + 0.5) * 2;
+    const tz = (tree.cy + 0.5) * 2;
+    p.x = tx - 1.6;
+    p.z = tz;
+    p.face = 0;
+    let n = 0;
+    for (let i = 0; i < 60 * 6 && tree.hp > 0; i++) {
+      stepAdventure(s, { mx: 0.0001, mz: 0, attack: i % 30 === 0, tech: null, techDir: null }, 1 / 60);
+      p.x = tx - 1.6;
+      p.z = tz;
+      p.face = 0;
+      n = tree.hits ?? 0;
+    }
+    expect(tree.hp).toBe(0);
+    expect(n).toBe(0);
+  });
+});

@@ -3608,7 +3608,7 @@ export class DungeonView {
         const m = this.propObjs.get(e.prop);
         // かけらの 色: 木箱 = 木・段ボール = 茶色の 紙・ゴミ箱 = 灰色の 金属
         const kind = s.floor.props[e.prop]?.kind;
-        const COL: Record<string, [number, number]> = { trash: [0x9a98a4, 0x5a5866], dumpster: [0x3a7a5a, 0x2a3a34], drum: [0xc0503a, 0x5a5866], lamp: [0x5a5866, 0xffd080], bags: [0x2a2a34, 0x4a4a5a], boxes: [0xc09060, 0x8a6038] };
+        const COL: Record<string, [number, number]> = { trash: [0x9a98a4, 0x5a5866], dumpster: [0x3a7a5a, 0x2a3a34], drum: [0xc0503a, 0x5a5866], lamp: [0x5a5866, 0xffd080], bags: [0x2a2a34, 0x4a4a5a], boxes: [0xc09060, 0x8a6038], tree: [0x5ac83e, 0x7a4a2a], flower: [0xff6a8a, 0xb06a3a] };
         this.splinters(e.x, e.z, e.broken ? 14 : 4, kind ? COL[kind] : undefined);
         this.shake = Math.max(this.shake, e.broken ? 0.25 : 0.12);
         if (m && e.broken) {

@@ -633,7 +633,11 @@ export interface Crate {
   cy: number;
   hp: number;
   prop: number;
+  /** あと 何回 たたくと こわれるか(ワールド2 の 木・花だん。強さに 関係なく 回数で こわれる) */
+  hits?: number;
 }
+/** 2026-12-02 企画者「木と 花壇 壊せる ように。木は 3回 攻撃。敵の 攻撃でも 壊れる。ボスは 1発」→ 花だんは 2回【仮】・ベンチは こわれない */
+export const FIELD_HITS: Partial<Record<string, number>> = { tree: 3, flower: 2 };
 
 export interface AdvState {
   /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */
@@ -1021,7 +1025,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   return {
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     // 広場の 木・花だん・ベンチは こわせない
-    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind)), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
+    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
     shots: [], mobShots: [], fields: [], shieldUntil: 0, atkUpUntil: 0, dash: null, combo: null, jumpTo: null, aimed: false, growType, jab: jabStyleOf(species), chain: 0, lastAtk: -9,
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
@@ -2792,6 +2796,29 @@ function weaponFinish(s: AdvState, kind: NonNullable<(typeof WEAPON_STYLE)[strin
   }
 }
 
+/** 敵の 攻撃で 木・花だんを たたく(ボスは 1発で こわす。2026-12-02 企画者) */
+function mobHitsProps(s: AdvState, x: number, z: number, r: number, boss: boolean): void {
+  for (const c of s.crates) {
+    if (c.hp <= 0 || !c.hits) continue;
+    const cx = (c.cx + 0.5) * CELL;
+    const cz = (c.cy + 0.5) * CELL;
+    if (Math.hypot(cx - x, cz - z) > r + CELL * 0.5) continue;
+    hitOneCrate(s, c, boss ? 99 : 1);
+  }
+}
+/** 回数で こわれる 置き物を たたく */
+function hitOneCrate(s: AdvState, c: Crate, n: number): void {
+  const x = (c.cx + 0.5) * CELL;
+  const z = (c.cy + 0.5) * CELL;
+  c.hits = Math.max(0, (c.hits ?? 1) - n);
+  const broken = c.hits <= 0;
+  if (broken) c.hp = 0;
+  s.events.push({ kind: 'crate', x, z, prop: c.prop, broken });
+  if (broken) {
+    s.floor.tiles[c.cy * s.floor.w + c.cx] = FLOOR;
+    dropAt(s, x, z, ADV.crate.gear, ADV.crate.herb);
+  }
+}
 function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1): void {
   // 一撃の 強さ(防御 なし)。hp は こわすのに いる 一撃の ダメージ
   const p = s.player;
@@ -2815,6 +2842,10 @@ function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1
     const x = (c.cx + 0.5) * CELL;
     const z = (c.cy + 0.5) * CELL;
     if (!test(x, z)) continue;
+    if (c.hits) {
+      hitOneCrate(s, c, 1);
+      continue;
+    }
     const broken = hit >= c.hp;
     if (broken) c.hp = 0;
     s.events.push({ kind: 'crate', x, z, prop: c.prop, broken });
@@ -3777,9 +3808,13 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
   }
   if (st === 'orbit') {
     // 2026-12-02 BEEZ: 自分の まわりを ぐるっと 1周(半径は 今の 距離から 2.2 へ)
-    const a0 = Math.atan2(m.z - p.z, m.x - p.x);
-    m.orbit = { t: 0, dur: 1.4, cx: p.x, cz: p.z, r: 2.2, a0, turn: s.rng() < 0.5 ? 1 : -1, hit: 0 };
-    s.events.push({ kind: 'mobFx', style: 'orbit', x: p.x, z: p.z, dir: 0, r: 2.2, arc: 0 });
+    // 2026-12-02 企画者「ハチ 瞬間移動 するの やめて。その場から 円に 回る」→ 今の 場所から 自分の ほうへ 円を えがく(円の 上に 今の 場所)
+    const toP = Math.atan2(p.z - m.z, p.x - m.x);
+    const rr = Math.max(1.3, Math.min(2.4, Math.hypot(p.x - m.x, p.z - m.z) * 0.55));
+    const cx = m.x + Math.cos(toP) * rr;
+    const cz = m.z + Math.sin(toP) * rr;
+    m.orbit = { t: 0, dur: 1.5, cx, cz, r: rr, a0: Math.atan2(m.z - cz, m.x - cx), turn: s.rng() < 0.5 ? 1 : -1, hit: 0 };
+    s.events.push({ kind: 'mobFx', style: 'orbit', x: cx, z: cz, dir: 0, r: rr, arc: 0 });
     return;
   }
   if (st === 'fire') {
@@ -3789,6 +3824,7 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
   }
   if (st === 'ring') {
     s.events.push({ kind: 'mobFx', style: 'ring', x: m.x, z: m.z, dir: m.face, r: K.range, arc: 0 });
+    mobHitsProps(s, m.x, m.z, K.range, false);
     if (d < K.range + P.r) damage(s, m, p, 1.2);
     return;
   }
@@ -3799,6 +3835,8 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
     return;
   }
   s.events.push({ kind: 'mobFx', style: K.style, x: m.x, z: m.z, dir: m.face, r: K.range, arc: K.arc });
+  // 前の 木・花だんも たたく
+  mobHitsProps(s, m.x + Math.cos(m.face) * K.range * 0.6, m.z + Math.sin(m.face) * K.range * 0.6, K.range * 0.6, false);
   if (K.style === 'spore' || K.style === 'smash' ? d < K.range + P.r : d < K.range + P.r + 0.3 && Math.abs(angDiff(g, m.face)) < K.arc) {
     if (K.style !== 'wave' || lineOfSight(s.floor, m.x, m.z, p.x, p.z)) damage(s, m, p);
   }
@@ -3818,6 +3856,8 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
   const P = ADV.player;
   const mv = m.bossMove ?? 'club';
   const r = bossReach(mv);
+  // ボスの 攻撃は 木・花だんを 1発で こわす(とどく 広さ)
+  if (mv !== 'summon' && mv !== 'spit' && mv !== 'wave3' && mv !== 'tornado' && mv !== 'rock') mobHitsProps(s, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.x : m.x, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.z : m.z, Math.min(r, 6), true);
   const d = () => Math.hypot(p.x - m.x, p.z - m.z);
   s.events.push({ kind: 'mobFx', style: mv, x: m.x, z: m.z, dir: m.face, r, arc: mv === 'club' ? K.arc : Math.PI });
   if (mv === 'press') {
@@ -3918,8 +3958,14 @@ function stepMobShots(s: AdvState, dt: number): void {
     sh.life -= dt;
     const mi = s.minions?.find((x) => x.hp > 0 && Math.hypot(x.x - sh.x, x.z - sh.z) < sh.r + MINION[x.kind].r);
     const tw = s.tideWall;
-    if (!walkable(s.floor, sh.x, sh.z)) sh.life = 0;
-    else if (tw && Math.hypot(tw.x - sh.x, tw.z - sh.z) < tw.r + sh.r) {
+    if (!walkable(s.floor, sh.x, sh.z)) {
+      sh.life = 0;
+      // 弾が 木・花だんに 当たると たたく(ボスの 弾は 1発で)
+      const cx = Math.floor(sh.x / CELL);
+      const cz = Math.floor(sh.z / CELL);
+      const c = s.crates.find((k) => k.hits && k.hp > 0 && k.cx === cx && k.cy === cz);
+      if (c) hitOneCrate(s, c, isBoss(sh.from) ? 99 : 1);
+    } else if (tw && Math.hypot(tw.x - sh.x, tw.z - sh.z) < tw.r + sh.r) {
       // 潮の壁が 敵の 弾を 受け止めて はじける
       sh.life = 0;
       s.events.push({ kind: 'mobFx', style: 'tideburst', x: tw.x, z: tw.z, dir: 0, r: 1.2, arc: 0 });
