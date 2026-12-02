@@ -2979,7 +2979,8 @@ export class DungeonView {
     // 2026-11-25 企画者の 絵(路地裏: アスファルトの 床・レンガの 壁・コンクリートの 壁の 上)。
     // 絵は 場所で 貼る(マスごとに 同じ 絵が くり返して 見えないように)。つなぎ目は 鏡に うつす 並べ方で 消す
     const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= f.w || y >= f.h || f.tiles[y * f.w + x] === WALL;
-    const FLOOR_UV = 8;
+    // ワールド2 の レンガは 大きく 貼る(2026-12-02)
+    const FLOOR_UV = this.field ? 13 : 8;
     const WALL_UV = 4;
     const SIDE_UV = 6;
     const H = this.field ? 1.4 : 2.0;
@@ -2999,7 +3000,7 @@ export class DungeonView {
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
     fg.computeVertexNormals();
     // ワールド2: 草の 原っぱ・生けがき【仮】(企画者の 絵が とどくまで)
-    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? grassTexture() : this.tileTex('tile_floor', tileTexture) }));
+    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? this.tileTex('w2_floor', grassTexture) : this.tileTex('tile_floor', tileTexture) }));
     fl.receiveShadow = true;
     this.scene.add(fl);
     // 壁: 上の 面(コンクリート)と、床に 向いた 横の 面(レンガ)
