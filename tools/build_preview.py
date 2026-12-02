@@ -69,8 +69,9 @@ if B3D:
                 core = ('h1_mask.glb', 'b1_setup.glb', 'h2_chain.glb')
                 wear = lambda q: os.path.basename(q)[:1] in ('h', 'b') and q.startswith('assets/rpg/gear/') and q.endswith('.glb')
                 # はじめの 話の 起きる 絵: 冒険の ページは BUNK だけ・はじめの 話の ページは ぜんぶ
+                # 2026-12-02 ボスの 3D で 15MB を こえた → 冒険の ページには 起きる 絵を 入れない(はじめの話の ページで 見る)
                 if not INTRO:
-                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_wake_') or q.endswith('intro_wake_bunk.webp')]
+                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_wake_')]
                 if INTRO:
                     paths = [q for q in paths if not (q.startswith('assets/rpg/gear/') and q.endswith('.glb'))]
                 elif GEARP:
@@ -135,7 +136,8 @@ for p in paths:
         # 2026-12-01 擬人化の キャラと 装備の 3D が 増えて 15MB を こえる → 確認用ページ だけ 形を 半分に へらす(ゲーム本体は そのまま)
         if (ADV or RPG) and p.startswith('assets/rpg/'):
             # 2026-12-01 装備(武器・頭・体)は 小さく 見える ので もっと へらす(15MB に 入れる ため)
-            raw = lighter_glb(raw, 0.18 if p.startswith('assets/rpg/gear/') else 0.5)
+            # 2026-12-02 ボスの 3D は 冒険の ページ では 形を 0.25 に
+            raw = lighter_glb(raw, 0.18 if p.startswith('assets/rpg/gear/') else 0.25 if os.path.basename(p).startswith('boss_') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
@@ -257,24 +259,26 @@ for p in paths:
             im = Image.open(pub + p)
             if p.startswith('assets/adventure/intro_wake_'):
                 im.thumbnail((1100, 1100), Image.LANCZOS)
+            else:
+                im.thumbnail((1400, 1400), Image.LANCZOS)
             # 2026-12-02 ワールド2 の 絵で 15MB を こえた → 62 → 50
-            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 50, method=6)
+            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 40, method=6)
             data = bb.getvalue()
         # 2026-12-02 ワールド2 の 敵の 絵も 同じく 軽く
         elif (ADV or RPG) and (p.startswith('assets/adventure/w2_') or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie'))):
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
-            im.thumbnail((192, 192), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=45, method=6)
+            im.thumbnail((176, 176), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=40, method=6)
             data = bb.getvalue()
         elif (ADV or RPG) and (p.startswith('assets/rpg/gear/') or p.startswith('assets/adventure/item_')):
             # 2026-12-02 装備・アイテムの アイコン(約 60枚)で 冒険の ページが 15MB ぎりぎり → 確認用ページ だけ 160・quality 70(画面では 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
             # 2026-12-02 ワールド2 で 15MB を こえた → 144・60
-            im.thumbnail((144, 144), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=60, method=6)
+            im.thumbnail((128, 128), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=55, method=6)
             data = bb.getvalue()
         elif p.startswith('assets/mythclash/opponents/'):
             # 対戦相手の顔(33人分)は、確認用ページでは 160×160 に小さくする(画面では丸く小さく出すので見た目はほぼ同じ)
