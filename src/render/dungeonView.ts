@@ -1212,19 +1212,21 @@ function tileTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** ワールド2 の 草(明るい 緑・まだらの 濃い 草) */
+/** ワールド2 の 床(2026-12-02 企画者「公園 みたいな 感じ だから 床は 草むら じゃなくて レンガ」)。明るい レンガの 石だたみ【仮】 */
 function grassTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#7ccf5a';
+  g.fillStyle = '#b88a68';
   g.fillRect(0, 0, 64, 64);
-  let seed = 3;
-  const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < 70; i++) {
-    g.fillStyle = i % 3 ? '#6abf4c' : '#94dc6a';
-    g.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 2, 3);
-  }
+  const cols = ['#d8a882', '#cc9a74', '#e0b28c', '#c89470'];
+  for (let r = 0; r < 4; r++)
+    for (let k = 0; k < 3; k++) {
+      const x = k * 32 - (r % 2) * 16;
+      g.fillStyle = cols[(r * 3 + k) % cols.length];
+      g.fillRect(x + 1, r * 16 + 1, 30, 14);
+      g.fillRect(x + 1 + 64, r * 16 + 1, 30, 14);
+    }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.NearestFilter;
