@@ -489,7 +489,8 @@ export class MonsterRig {
     let mesh: THREE.SkinnedMesh | null = null;
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (m.isSkinnedMesh && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
+      // 着て いる 服(bodyObj)は キャラの 体では ない
+      if (m.isSkinnedMesh && m !== this.bodyObj && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
     });
     const m = mesh as THREE.SkinnedMesh | null;
     if (!m) return;
@@ -739,7 +740,7 @@ export class MonsterRig {
     const pts: { mesh: THREE.SkinnedMesh; i: number; p: THREE.Vector3 }[] = [];
     this.model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh) return;
+      if (!m.isSkinnedMesh || m === this.bodyObj) return;
       const pos = m.geometry.attributes.position;
       const si = m.geometry.attributes.skinIndex;
       const sw = m.geometry.attributes.skinWeight;
@@ -830,7 +831,7 @@ export class MonsterRig {
     const Rc = new THREE.Vector3(size.x * 0.27, size.y * 0.14, size.z * 0.27);
     this.model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh) return;
+      if (!m.isSkinnedMesh || m === this.bodyObj) return;
       const hi = m.skeleton.bones.indexOf(head as THREE.Bone);
       if (hi < 0) return;
       const pos0 = m.geometry.attributes.position;
@@ -1058,7 +1059,8 @@ export class MonsterRig {
     let mesh: THREE.SkinnedMesh | null = null;
     this.model!.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (m.isSkinnedMesh && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
+      // 着て いる 服(bodyObj)は キャラの 体では ない
+      if (m.isSkinnedMesh && m !== this.bodyObj && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
     });
     for (const side of ['R_Hand', 'L_Hand']) {
       const hand = this.model!.getObjectByName(side);
@@ -1070,6 +1072,10 @@ export class MonsterRig {
       const pts: THREE.Vector3[] = [];
       const m = mesh as THREE.SkinnedMesh | null;
       if (m) {
+        // 体の 装備で 形を 変えた あとでも 元の 手の 形で 測る(鎧を 着ると グローブが 大きく なりすぎた。2026-12-02)
+        const orig = this.headSaved.find((h) => h.mesh === m)?.geom;
+        const cur = m.geometry;
+        if (orig) m.geometry = orig;
         const pos = m.geometry.attributes.position;
         const si = m.geometry.attributes.skinIndex;
         const sw = m.geometry.attributes.skinWeight;
@@ -1082,6 +1088,7 @@ export class MonsterRig {
           m.applyBoneTransform(i, v);
           pts.push(v.clone().applyMatrix4(m.matrixWorld));
         }
+        m.geometry = cur;
       }
       const hc = pts.length > 10 ? pts.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length) : hp.clone().add(new THREE.Vector3(0, -0.1, 0));
       let ext = 0;

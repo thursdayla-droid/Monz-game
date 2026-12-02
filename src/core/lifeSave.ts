@@ -136,7 +136,7 @@ export interface AdvSave {
   boxMax?: number;
 }
 /** 装備の 名前を 変えた 時の 読みかえ(古い 名前 → 新しい 名前) */
-const GEAR_RENAME: Record<string, string> = { 強盗マスク: '目出し帽' }; // 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」
+const GEAR_RENAME: Record<string, string> = { 強盗マスク: '目出し帽', 冥王の鎧: '黒影の鎧' }; // 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」
 function renameGear(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(renameGear);
   if (v && typeof v === 'object') {
