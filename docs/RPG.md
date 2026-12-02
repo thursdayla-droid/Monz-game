@@ -363,3 +363,4 @@
 - 2026-12-02 消費アイテムの 絵: 救急箱が とどいた（`design/adventure/items/kit.png` → `item_kit.webp`）。回復 3つの 絵が そろった
 - 2026-12-02 消費アイテムの 絵: ちからのアメ・まもりのクッキー・はやあしドリンク・ひらめきガムが とどいた（`design/adventure/items/` → `item_candy/cookie/drink/gum.webp`）。強く なって いる 間の しるしにも 出る
 - 2026-12-02 消費アイテムの 絵: よみがえりの葉が とどいた（`design/adventure/items/leaf.png` → `item_leaf.webp`）。消費アイテム 8つの 絵が そろった。※ 形が 大麻の 葉に 似て 見える ので、販売 前に 描きなおすか 企画者に 確認【未確定】
+- 2026-12-02 よみがえりの葉を 描きなおした 絵に 差しかえ（しずく形の 1枚の 葉。前の 絵は `unused/adventure_items/leaf_v1_2026-12-02.png`）
