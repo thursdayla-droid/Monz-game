@@ -666,11 +666,11 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
   const step2 = () => {
     const opts = [
       { f: 1, ok: true, note: '' },
-      { f: 6, ok: reach >= 5, note: '5階の 中ボスを 倒すと えらべる' },
-      { f: 11, ok: false, note: reach >= 10 ? '11階から 先は まだ ない' : '10階の ボスを 倒すと えらべる' },
+      { f: 6, ok: reach >= 5, note: 'ステージ 5の 中ボスを 倒すと えらべる' },
+      { f: 11, ok: false, note: reach >= 10 ? 'ステージ 11から 先は まだ ない' : 'ステージ 10の ボスを 倒すと えらべる' },
     ];
-    pn.innerHTML = `<button class="close">とじる</button><h2>WORLD 1</h2><div class="say">何階から 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの 階から えらべる</small></div>
-      ${opts.map((o) => `<button class="bt fl" data-f="${o.f}" ${o.ok ? '' : 'disabled'}>${o.f}階から<small>${o.ok ? '' : o.note}</small></button>`).join('')}`;
+    pn.innerHTML = `<button class="close">とじる</button><h2>WORLD 1</h2><div class="say">どの ステージから 行く？<small style="display:block;font-size:13px;color:#c8bcd8">倒した ボスの つぎの ステージから えらべる</small></div>
+      ${opts.map((o) => `<button class="bt fl" data-f="${o.f}" ${o.ok ? '' : 'disabled'}>ステージ ${o.f}から<small>${o.ok ? '' : o.note}</small></button>`).join('')}`;
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelectorAll<HTMLButtonElement>('.fl').forEach((b) =>
       b.addEventListener('click', () => {
