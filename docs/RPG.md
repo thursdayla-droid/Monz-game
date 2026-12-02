@@ -382,3 +382,4 @@
 - 2026-12-02 はじめの 話 ② 起きる 絵: SNEK が とどいた（`intro_wake_snek.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: CROWNIE が とどいた（`intro_wake_crownie.webp`）
 - 2026-12-02 はじめの 話 ② 起きる 絵: MOFU が とどいた（`intro_wake_mofu.webp`）
+- 2026-12-02 はじめの 話 ② 起きる 絵: PUNI が とどいた（`intro_wake_puni.webp`）
