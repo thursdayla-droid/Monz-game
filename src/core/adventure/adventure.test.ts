@@ -1112,6 +1112,11 @@ describe('冒険の 動き', () => {
     for (let i = 0; i < 3000000 && !sHit; i++) if (rollGearRank(s, ADV.drop.table.mob) === 'S') sHit = true;
     expect(sHit).toBe(true);
   });
+  it('5階の 中ボスは 2%・10階の ボスは 5%(2026-12-02)', () => {
+    const sum = (t: Record<number, number> | undefined, f: number) => t?.[f];
+    expect(sum(ADV.drop.floorTotal.mid, 5)).toBe(2);
+    expect(sum(ADV.drop.floorTotal.boss, 10)).toBe(5);
+  });
   it('置き物の 装備: 1階は D だけ・ずっと B まで', () => {
     expect(ADV.drop.cap[0]).toEqual([1, 0]);
     expect(Math.max(...ADV.drop.cap.map((c) => c[1]))).toBe(2);

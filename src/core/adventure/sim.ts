@@ -208,6 +208,8 @@ export const ADV = {
     // 2026-12-02 企画者「装備は なかなか 出づらく」→ 雑魚 7.62% → 2.29%・中ボス 36.2% → 14.48%・ボス 64% → 32%【仮】
     // 2026-12-02 企画者「やっぱり 落とす 確率は 0.1%・中ボス 10%・ボス 25%」(ランクの 割合は 前の まま)
     table: { mob: [0.065, 0.026, 0.0068, 0.0018, 0.0004], mid: [5.5, 2.8, 1.4, 0.25, 0.05], boss: [11.7, 7.8, 3.9, 1.2, 0.4] } as Record<'mob' | 'mid' | 'boss', number[]>,
+    /** 2026-12-02 企画者「5階の 中ボスは 2%・10階の ボスは 5%」: 階ごとに 合計の % を かえる(ランクの 割合は 表の まま)【仮】 */
+    floorTotal: { mid: { 5: 2 }, boss: { 10: 5 } } as Partial<Record<'mob' | 'mid' | 'boss', Record<number, number>>>,
     rank: [60, 30, 10],
     cap: [[1, 0], [4, 1], [Infinity, 2]] as [number, number][],
   },
@@ -2284,7 +2286,10 @@ function stepTechs(s: AdvState, dt: number): void {
  */
 function dropFrom(s: AdvState, m: Actor): void {
   const tier: DropTier = !isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid';
-  const rank = rollGearRank(s, ADV.drop.table[tier]);
+  const base = ADV.drop.table[tier];
+  const want = ADV.drop.floorTotal[tier]?.[s.floorNo];
+  const sum = base.reduce((a, b) => a + b, 0);
+  const rank = rollGearRank(s, want != null ? base.map((v) => (v * want) / sum) : base);
   if (rank) putDrop(s, m.x, m.z, gearItem(s, rank));
   if (s.rng() < ADV.drop.herb) putDrop(s, m.x + (rank ? 0.6 : 0), m.z, { kind: 'herb', use: rollUse(s) });
 }
