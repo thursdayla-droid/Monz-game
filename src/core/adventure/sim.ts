@@ -5,7 +5,7 @@
  */
 import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
-import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
+import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
 import { CELL, DOOR, FIELD_PROPS, FLOOR, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
@@ -3076,7 +3076,8 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): v
   if (from.id === 0 && to.id !== 0) {
     const R = mobSpec(to).resist;
     if (R) {
-      const magic = !!tech && tech.element !== '無';
+      // 2026-12-02 職で 分ける: ふつうの 攻撃は 杖なら 魔法・剣 グローブ 弓は 打撃。技は 魔法使い・僧侶・ネクロマンサーの 技が 魔法
+      const magic = !tech || tech.kind === 'jab' ? isStaff(s.gear.weapon?.name ?? '') || s.jab === 'magic' || s.jab === 'holy' || s.jab === 'necro' : techIsMagic(techName(tech.id));
       const k = magic ? R.magic : R.blow;
       m *= k;
       if (k !== 1) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: k > 1 });

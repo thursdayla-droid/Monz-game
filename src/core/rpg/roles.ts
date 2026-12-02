@@ -655,3 +655,22 @@ export const WEAPON_STYLE: Record<string, WeaponStyle> = {
 };
 /** ためる 技か(押して いる 間 ためる) */
 export const isChargeTech = (name: string): boolean => !!RPG_SPECIAL[name]?.charge;
+
+/**
+ * 技が 魔法か(2026-12-02 企画者「打撃と 魔法の スキルは 分けて ある？」→ 職で 分ける 案に「そうしよう」)。
+ * 魔法 = 魔法使い・僧侶・ネクロマンサーの 技。剣士・拳闘士・弓矢の 技は 属性が あっても 打撃。
+ * いろいろな 職の 技を 覚える キャラ(CROWNIE)は その 技が もともと どの 職の 技かで きめる
+ */
+const MAGIC_ROLES = new Set<Role>(['魔法使い', '僧侶', 'ネクロマンサー']);
+let techRoleMap: Map<string, Role> | null = null;
+export function techIsMagic(name: string): boolean {
+  if (name === '紅蓮の火球') return true;
+  if (!techRoleMap) {
+    techRoleMap = new Map();
+    // CROWNIE は さいご(ほかの キャラが 先に もって いる 技は その キャラの 職)
+    const order = Object.keys(RPG_LEARN).sort((a, b) => (a === 'crownie' ? 1 : 0) - (b === 'crownie' ? 1 : 0));
+    for (const sp of order) for (const [n] of RPG_LEARN[sp]) if (!techRoleMap.has(n)) techRoleMap.set(n, ROLE_OF[sp]);
+  }
+  const r = techRoleMap.get(name);
+  return !!r && MAGIC_ROLES.has(r);
+}
