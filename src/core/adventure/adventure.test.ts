@@ -271,7 +271,10 @@ describe('冒険の 動き', () => {
       equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
       for (let i = 0; i < 4000; i++) dropAt(s, 0, 0, 1, 0);
       const out: Record<string, Set<string>> = {};
-      for (const d of s.drops) if (d.item.kind === 'gear' && d.item.slot === 'weapon') (out[Object.values(WEAPON_LIST).some((l) => l[0] === d.item.name) ? 'low' : 'two'] ??= new Set()).add((d.item as { rank: string }).rank);
+      for (const d of s.drops) {
+        const it = d.item;
+        if (it.kind === 'gear' && it.slot === 'weapon') (out[Object.values(WEAPON_LIST).some((l) => l[0] === it.name) ? 'low' : 'two'] ??= new Set()).add(it.rank);
+      }
       return out;
     };
     // 置き物の 装備は B まで(cap)なので ランクの 上限だけ 見る
