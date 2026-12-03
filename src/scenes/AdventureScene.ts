@@ -61,6 +61,15 @@ const CSS = `
 .adv .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);pointer-events:none}
 .adv .top>*{pointer-events:auto}
 .adv .back{background:#16101ccc;border:0;color:#fff;font:900 15px ${UI_FONT};padding:8px 12px;border-radius:10px}
+.adv .mates{position:absolute;z-index:4;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.adv .mates .mt{width:118px;background:#16101cb8;border-radius:9px;padding:3px 7px 3px;color:#fff}
+.adv .mates .mt.dn{opacity:.6}
+.adv .mates .mn{display:flex;justify-content:space-between;gap:4px;font-weight:900;font-size:11px;line-height:14px;white-space:nowrap}
+.adv .mates .mn span{overflow:hidden;text-overflow:ellipsis}
+.adv .mates .mn b{color:#ffd23a;font-size:10px}
+.adv .mates .mb{height:6px;background:#3a2a44;border-radius:4px;overflow:hidden;margin-top:2px}
+.adv .mates .mb i{display:block;height:100%;transition:width .15s}
+.adv .mates .mh{font-size:9px;line-height:11px;text-align:right;opacity:.85}
 .adv .me{background:#16101ccc;border-radius:12px;padding:5px 10px;min-width:180px}
 .adv .me .nm{font-size:13px;font-weight:900}
 .adv .me .bar{height:10px;background:#3a2a44;border-radius:6px;overflow:hidden;margin-top:3px}
@@ -178,6 +187,8 @@ export class AdventureScene extends Phaser.Scene {
   /** この 階の ごほうびを もう 受け取ったか */
   private granted = false;
   private level = 1;
+  /** 自分の 名前(仲間の 画面の 体力ゲージに 出す) */
+  private myName = '';
   private techNames: string[] = [];
   /** 覚えている 技・使える 枠の 数・確認用の 仮の 技か(仮の ときは 保存しない) */
   private learned: string[] = [];
@@ -328,6 +339,8 @@ export class AdventureScene extends Phaser.Scene {
   private buildDom(me: AnimeEntrant): void {
     const root = document.createElement('div');
     root.className = 'adv';
+    this.myName = me.name;
+    this.matesKey = '';
     const style = document.createElement('style');
     style.textContent = CSS + TOWN_CSS;
     root.appendChild(style);
@@ -335,7 +348,7 @@ export class AdventureScene extends Phaser.Scene {
     root.appendChild(canvas);
     root.insertAdjacentHTML(
       'beforeend',
-      `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
+      `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
@@ -822,7 +835,27 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   /** 2026-12-03 オンライン: 同じ 部屋の 人の 今の 場所(同じ 場所に いる 人だけ 見える) */
-  private friends = new Map<number, FriendPose & { hp?: number; mhp?: number; tg?: number; dead?: number; ex?: number }>();
+  private friends = new Map<number, FriendPose & { nm?: string; lv?: number; hp?: number; mhp?: number; tg?: number; dead?: number; ex?: number }>();
+  private matesKey = '';
+  /** 2026-12-03 企画者「仲間の 体力ゲージを 左に」: 名前・レベル・体力(2〜4人) */
+  private matesUi(list: { id: number; nm?: string; n?: string; lv?: number; hp?: number; mhp?: number; dead?: number }[]): void {
+    const box = this.root?.querySelector('.mates') as HTMLElement | null;
+    if (!box) return;
+    const rows = [...list].sort((a, b) => a.id - b.id);
+    const k = rows.map((f) => `${f.id},${f.nm ?? f.n},${f.lv},${f.hp},${f.mhp},${f.dead}`).join('|');
+    if (k === this.matesKey) return;
+    this.matesKey = k;
+    box.innerHTML = rows
+      .map((f) => {
+        const mhp = Math.max(1, f.mhp ?? 1);
+        const hp = Math.max(0, Math.min(mhp, f.hp ?? mhp));
+        const r = f.dead ? 0 : hp / mhp;
+        const col = r > 0.5 ? '#3ad070' : r > 0.25 ? '#ffd23a' : '#ff5a5a';
+        const nm = String(f.nm || f.n || '???').replace(/[<>&"]/g, '').slice(0, 10);
+        return `<div class="mt${f.dead ? ' dn' : ''}"><div class="mn"><span>${nm}</span><b>Lv.${f.lv ?? '-'}</b></div><div class="mb"><i style="width:${r * 100}%;background:${col}"></i></div><div class="mh">${f.dead ? 'たおれた' : `${Math.ceil(hp)}/${Math.ceil(mhp)}`}</div></div>`;
+      })
+      .join('');
+  }
   private netOff?: () => void;
   private netRoom: OnlineRoom | null = null;
   private netT = 0;
@@ -967,17 +1000,21 @@ export class AdventureScene extends Phaser.Scene {
       const t = `ROOM ${room.code}　${room.members.size}/4人${wait}`;
       if (tag.textContent !== t) tag.textContent = t;
     }
-    if (!room) return this.view?.setFriends([]);
+    if (!room) {
+      this.matesUi([]);
+      return this.view?.setFriends([]);
+    }
     const p = s.player;
     const key = this.placeKey();
     this.netT -= dt;
     if (this.netT <= 0) {
       this.netT = 0.1;
-      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.hp <= 0 || p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
+      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', nm: this.myName, lv: this.level, hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.hp <= 0 || p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
     }
     const now = performance.now();
     const here = [...this.friends.values()].filter((f) => f.pl === key && now - f.at < 5000);
     this.view?.setFriends(key === 'solo' ? [] : here);
+    this.matesUi(key === 'solo' ? [] : here);
     if (!this.netRun) return;
     // 仲間の 場所(ホストは 敵が ねらう・みんな 倒れた 仲間を 起こす ため)
     for (const f of this.friends.values()) {
