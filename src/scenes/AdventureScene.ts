@@ -1810,6 +1810,8 @@ export class AdventureScene extends Phaser.Scene {
     }
     advRun.floor = 1;
     advRun.carry = null;
+    // 2026-12-03 企画者「オンラインは 冒険だけで 良い(重く なるから)」→ 冒険から 出たら 部屋も ぬける
+    curRoom()?.leave();
     // 確認用ページ(MONZ RUMBLE から 入った)は MONZ RUMBLE へ もどる。冒険の 確認用ページは 1階から やりなおし
     const start = (window as { __MONZ_START?: string }).__MONZ_START;
     if (start === 'Adventure') this.scene.restart();
