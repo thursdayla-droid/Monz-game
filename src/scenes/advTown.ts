@@ -724,7 +724,9 @@ const WORLDS = [
 ];
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
-export function showHideout(root: HTMLElement, reach: number, go: (floor: number) => void, startMap = false, netName = ''): void {
+export function showHideout(root: HTMLElement, reach: number, go: (floor: number, together: boolean) => void, startMap = false, netName = ''): void {
+  let together = false;
+  let watching = false;
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const close = () => {
@@ -735,7 +737,8 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     const room = curRoom();
     // 2026-12-03 オンライン(1つめ: 部屋。いっしょに ダンジョンは 次)
     pn.innerHTML = room
-      ? `<button class="close">とじる</button><h2>アジト</h2><div class="say">部屋 <b style="font-size:26px;letter-spacing:3px;color:#ffd23a">${room.code}</b>（${room.members.size}/${ROOM_MAX}人）<small style="display:block;font-size:13px;color:#c8bcd8">この 番号を 友だちに 教えてね。みんなで ダンジョンに 行くのは 準備中</small></div>
+      ? `<button class="close">とじる</button><h2>アジト</h2><div class="say">部屋 <b style="font-size:26px;letter-spacing:3px;color:#ffd23a">${room.code}</b>（${room.members.size}/${ROOM_MAX}人）<small style="display:block;font-size:13px;color:#c8bcd8">${room.isHost ? 'この 番号を 友だちに 教えてね。そろったら みんなで 出発' : 'ホストが 出発 すると いっしょに 行くよ'}</small></div>
+      ${room.isHost ? `<button class="bt party" ${room.members.size < 2 ? 'disabled' : ''}>みんなで 出発<small>${room.members.size < 2 ? '友だちが 入るのを 待って いる' : `${room.members.size}人で ダンジョンへ`}</small></button>` : ''}
       <button class="bt solo">ひとりで 行く<small>部屋から 出ずに ソロで</small></button>
       <button class="bt leave">部屋を ぬける</button>`
       : `<button class="close">とじる</button><h2>アジト</h2><div class="say">おう、来たか。どうする？</div>
@@ -745,8 +748,21 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelector('.solo')!.addEventListener('click', () => {
       audio.se('tap');
+      together = false;
       stepMap();
     });
+    pn.querySelector('.party')?.addEventListener('click', () => {
+      audio.se('tap');
+      together = true;
+      stepMap();
+    });
+    // 人が 入ったり 出たり したら 書きなおす
+    if (room && !watching) {
+      watching = true;
+      room.onChange(() => {
+        if (ov.isConnected && pn.querySelector('.leave')) step1();
+      });
+    }
     pn.querySelector('.leave')?.addEventListener('click', () => {
       audio.se('back');
       setRoom(null);
@@ -854,7 +870,7 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
         window.setTimeout(() => {
           ov.remove();
           audio.se('select');
-          go(f);
+          go(f, together);
         }, 1100);
       }),
     );

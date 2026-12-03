@@ -20,6 +20,7 @@ import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, 
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
+const rec0 = () => new LifeRecord(loadLife());
 const rpgTest = () => !!(window as { __MONZ_RPG?: boolean }).__MONZ_RPG || RPG_SPECIES.includes(partnerEntrant().entrant.species);
 /** CROWNIE の 人に 1回 だけ 渡す ジェム(2026-12-02 企画者) */
 const CROWN_GIFT = 100_000;
@@ -44,6 +45,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
+import { dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, setAlly, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -134,7 +136,7 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
  * 今の 階(2026-11-24 企画者「次の 階に 行ける ワープ」・1〜10階 路地裏)。
  * 【仮】クリアで 次の 階へ(HP は 満タンに もどる・持ち物と 装備は 持ちこす)。負けたら 同じ 階から。もどるで 1階から
  */
-const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null } = { floor: 1, carry: null };
+const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null; net?: { seed: number; party: number } } = { floor: 1, carry: null };
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
 /** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
 const OPEN_TOP = 20;
@@ -196,7 +198,9 @@ export class AdventureScene extends Phaser.Scene {
     const partner = partnerEntrant();
     this.level = partner.level;
     let me: AnimeEntrant = { ...partner.entrant, proficiency: { ...START_PROFICIENCY }, form: formAt(partner.level) };
-    const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    // オンラインで みんなと 行く 時は ホストが 決めた 種(みんな 同じ ダンジョン)
+    if (advPlace.kind !== 'dungeon' || !curRoom()) advRun.net = undefined;
+    const seed = advRun.net?.seed ?? (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     // 技: お世話の ステータス(わざ)で セットした 4つ(名前は MONZ RUMBLE の まま。2026-11-07 企画者)
     const life = loadLife();
     const mon = life.monz.find((m) => m.uid === life.activeMonz) ?? life.monz[0];
@@ -233,7 +237,9 @@ export class AdventureScene extends Phaser.Scene {
     this.techSet = [0, 1, 2, 3].map((i) => equipped[i] ?? '');
     const techs: (AdvTech | null)[] = [0, 1, 2, 3].map((i) => advTech(equipped[i]));
     this.techNames = techs.map((t) => (t ? getTech(t.id).name : ''));
-    this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species);
+    this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1);
+    if (advRun.net && !curRoom()?.isHost) this.state.netGuest = true;
+    this.baseMobs = this.state.mobs.length;
     // 持ち物の 枠(課金で 増やした ぶん。古い データは 20)
     this.state.bagMax = life.advBag;
     // 擬人化RPG の 試作: BUNK は 拳闘士。進化で 通常攻撃が 少し 長く なる(姿は 変わらない)
@@ -614,6 +620,9 @@ export class AdventureScene extends Phaser.Scene {
       return;
     }
     stepAdventure(s, { mx: this.stick.x, mz: this.stick.y, attack: this.attack || this.press, tech: this.techPress, techDir: this.techDir, techHold: this.techHold }, dt);
+    if (rpgTest()) this.netAfter(dt);
+    // ホストから 届いた 見た目の できごと(ボスの 予告など)も 見せる
+    if (this.netFx.length) s.events.push(...this.netFx.splice(0));
     // ためる 技を 押して いる 間: 体の まわりに 光が 集まる
     const holdSlot = this.aim?.slot;
     const ht = holdSlot != null && s.techs[holdSlot] && isChargeTech(getTech(s.techs[holdSlot]!.id).name) && (s.techCd[holdSlot] ?? 0) <= s.t ? Math.min(1, (performance.now() - this.holdStart) / 1200) : -1;
@@ -772,7 +781,14 @@ export class AdventureScene extends Phaser.Scene {
     showHideout(
       this.root!,
       loadLife().adv?.reach ?? 0,
-      (f) => {
+      (f, together) => {
+        // オンライン: ホストが みんなで 出発(みんなに 合図。人数で 敵が 多く かたく なる)
+        const room = curRoom();
+        if (together && room?.isHost && room.members.size > 1) {
+          const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+          room.send({ t: 'go', f, seed, n: room.members.size });
+          return this.netGo(f, seed, room.members.size);
+        }
         advRun.floor = f;
         advRun.carry = null;
         this.saveInv();
@@ -785,11 +801,100 @@ export class AdventureScene extends Phaser.Scene {
     );
   }
 
-  /** 2026-12-03 オンライン: 同じ 部屋の 人の 今の 場所(アジト・街・装備屋 だけ。ダンジョンは 次) */
-  private friends = new Map<number, FriendPose>();
+  /** 2026-12-03 オンライン: 同じ 部屋の 人の 今の 場所(同じ 場所に いる 人だけ 見える) */
+  private friends = new Map<number, FriendPose & { hp?: number; mhp?: number; tg?: number; dead?: number; ex?: number }>();
   private netOff?: () => void;
   private netRoom: OnlineRoom | null = null;
   private netT = 0;
+  private snapT = 0;
+  /** いる 場所の しるし(ダンジョンは みんなで 同じ 種・ステージの 時だけ 同じ) */
+  private placeKey(): string {
+    if (advPlace.kind !== 'dungeon') return advPlace.kind;
+    return advRun.net ? `d${advRun.net.seed}_${advRun.floor}` : 'solo';
+  }
+  /** みんなで ダンジョン中 */
+  private get netRun(): boolean {
+    return advPlace.kind === 'dungeon' && !!advRun.net && !!curRoom();
+  }
+  /** ホストの 合図で 出発(みんな 同じ 種・ステージ) */
+  private netGo(f: number, seed: number, party: number): void {
+    const s = this.state;
+    // ダンジョンの 中から 次へ: 持ち物と 装備を 持ちこす
+    advRun.carry = advPlace.kind === 'dungeon' && s ? { bag: s.bag, gear: s.gear, quick: s.quick } : null;
+    if (!advRun.carry) this.saveInv();
+    if (s) this.grantEarned();
+    advRun.floor = f;
+    advRun.net = { seed, party };
+    advPlace.kind = 'dungeon';
+    advPlace.from = '';
+    this.scene.restart();
+  }
+  private netMsg(from: number, d: Record<string, unknown>): void {
+    const s = this.state;
+    const room = curRoom();
+    if (!room || !s) return;
+    if (d.t === 'bye') {
+      this.friends.delete(from);
+      dropAlly(s, 100 + from);
+      return;
+    }
+    if (d.t === 'p') {
+      this.friends.set(from, { ...(d as unknown as FriendPose), id: from, at: performance.now() });
+      return;
+    }
+    // ひとりで ダンジョンに いる 時は 呼ばれない
+    if (d.t === 'go' && from === room.host && (advPlace.kind !== 'dungeon' || this.netRun)) return this.netGo(Number(d.f), Number(d.seed), Number(d.n));
+    if (!this.netRun) return;
+    if (d.t === 'end' && from === room.host) {
+      this.message('HOST LEFT');
+      return this.leave();
+    }
+    if (d.t === 'solve') netSolve(s, Number(d.i));
+    else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
+    else if (d.t === 'hurt' && s.netGuest) netHurt(s, Number(d.m), Number(d.mul), !!d.web);
+    else if (d.t === 'fx' && s.netGuest) this.netFx.push(...(d.e as AdvEvent[]));
+    else if (d.t === 'ms' && s.netGuest && from === room.host) this.applySnap(d);
+  }
+  /** ホストから 届いた 見た目だけの できごと(ボスの 予告など) */
+  private netFx: AdvEvent[] = [];
+  /** ホストから 届いた 敵の 今(場所・HP・動き) */
+  private applySnap(d: Record<string, unknown>): void {
+    const s = this.state;
+    const list = d.m as number[][];
+    for (const e of list) {
+      const [id, x, z, face, hp, act, awake] = e;
+      let m = s.mobs.find((o) => o.id === id);
+      if (!m) {
+        const x2 = e[7] as unknown as { k: MobKind; mh: number; a: number; t: number; r: number } | undefined;
+        if (!x2) continue;
+        m = netAddMob(s, id, x2.k, x / 100, z / 100, hp, x2.mh, x2.a, x2.t, x2.r);
+      }
+      if (m.act === 'dead') continue;
+      if (act === 3) {
+        netKill(s, m);
+        continue;
+      }
+      const nm = m as Actor & { nx?: number; nz?: number };
+      nm.nx = x / 100;
+      nm.nz = z / 100;
+      m.face = face / 100;
+      m.hp = Math.min(m.hp, hp) < hp - 0 && performance.now() - (this.hitAt.get(id) ?? 0) < 400 ? m.hp : hp;
+      m.awake = !!awake;
+      const a = (['free', 'attack', 'hurt'] as const)[act] ?? 'free';
+      if (a !== m.act) {
+        m.act = a;
+        m.actT = 0;
+      }
+    }
+    const shots = d.s as number[][] | undefined;
+    if (shots)
+      s.mobShots = shots.map(([id, x, z, vx, vz, from, slow]) => {
+        const fm = s.mobs.find((o) => o.id === from) ?? s.mobs[0];
+        return { id, kind: fm?.mobKind ?? 'slime', x: x / 100, z: z / 100, vx: vx / 100, vz: vz / 100, r: 0.35, life: 1, from: fm, slow: !!slow };
+      });
+  }
+  /** 自分が 敵に 当てた 時刻(ホストの 古い HP で もどさない) */
+  private hitAt = new Map<number, number>();
   private netStep(dt: number): void {
     const room = curRoom();
     if (room !== this.netRoom) {
@@ -797,13 +902,9 @@ export class AdventureScene extends Phaser.Scene {
       this.netOff = undefined;
       this.friends.clear();
       this.netRoom = room;
-      if (room)
-        this.netOff = room.on((from, d) => {
-          if (d.t === 'bye') this.friends.delete(from);
-          else if (d.t === 'p') this.friends.set(from, { ...(d as unknown as FriendPose), id: from, at: performance.now() });
-        });
+      if (room) this.netOff = room.on((from, d) => this.netMsg(from, d));
     }
-    // 画面の 上に 部屋の 番号と 人数
+    // 画面の 下に 部屋の 番号と 人数
     let tag = this.root?.querySelector('.netTag') as HTMLElement | null;
     if (room && !tag && this.root) {
       tag = document.createElement('div');
@@ -812,20 +913,74 @@ export class AdventureScene extends Phaser.Scene {
       this.root.appendChild(tag);
     }
     if (tag && !room) tag.remove();
+    const s = this.state;
     if (tag && room) {
-      const t = `ROOM ${room.code}　${room.members.size}/4人`;
+      const wait = this.netRun && s.atExit && s.result === 'play' ? '　みんなを 待って いる…' : '';
+      const t = `ROOM ${room.code}　${room.members.size}/4人${wait}`;
       if (tag.textContent !== t) tag.textContent = t;
     }
     if (!room) return this.view?.setFriends([]);
-    const s = this.state;
     const p = s.player;
+    const key = this.placeKey();
     this.netT -= dt;
     if (this.netT <= 0) {
       this.netT = 0.1;
-      room.send({ t: 'p', pl: advPlace.kind, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '' });
+      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
     }
     const now = performance.now();
-    this.view?.setFriends(advPlace.kind === 'dungeon' ? [] : [...this.friends.values()].filter((f) => f.pl === advPlace.kind && now - f.at < 5000));
+    const here = [...this.friends.values()].filter((f) => f.pl === key && now - f.at < 5000);
+    this.view?.setFriends(key === 'solo' ? [] : here);
+    if (!this.netRun) return;
+    // ホスト: 仲間の 場所を 敵に 教える・みんなが ワープに そろうまで 待つ・敵の 今を 送る
+    if (room.isHost) {
+      for (const f of this.friends.values()) {
+        if (f.pl === key && now - f.at < 5000) setAlly(s, 100 + f.id, f.x, f.z, f.hp ?? 1, f.mhp ?? 1, f.tg ?? 1, !!f.dead);
+        else dropAlly(s, 100 + f.id);
+      }
+      s.netWait = here.some((f) => !f.ex && !f.dead);
+      this.snapT -= dt;
+      if (this.snapT <= 0) {
+        this.snapT = 0.1;
+        const base = this.baseMobs;
+        room.send({
+          t: 'ms',
+          m: s.mobs.map((m, i) => {
+            const row: unknown[] = [m.id, Math.round(m.x * 100), Math.round(m.z * 100), Math.round(m.face * 100), m.hp, m.act === 'dead' ? 3 : m.act === 'attack' ? 1 : m.act === 'hurt' ? 2 : 0, m.awake ? 1 : 0];
+            if (i >= base) row.push({ k: m.mobKind, mh: m.maxHp, a: +m.atk.toFixed(2), t: +m.tough.toFixed(2), r: s.mobRoom[i] ?? -1 });
+            return row;
+          }),
+          s: s.mobShots.map((h) => [h.id, Math.round(h.x * 100), Math.round(h.z * 100), Math.round(h.vx * 100), Math.round(h.vz * 100), h.from.id, h.slow ? 1 : 0]),
+        });
+      }
+    } else s.netWait = true;
+  }
+  /** 始めの 敵の 数(これより あとは よばれた 敵 = 仲間の 方でも 作る) */
+  private baseMobs = 0;
+  /** stepAdventure の あと: 起きた ことを 仲間に 知らせる */
+  private netAfter(dt: number): void {
+    const room = curRoom();
+    if (!room || !this.netRun) return;
+    const s = this.state;
+    const fx: AdvEvent[] = [];
+    for (const e of s.events) {
+      if (e.kind === 'solve') room.send({ t: 'solve', i: e.i });
+      else if (e.kind === 'allyHit') room.send({ t: 'hurt', m: e.mob, mul: e.mul, web: e.web }, e.ally - 100);
+      else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
+        room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
+        this.hitAt.set(e.target, performance.now());
+      } else if (room.isHost && (e.kind === 'bossWarn' || (e.kind === 'mobFx' && !['counter', 'revived', 'reward'].includes(e.style)))) fx.push(e);
+    }
+    if (fx.length) room.send({ t: 'fx', e: fx });
+    // 仲間: 敵は 届いた 場所へ なめらかに
+    if (s.netGuest)
+      for (const m of s.mobs as (Actor & { nx?: number; nz?: number })[]) {
+        if (m.act === 'dead') continue;
+        m.actT += dt;
+        if (m.nx == null) continue;
+        const k = Math.min(1, dt * 12);
+        m.x += (m.nx - m.x) * k;
+        m.z += (m.nz! - m.z) * k;
+      }
   }
 
   private hud(): void {
@@ -1405,6 +1560,8 @@ export class AdventureScene extends Phaser.Scene {
     this.grantEarned();
     // 擬人化の 冒険: 負けたら ワールド(アジトの 地図)へ もどる(2026-12-01 企画者)
     if (rpgTest() && s.result === 'lose') {
+      if (this.netRun && curRoom()?.isHost) curRoom()!.send({ t: 'end' });
+      advRun.net = undefined;
       this.root?.querySelector('.downUi')?.remove();
       this.saveInv();
       this.message('BACK TO WORLD');
@@ -1417,7 +1574,23 @@ export class AdventureScene extends Phaser.Scene {
       window.setTimeout(() => this.scene.restart(), 1400);
       return;
     }
+    // オンライン(ホスト): クリアしたら みんなで 次の ステージへ(少し 見せて から)
+    const room = curRoom();
+    if (this.netRun && room?.isHost && s.result === 'clear') {
+      const next = advRun.floor % ALLEY_TOP !== 0 || advRun.floor < OPEN_TOP ? advRun.floor + 1 : advRun.floor - ALLEY_TOP + 1;
+      const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+      const n = room.members.size;
+      if ((rec0().adv.reach ?? 0) < advRun.floor && advRun.floor % 5 === 0) rec0().setAdv({ reach: advRun.floor });
+      this.message(`STAGE ${advRun.floor} CLEAR`);
+      audio.se('cheer');
+      window.setTimeout(() => {
+        room.send({ t: 'go', f: next, seed, n });
+        this.netGo(next, seed, n);
+      }, 1800);
+      return;
+    }
     // ボスの 階を クリア: 次から その 先の 階を えらべる(中ボス 5階 → 6階から・ボス 10階 → 11階から)
+    // 2026-12-03 企画者「クリア扱いに なるのは ホストだけ」(仲間は ここに 来ない = ワープは ホストの 合図)
     if (rpgTest() && s.result === 'clear' && advRun.floor % 5 === 0) {
       const rec = new LifeRecord(loadLife());
       if ((rec.adv.reach ?? 0) < advRun.floor) rec.setAdv({ reach: advRun.floor });
@@ -1444,6 +1617,9 @@ export class AdventureScene extends Phaser.Scene {
   private rewardN = 0;
 
   private leave(): void {
+    // オンライン(ホスト): ダンジョンを 出たら みんなも 出る
+    if (this.netRun && curRoom()?.isHost) curRoom()!.send({ t: 'end' });
+    advRun.net = undefined;
     if (this.state) this.grantEarned();
     audio.se('back');
     // 擬人化の 冒険: ダンジョン・建物の 中 → 街へ。街 → お世話の 画面へ
@@ -1468,6 +1644,9 @@ export class AdventureScene extends Phaser.Scene {
   private cleanup(): void {
     this.netOff?.();
     this.netOff = undefined;
+    this.netRoom = null;
+    this.friends.clear();
+    this.netFx = [];
     this.saveInv();
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.msgT);

@@ -436,6 +436,8 @@ export interface Drop {
 
 export interface Actor {
   id: number;
+  /** 2026-12-03 オンライン(ホスト): ほかの スマホの 仲間(ここでは 計算 しない) */
+  ally?: boolean;
   x: number;
   z: number;
   vx: number;
@@ -453,6 +455,8 @@ export interface Actor {
   coolUntil: number;
   /** モブが 気づいたか */
   awake: boolean;
+  /** オンライン: 倒れた ごほうびを もう もらった */
+  netDone?: boolean;
   /** 敵の 種類(2026-11-24 路地裏の 10種。MOB_KINDS) */
   mobKind?: MobKind;
   /** ボス: 今の 技・何番目・ねらった 場所 */
@@ -585,6 +589,8 @@ export type AdvEvent =
   | { kind: 'attack'; id: number }
   /** 強化の 文字(頭の 上に 小さく。2026-11-30 企画者「バフ 何が 起きたか 分からない。ATK↑ みたいに」) */
   | { kind: 'buffText'; texts: string[]; x: number; z: number }
+  | { kind: 'allyHit'; ally: number; mob: number; mul: number; web: boolean }
+  | { kind: 'solve'; i: number }
   | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(画面を ゆらさない) */ dot?: boolean }
   /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
   | { kind: 'resist'; x: number; z: number; weak: boolean }
@@ -689,6 +695,14 @@ export interface AdvState {
   jabForm?: number;
   /** 倒した 敵で もらった 経験値・コイン(この 階) */
   earnExp?: number;
+  /** 2026-12-03 オンライン: 仲間の スマホ(敵を 動かさない) */
+  netGuest?: boolean;
+  /** オンライン: ワープに のっても まだ 次へ 行かない(みんなを 待つ) */
+  netWait?: boolean;
+  /** いま ワープの 上に いる */
+  atExit?: boolean;
+  /** オンライン(ホスト): 仲間の 場所(敵が ねらう) */
+  allies?: Actor[];
   earnCoins?: number;
   events: AdvEvent[];
   techs: (AdvTech | null)[];
@@ -3116,7 +3130,12 @@ function pickUp(s: AdvState): void {
   }
 }
 
-function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech): void {
+function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, web = false): void {
+  // オンライン(ホスト): 仲間への 攻撃は 仲間の スマホで 計算する(守り・よけ などは 本人の もの)→ 知らせる だけ
+  if (to.ally) {
+    if (to.act !== 'dead') s.events.push({ kind: 'allyHit', ally: to.id, mob: from.id, mul, web });
+    return;
+  }
   const crit = from.id === 0 && s.rng() < s.tech / ADV.critDiv;
   const S = ADV.status;
   const Y = ADV.type;
@@ -3438,6 +3457,13 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   // ---- モブ ----
   const M = ADV.mob;
   for (const m of s.mobs) {
+    // 2026-12-03 オンライン: 仲間(ほかの スマホの 人)の 時は 敵を 動かさない(ホストが 動かして 送って くる)
+    if (s.netGuest) break;
+    // ホスト: 敵は いちばん 近い 人を ねらう(自分 か 仲間)
+    const me = s.player;
+    if (s.allies?.length) s.player = nearestFoe(s, m, me);
+    try {
+    const p = s.player;
     if (m.act === 'dead') continue;
     m.actT += dt;
     // ふっとびの 速さは だんだん 止まる
@@ -3624,6 +3650,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       else if (d > K.range * 0.7) dir = 1;
       if (dir) moveBy(s, m, Math.cos(g) * m.speed * slow * dir * dt, Math.sin(g) * m.speed * slow * dir * dt, mobR(m));
     }
+    } finally {
+      s.player = me;
+    }
   }
   stepMobShots(s, dt);
   // 敵の 炎の 魔法(PIXIE): 燃えて いる 間 中に いると 0.5秒 ごとに ダメージ
@@ -3669,7 +3698,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   stepHouse(s, dt);
   stepPuzzles(s, dt);
   // ワープ(さいごの 部屋。2026-11-24 企画者「次の 階に 行ける ワープ」)。扉を ぜんぶ ひらかないと 来られない
-  if (s.exitOpen && p.act !== 'dead' && Math.hypot(p.x - s.floor.exit.x, p.z - s.floor.exit.z) < ADV.puzzle.warp) {
+  s.atExit = s.exitOpen && p.act !== 'dead' && Math.hypot(p.x - s.floor.exit.x, p.z - s.floor.exit.z) < ADV.puzzle.warp;
+  // オンライン: みんなが ワープの 上に そろうまで 待つ(仲間は ホストの 合図で 次へ)
+  if (s.atExit && !s.netWait) {
     s.result = 'clear';
     s.events.push({ kind: 'clear' });
   }
@@ -3716,6 +3747,8 @@ function pushBoxes(s: AdvState): void {
  * モンスター部屋(2026-11-27 企画者「入ったら 10秒後に 出れなくなって、その 階では 出ない はずの モンスターが いっぱい 現れて、倒すまでか 1分しないと 開かない」)
  */
 function stepHouse(s: AdvState, dt: number): void {
+  // オンライン: モンスター部屋は ホストだけ(出た 敵は ホストから 届く)
+  if (s.netGuest) return;
   const h = s.house;
   const sd = s.floor.sides.find((x) => x.house);
   if (!h || !sd) return;
@@ -3821,6 +3854,7 @@ function stepPuzzles(s: AdvState, dt: number): void {
     }
     if (!done) return;
     z.solved = true;
+    s.events.push({ kind: 'solve', i });
     if (z.plate) {
       z.plate.pressed = true;
       s.events.push({ kind: 'press', x: z.plate.x, z: z.plate.z });
@@ -4004,8 +4038,11 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
 }
 
 function stepMobShots(s: AdvState, dt: number): void {
-  const p = s.player;
+  if (s.netGuest) return;
+  const p0 = s.player;
   for (const sh of s.mobShots) {
+    // オンライン: 弾は いちばん 近い 人を ねらう・当たる
+    const p = s.allies?.length ? [p0, ...s.allies].filter((a) => a.act !== 'dead').sort((a, b) => Math.hypot(a.x - sh.x, a.z - sh.z) - Math.hypot(b.x - sh.x, b.z - sh.z))[0] ?? p0 : p0;
     if (sh.home) {
       // 自分の ほうへ 少しずつ 向きを かえる
       const want = Math.atan2(p.z - sh.z, p.x - sh.x);
@@ -4038,8 +4075,8 @@ function stepMobShots(s: AdvState, dt: number): void {
       hurtMinion(s, mi, sh.from, sh.slow ? 0.6 : 1);
       sh.life = 0;
     } else if (p.act !== 'dead' && Math.hypot(p.x - sh.x, p.z - sh.z) < sh.r + ADV.player.r) {
-      damage(s, sh.from, p, sh.slow ? 0.6 : 1);
-      if (sh.slow) p.slowUntil = s.t + ADV.webTime;
+      damage(s, sh.from, p, sh.slow ? 0.6 : 1, undefined, sh.slow);
+      if (sh.slow && p === p0) p.slowUntil = s.t + ADV.webTime;
       sh.life = 0;
     }
   }
@@ -4110,4 +4147,100 @@ function killReward(s: AdvState, m: Actor): void {
   s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + R.coins;
   s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: R.coins });
+}
+
+// ---------------- 2026-12-03 オンライン(みんなで ダンジョン) ----------------
+/** 敵が ねらう 人: いちばん 近い 生きて いる 人(自分 か 仲間) */
+function nearestFoe(s: AdvState, m: Actor, me: Actor): Actor {
+  let best = me;
+  let bd = me.act === 'dead' ? 1e9 : Math.hypot(me.x - m.x, me.z - m.z);
+  for (const a of s.allies ?? []) {
+    if (a.act === 'dead') continue;
+    const d = Math.hypot(a.x - m.x, a.z - m.z);
+    if (d < bd) {
+      bd = d;
+      best = a;
+    }
+  }
+  return best;
+}
+
+/** 仲間の 場所(ホスト側)。id は 100 + 部屋での 番号 */
+export function setAlly(s: AdvState, id: number, x: number, z: number, hp: number, maxHp: number, tough: number, dead: boolean): void {
+  s.allies ??= [];
+  let a = s.allies.find((o) => o.id === id);
+  if (!a) {
+    a = actor(id, x, z);
+    a.ally = true;
+    s.allies.push(a);
+  }
+  a.x = x;
+  a.z = z;
+  a.hp = hp;
+  a.maxHp = maxHp;
+  a.tough = tough;
+  a.act = dead ? 'dead' : 'free';
+}
+export function dropAlly(s: AdvState, id: number): void {
+  s.allies = (s.allies ?? []).filter((a) => a.id !== id);
+}
+
+/** 仲間(ほかの スマホ)の 攻撃が 敵に 当たった(ホストで 敵の HP を へらす・倒したら ごほうび) */
+export function netMobHit(s: AdvState, id: number, dmg: number): void {
+  const m = s.mobs.find((o) => o.id === id);
+  if (!m || m.act === 'dead') return;
+  m.hp = Math.max(0, m.hp - dmg);
+  m.awake = true;
+  if (m.hp <= 0) netKill(s, m);
+}
+
+/** 敵が 倒れた(ほかの 人が 倒した): 自分にも 経験値・コイン・落とし物(みんな もらえる) */
+export function netKill(s: AdvState, m: Actor): void {
+  if (m.act === 'dead') return;
+  m.netDone = true;
+  m.hp = 0;
+  m.act = 'dead';
+  m.actT = 0;
+  s.kills++;
+  killReward(s, m);
+  if (isBoss(m)) {
+    s.events.push({ kind: 'open', x: m.x, z: m.z });
+    for (const o of s.mobs) if (o !== m && o.act !== 'dead') (o.hp = 0), (o.act = 'dead'), (o.netDone = true);
+  }
+  s.events.push({ kind: 'die', id: m.id, x: m.x, z: m.z });
+  dropFrom(s, m);
+}
+
+/** 敵(ホストの スマホが 動かして いる)の 攻撃が 自分に 当たった */
+export function netHurt(s: AdvState, mobId: number, mul: number, web: boolean): void {
+  const m = s.mobs.find((o) => o.id === mobId);
+  const p = s.player;
+  if (!m || p.act === 'dead') return;
+  damage(s, m, p, mul);
+  if (web) p.slowUntil = s.t + ADV.webTime;
+}
+
+/** ほかの 人が 仕掛けを といた(扉が ひらく) */
+export function netSolve(s: AdvState, i: number): void {
+  const z = s.puzzles[i];
+  if (!z || z.solved) return;
+  z.solved = true;
+  if (z.plate) z.plate.pressed = true;
+  setDoor(s.floor, i, false);
+  s.events.push({ kind: 'door', door: i });
+}
+
+/** ホストで 増えた 敵(よばれた 敵・モンスター部屋)を 仲間の 方にも 作る */
+export function netAddMob(s: AdvState, id: number, kind: MobKind, x: number, z: number, hp: number, maxHp: number, atk: number, tough: number, room: number): Actor {
+  const m = actor(id, x, z);
+  m.mobKind = kind;
+  m.hp = hp;
+  m.maxHp = maxHp;
+  m.atk = atk;
+  m.tough = tough;
+  m.speed = MOB_KINDS[kind]?.speed ?? 2;
+  m.awake = true;
+  s.mobs.push(m);
+  s.mobRoom.push(room);
+  return m;
 }
