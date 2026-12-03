@@ -1060,7 +1060,7 @@ export class AdventureScene extends Phaser.Scene {
             return `<button class="gs qs ${kind ? 'on' : ''}" data-q="${k}" style="${qSel === k ? 'border-color:#ffd23a;background:#ffd23a33' : kind ? `border-color:${USE_CSS[kind]}` : ''}"><span style="display:flex;justify-content:center;opacity:${kind ? 1 : 0.35}">${kind ? this.itemImg({ kind: 'herb', use: kind }, 24) : ''}</span>${k + 1}・${kind ? `${USE_ITEMS[kind].name} ×${n}` : 'なし'}</button>`;
           })
           .join('')}</div>
-        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px">${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="padding:4px 10px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `枠＋10 💎${SHOP.bagGem}`}</button>` : ''}<button class="techBtn" style="padding:4px 18px">技</button></span></h3>
+        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
         <div class="grid" style="${bagCap(s) > 20 ? '--bagH:34vh' : ''}">${Array.from({ length: bagCap(s) }, (_, i) => {
           const it = s.bag[i];
           if (!it) return `<div class="it"></div>`;
@@ -1071,7 +1071,7 @@ export class AdventureScene extends Phaser.Scene {
           return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ffd23a' : l.color};position:relative;${marked ? 'background:#ffd23a40;box-shadow:0 0 0 2px #ffd23a' : ''}${no ? ';opacity:.5' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : cnt}</button>`;
         }).join('')}</div>
         <div class="note">${menu()}</div>
-        <button class="close">とじる</button>`;
+        <div style="align-self:center;display:flex;gap:10px;align-items:center"><button class="close">とじる</button>${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="padding:7px 14px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `＋10 枠 💎${SHOP.bagGem}`}</button>` : ''}</div>`;
       (box.querySelector('.close') as HTMLElement).addEventListener('click', close);
       // 2026-12-03 企画者「持ち物の 枠 増やせる ボタンは どこ？ 10 増やすのに 100ジェム」→ 2回 さわって 買う
       box.querySelector('.capBtn')?.addEventListener('click', () => {
