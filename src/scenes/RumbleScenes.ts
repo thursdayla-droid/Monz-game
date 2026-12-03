@@ -181,7 +181,7 @@ export class RumbleModeScene extends Phaser.Scene {
       });
       root.appendChild(adv);
     }
-    // 2026-12-03 企画者「右の あいてる ところに オンライン対戦 ボタン」(右上の 王冠の ステージ。絵は 企画者が 作る【仮】)
+    // 2026-12-03 企画者「オンライン対戦 ボタン」→ 同じ日「左の 戻るの 下に」(絵は 企画者の 丸)
     $('.onl').addEventListener('click', () => {
       audio.unlock();
       audio.se('select');
