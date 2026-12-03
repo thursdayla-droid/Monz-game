@@ -1,0 +1,13 @@
+# MONZ オンライン 部屋の 受付(Cloudflare Workers・無料の はんい)。2026-12-03
+name = "monz-online"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

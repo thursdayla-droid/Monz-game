@@ -1,0 +1,38 @@
+name: オンラインの 受付を 置く
+
+on:
+  push:
+    paths: ['server/**', '.github/workflows/online.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: アカウントと workers.dev の 名前を 用意
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          A=$(curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts" | jq -r '.result[0].id')
+          echo "account found: $([ -n "$A" ] && [ "$A" != null ] && echo yes || echo no)"
+          echo "CLOUDFLARE_ACCOUNT_ID=$A" >> $GITHUB_ENV
+          S=$(curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$A/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$S" ]; then
+            S="monz-$(echo $A | cut -c1-6)"
+            curl -s -X PUT -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d "{\"subdomain\":\"$S\"}" "https://api.cloudflare.com/client/v4/accounts/$A/workers/subdomain" | jq -c '.success, .errors'
+          fi
+          echo "subdomain: $S"
+      - name: 置く
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy
+      - name: 確認
+        run: sleep 5; curl -s "https://monz-online.$(curl -s -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r .result.subdomain).workers.dev/ping"
