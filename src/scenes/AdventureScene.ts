@@ -1071,7 +1071,7 @@ export class AdventureScene extends Phaser.Scene {
           return `<button class="it" data-i="${i}" style="border-color:${marked ? '#ffd23a' : l.color};position:relative;${marked ? 'background:#ffd23a40;box-shadow:0 0 0 2px #ffd23a' : ''}${no ? ';opacity:.5' : ''}">${this.itemImg(it)}${it.kind === 'gear' ? `<b style="color:${l.color};position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000">${l.top}</b>` : cnt}</button>`;
         }).join('')}</div>
         <div class="note">${menu()}</div>
-        <div style="align-self:center;display:flex;gap:10px;align-items:center"><button class="close">とじる</button>${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="padding:7px 14px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `＋10 枠 💎${SHOP.bagGem}`}</button>` : ''}</div>`;
+        <div style="align-self:stretch;display:grid;grid-template-columns:1fr auto 1fr;align-items:center"><span></span><button class="close">とじる</button>${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="justify-self:end;padding:7px 14px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `＋10 枠 💎${SHOP.bagGem}`}</button>` : ''}</div>`;
       (box.querySelector('.close') as HTMLElement).addEventListener('click', close);
       // 2026-12-03 企画者「持ち物の 枠 増やせる ボタンは どこ？ 10 増やすのに 100ジェム」→ 2回 さわって 買う
       box.querySelector('.capBtn')?.addEventListener('click', () => {
