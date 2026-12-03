@@ -34,11 +34,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4 deploy
-      - name: 確認
+      - name: 確認(新しい 名前は 出来るまで 数分 かかる)
+        continue-on-error: true
         env:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           sleep 5
           S=$(curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r .result.subdomain)
           echo "URL https://monz-online.$S.workers.dev"
-          curl -s "https://monz-online.$S.workers.dev/ping"; echo
+          for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -m 10 "https://monz-online.$S.workers.dev/ping" && break; sleep 20; done; echo
