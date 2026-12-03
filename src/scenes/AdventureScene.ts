@@ -45,7 +45,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
-import { dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, setAlly, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
+import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, setAlly, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -849,7 +849,13 @@ export class AdventureScene extends Phaser.Scene {
       this.message('HOST LEFT');
       return this.leave();
     }
-    if (d.t === 'solve') netSolve(s, Number(d.i));
+    if (d.t === 'rev') {
+      // 仲間が 起こして くれた(リザレクション・よみがえりの葉)
+      if (reviveNow(s)) {
+        audio.se('mcHeal');
+        this.message('REVIVED!');
+      }
+    } else if (d.t === 'solve') netSolve(s, Number(d.i));
     else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
     else if (d.t === 'hurt' && s.netGuest) netHurt(s, Number(d.m), Number(d.mul), !!d.web);
     else if (d.t === 'fx' && s.netGuest) this.netFx.push(...(d.e as AdvEvent[]));
@@ -925,18 +931,23 @@ export class AdventureScene extends Phaser.Scene {
     this.netT -= dt;
     if (this.netT <= 0) {
       this.netT = 0.1;
-      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
+      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.hp <= 0 || p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
     }
     const now = performance.now();
     const here = [...this.friends.values()].filter((f) => f.pl === key && now - f.at < 5000);
     this.view?.setFriends(key === 'solo' ? [] : here);
     if (!this.netRun) return;
-    // ホスト: 仲間の 場所を 敵に 教える・みんなが ワープに そろうまで 待つ・敵の 今を 送る
+    // 仲間の 場所(ホストは 敵が ねらう・みんな 倒れた 仲間を 起こす ため)
+    for (const f of this.friends.values()) {
+      if (f.pl === key && now - f.at < 5000) setAlly(s, 100 + f.id, f.x, f.z, f.hp ?? 1, f.mhp ?? 1, f.tg ?? 1, !!f.dead);
+      else dropAlly(s, 100 + f.id);
+    }
+    for (const a of [...(s.allies ?? [])]) if (!this.friends.has(a.id - 100)) dropAlly(s, a.id);
+    // 2026-12-03 企画者「全員 倒れた 時の 60秒」: 仲間が 立って いる 間は 数えない
+    s.teamUp = here.some((f) => !f.dead);
+    this.leafUi(room);
+    // ホスト: みんなが ワープに そろうまで 待つ・敵の 今を 送る
     if (room.isHost) {
-      for (const f of this.friends.values()) {
-        if (f.pl === key && now - f.at < 5000) setAlly(s, 100 + f.id, f.x, f.z, f.hp ?? 1, f.mhp ?? 1, f.tg ?? 1, !!f.dead);
-        else dropAlly(s, 100 + f.id);
-      }
       s.netWait = here.some((f) => !f.ex && !f.dead);
       this.snapT -= dt;
       if (this.snapT <= 0) {
@@ -954,6 +965,43 @@ export class AdventureScene extends Phaser.Scene {
       }
     } else s.netWait = true;
   }
+  /** 2026-12-03 企画者「倒れた 仲間を 起こす」: 倒れた 仲間の そばで よみがえりの葉を 持って いれば ボタン */
+  private leafUi(room: OnlineRoom): void {
+    const s = this.state;
+    const p = s.player;
+    const near = p.act === 'dead' ? undefined : (s.allies ?? []).find((a) => a.act === 'dead' && Math.hypot(a.x - p.x, a.z - p.z) < 2.6);
+    const leaf = useCount(s.bag, 'leaf');
+    let b = this.root?.querySelector('.netRev') as HTMLButtonElement | null;
+    if (!near || leaf <= 0) {
+      b?.remove();
+      return;
+    }
+    if (!b && this.root) {
+      b = document.createElement('button');
+      b.className = 'netRev';
+      b.style.cssText = `position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;font:900 15px ${UI_FONT};padding:8px 16px;border-radius:12px;border:3px solid #16101c;background:#7aff9a;color:#16101c;box-shadow:0 3px 0 #16101c`;
+      this.root.appendChild(b);
+      b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const id = Number(b!.dataset.ally);
+        const a = (this.state.allies ?? []).find((o) => o.id === id && o.act === 'dead');
+        if (!a || !takeLeaf(this.state)) return audio.se('back');
+        room.send({ t: 'rev' }, id - 100);
+        a.act = 'free';
+        audio.se('mcHeal');
+        this.message('REVIVE!');
+        b!.remove();
+      });
+    }
+    if (b) {
+      b.dataset.ally = String(near.id);
+      const t = `${useArtHtml('leaf', 18)} 仲間を 起こす（のこり ${leaf}こ）`;
+      if (b.dataset.t !== t) {
+        b.dataset.t = t;
+        b.innerHTML = t;
+      }
+    }
+  }
   /** 始めの 敵の 数(これより あとは よばれた 敵 = 仲間の 方でも 作る) */
   private baseMobs = 0;
   /** stepAdventure の あと: 起きた ことを 仲間に 知らせる */
@@ -964,6 +1012,7 @@ export class AdventureScene extends Phaser.Scene {
     const fx: AdvEvent[] = [];
     for (const e of s.events) {
       if (e.kind === 'solve') room.send({ t: 'solve', i: e.i });
+      else if (e.kind === 'reviveAlly') room.send({ t: 'rev' }, e.ally - 100);
       else if (e.kind === 'allyHit') room.send({ t: 'hurt', m: e.mob, mul: e.mul, web: e.web }, e.ally - 100);
       else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
         room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
@@ -1468,20 +1517,21 @@ export class AdventureScene extends Phaser.Scene {
     }
     const leaf = useCount(s.bag, 'leaf');
     const gems = loadLife().adv?.gems ?? 0;
-    const key = `${this.downHidden}|${sec}|${leaf}|${gems >= SHOP.reviveGem}`;
+    const team = !!s.teamUp;
+    const key = `${this.downHidden}|${sec}|${leaf}|${gems >= SHOP.reviveGem}|${team}`;
     if (el.dataset.k === key) return;
     el.dataset.k = key;
     if (this.downHidden) {
       // とじて いる 時: 上に 小さく(さわると また 開く)
       el.style.cssText = `position:absolute;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);font-family:${UI_FONT}`;
-      el.innerHTML = `<button class="dOpen" style="font:900 15px ${UI_FONT};padding:7px 16px;border-radius:12px;border:3px solid #16101c;background:#ff6a8a;color:#fff;box-shadow:0 3px 0 #16101c">復活メニュー　<b style="color:#ffd23a">${sec}</b> 秒で ワールドへ</button>`;
+      el.innerHTML = `<button class="dOpen" style="font:900 15px ${UI_FONT};padding:7px 16px;border-radius:12px;border:3px solid #16101c;background:#ff6a8a;color:#fff;box-shadow:0 3px 0 #16101c">復活メニュー　${team ? '仲間を 待って いる' : `<b style="color:#ffd23a">${sec}</b> 秒で ワールドへ`}</button>`;
     } else {
       const B = `font:900 16px ${UI_FONT};padding:10px 16px;border-radius:12px;border:3px solid #16101c;display:block;width:100%;margin:6px 0`;
       el.style.cssText = `position:absolute;inset:0;z-index:30;background:#0b071299;display:flex;align-items:center;justify-content:center;font-family:${UI_FONT}`;
       el.innerHTML = `<div style="position:relative;background:#1e1430;border:3px solid #ff6a8a;border-radius:18px;padding:14px 20px;text-align:center;color:#fff;width:min(400px,80vw)">
         <button class="dHide" style="position:absolute;right:10px;top:10px;font:900 13px ${UI_FONT};padding:4px 10px;border-radius:9px;border:2px solid #ffffff60;background:#2a2040;color:#fff">とじて 見る</button>
         <div style="font:900 22px ${UI_FONT};margin:2px 0 4px;color:#ff8aa0">たおれた…</div>
-        <div style="font-size:14px;margin-bottom:8px"><b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる</div>
+        <div style="font-size:14px;margin-bottom:8px">${team ? '仲間が 起こして くれるかも<small style="display:block;font-size:11px;color:#c8bcd8">みんな 倒れたら 60秒で ワールドへ</small>' : `<b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる`}</div>
         ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${useArtHtml('leaf', 20)} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
         <button class="dGem" ${gems >= SHOP.reviveGem ? '' : 'disabled'} style="${B};background:${gems >= SHOP.reviveGem ? '#7ad8ff' : '#5a5068'};color:${gems >= SHOP.reviveGem ? '#16101c' : '#c8bcd8'}">復活　💎 ${SHOP.reviveGem}<small style="display:block;font-size:11px">${gems >= SHOP.reviveGem ? `もっている ジェム ${gems}` : 'ジェムが たりない'}</small></button>
         <button class="dGive" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">あきらめる</button></div>`;

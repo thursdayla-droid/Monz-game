@@ -19,8 +19,8 @@ import { MonsterRig } from './monsterRig';
 
 type ModelPick = ReturnType<typeof modelFor>;
 /** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
-export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number };
-type FriendView = { rig: MonsterRig; f: AnimeMon; label: THREE.Sprite; x: number; z: number; face: number; sp: string; w: string; h: string; b: string; ready: boolean; atkT: number; pose: FriendPose };
+export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number; dead?: number };
+type FriendView = { rig: MonsterRig; f: AnimeMon; label: THREE.Sprite; x: number; z: number; face: number; sp: string; w: string; h: string; b: string; ready: boolean; atkT: number; pose: FriendPose; deadT?: number };
 
 function toonGradient(): THREE.DataTexture {
   const data = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]);
@@ -3721,7 +3721,13 @@ export class DungeonView {
       f.speed = Math.hypot(p.vx, p.vz);
       v.atkT += dt;
       const W = ADV.player.windup;
-      f.act = v.atkT < 0.35 ? { k: 'tech', id: 'punch', t: v.atkT, dir: v.face, fired: v.atkT >= W, hit: false, tx: v.x, tz: v.z, windup: W, n: 1, next: W + 0.16 } : { k: 'free' };
+      // 倒れて いる 仲間は 倒れた 形
+      if (p.dead) {
+        v.deadT = (v.deadT ?? 0) + dt;
+        f.act = { k: 'ko', t: v.deadT };
+        f.speed = 0;
+      } else v.deadT = 0;
+      if (!p.dead) f.act = v.atkT < 0.35 ? { k: 'tech', id: 'punch', t: v.atkT, dir: v.face, fired: v.atkT >= W, hit: false, tx: v.x, tz: v.z, windup: W, n: 1, next: W + 0.16 } : { k: 'free' };
       v.rig.update(f, dt);
       v.label.position.set(v.x, 2.35, v.z);
     }

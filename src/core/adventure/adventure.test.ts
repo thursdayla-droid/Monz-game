@@ -1658,3 +1658,17 @@ describe('2026-12-03 何人かで 遊ぶ 時は 敵が 多く かたい【仮】
     expect(b.mobs[0].maxHp).toBe(Math.round(a.mobs[0].maxHp * PARTY_MOB[4]));
   });
 });
+
+describe('2026-12-03 みんなで 行くと 経験値と コインを 割る', () => {
+  it('2人なら 半分(切り捨て)・少なくとも 1', async () => {
+    const S = await import('./sim');
+    const st = { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 } as never;
+    const a = S.newAdventure(7, st, 3, [], null, 'bunk', 2);
+    expect(a.party).toBe(2);
+    const m = a.mobs.find((o) => o.mobKind === 'ratz' || o.mobKind === 'pige' || o.mobKind === 'batz' || o.mobKind === 'ghost') ?? a.mobs[0];
+    S.netKill(a, m);
+    const want = Math.max(1, Math.floor(S.killExp(3, m.mobKind, false) / 2));
+    expect(a.earnExp).toBe(want);
+    expect(a.earnCoins).toBe(Math.max(1, Math.floor(S.ADV.reward.mob.coins / 2)));
+  });
+});

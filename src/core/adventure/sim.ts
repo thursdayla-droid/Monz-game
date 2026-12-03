@@ -591,6 +591,7 @@ export type AdvEvent =
   | { kind: 'buffText'; texts: string[]; x: number; z: number }
   | { kind: 'allyHit'; ally: number; mob: number; mul: number; web: boolean }
   | { kind: 'solve'; i: number }
+  | { kind: 'reviveAlly'; ally: number }
   | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(画面を ゆらさない) */ dot?: boolean }
   /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
   | { kind: 'resist'; x: number; z: number; weak: boolean }
@@ -703,6 +704,10 @@ export interface AdvState {
   atExit?: boolean;
   /** オンライン(ホスト): 仲間の 場所(敵が ねらう) */
   allies?: Actor[];
+  /** オンライン: いっしょに 行った 人数(ごほうびを 割る) */
+  party?: number;
+  /** オンライン: 仲間が 1人でも 立って いる(倒れても 60秒を 数えない) */
+  teamUp?: boolean;
   earnCoins?: number;
   events: AdvEvent[];
   techs: (AdvTech | null)[];
@@ -1068,6 +1073,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
     shots: [], mobShots: [], fields: [], shieldUntil: 0, atkUpUntil: 0, dash: null, combo: null, jumpTo: null, aimed: false, growType, jab: jabStyleOf(species), chain: 0, lastAtk: -9,
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
+    ...(party > 1 ? { party } : {}),
   };
 }
 
@@ -1721,6 +1727,7 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
         break;
       }
       ev('revive', 1.6, 0, pick.x, pick.z);
+      s.events.push({ kind: 'reviveAlly', ally: pick.id });
       break;
     }
     case 'magnus': {
@@ -2592,8 +2599,9 @@ function buffText(s: AdvState, texts: string[]): void {
 }
 
 /** 倒れて いる 仲間(オンラインで【未実装】。今は ひとり なので いない) */
-function fallenAllies(_s: AdvState): { id: number; x: number; z: number }[] {
-  return [];
+function fallenAllies(s: AdvState): { id: number; x: number; z: number }[] {
+  // 2026-12-03 オンライン: 倒れて いる 仲間
+  return (s.allies ?? []).filter((a) => a.act === 'dead');
 }
 
 /** 場の 中か(十字の 場は 十字の 上 だけ) */
@@ -3710,6 +3718,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       s.downAt = s.t;
       s.events.push({ kind: 'down' });
     }
+    // 2026-12-03 企画者「全員 倒れた 時の 60秒」→ オンラインで 仲間が 1人でも 立って いる 間は 数えない
+    if (s.teamUp) s.downAt = s.t;
     if (s.giveUp || s.t - s.downAt >= DOWN_WAIT) {
       s.result = 'lose';
       s.events.push({ kind: 'lose' });
@@ -4143,10 +4153,14 @@ export function killExp(floorNo: number, kind: string | undefined, boss: boolean
 /** 敵を 倒した 時の ごほうび(雑魚・中ボス・ボスで ちがう)。頭の 上に 出す */
 function killReward(s: AdvState, m: Actor): void {
   const R = ADV.reward[!isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid'];
-  const exp = killExp(s.floorNo, m.mobKind, isBoss(m));
+  // 2026-12-03 企画者「経験値と コインは 割ろう。割れない 場合は 1で」→ みんなで 行く 時は 人数で 割る(切り捨て・少なくとも 1)
+  const n = s.party ?? 1;
+  const split = (v: number) => (n > 1 ? Math.max(1, Math.floor(v / n)) : v);
+  const exp = split(killExp(s.floorNo, m.mobKind, isBoss(m)));
+  const coins = split(R.coins);
   s.earnExp = (s.earnExp ?? 0) + exp;
-  s.earnCoins = (s.earnCoins ?? 0) + R.coins;
-  s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: R.coins });
+  s.earnCoins = (s.earnCoins ?? 0) + coins;
+  s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: coins });
 }
 
 // ---------------- 2026-12-03 オンライン(みんなで ダンジョン) ----------------
@@ -4243,4 +4257,13 @@ export function netAddMob(s: AdvState, id: number, kind: MobKind, x: number, z: 
   s.mobs.push(m);
   s.mobRoom.push(room);
   return m;
+}
+
+/** よみがえりの葉を 仲間に 使う(持って いる 時。1こ へる) */
+export function takeLeaf(s: AdvState): boolean {
+  if (s.player.act === 'dead') return false;
+  const i = s.bag.findIndex((b) => useKindOf(b) === 'leaf');
+  if (i < 0) return false;
+  takeFromBag(s.bag, i, 1);
+  return true;
 }
