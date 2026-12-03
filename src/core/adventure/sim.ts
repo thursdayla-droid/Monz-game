@@ -163,7 +163,7 @@ export interface MobShot {
 export const mobSpec = (m: Actor): MobSpec => MOB_KINDS[(m.mobKind ?? 'slime') as MobKind] ?? MOB_KINDS.slime;
 
 export const ADV = {
-  player: { r: 0.55, hp: 60, hpPer: 4, atk: 6, atkPer: 0.5, speed: 4.2, speedPer: 0.03, range: 2.0, arc: 1.25, windup: 0.08, recover: 0.22, cool: 0.34, knock: 3 },
+  player: { r: 0.55, hp: 60, hpPer: 4, atk: 6, atkPer: 0.5, speed: 4.2, speedPer: 0.003, speedMax: 0.4, range: 2.0, arc: 1.25, windup: 0.08, recover: 0.22, cool: 0.34, knock: 3 },
   /** 受ける ダメージ = 攻撃 × K / (K + タフネス) */
   defK: 40,
   critDiv: 400,
@@ -1098,7 +1098,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   p.maxHp = p.hp = Math.round(P.hp + stats.hp * P.hpPer);
   p.atk = P.atk + stats.power * P.atkPer;
   p.tough = stats.tough;
-  p.speed = P.speed + stats.speed * P.speedPer;
+  // 2026-12-03 企画者「スピード 35 なのに 移動 早すぎ。バランス みて」→ スピードで 速く なる 分を 小さく(35 で +25% → +10%)・上限 +40%【仮】
+  p.speed = P.speed * (1 + Math.min(P.speedMax, Math.max(0, stats.speed) * P.speedPer));
   const mobs: Actor[] = [];
   const mobRoom: number[] = [];
   const boss = BOSS_AT[level];
