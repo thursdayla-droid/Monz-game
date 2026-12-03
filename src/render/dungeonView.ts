@@ -6390,7 +6390,33 @@ export class DungeonView {
     q.quaternion.copy(cam.quaternion);
   }
 
+  /**
+   * 2026-12-03 企画者「途中 とまった。重いのかな？ 携帯 熱く なってきた」→ 場所・ステージが かわる たびに 新しい 描く 道具(WebGL)を 作って いたのに、
+   * 前の 物を 片づけて いなかった(iPhone は たまると 重く なって とまる)。形・色・絵も 片づけて、描く 道具 ごと 手放す
+   */
   dispose(): void {
+    const seen = new Set<unknown>();
+    const free = (x: { dispose?: () => void } | null | undefined) => {
+      if (!x || seen.has(x)) return;
+      seen.add(x);
+      try {
+        x.dispose?.();
+      } catch {
+        /* 片づけ られなくても 続ける */
+      }
+    };
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) free(m.geometry);
+      const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+      for (const mat of mats) {
+        for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) free(v as THREE.Texture);
+        free(mat);
+      }
+    });
+    free(this.pixRT);
+    this.renderer.renderLists.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }
