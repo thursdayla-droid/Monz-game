@@ -139,7 +139,7 @@ describe('王冠は 1リール 1個まで(企画者 2026-11-10)', () => {
   it('どの リールにも 王冠は 2個 以上 出ない', () => {
     const rng = mulberry32(42);
     for (let i = 0; i < 50_000; i++) for (const col of spinGrid(rng)) expect(col.filter((x) => x === 'crown').length).toBeLessThanOrEqual(1);
-  });
+  }, 30000); // たくさん 回すので ゆっくりな 時も 間に合うように(2026-12-03 公開の 確認で 5秒を こえた)
 });
 
 describe('特別フリーゲーム(企画者 2026-11-11)', () => {
