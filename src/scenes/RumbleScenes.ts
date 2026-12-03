@@ -6,6 +6,7 @@ import { canPlay, CPU_LEVELS, ENDINGS, nextStage, SPECIAL_NO, STORY_COUNT, STORY
 import { loadLife } from '../core/lifeSave';
 import { UI_FONT } from '../ui/paint';
 import type { RumbleParams } from './Battle3DScene';
+import { openRumbleOnline, RUMBLE_ONLINE_CSS } from './rumbleOnline';
 
 /**
  * MONZ RUMBLE のモードえらび と ストーリー(2026-11-03 企画者。2026-11-05 すごろくを やめて 一枚絵で 進める)。
@@ -97,7 +98,7 @@ function mount(scene: Phaser.Scene, html: string): HTMLDivElement {
   if (!document.getElementById('rmb-css')) {
     const st = document.createElement('style');
     st.id = 'rmb-css';
-    st.textContent = CSS;
+    st.textContent = CSS + RUMBLE_ONLINE_CSS;
     document.head.appendChild(st);
   }
   const root = document.createElement('div');
@@ -157,7 +158,8 @@ export class RumbleModeScene extends Phaser.Scene {
       `<div class="modebg" style="background-image:url('${assetUrl(MODE_BG)}')"></div><button class="back">◀ もどる</button>
        <img class="logo" src="${assetUrl(LOGO)}" alt="MONZ RUMBLE">
        <div class="modes"><button class="big story">${STORY_NAME}<small>ストーリー・ぜんぶで${STORY_COUNT}ステージ</small></button>
-       <button class="big free">バトルモード<small>CPU の強さを えらんで たたかう</small></button></div>`,
+       <button class="big free">バトルモード<small>CPU の強さを えらんで たたかう</small></button></div>
+       <button class="onl">オンライン対戦<small>友だちと たたかう</small></button>`,
     );
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
     $('.back').addEventListener('click', () => {
@@ -177,6 +179,12 @@ export class RumbleModeScene extends Phaser.Scene {
       });
       root.appendChild(adv);
     }
+    // 2026-12-03 企画者「右の あいてる ところに オンライン対戦 ボタン」(右上の 王冠の ステージ。絵は 企画者が 作る【仮】)
+    $('.onl').addEventListener('click', () => {
+      audio.unlock();
+      audio.se('select');
+      openRumbleOnline(this, root);
+    });
     onPick([$('.story'), $('.free')], (b) => {
       audio.unlock();
       audio.se('select');

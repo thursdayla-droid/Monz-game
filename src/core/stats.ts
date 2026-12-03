@@ -155,3 +155,25 @@ export function tryLoveSave(love: number, used: number, rng: () => number, chanc
   if (used >= uses) return false;
   return rng() < Math.max(0, Math.min(1, chance(love)));
 }
+
+/** オンライン対戦の レベル(2026-12-03 企画者「レベルは 同じに そろえる」)【仮：Lv.50】 */
+export const ONLINE_LEVEL = 50;
+
+/**
+ * オンライン対戦の 強さ: 2人とも Lv.50 に そろえる【仮】。自動成長は その MONZ の Lv.50 までの ぶん、
+ * 自由ポイント(49)は 今の 振り分けの 割合の まま(まだ 振って いなければ 5つに 同じだけ)
+ */
+export function onlineStats(m: StatSource & { uid: string }, level = ONLINE_LEVEL): StatBlock {
+  const free = (level - 1) * FREE_POINTS_PER_LEVEL;
+  const total = STAT_KEYS.reduce((n, k) => n + Math.max(0, m.alloc[k]), 0);
+  const share = (k: StatKey) => (total > 0 ? Math.max(0, m.alloc[k]) / total : 1 / STAT_KEYS.length);
+  // 割合で 分けて、はしたは 大きい 順に 1つずつ
+  const raw = STAT_KEYS.map((k) => ({ k, v: free * share(k) }));
+  const alloc = zeroStats();
+  for (const r of raw) alloc[r.k] = Math.floor(r.v);
+  let left = free - STAT_KEYS.reduce((n, k) => n + alloc[k], 0);
+  for (const r of [...raw].sort((a, b) => (b.v % 1) - (a.v % 1))) if (left-- > 0) alloc[r.k]++;
+  const out = addStats(addStats(speciesStats(m.species).base, autoGrowthAt(m.species, m.uid, level)), alloc);
+  for (const k of STAT_KEYS) out[k] = Math.min(STAT_MAX, out[k]);
+  return out;
+}

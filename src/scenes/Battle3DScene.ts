@@ -6,7 +6,10 @@ import type { Proficiency } from '../core/battle3d/config';
 import { ANIME, type TechId } from '../core/battle3d/animeConfig';
 import { formAt, growTechs, SLOT_LEVELS, slotsAt } from '../core/battle3d/techLearn';
 import { LifeRecord, loadLife } from '../core/lifeSave';
-import { addStats, autoGrowthAt, speciesStats, type StatKey } from '../core/stats';
+import { addStats, autoGrowthAt, ONLINE_LEVEL, onlineStats, speciesStats, type StatKey } from '../core/stats';
+import { applySnap, snapOf, type NetSnap } from '../core/battle3d/netSync';
+import { curRoom, setRoom, type OnlineRoom } from '../net/online';
+import type { RumbleFoe } from './rumbleOnline';
 import { instinctFor } from '../core/autobattle/engine';
 import { BEAST } from '../core/battle3d/beastScripts';
 import { animeFinished, canChase, commandState, giveCommand, newAnimeBattle, stepAnime, type AnimeBattle, type AnimeEntrant, type AnimeEvent, type Command } from '../core/battle3d/anime';
@@ -20,7 +23,9 @@ import { ARENAS, DEFAULT_MAP } from '../core/battle3d/arena';
 
 /** どのモードで戦うか(2026-11-03 企画者: ストーリーモードとバトルモード)。なければ 自分と同じレベルの相手(確認用) */
 export interface RumbleParams {
-  mode?: 'free' | 'story';
+  mode?: 'free' | 'story' | 'online';
+  /** オンライン対戦(2026-12-03): ホストが 決めた 種・相手 */
+  net?: { seed: number; map?: string; foe: RumbleFoe };
   /** バトルモードの CPU の強さ(CPU_LEVELS の id) */
   cpu?: number;
   /** ストーリーのマス(1〜20) */
@@ -55,6 +60,10 @@ const saveControl = (m: 'auto' | 'manual') => {
 };
 /** 確認用ページで、試合前にえらんだ技(保存データには入れない) */
 let devTechs: string[] | null = null;
+/** オンライン対戦の 技えらびの 時間(2026-12-03 企画者「30秒」) */
+const ONLINE_SETUP_SEC = 30;
+/** 出来事の 写し(送る ため) */
+const swapSafe = (ev: AnimeEvent[]) => ev.map((e) => ({ ...e }));
 const real0 = (delta: number) => Math.min(delta / 1000, 0.1) * 0.05;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -226,6 +235,29 @@ export class Battle3DScene extends Phaser.Scene {
   private onResize = () => this.resize();
 
   private params: RumbleParams = {};
+  /** オンライン対戦の ようす(ふつうの 試合は なし) */
+  private net?: {
+    room: OnlineRoom;
+    host: boolean;
+    seed: number;
+    /** 見た目の 形(ほんとうの レベル) */
+    myLv: number;
+    me: AnimeEntrant;
+    foe: AnimeEntrant;
+    myReady: boolean;
+    foeReady: boolean;
+    /** 相手(ゲスト)の 指示(ホストが 受けとる) */
+    inQ: Command[];
+    foeIn: { x: number; z: number; auto: boolean; hold: boolean; guard: boolean };
+    sendT: number;
+    evBuf: AnimeEvent[];
+    gotSnap: boolean;
+    last: { winner: AnimeBattle['winner']; koAt: number | null };
+    left: boolean;
+    setupT: number;
+    setupEnd: number;
+    off?: () => void;
+  };
   /** 相手のレベル */
   private foeLevel = 1;
 
@@ -260,6 +292,38 @@ export class Battle3DScene extends Phaser.Scene {
       const inst = instinctFor(dsp, stats);
       me = { ...me, species: dsp, name: dsp === 'bunk' ? me.name : dsp.toUpperCase(), stats, instinct: inst, techs: growTechs(dsp, level, stats, undefined, inst).state.equipped };
     }
+    // オンライン対戦: 2人とも Lv.50 に そろえる【仮】(2026-12-03 企画者「同じに そろえる」)。見た目は ほんとうの 形
+    const online = this.params.mode === 'online' && this.params.net && curRoom() ? this.params.net : undefined;
+    let onlineLearned: string[] | null = null;
+    if (online) {
+      const myLv = level;
+      level = ONLINE_LEVEL;
+      const stats = onlineStats(mon);
+      const inst = instinctFor(me.species, stats);
+      const g = growTechs(me.species, level, stats, undefined, inst, mon.growType ?? null).state;
+      onlineLearned = g.learned;
+      const mine = (mon.techs?.equipped ?? []).filter((n) => g.learned.includes(n));
+      me = { ...me, stats, instinct: inst, techs: mine.length ? mine : g.equipped };
+      this.net = {
+        room: curRoom()!,
+        host: curRoom()!.isHost,
+        seed: online.seed,
+        myLv,
+        me,
+        foe: me,
+        myReady: false,
+        foeReady: false,
+        inQ: [],
+        foeIn: { x: 0, z: 0, auto: false, hold: false, guard: false },
+        sendT: 0,
+        evBuf: [],
+        gotSnap: false,
+        last: { winner: null, koAt: null },
+        left: false,
+        setupT: ONLINE_SETUP_SEC,
+        setupEnd: performance.now() + ONLINE_SETUP_SEC * 1000,
+      };
+    } else this.net = undefined;
     this.level = level;
     // 相手: ストーリーはマスの敵・バトルモードは選んだ強さ(レベルの差と戦いのうまさ)・それ以外は同じレベル
     const stage = this.params.mode === 'story' ? STORY_STAGES[(this.params.stage ?? 1) - 1] : undefined;
@@ -282,13 +346,21 @@ export class Battle3DScene extends Phaser.Scene {
       if (keep.length) me.techs = keep;
     }
     this.learned = devPick && isPreview() ? growTechs(me.species, level, me.stats, undefined, me.instinct).state.learned : mon.techs?.learned ?? me.techs ?? [];
+    if (onlineLearned) this.learned = onlineLearned;
     // 形態で通常攻撃が変わる(Lv.30 で4連・Lv.60 で5連)
     me.form = formAt(level);
     foe.form = stage ? stage.enemy.form : formAt(foeLevel);
+    // オンライン: 相手は 技えらびの あとに とどく(それまでは 名前と 種族だけ)
+    if (online && this.net) {
+      Object.assign(foe, { name: online.foe.nm, species: online.foe.sp, stats: me.stats, instinct: me.instinct, techs: [], proficiency: { ...START_PROFICIENCY }, form: formAt(ONLINE_LEVEL) });
+      me.proficiency = { ...START_PROFICIENCY };
+      this.net.me = me;
+      this.foeLevel = online.foe.lv;
+    }
     // マップ: ストーリーはマスのマップ・ほかはランダム(今はロストテンプルだけ)
     // マップ: ストーリーは マスごと・バトルモードは 草原(2026-11-04 企画者「それを基本にしよう」)。マップが増えたら pickFreeMap で えらぶ
     const mapId = devPick?.map && isPreview() ? devPick.map : stage ? stage.map : DEFAULT_MAP;
-    this.battle = newAnimeBattle(me, foe, seed, 'manual', ARENAS[mapId] ?? null);
+    this.battle = newAnimeBattle(me, foe, online ? online.seed : seed, 'manual', ARENAS[mapId] ?? null);
     // ストーリーの 敵は HP が多い(ボスは もっと)【仮】(2026-11-05 企画者「体力ももっと多く」)
     if (stage) {
       const q = this.battle.f[1];
@@ -299,6 +371,7 @@ export class Battle3DScene extends Phaser.Scene {
     this.applyControl();
     this.buildDom();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    if (this.net) this.netStart();
     // 2026-11-04 企画者「これは戦闘BGMに」(前は DASH MONZ の曲)。STREET KING の 11〜20戦目は 別の 曲(2026-11-07 企画者)
     // 21〜31戦目(5章・6章・特別編)も 別の 曲(2026-11-07 企画者「20-31戦目までバトルBGMはこれで」。20戦目は 11〜20 の 曲のまま)
     audio.playBgm(stage && stage.no >= 21 ? 'battle3' : stage && stage.no >= 11 ? 'battle2' : 'battle');
@@ -417,7 +490,7 @@ export class Battle3DScene extends Phaser.Scene {
       this.scene.restart(this.params);
     });
     // レベルで形態が変わる(Lv.30 で BUNKER など)。相手も同じレベル
-    this.field = new AnimeField(canvas, [modelFor(this.battle.f[0].species, this.level), modelFor(this.battle.f[1].species, this.foeLevel)], this.battle.arena);
+    this.field = new AnimeField(canvas, [modelFor(this.battle.f[0].species, this.net?.myLv ?? this.level), modelFor(this.battle.f[1].species, this.foeLevel)], this.battle.arena);
     // 確認用ページだけ: 調べるために外から見られるようにする
     if (isPreview()) Object.assign(window, { __b3d: { field: this.field, battle: this.battle, scene: this } });
     this.resize();
@@ -447,8 +520,10 @@ export class Battle3DScene extends Phaser.Scene {
       if (c === 'dodge' && Math.hypot(this.stick.x, this.stick.y) < 0.25 && this.control === 'manual') {
         this.battle.f[0].guardHold = true;
         if (!giveCommand(this.battle, 0, 'guard')) audio.se('beep');
+        this.netCmd('guard');
         return;
       }
+      this.netCmd(c);
       // 技の ボタンの 音は 元の音(2026-11-05 企画者「技のボタン音1番最初のに戻して。微妙だった」。送ってもらった 2つの 音は music/se/battle3d/ に のこす)
       if (giveCommand(this.battle, 0, c)) audio.se('select');
       else audio.se('beep');
@@ -548,7 +623,7 @@ export class Battle3DScene extends Phaser.Scene {
       const ft = focus ? getTech(focus) : null;
       const descHtml = focus && ft ? `<div class="desc"><b>${esc(ft.name)}</b><small>${KIND_JP[ft.kind] ?? ''}・${ft.element}・${ft.strength}${ft.effect !== 'なし' ? `・${ft.effect}` : ''}・待ち ${ft.cooldown.toFixed(1)}秒</small>${esc(techDesc(focus))}</div>` : '';
       // 2026-11-08 企画者「バトルモード 左上の 戻る 押せない」: 技えらびの 画面が 上の 戻るを かくしていた → この 画面にも 戻るを 置く
-      el.innerHTML = `<button class="back sback" style="position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 8px)">◀</button><h2>わざを セットしよう（${count()}/${slots}）</h2>
+      el.innerHTML = `<button class="back sback" style="position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 8px)">◀</button><h2>わざを セットしよう（${count()}/${slots}）${this.net ? `<span class="ntime" style="margin-left:12px;color:#ffd23a">のこり ${Math.ceil(this.net.setupT)}秒</span>` : ''}</h2>
         <div class="row"><div><div class="slots">${slotHtml}</div>${descHtml}<div class="note">${sel >= 0 ? `わざ ${sel + 1} に入れる わざを さわってね<br>ほかの枠をさわると 入れかえ` : 'わざをさわると入る・もう一度で外れる<br>枠をさわると 入れかえできる'}</div></div><div class="list">${list}</div></div>
         <button class="go" ${count() || !this.learned.length ? '' : 'disabled'}>バトルスタート！</button>`;
       (el.querySelector('.list') as HTMLElement).scrollTop = scroll;
@@ -589,9 +664,24 @@ export class Battle3DScene extends Phaser.Scene {
           draw();
         });
       }
+      // オンライン: 30秒たったら 今の 技で 決める(何も 入れて いなければ 上から)
+      this.netAutoGo = () => {
+        if (!picked.some(Boolean)) this.learned.slice(0, slots).forEach((n, i) => (picked[i] = n));
+        (el.querySelector('.go') as HTMLElement | null)?.click();
+      };
       (el.querySelector('.go') as HTMLElement).addEventListener('click', () => {
         const set = picked.filter((n): n is string => !!n);
         if (!set.length && this.learned.length) return;
+        if (this.net) {
+          // 2026-12-03 企画者「対戦の 前に 30秒 お互い 技を セット。相手は 見れない」
+          audio.unlock();
+          audio.se('select');
+          me.techs = [...set];
+          this.netAutoGo = undefined;
+          this.netReady(set);
+          el.innerHTML = `<h2 style="margin:auto">あいてを 待って いる…<small style="display:block;font-size:14px;margin-top:8px;color:#c8bcd8">あいても 技を えらんで いるよ</small></h2>`;
+          return;
+        }
         audio.unlock();
         audio.se('select');
         me.techs = [...set];
@@ -607,6 +697,126 @@ export class Battle3DScene extends Phaser.Scene {
     draw();
   }
 
+  private netAutoGo?: () => void;
+
+  // ---------------- オンライン対戦(2026-12-03) ----------------
+  private netStart(): void {
+    const n = this.net!;
+    n.off = n.room.on((from, d) => {
+      if (!this.net) return;
+      if (d.t === 'bye') return this.netGone();
+      if (d.t === 'rt') {
+        // 相手が 技を 決めた(中身は バトルが 始まるまで 見せない)
+        const e = d.e as AnimeEntrant;
+        n.foe = { ...e, name: this.battle.f[1].name, species: this.battle.f[1].species, proficiency: { ...START_PROFICIENCY } };
+        n.foeReady = true;
+        this.netBegin();
+      } else if (d.t === 'rs' && !n.host) {
+        const ev = applySnap(this.battle, d.s as NetSnap, true);
+        n.last = { winner: this.battle.winner, koAt: this.battle.koAt };
+        // 自分の 指示は 自分の 画面の まま
+        this.netLocal();
+        if (!n.gotSnap) {
+          n.gotSnap = true;
+          this.setupDone = true;
+          const st = this.root?.querySelector('.setup') as HTMLElement | null;
+          if (st) st.style.display = 'none';
+        }
+        for (const e of ev) this.onEvent(e);
+      } else if (d.t === 'ri' && n.host) {
+        n.foeIn = { x: Number(d.x) || 0, z: Number(d.z) || 0, auto: !!d.a, hold: !!d.h, guard: !!d.g };
+      } else if (d.t === 'rc' && n.host && typeof d.c === 'string') {
+        if (n.inQ.length < 8) n.inQ.push(d.c as Command);
+      }
+      void from;
+    });
+  }
+
+  /** 自分の 技が 決まった → 相手へ */
+  private netReady(set: string[]): void {
+    const n = this.net!;
+    n.myReady = true;
+    n.me = { ...n.me, techs: [...set] };
+    const e = n.me;
+    n.room.send({ t: 'rt', e: { stats: e.stats, instinct: e.instinct, techs: e.techs, form: e.form, name: e.name, species: e.species } });
+    this.netBegin();
+  }
+
+  /** 2人とも 決まったら 試合を 作りなおす(ホストは すぐ・ゲストは ホストの 最初の ようすで 始まる) */
+  private netBegin(): void {
+    const n = this.net!;
+    if (!n.myReady || !n.foeReady) return;
+    const arena = this.battle.arena;
+    this.battle = newAnimeBattle(n.me, n.foe, n.seed, 'manual', arena);
+    this.applyControl();
+    this.techButtons();
+    if (n.host) {
+      this.battle.f[1].techMode = 'manual';
+      this.battle.f[1].pad = { x: 0, z: 0 };
+      this.setupDone = true;
+      const st = this.root?.querySelector('.setup') as HTMLElement | null;
+      if (st) st.style.display = 'none';
+    }
+  }
+
+  /** ゲスト: 技の ボタンを 押した → ホストへ */
+  private netCmd(c: Command): void {
+    const n = this.net;
+    if (n && !n.host && this.setupDone) n.room.send({ t: 'rc', c });
+  }
+
+  /** ゲスト: 自分の 操作を 自分の MONZ に もどす(ホストの ようすで 上書き された あと) */
+  private netLocal(): void {
+    const f = this.battle.f[0];
+    f.techMode = this.control === 'auto' ? 'auto' : 'manual';
+    if (this.control === 'auto') f.pad = null;
+  }
+
+  /** 毎こま: ホストは 相手の 操作を 入れて ようすを 送る・ゲストは 操作を 送る */
+  private netTick(real: number): void {
+    const n = this.net!;
+    const b = this.battle;
+    n.sendT -= real;
+    if (n.host) {
+      if (n.sendT <= 0) {
+        n.sendT = 1 / 15;
+        n.room.send({ t: 'rs', s: snapOf(b, n.evBuf) });
+        n.evBuf = [];
+      }
+    } else if (n.sendT <= 0) {
+      n.sendT = 1 / 15;
+      const f = b.f[0];
+      n.room.send({ t: 'ri', x: f.pad ? +f.pad.x.toFixed(2) : 0, z: f.pad ? +f.pad.z.toFixed(2) : 0, a: this.control === 'auto' ? 1 : 0, h: f.hold ? 1 : 0, g: f.guardHold ? 1 : 0 });
+    }
+  }
+
+  /** ホスト: 相手(1番)の 操作を 入れる */
+  private netFoeInput(): void {
+    const n = this.net!;
+    const q = this.battle.f[1];
+    q.techMode = n.foeIn.auto ? 'auto' : 'manual';
+    q.pad = n.foeIn.auto ? null : { x: n.foeIn.x, z: n.foeIn.z };
+    q.hold = n.foeIn.hold;
+    q.guardHold = n.foeIn.guard;
+    for (const c of n.inQ.splice(0)) giveCommand(this.battle, 1, c);
+  }
+
+  /** 相手が ぬけた */
+  private netGone(): void {
+    const n = this.net;
+    if (!n || n.left) return;
+    n.left = true;
+    if (this.ended) return;
+    this.ended = true;
+    this.ui.resultTitle.textContent = 'あいてが ぬけた';
+    this.ui.resultPrize.style.display = 'none';
+    this.root?.classList.add('ended');
+    for (const k of ['.again', '.toTitle']) (this.root?.querySelector(k) as HTMLElement | null)?.style.setProperty('display', 'none');
+    const st = this.root?.querySelector('.setup') as HTMLElement | null;
+    if (st) st.style.display = 'none';
+    this.ui.result.style.display = 'flex';
+  }
+
   private resize(): void {
     if (!this.root || !this.field) return;
     this.field.resize(this.root.clientWidth, this.root.clientHeight);
@@ -617,7 +827,16 @@ export class Battle3DScene extends Phaser.Scene {
     // 横画面で遊ぶ(企画者 2026-11-01)。縦のあいだは止めて「横にしてね」
     const portrait = this.root.clientWidth < this.root.clientHeight;
     this.ui.turn.style.display = portrait ? 'flex' : 'none';
-    if (portrait) return;
+    // オンラインは 縦に しても 止めない(相手が 待って しまう)
+    if (portrait && !this.net) return;
+    // オンライン: 技えらびの のこり時間
+    if (this.net && !this.net.myReady && !this.net.left) {
+      // 時計で 数える(アプリを 一度 とじても ずれない)
+      this.net.setupT = Math.max(0, (this.net.setupEnd - performance.now()) / 1000);
+      const tm = this.root.querySelector('.ntime');
+      if (tm) tm.textContent = `のこり ${Math.max(0, Math.ceil(this.net.setupT))}秒`;
+      if (this.net.setupT <= 0) this.netAutoGo?.();
+    }
     // モデルを読みこむまで待つ(最大5秒)
     if (!this.started && !this.field.ready && (this.waitT += delta) < 5000) {
       this.field.render(this.battle, 0);
@@ -659,11 +878,21 @@ export class Battle3DScene extends Phaser.Scene {
       const sy = -this.stick.y;
       b.f[0].pad = { x: f.x * sy - f.z * sx, z: f.z * sy + f.x * sx };
     }
+    const net = this.net;
+    if (net?.host) this.netFoeInput();
     if (dt > 0 && !animeFinished(b)) {
       b.events = [];
       stepAnime(b, dt);
+      if (net && !net.host) {
+        // ゲスト: 先に 動かして 見せるだけ(出来事・勝ち負けは ホストから)
+        b.events = [];
+        b.winner = net.last.winner;
+        b.koAt = net.last.koAt;
+      }
       for (const e of b.events) this.onEvent(e);
+      if (net?.host) net.evBuf.push(...swapSafe(b.events));
     }
+    if (net && !net.left) this.netTick(real);
     if (this.zoomT > 0) {
       this.zoomT -= real;
       this.field.zoom += (ANIME.fx.ko.zoom - this.field.zoom) * Math.min(1, real * 20);
@@ -1306,6 +1535,7 @@ export class Battle3DScene extends Phaser.Scene {
     // ストーリー: 勝ったら そのマスをクリア(保存)
     // 2026-11-07 企画者: 勝ったら ごほうび(STREET KING は ステージの番号×10・バトルモードは ★の数で。2回目からは 2割)
     let prize = '';
+    if (this.net) for (const k of ['.again', '.toTitle']) (this.root?.querySelector(k) as HTMLElement | null)?.style.setProperty('display', 'none');
     if (w === 0 && (this.params.mode === 'story' || this.params.mode === 'free')) {
       const rec = new LifeRecord(loadLife());
       const cpu = CPU_LEVELS.find((c) => c.id === this.params.cpu) ?? CPU_LEVELS[1];
@@ -1319,17 +1549,25 @@ export class Battle3DScene extends Phaser.Scene {
     // タイトルへ は ストーリーの 時だけ(バトルモードの もどるは もう タイトル)
     const titleBtn = this.root?.querySelector('.toTitle') as HTMLElement | null;
     if (titleBtn) titleBtn.style.display = this.params.mode === 'story' ? '' : 'none';
+    if (this.net) (this.root?.querySelector('.again') as HTMLElement | null)?.style.setProperty('display', 'none');
     this.ui.result.style.display = 'flex';
   }
 
   private leave(): void {
     audio.se('back');
     // ストーリーは ストーリーの画面へ・バトルモードは モードえらびへ
-    this.scene.start(this.params.mode === 'story' ? 'RumbleStory' : this.params.mode === 'free' ? 'RumbleMode' : 'BattleMenu', this.params.mode === 'story' ? { justPlayed: this.params.stage, won: this.battle.winner === 0 } : undefined);
+    this.scene.start(this.params.mode === 'story' ? 'RumbleStory' : this.params.mode === 'free' || this.params.mode === 'online' ? 'RumbleMode' : 'BattleMenu', this.params.mode === 'story' ? { justPlayed: this.params.stage, won: this.battle.winner === 0 } : undefined);
   }
 
   private cleanup(): void {
     window.removeEventListener('resize', this.onResize);
+    // オンライン: 試合を 出たら 部屋も ぬける
+    if (this.net) {
+      this.net.off?.();
+      if (curRoom() === this.net.room) setRoom(null);
+      this.net = undefined;
+      this.netAutoGo = undefined;
+    }
     // 先に 画面から 外す(3D の 片づけで 何か 起きても、おおいが 残って 押せなく ならない ように)
     this.root?.remove();
     this.root = undefined;
