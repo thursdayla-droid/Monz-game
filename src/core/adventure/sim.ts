@@ -959,7 +959,14 @@ export function nearSpot(s: AdvState): PlaceSpot | null {
   return best;
 }
 
-export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk'): AdvState {
+/**
+ * 2026-12-03 企画者「複数人で やる 時は 敵の HP と 数を 増やそう。例えば 2人の とき 数と HP 1.3倍。仮なので バランス 考えて」【仮】
+ * 人数 → 雑魚の 数と HP の 倍率。ボスは 1体の ままなので HP だけ 多めに(みんなの 攻撃が 1体に 集まる ため)
+ */
+export const PARTY_MOB: Record<number, number> = { 1: 1, 2: 1.3, 3: 1.6, 4: 1.9 };
+export const PARTY_BOSS_HP: Record<number, number> = { 1: 1, 2: 1.5, 3: 2, 4: 2.5 };
+export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk', party = 1): AdvState {
+  const pm = PARTY_MOB[party] ?? 1;
   const field = isField(level);
   // 2026-12-02 企画者「ボスまで 早すぎた。その ステージ すぐ クリア できちゃう から、クリアまで 倍 ぐらいの 長さ」→ ワールド2 の 原っぱを 倍(5 → 10 ゾーン)
   // 2026-12-02 企画者「ワールド1 も 少しだけ 長く」→ 部屋 7 → 8
@@ -995,6 +1002,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
       m.maxHp = m.hp = Math.round(m.maxHp * (FIELD_MOB.hp11 + ((FIELD_MOB.hp20 - FIELD_MOB.hp11) * (level - 11)) / 9));
     }
     m.speed = K.speed;
+    // 何人かで 遊ぶ 時は かたく(ボスは 多めに)
+    if (party > 1) m.maxHp = m.hp = Math.round(m.maxHp * (K.style === 'boss' ? PARTY_BOSS_HP[party] ?? 1 : pm));
     if (K.style === 'boss') {
       // ボスは 部屋の まん中
       const cc = cellToWorld(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
@@ -1006,6 +1015,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     mobs.push(m);
     mobRoom.push(room);
   };
+  // 何人かで 遊ぶ 時の 数(はんぱは 運で 1体 ふやす。ひとりの 時は 運を 使わない = 今までと 同じ 部屋)
+  const more = (n: number): number => (party > 1 ? Math.floor(n * pm) + (rng() < (n * pm) % 1 ? 1 : 0) : n);
   // 敵: 倒す 部屋は 4〜5体・ほかの 部屋は 1〜3体・はじまりと ワープと ボスの 部屋は なし【仮】
   // (2026-11-28 企画者「敵 もう少し 気持ち 多く」3〜4・0〜2 → 4〜5・1〜3)
   floor.rooms.forEach((r, i) => {
@@ -1013,13 +1024,13 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const kind = puzzles[i]?.kind;
     // ワールド2 は 敵を 多めに(倒す 門 5〜6・ほか 3〜4)【仮】
     const n = field ? (kind === 'kill' ? 5 + Math.floor(rng() * 2) : 3 + Math.floor(rng() * 2)) : kind === 'kill' ? 4 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
-    for (let k = 0; k < n; k++) addMob(r, i);
+    for (let k = 0; k < more(n); k++) addMob(r, i);
   });
   // わき道の 部屋: 敵 2〜3体(モンスター部屋は はじめ からっぽ)【仮】(2026-11-28 1〜3 → 2〜3)
   floor.sides.forEach((sd, k) => {
     if (sd.house) return;
     const n = 2 + Math.floor(rng() * 2);
-    for (let i = 0; i < n; i++) addMob(sd.room, SIDE_ROOM - k);
+    for (let i = 0, nn = more(n); i < nn; i++) addMob(sd.room, SIDE_ROOM - k);
   });
   // ボスの 階: ワープの 前の 部屋に ボス。たおすまで ワープの 部屋への 扉は ひらかない(2026-11-24 企画者)
   if (boss) {

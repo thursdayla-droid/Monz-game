@@ -1645,3 +1645,16 @@ describe('2026-12-03 経験値は 敵の 強さで', () => {
     expect([5, 10, 15, 20].map((f) => killExp(f, undefined, true))).toEqual([15, 25, 30, 50]);
   });
 });
+
+describe('2026-12-03 何人かで 遊ぶ 時は 敵が 多く かたい【仮】', () => {
+  it('ひとりは 今までと 同じ・4人は 数も HP も 多い', async () => {
+    const { newAdventure, PARTY_MOB } = await import('./sim');
+    const st = { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 } as never;
+    const a = newAdventure(7, st, 3);
+    const a1 = newAdventure(7, st, 3, [], null, 'bunk', 1);
+    expect(a1.mobs.map((m) => m.maxHp)).toEqual(a.mobs.map((m) => m.maxHp));
+    const b = newAdventure(7, st, 3, [], null, 'bunk', 4);
+    expect(b.mobs.length).toBeGreaterThan(a.mobs.length * 1.6);
+    expect(b.mobs[0].maxHp).toBe(Math.round(a.mobs[0].maxHp * PARTY_MOB[4]));
+  });
+});
