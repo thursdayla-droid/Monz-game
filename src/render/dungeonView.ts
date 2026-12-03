@@ -3,6 +3,7 @@
  * 自分の MONZ は MONZ RUMBLE の モデルと 動き(MonsterRig)を そのまま 使う。モブは【仮】の 形(企画者が 新しく 作る)。
  */
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from '../assetUrl';
@@ -1793,6 +1794,53 @@ class MobView {
 
 /** 3D の ボス(2026-12-02 企画者「中ボスと 大ボスは 3D で 作る」)。file・高さ(世界の 長さ) */
 /** 敵の 魔法の 弾(紫の モヤを つける) */
+
+/**
+ * 一度 読んだ 3D を 覚えて おく(2026-12-03 企画者「街や ダンジョンに 入った 時 キャラが 一瞬 消えるの 嫌」)。
+ * 場所が かわる たびに 読み直さない。使う 側は 形を 書きかえる ので、毎回 形・色の 写しを わたす
+ */
+const gltfCache = new Map<string, Promise<{ scene: THREE.Object3D }>>();
+function readGltf(url: string): Promise<{ scene: THREE.Object3D }> {
+  let p = gltfCache.get(url);
+  if (p) return p;
+  p = new Promise((ok, ng) => {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    if (url.startsWith('data:')) {
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      // iPhone の アプリでは 絵を fetch で 読めないので、その間だけ createImageBitmap を かくす(animeField と 同じ)
+      const w = window as unknown as { createImageBitmap?: unknown };
+      const cib = w.createImageBitmap;
+      w.createImageBitmap = undefined;
+      try {
+        loader.parse(buf.buffer, '', ok, ng);
+      } finally {
+        w.createImageBitmap = cib;
+      }
+    } else loader.load(url, ok, undefined, ng);
+  });
+  gltfCache.set(url, p);
+  p.catch(() => gltfCache.delete(url));
+  return p;
+}
+function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng: () => void): void {
+  readGltf(url).then(
+    (g) => {
+      const scene = SkeletonUtils.clone(g.scene);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry = m.geometry.clone();
+        m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+      });
+      ok({ scene });
+    },
+    () => ng(),
+  );
+}
+
 /** ボスの 弾(下に 当たる 広さの 輪を 出す) */
 const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime']);
 const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost']);
@@ -3434,23 +3482,8 @@ export class DungeonView {
       this.ready = true;
     };
     const url = assetUrl(m.file);
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
     try {
-      if (url.startsWith('data:')) {
-        const bin = atob(url.slice(url.indexOf(',') + 1));
-        const buf = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        // iPhone の アプリでは 絵を fetch で 読めないので、その間だけ createImageBitmap を かくす(animeField と 同じ)
-        const w = window as unknown as { createImageBitmap?: unknown };
-        const cib = w.createImageBitmap;
-        w.createImageBitmap = undefined;
-        try {
-          loader.parse(buf.buffer, '', done, fail);
-        } finally {
-          w.createImageBitmap = cib;
-        }
-      } else loader.load(url, done, undefined, fail);
+      cachedGltf(url, done, fail);
     } catch {
       fail();
     }
@@ -3475,8 +3508,6 @@ export class DungeonView {
   private loadWeapon(file: string, name = ''): void {
     const end = this.waitGear();
     const url = assetUrl(file);
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
     // 3D が まだ ない 剣は 形を 借りて 色と 長さで 見分ける【仮】(2026-11-28 企画者「武器 変わっても 分からない」)
     const LOOK: Record<string, { len: number; thin?: number }> = { 紅蓮剣: { len: 1.3, thin: 1.3 }, 黒影刃: { len: 1.4, thin: 1.1 }, 鉄骨ブレード: { len: 1.3, thin: 1.25 }, ネオンレイピア: { len: 1.25, thin: 0.55 }, ムーンエッジ: { len: 1.1, thin: 1.3 }, 雷刃: { len: 1.1 } };
     const done = (g: { scene: THREE.Object3D }) => {
@@ -3509,19 +3540,7 @@ export class DungeonView {
       else this.rig.setWeapon(g.scene, 1.05 * (lk?.len ?? WEAPON_MODEL_LEN[name] ?? 1), lk?.thin ?? 1);
     };
     try {
-      if (url.startsWith('data:')) {
-        const bin = atob(url.slice(url.indexOf(',') + 1));
-        const buf = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        const w = window as unknown as { createImageBitmap?: unknown };
-        const cib = w.createImageBitmap;
-        w.createImageBitmap = undefined;
-        try {
-          loader.parse(buf.buffer, '', (g) => { try { done(g); } finally { end(); } }, end);
-        } finally {
-          w.createImageBitmap = cib;
-        }
-      } else loader.load(url, (g) => { try { done(g); } finally { end(); } }, undefined, end);
+      cachedGltf(url, (g) => { try { done(g); } finally { end(); } }, end);
     } catch {
       end();
       // 武器が 読めない ときは 手ぶら
@@ -3550,8 +3569,6 @@ export class DungeonView {
   private loadGear(file: string, still: () => boolean, use: (o: THREE.Object3D | null) => void): void {
     const end = this.waitGear();
     const url = assetUrl(file);
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
     const done = (g: { scene: THREE.Object3D }) => {
       // とちゅうで 別の 物に かえた 時は つかわない
       if (!still()) return;
@@ -3562,19 +3579,7 @@ export class DungeonView {
       }
     };
     try {
-      if (url.startsWith('data:')) {
-        const bin = atob(url.slice(url.indexOf(',') + 1));
-        const buf = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        const w = window as unknown as { createImageBitmap?: unknown };
-        const cib = w.createImageBitmap;
-        w.createImageBitmap = undefined;
-        try {
-          loader.parse(buf.buffer, '', (g) => { try { done(g); } finally { end(); } }, end);
-        } finally {
-          w.createImageBitmap = cib;
-        }
-      } else loader.load(url, (g) => { try { done(g); } finally { end(); } }, undefined, end);
+      cachedGltf(url, (g) => { try { done(g); } finally { end(); } }, end);
     } catch {
       end();
       // 読めない 時は かぶらない
