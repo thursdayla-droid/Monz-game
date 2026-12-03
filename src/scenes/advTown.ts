@@ -223,8 +223,10 @@ export interface TownCtx {
   box: () => AdvItem[];
   boxCap: () => number;
   setBox: (b: AdvItem[]) => void;
-  /** 倉庫の 枠を 10 増やす(確認用 だけ。課金は【未確定】) */
+  /** 倉庫の 枠を 10 増やす */
   addBoxCap: () => void;
+  /** 持ち物の 枠を 10 増やす */
+  addBagCap: () => void;
   /** 持ち物を 保存 */
   saveBag: () => void;
   rng: () => number;
@@ -423,6 +425,12 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
     const tag = it.kind === 'gear' ? `<b style="color:#${RANK_HEX[it.rank].toString(16).padStart(6, '0')}">${it.rank}</b>` : `<b>${itemCount(it)}</b>`;
     return `<button class="bxc on" data-s="${side}" data-i="${i}">${a}${tag}</button>`;
   };
+  let sure: 'bag' | 'box' | null = null;
+  const capBtn = (k: 'bag' | 'box', now: number) => {
+    const full = now >= BAG_LIMIT;
+    const gem = k === 'bag' ? SHOP.bagGem : SHOP.boxGem;
+    return `<button class="bt capx" data-k="${k}" ${full ? 'disabled' : ''} style="width:auto;margin:0;font-size:15px;padding:7px 14px;${sure === k ? 'background:#ffd23a;color:#16101c' : ''}">${k === 'bag' ? '持ち物' : '倉庫'}の 枠 ＋10<small>${full ? 'いっぱい' : sure === k ? `もう一度 さわって 💎${gem}` : `💎${gem}`}</small></button>`;
+  };
   const draw = (msg = 'さわった 物が となりへ うつる。') => {
     const bag = ctx.bag();
     const box = ctx.box();
@@ -431,11 +439,35 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
     pn.innerHTML = `<button class="close">とじる</button><h2>倉庫</h2><div class="say" style="font-size:15px">${msg}</div>
       <div class="bxw"><div><h3>もちもの ${bag.length}/${bc}</h3><div class="bxg">${Array.from({ length: bc }, (_, i) => cell(bag[i], i, 'bag')).join('')}</div></div>
       <div><h3>倉庫 ${box.length}/${xc}</h3><div class="bxg">${Array.from({ length: xc }, (_, i) => cell(box[i], i, 'box')).join('')}</div></div></div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="bt" disabled style="width:auto;margin:0;font-size:15px;padding:7px 14px">倉庫の 枠を ふやす<small>課金（準備中）</small></button>${dev ? `<button class="bt devx" style="width:auto;margin:0;font-size:14px;padding:7px 12px;background:#7ad8ff" ${xc >= BAG_LIMIT ? 'disabled' : ''}>＋10 枠<small>確認用</small></button>` : ''}</div>`;
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">${capBtn('bag', bc)}${capBtn('box', xc)}${dev ? `<button class="bt devx" style="width:auto;margin:0;font-size:14px;padding:7px 12px;background:#7ad8ff" ${xc >= BAG_LIMIT ? 'disabled' : ''}>倉庫 ＋10 枠<small>確認用</small></button>` : ''}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
     });
+    // 2026-12-03 企画者「持ち物の 枠 10 増やすのに 100ジェム・倉庫も 100ジェム」。まちがえない ように 2回 さわって 買う
+    pn.querySelectorAll<HTMLButtonElement>('.capx').forEach((b) =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.k as 'bag' | 'box';
+        const gem = k === 'bag' ? SHOP.bagGem : SHOP.boxGem;
+        if (sure !== k) {
+          sure = k;
+          audio.se('tap');
+          draw(`もう一度 さわると 💎${gem} で ${k === 'bag' ? '持ち物' : '倉庫'}の 枠が 10 ふえる。`);
+          return;
+        }
+        sure = null;
+        if (!ctx.spendGems(gem)) {
+          audio.se('back');
+          draw('ジェムが たりない。');
+          return;
+        }
+        if (k === 'bag') ctx.addBagCap();
+        else ctx.addBoxCap();
+        ctx.refresh();
+        audio.se('select');
+        draw(`${k === 'bag' ? '持ち物' : '倉庫'}の 枠が 10 ふえた。`);
+      }),
+    );
     pn.querySelector('.devx')?.addEventListener('click', () => {
       ctx.addBoxCap();
       audio.se('select');

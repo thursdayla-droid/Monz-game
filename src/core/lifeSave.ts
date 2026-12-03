@@ -510,6 +510,10 @@ export class LifeRecord {
     return this.data.adv ?? {};
   }
   /** 冒険の 記録を 変える(足りない ところは そのまま) */
+  /** 冒険の 持ち物の 枠(20〜100) */
+  setAdvBag(n: number): void {
+    this.update({ advBag: Math.floor(n) });
+  }
   setAdv(patch: Partial<AdvSave>): void {
     this.update({ adv: { ...(this.data.adv ?? {}), ...patch } });
   }

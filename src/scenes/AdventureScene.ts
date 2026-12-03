@@ -5,7 +5,7 @@ import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -96,6 +96,7 @@ const CSS = `
 .adv .bag .it b{font-size:15px}
 .adv .bag .note{font-size:11px;color:#c8bcd8}
 .adv .bag .techBtn{border:2px solid #ffd23a;border-radius:9px;background:#3a2a6a;color:#ffd23a;font:900 15px ${UI_FONT}}
+.adv .bag .capBtn{border:2px solid #7ad8ff;border-radius:9px;background:#1a3a5a;color:#bfeeff;font:900 13px ${UI_FONT}}
 .adv .bag .trashOk{font:900 13px ${UI_FONT};padding:3px 14px;border-radius:9px;border:2px solid #16101c;background:#ff4a5a;color:#fff}
 .adv .bag .trashBtn{border:2px solid #ff8a94;border-radius:9px;background:#3a1a2a;color:#ff8a94;font:900 15px ${UI_FONT}}
 .adv .bag .tslots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -747,6 +748,7 @@ export class AdventureScene extends Phaser.Scene {
         const rec = new LifeRecord(loadLife());
         rec.setAdv({ boxMax: nextBoxCap(rec.adv.boxMax ?? BOX_MAX) });
       },
+      addBagCap: () => this.addBagCap(),
       saveBag: () => this.saveInv(),
       rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
       refresh: () => this.wallet(),
@@ -916,6 +918,13 @@ export class AdventureScene extends Phaser.Scene {
     );
   }
 
+  /** 持ち物の 枠を 10 ふやす(ジェムは 呼ぶ 側で 使う) */
+  private addBagCap(): void {
+    const n = nextBagCap(bagCap(this.state));
+    new LifeRecord(loadLife()).setAdvBag(n);
+    this.state.bagMax = n;
+  }
+
   private openBag(): void {
     if (this.done) return;
     audio.se('tap');
@@ -924,6 +933,8 @@ export class AdventureScene extends Phaser.Scene {
     const box = bag.querySelector('.box') as HTMLElement;
     // 2026-11-26 企画者「持ち物の とこ、技 入れ替えられる ように。持ち物と 別に なる ように 技って ボタン」
     let mode: 'items' | 'techs' = 'items';
+    /** 持ち物の 枠を ふやす: 1回 さわった あと(もう一度で 買う) */
+    let capSure = false;
     let sel: number | null = null;
     // 2026-12-01 企画者「アイテム欄から タップすると 使うか 落とすか 選べる。数が ある 物は 何個 落とすか 決められる」
     let pick: number | null = null;
@@ -1049,7 +1060,7 @@ export class AdventureScene extends Phaser.Scene {
             return `<button class="gs qs ${kind ? 'on' : ''}" data-q="${k}" style="${qSel === k ? 'border-color:#ffd23a;background:#ffd23a33' : kind ? `border-color:${USE_CSS[kind]}` : ''}"><span style="display:flex;justify-content:center;opacity:${kind ? 1 : 0.35}">${kind ? this.itemImg({ kind: 'herb', use: kind }, 24) : ''}</span>${k + 1}・${kind ? `${USE_ITEMS[kind].name} ×${n}` : 'なし'}</button>`;
           })
           .join('')}</div>
-        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
+        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px">${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="padding:4px 10px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `枠＋10 💎${SHOP.bagGem}`}</button>` : ''}<button class="techBtn" style="padding:4px 18px">技</button></span></h3>
         <div class="grid" style="${bagCap(s) > 20 ? '--bagH:34vh' : ''}">${Array.from({ length: bagCap(s) }, (_, i) => {
           const it = s.bag[i];
           if (!it) return `<div class="it"></div>`;
@@ -1062,6 +1073,27 @@ export class AdventureScene extends Phaser.Scene {
         <div class="note">${menu()}</div>
         <button class="close">とじる</button>`;
       (box.querySelector('.close') as HTMLElement).addEventListener('click', close);
+      // 2026-12-03 企画者「持ち物の 枠 増やせる ボタンは どこ？ 10 増やすのに 100ジェム」→ 2回 さわって 買う
+      box.querySelector('.capBtn')?.addEventListener('click', () => {
+        if (!capSure) {
+          capSure = true;
+          audio.se('tap');
+          draw();
+          return;
+        }
+        capSure = false;
+        const rec = new LifeRecord(loadLife());
+        if (!rec.spendGems(SHOP.bagGem)) {
+          audio.se('back');
+          this.message('ジェムが たりない');
+          draw();
+          return;
+        }
+        this.addBagCap();
+        this.wallet();
+        audio.se('select');
+        draw();
+      });
       (box.querySelector('.techBtn') as HTMLElement).addEventListener('click', () => {
         audio.se('tap');
         mode = 'techs';
