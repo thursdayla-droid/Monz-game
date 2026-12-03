@@ -1801,6 +1801,26 @@ class MobView {
  */
 /** 冒険で 使い回す 描く 道具(WebGL)。1つ だけ */
 let sharedGL: THREE.WebGLRenderer | null = null;
+/**
+ * 2026-12-03 企画者「複数の 敵 攻撃 したり すると 重く なる」→ 光や 数字を 消す たびに 色の ぬり方(シェーダー)まで 捨てて、
+ * 次の 攻撃で 作り直して いた(iPhone で 一瞬 止まる)。一度 作った ぬり方は 捨てずに 取って おく(種類は 数十 で 増えすぎない)
+ */
+function pinPrograms(gl: THREE.WebGLRenderer): void {
+  const P = THREE.Material.prototype as THREE.Material & { __pinWrap?: boolean };
+  if (P.__pinWrap) return;
+  P.__pinWrap = true;
+  const orig = P.dispose;
+  P.dispose = function (this: THREE.Material) {
+    const props = gl.properties.get(this) as { programs?: Map<string, { usedTimes: number; __pin?: boolean }> };
+    props.programs?.forEach((pr) => {
+      if (!pr.__pin) {
+        pr.__pin = true;
+        pr.usedTimes++;
+      }
+    });
+    return orig.call(this);
+  };
+}
 const gltfCache = new Map<string, Promise<{ scene: THREE.Object3D }>>();
 function readGltf(url: string): Promise<{ scene: THREE.Object3D }> {
   let p = gltfCache.get(url);
@@ -2045,6 +2065,7 @@ export class DungeonView {
       this.renderer.setRenderTarget(null);
     } else {
       this.renderer = sharedGL = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2 });
+      pinPrograms(sharedGL);
     }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
@@ -5286,6 +5307,10 @@ export class DungeonView {
       if (q.t < q.life) return true;
       this.scene.remove(q.obj);
       q.mats.forEach((m) => m.dispose());
+      // 形も 片づける(2026-12-03 攻撃 する たびに たまって いた。スプライトの 形は みんなで 使うので そのまま)
+      q.obj.traverse((o) => {
+        if (!(o as THREE.Sprite).isSprite) (o as THREE.Mesh).geometry?.dispose();
+      });
       return false;
     });
     // ポップ
