@@ -961,7 +961,8 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
  * わき道の 扉(2026-12-03 企画者「わき道にも ドアが あったり しよう」)。半分の わき道【仮】(モンスター部屋・はじまりの 部屋・ボスの 部屋 から の 道は なし)。
  * つながる 部屋の 敵を 全部 倒すと ひらく(その 部屋の 正解の 扉と いっしょに ひらく ことも ある)。扉の 番号は 一本道の 扉の あと
  */
-export const SIDE_DOOR_RATE = 0.5;
+// 2026-12-03 企画者「ドア 多すぎる から 半分 までは いかなくても 今の 2/3 ぐらい」→ 0.5 → 0.33【仮】
+export const SIDE_DOOR_RATE = 0.33;
 function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number): void {
   const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
   for (const sd of f.sides) {
