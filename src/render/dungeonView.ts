@@ -1976,6 +1976,8 @@ export class DungeonView {
   private warpRing!: THREE.Mesh;
   private pops: Pop[] = [];
   private shake = 0;
+  /** 2026-12-03 企画者「敵へ ダメージ 与える 時 画面 揺れなくて いい」→ 自分の 攻撃・技では ゆらさない(自分が 当たった 時と モンスターハウスだけ ゆらす) */
+  private atkShake(_v: number): void {}
   private drops = new Map<number, THREE.Object3D>();
   private fx: Fx[] = [];
   private shotObjs = new Map<number, THREE.Object3D>();
@@ -2332,8 +2334,8 @@ export class DungeonView {
     if (big) {
       // 3段め: 床に 衝撃の 輪 + 強い ゆれ
       this.groundRing(e.x + Math.cos(e.dir) * 0.8, e.z + Math.sin(e.dir) * 0.8, r * 1.1, 0xffb050, 0.4, 0.12);
-      this.shake = Math.max(this.shake, 0.3);
-    } else this.shake = Math.max(this.shake, 0.06);
+      this.atkShake(0.3);
+    } else this.atkShake(0.06);
     if (e.style === 'dash') {
       const t = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), new THREE.MeshBasicMaterial({ map: slashTexture(), color: 0xffe24a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       t.rotation.x = -Math.PI / 2;
@@ -2396,7 +2398,7 @@ export class DungeonView {
         flat('crack', e.style === 'ring' ? e.x : fx, e.style === 'ring' ? e.z : fz, e.style === 'ring' ? e.r * 2 : 2.6, 0.7, Math.random() * 6);
         bill('smoke', e.style === 'ring' ? e.x : fx, 0.6, e.style === 'ring' ? e.z : fz, e.style === 'ring' ? e.r * 1.2 : 2, 0.6);
         if (e.style === 'ring') this.groundRing(e.x, e.z, e.r, 0xffb060, 0.45, 0.12);
-        this.shake = Math.max(this.shake, 0.25);
+        this.atkShake(0.25);
         break;
       case 'wave':
         // 音の 波が 前へ 3つ
@@ -2544,12 +2546,12 @@ export class DungeonView {
       case 'quake':
         this.groundRing(e.x, e.z, e.r, c, 0.5, 0.3);
         this.groundRing(e.x, e.z, e.r * 0.6, 0xffffff, 0.35, 0.2);
-        this.shake = Math.max(this.shake, 0.35);
+        this.atkShake(0.35);
         break;
       case 'drop':
         this.groundRing(e.tx, e.tz, e.r, c, 0.45, 0.35);
         this.burst(e.tx, e.tz, c, 16);
-        this.shake = Math.max(this.shake, 0.4);
+        this.atkShake(0.4);
         break;
       case 'pillar': {
         // 2D: 床に 光の 円と 星の 形の 光が はじける
@@ -2567,7 +2569,7 @@ export class DungeonView {
           (star.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
         });
         this.groundRing(e.tx, e.tz, e.r, c, 0.6, 0.3);
-        this.shake = Math.max(this.shake, 0.45);
+        this.atkShake(0.45);
         break;
       }
       case 'debuff':
@@ -3694,7 +3696,7 @@ export class DungeonView {
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか」「こうかばつぐんも いらない」→ 打撃・魔法の 文字は 出さない(ダメージの 強い・弱いは そのまま)
       // 自分が 大きな ダメージを 受けた: 赤く はじける(当たった ことが 分かる)
-      if (e.kind === 'hit' && e.target === 0 && e.dmg >= s.player.maxHp * 0.08) {
+      if (e.kind === 'hit' && e.target === 0 && !e.dot && e.dmg >= s.player.maxHp * 0.08) {
         this.fxBill('burst', 0xff4a3a, e.x, 1.0, e.z, 2.4, 0.3, 0.5);
         this.burst(e.x, e.z, 0xff5a4a, 10);
         this.shake = Math.max(this.shake, 0.3);
@@ -3704,11 +3706,12 @@ export class DungeonView {
         // 2026-11-07 企画者「エフェクトで 文字は 出さない・critical 小さく」→「ダメージ数は 出して」
         this.pop(String(e.dmg), toMe ? '#ff6a6a' : e.crit ? '#ffd23a' : '#ffffff', e.x, 2.1, e.z, e.crit ? 0.95 : 0.8);
         if (e.crit) this.pop('CRITICAL', '#ffd23a', e.x, 2.75, e.z, 0.4);
-        this.burst(e.x, e.z, toMe ? 0xff4a4a : 0xffc060, e.crit ? 14 : 8);
+        if (!e.dot) this.burst(e.x, e.z, toMe ? 0xff4a4a : 0xffc060, e.crit ? 14 : 8);
         if (!toMe && !this.pixelOpt) this.impact(e.x, e.z, e.crit ? 0xffd23a : 0xffa040, e.crit);
         if (!toMe && this.pixelOpt) this.rpgHit(e.x, e.z, e.crit);
-        this.shake = Math.max(this.shake, toMe ? 0.25 : e.crit ? 0.32 : 0.2);
-        if (toMe) this.rig.flash = 0.12;
+        // 自分が 当たった 時 だけ ゆらす(炎の 床は ゆらさない)
+        if (toMe && !e.dot) this.shake = Math.max(this.shake, 0.25);
+        if (toMe && !e.dot) this.rig.flash = 0.12;
       } else if (e.kind === 'house') {
         if (this.houseDoor) this.houseDoor.visible = e.state === 'locked';
         if (e.state === 'locked') {
@@ -3717,14 +3720,14 @@ export class DungeonView {
         } else if (e.state === 'done') this.burst(this.houseDoor?.position.x ?? e.x, this.houseDoor?.position.z ?? e.z, 0x7affd0, 24);
       } else if (e.kind === 'tcombo') {
         // 技コンボ: 画面を ゆらす だけ(2026-11-28 企画者「コンボ数の 表示も いらない」)
-        this.shake = Math.max(this.shake, 0.15 + Math.min(4, e.n) * 0.05);
+        this.atkShake(0.15 + Math.min(4, e.n) * 0.05);
       } else if (e.kind === 'crate') {
         const m = this.propObjs.get(e.prop);
         // かけらの 色: 木箱 = 木・段ボール = 茶色の 紙・ゴミ箱 = 灰色の 金属
         const kind = s.floor.props[e.prop]?.kind;
         const COL: Record<string, [number, number]> = { trash: [0x9a98a4, 0x5a5866], dumpster: [0x3a7a5a, 0x2a3a34], drum: [0xc0503a, 0x5a5866], lamp: [0x5a5866, 0xffd080], bags: [0x2a2a34, 0x4a4a5a], boxes: [0xc09060, 0x8a6038], tree: [0x5ac83e, 0x7a4a2a], flower: [0xff6a8a, 0xb06a3a], bench: [0xb07a4a, 0x3a3a44] };
         this.splinters(e.x, e.z, e.broken ? 14 : 4, kind ? COL[kind] : undefined);
-        this.shake = Math.max(this.shake, e.broken ? 0.25 : 0.12);
+        this.atkShake(e.broken ? 0.25 : 0.12);
         if (m && e.broken) {
           this.scene.remove(m);
           for (const o of (m.userData.extra ?? []) as THREE.Object3D[]) this.scene.remove(o);
@@ -3743,7 +3746,7 @@ export class DungeonView {
           if (k >= 1) o.visible = false;
         });
         if (d) this.burst(d.x, d.z, 0x7affd0, 18);
-        this.shake = Math.max(this.shake, 0.15);
+        this.atkShake(0.15);
       } else if (e.kind === 'press') this.burst(e.x, e.z, 0x7aff8a, 14);
       else if (e.kind === 'key') this.burst(e.x, e.z, 0xffd23a, 16);
       else if (e.kind === 'boxReset') this.burst(e.x, e.z, 0xc0a080, 12);
@@ -3784,14 +3787,14 @@ export class DungeonView {
         if (e.style === 'counter') {
           this.fxBill('star', 0xffffff, s.player.x, 1.4, s.player.z, 1.6, 0.3, 0.5);
           this.fxBill('spark', 0xffe0a0, e.x, 1.0, e.z, 2.0, 0.3, 0.6);
-          this.shake = Math.max(this.shake, 0.25);
+          this.atkShake(0.25);
         } else {
           const fx = e.x + Math.cos(e.dir) * 1.3;
           const fz = e.z + Math.sin(e.dir) * 1.3;
           this.fxBill('pillar', 0xffd080, fx, 1.6, fz, 3.4, 0.4, 0.3, 0, 2 / 3);
           this.fxBill('spark', 0xffffff, fx, 1.2, fz, 2.8, 0.35, 0.6);
           this.fxGround('ring', 0xffb060, fx, fz, 3.2, 0.45, 0.8);
-          this.shake = Math.max(this.shake, 0.45);
+          this.atkShake(0.45);
         }
       } else if (e.kind === 'mobFx' && e.style === 'hop') {
         // 跳ねつき連撃の 1回: 足もとに けむり・前に 火花
@@ -3805,19 +3808,19 @@ export class DungeonView {
           const a = Math.random() * Math.PI * 2;
           this.fxBill('smoke', 0xb8a890, e.x + Math.cos(a) * e.r * 0.8, 0.4, e.z + Math.sin(a) * e.r * 0.8, 1.2, 0.45, 0.5);
         }
-        this.shake = Math.max(this.shake, 0.22);
+        this.atkShake(0.22);
       } else if (e.kind === 'mobFx' && e.style === 'hookring') {
         // 瞬速スピンの 1回: まわりに 雷の 輪
         this.fxGround('ring', 0xffe24a, e.x, e.z, e.r * 2, 0.25, 0.6);
         this.fxBill('ex_thunder', 0xffe24a, e.x, 0.9, e.z, e.r * 1.2, 0.22, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'fistshock') {
         this.fxGround('ring', 0xff9a40, e.x, e.z, e.r * 2, 0.35, 0.85);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
       } else if (e.kind === 'mobFx' && e.style === 'dashcut') {
         // 瞬歩斬りの 斬る 瞬間: 大きな 三日月 2枚
         this.fxSlash(e.x, e.z, e.dir, e.r, 0xffffff, 1, 0.24);
         this.fxSlash(e.x, e.z, e.dir, e.r * 1.05, 0xffe24a, 1, 0.3, 0.03);
-        this.shake = Math.max(this.shake, 0.25);
+        this.atkShake(0.25);
       } else if (e.kind === 'mobFx' && e.style === 'flurryhit') {
         // 残影連斬の 1回(2026-11-29 企画者「エフェクト もう少し かっこよく」): 残像が 敵を 斬りぬける
         // 敵の 横に 青白い 残像が 光り → 敵を つらぬく 長い 光の すじ(雷色＋白い 芯)→ 三日月の 斬撃・火花・小さな 輪
@@ -3829,7 +3832,7 @@ export class DungeonView {
         this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir + (Math.random() - 0.5) * 1.2, 1.9, Math.random() < 0.5 ? 0xffffff : 0xffe24a, Math.random() < 0.5 ? 1 : -1, 0.2, 0.03);
         this.fxBill('spark', 0xffffff, e.x, 0.9, e.z, 1.9, 0.18, 0.6, 0.03);
         this.fxGround('ring', 0xffe24a, e.x, e.z, 1.8, 0.22, 0.8, 0, 0, 0.8);
-        this.shake = Math.max(this.shake, 0.12);
+        this.atkShake(0.12);
       } else if (e.kind === 'mobFx' && e.style.startsWith('w') && ['wslam', 'wpierce', 'wspin', 'wbolt', 'wbleed', 'wupper', 'wquake', 'wblast', 'wshadow', 'weruption', 'wabyss', 'wflame'].includes(e.style)) {
         this.weaponFx(e);
       } else if (e.kind === 'buffText') {
@@ -3861,13 +3864,13 @@ export class DungeonView {
         const fz = e.z + Math.sin(e.dir) * 1.0;
         this.fxBill('burst', 0xffa040, fx, 1.0, fz, e.arc >= 2 ? 3.0 : 2.2, 0.22, 0.6);
         this.fxGround('ring', 0xffc070, fx, fz, e.arc >= 2 ? 3.4 : 2.4, 0.3, 0.85);
-        this.shake = Math.max(this.shake, e.arc >= 2 ? 0.45 : 0.28);
+        this.atkShake(e.arc >= 2 ? 0.45 : 0.28);
       } else if (e.kind === 'mobFx' && e.style === 'fisthit') {
         // でかい 拳が 当たった: 大きな 衝撃と 火花
         this.fxBill('burst', 0xffe0a0, e.x, 1.0, e.z, 2.6, 0.22, 0.6);
         this.fxBill('spark', 0xffffff, e.x, 1.0, e.z, 2.2, 0.2, 0.6);
         this.fxGround('ring', 0xff9a40, e.x, e.z, 3.0, 0.3, 0.85);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
       } else if (e.kind === 'mobFx' && e.style === 'clawcast') {
         // 王者の爪: 1発ごとに 炎の 弧を 大きく ふる(左右 交互)・手もとで 爆ぜる・画面が ゆれる
         const sd = e.arc % 2 ? -1 : 1;
@@ -3875,7 +3878,7 @@ export class DungeonView {
         this.fxArc(e.x, e.z, e.dir, 2.4, 1.4, 0xffe08a, sd, 0.18, 0.03);
         this.fxBill('burst', 0xff7a1a, e.x + Math.cos(e.dir) * 1.3, 0.8, e.z + Math.sin(e.dir) * 1.3, 2.6, 0.22, 0.6);
         this.fxGround('ring', 0xff6a1a, e.x + Math.cos(e.dir) * 1.3, e.z + Math.sin(e.dir) * 1.3, 3.2, 0.3, 0.85);
-        this.shake = Math.max(this.shake, e.arc >= 2 ? 0.55 : 0.35);
+        this.atkShake(e.arc >= 2 ? 0.55 : 0.35);
       } else if (e.kind === 'mobFx' && e.style === 'reward') {
         // 倒した 敵の ごほうび(2026-11-30 企画者): 経験値(水色)と コイン(金)が 小さく 上へ
         this.pop(`+${e.r} EXP`, '#8ae8ff', e.x, 3.0, e.z, 0.62);
@@ -3904,7 +3907,7 @@ export class DungeonView {
         this.fxColumn(e.x, e.z, 1.1, 8, 0xfff0b0, 0.8);
         this.fxGround('ring', 0xffe08a, e.x, e.z, 4, 0.7, 0.9);
         for (let i = 0; i < 6; i++) this.fxBill('star', 0xffffff, e.x + (Math.random() - 0.5) * 2, 0.6 + Math.random() * 2, e.z + (Math.random() - 0.5) * 2, 1.0, 0.6, 0.5, i * 0.05);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
       } else if (e.kind === 'mobFx' && e.style === 'orbpop') {
         // 魔法の 玉が はじける(arc に 色が ある 時は その 色)
         const pc = e.arc > 255 ? e.arc : 0xfff0a0;
@@ -3921,13 +3924,13 @@ export class DungeonView {
           this.fxBill('burst', 0xffd060, e.x, 1.0, e.z, e.r * 1.8, 0.45, 0.7);
           this.fxGround('ring', 0xffb03a, e.x, e.z, e.r * 2.3, 0.5, 0.9);
           this.fxBill('smoke', 0xa89cb0, e.x, 0.5, e.z, e.r * 1.4, 0.6, 0.6);
-          this.shake = Math.max(this.shake, 0.5);
+          this.atkShake(0.5);
         } else if (e.arc === 1) {
           // 時限ボム: 白い 大爆発と けむり
           this.fxBill('burst', 0xffffff, e.x, 1.0, e.z, e.r * 1.7, 0.4, 0.7);
           this.fxGround('ring', 0xffe0a0, e.x, e.z, e.r * 2.2, 0.45, 0.9);
           this.fxBill('smoke', 0x8a8094, e.x, 0.6, e.z, e.r * 1.5, 0.7, 0.6);
-          this.shake = Math.max(this.shake, 0.4);
+          this.atkShake(0.4);
         } else if (e.arc === 3) {
           // 時計塔の杖: 同じ 所で もう一度 はじける(金色の 時計の 輪)
           this.fxGround('ring', 0xffd87a, e.x, e.z, e.r * 2, 0.35, 0.8, 2);
@@ -3936,13 +3939,13 @@ export class DungeonView {
           // 終端狙撃陣: 細い 光の 柱
           this.fxColumn(e.x, e.z, 0.5, 6, 0xffe24a, 0.3);
           this.fxBill('star', 0xffffff, e.x, 1.0, e.z, 1.8, 0.25, 0.6);
-          this.shake = Math.max(this.shake, 0.15);
+          this.atkShake(0.15);
         }
       } else if (e.kind === 'mobFx' && e.style === 'trapsnap') {
         // 罠が はじける: 紫の 輪が 広がる
         this.fxGround('ring', 0xb06aff, e.x, e.z, e.r * 2, 0.45, 0.85);
         this.fxBill('burst', 0xd8a0ff, e.x, 0.6, e.z, 1.8, 0.3, 0.6);
-        this.shake = Math.max(this.shake, 0.15);
+        this.atkShake(0.15);
       } else if (e.kind === 'mobFx' && e.style === 'snared') {
         // 止められた 敵: 足もとに 紫の 輪(止まって いる 間 光る)
         this.fxGround('ring', 0xb06aff, e.x, e.z, 1.8, e.arc, 0, 1.5, 0, 0.9);
@@ -3953,7 +3956,7 @@ export class DungeonView {
         this.fxGround('ring', 0x9ae8ff, e.x, e.z, e.r * 3, 0.5, 0.9);
         this.fxBill('burst', 0xb0ecff, e.x, 1.2, e.z, e.r * 2, 0.3, 0.6);
         this.fxBill('smoke', 0xd8f4ff, e.x, 0.8, e.z, e.r * 2.2, 0.5, 0.6);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
       } else if (e.kind === 'mobFx' && e.style === 'freeze') {
         // アブソリュートゼロ: 敵が 氷づけ(氷の かたまりが しばらく 残る)
         const g = new THREE.Group();
@@ -3987,7 +3990,7 @@ export class DungeonView {
           const d = Math.sqrt(Math.random()) * e.r * 0.85;
           this.thunderStrike(e.x + Math.cos(a) * d, e.z + Math.sin(a) * d);
         }
-        this.shake = Math.max(this.shake, 0.18);
+        this.atkShake(0.18);
       } else if (e.kind === 'mobFx' && e.style === 'arrowrain') {
         // 矢の 雨の 1回(2026-11-29 企画者「もう少し カッコよく」): 空から 本物の 矢が ななめに 4本 ふって ささり、毒の しぶき
         for (let i = 0; i < 4; i++) {
@@ -4000,11 +4003,11 @@ export class DungeonView {
         this.fxBill('bolt', 0xffe880, e.x, 3.2, e.z, 6.4, 0.3, 0, 0, 2 / 3);
         this.fxBill('burst', 0xffe24a, e.x, 0.8, e.z, 2.6, 0.3, 0.6);
         this.fxGround('ring', 0xffe24a, e.x, e.z, 3.2, 0.35, 0.85);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
       } else if (e.kind === 'mobFx' && ['press', 'club', 'spin', 'quake', 'spit', 'summon'].includes(e.style)) {
         const c = e.style === 'quake' ? 0xffb03a : e.style === 'spit' ? 0x9aff5a : e.style === 'summon' ? 0xc07aff : 0xff6a3a;
         if (e.style !== 'spit' && e.style !== 'press') this.groundRing(e.x, e.z, e.r, c, e.style === 'quake' ? 0.6 : 0.4, e.style === 'quake' ? 0.12 : 0.25);
-        if (e.style === 'quake' || e.style === 'club') this.shake = Math.max(this.shake, 0.4);
+        if (e.style === 'quake' || e.style === 'club') this.atkShake(0.4);
         // 2026-12-02 企画者「ボスの 攻撃の エフェクト 全然 まだ わかりづらい」→ 当たる 広さ そのままの 形が 白く 光って はじける
         if (e.style === 'club') {
           this.bossFlash(e.x, e.z, e.r, e.dir, e.arc);
@@ -4017,7 +4020,7 @@ export class DungeonView {
         // 大ボスの 回転(つづく 間 0.4秒 ごと): 当たる 輪が 白く 光り、風の 渦と 土けむり
         this.bossFlash(e.x, e.z, e.r, 0, Math.PI);
         this.swirl(e.x, e.z, e.r);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
       } else if (e.kind === 'mobFx' && ['ring', 'blink', 'bite', 'ambush', 'slash', 'smash', 'wave', 'spore'].includes(e.style)) {
         this.enemyFx(e);
       } else if (e.kind === 'mobFx') {
@@ -4026,7 +4029,7 @@ export class DungeonView {
         const fx = e.style === 'spore' || e.style === 'smash' || e.style === 'wave';
         this.groundRing(fx ? e.x : e.x + Math.cos(e.dir) * 0.9, fx ? e.z : e.z + Math.sin(e.dir) * 0.9, fx ? e.r : 1.0, c, 0.4);
         if (e.style === 'spore') this.burst(e.x, e.z, 0xff8ad0, 12);
-        if (e.style === 'smash') this.shake = Math.max(this.shake, 0.25);
+        if (e.style === 'smash') this.atkShake(0.25);
       }
       else if (e.kind === 'itemBuff') {
         // 強く なる アイテム: 色の 光が 体から 上がる
@@ -4081,7 +4084,7 @@ export class DungeonView {
       // 輪が 外から 内へ すいこまれる(ためて いる 感じ)
       ring.scale.setScalar(3.5 - ((now * 2.5) % 1) * 2.4);
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.3 + k * 0.5;
-      if (full) this.shake = Math.max(this.shake, 0.05);
+      if (full) this.atkShake(0.05);
     }
     this.rig.guard = (s.counterUntil ?? 0) > s.t ? 1 : 0;
     // ドットの 見た目は 8方向(昔の MMORPG の キャラの 絵と 同じ)
@@ -4741,7 +4744,7 @@ export class DungeonView {
       const lit = s.t >= f.at;
       const { warn, edge, fire } = o.userData as { warn: THREE.Mesh; edge: THREE.Mesh; fire: THREE.Group };
       (warn.material as THREE.MeshBasicMaterial).color.setHex(lit ? 0xff7a1a : 0xff2a1a);
-      (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 18));
+      (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 7)); // 2026-12-03 点めつを ゆっくり(気持ち悪く ならない ように)
       edge.visible = !lit;
       fire.visible = lit;
       if (lit) for (const sp of fire.children as THREE.Sprite[]) {
@@ -5460,12 +5463,12 @@ export class DungeonView {
       // ムーンエッジ: 当たる 扇の 中も うすく ぬって 広さが 分かる ように(2026-11-28 企画者「ムーンエッジの 範囲も 分かりやすく」)
       if (e.weapon === 'ムーンエッジ') this.fxSector(e.x, e.z, e.dir, e.range, e.arc, 0x8aa8ff, big ? 0.22 : 0.16);
       if (e.weapon === 'ムーンエッジ' || e.weapon === '黒影刃') this.fxArc(e.x, e.z, e.dir, e.range * 0.85, e.arc, e.weapon === '黒影刃' ? 0x6a2aff : 0x8aa8ff, -side, 0.2, 0.04);
-      if (big) this.shake = Math.max(this.shake, 0.12);
+      if (big) this.atkShake(0.12);
       this.weaponJabFx(e, r);
       return;
     }
     this.fxSlash(e.x + Math.cos(e.dir) * r * 0.5, e.z + Math.sin(e.dir) * r * 0.5, e.dir, r * (big ? 1.15 : 1) * sz, big ? cBig : c, side, big ? 0.2 : 0.14);
-    if (big) this.shake = Math.max(this.shake, 0.12);
+    if (big) this.atkShake(0.12);
     this.weaponJabFx(e, r);
   }
 
@@ -5666,7 +5669,7 @@ export class DungeonView {
     this.fxBill('burst', 0xffffff, x, 0.5, z, 2.2, 0.18, 0.6);
     this.fxBill('spark', 0xffe24a, x, 0.6, z, 2.8, 0.28, 0.7);
     this.fxGround('ring', 0xffe24a, x, z, 2.8, 0.32, 0.85);
-    if (Math.random() < 0.5) this.shake = Math.max(this.shake, 0.16);
+    if (Math.random() < 0.5) this.atkShake(0.16);
   }
 
   /** 当たる 扇(または 円)の 中を うすく ぬる 光。外がわ = 届く 長さ・左右 ±arc(PI で 円) */
@@ -5725,7 +5728,7 @@ export class DungeonView {
     switch (e.weapon) {
       case '鉄骨ブレード': // 重い: けむりと ゆれ
         this.fxBill('smoke', 0xc0a890, hx, 0.4, hz, 1.4, 0.35, 0.6);
-        this.shake = Math.max(this.shake, 0.12);
+        this.atkShake(0.12);
         break;
       case '雷刃': // 小さな いなずま
         this.fxBill('bolt', 0xffe880, hx, 1.0, hz, 1.2, 0.14, 0.4, 0, 2 / 3);
@@ -5738,7 +5741,7 @@ export class DungeonView {
         break;
       case 'ブルドッグガントレット': // 足もとに 衝撃の 輪
         this.fxGround('ring', 0xd0d0e0, hx, hz, 2.2 * k, 0.3, 0.7);
-        this.shake = Math.max(this.shake, 0.1);
+        this.atkShake(0.1);
         break;
       case '紅蓮剣': // 炎の 火の粉
         this.fxBill('ex_fire', 0xff5a1a, hx, 0.9, hz, 1.3 * k, 0.22, 0.5);
@@ -5765,7 +5768,7 @@ export class DungeonView {
         this.fxGround('ring', 0xff9a3a, e.x, e.z, e.r * 2, 0.4, 0.7);
         this.fxBill('smoke', 0xc0a890, e.x, 0.4, e.z, 2.2, 0.45, 0.6);
         this.fxBill('spark', 0xffc080, e.x, 0.6, e.z, 2.0, 0.25, 0.5);
-        this.shake = Math.max(this.shake, 0.35);
+        this.atkShake(0.35);
         break;
       case 'wpierce': // ネオンレイピア: 3段めの 突き(当たる 細い 扇と 同じ くさび)
         this.fxThrust(e.x, e.z, e.dir, e.r + ADV.mob.r, e.arc || 0.35, 0xff4ae8, 0.14);
@@ -5773,12 +5776,12 @@ export class DungeonView {
       case 'wspin': // ムーンエッジ: 当たる 円 ぜんぶを うすく ぬり、ふちを 三日月の 光が ぐるっと 回る
         this.fxSector(e.x, e.z, e.dir, e.r + ADV.mob.r, Math.PI, 0xc8d8ff, 0.3);
         for (let i = 0; i < 4; i++) this.fxArc(e.x, e.z, e.dir + (i * Math.PI) / 2, e.r + ADV.mob.r, Math.PI / 4, 0xc8d8ff, 1, 0.24, i * 0.04);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
         break;
       case 'wbolt': // 雷刃: 敵に 雷
         this.fxBill('bolt', 0xffe880, e.x, 2.6, e.z, 5.2, 0.25, 0, 0, 2 / 3);
         this.fxBill('burst', 0xffe24a, e.x, 0.8, e.z, 1.8, 0.25, 0.6);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
         break;
       case 'wbleed': // スパイクナックル: 赤い 火花
         this.fxBill('spark', 0xff4a4a, e.x, 1.0, e.z, 1.6, 0.25, 0.6);
@@ -5786,7 +5789,7 @@ export class DungeonView {
       case 'wupper': // ボクサーラップ: 前に 黄緑の 光の 柱
         this.fxBill('pillar', 0xa8ff5a, fx + Math.cos(e.dir) * 0.3, 1.4, fz + Math.sin(e.dir) * 0.3, 2.8, 0.3, 0.3, 0, 2 / 3);
         this.fxBill('spark', 0xffffff, fx, 1.0, fz, 1.6, 0.2, 0.6);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
         break;
       // ---- ガチャの 武器(炎・闇) ----
       case 'wblast': // 爆炎ナックル: 当たった 所で 小さな 爆発
@@ -5796,7 +5799,7 @@ export class DungeonView {
       case 'wflame': // 紅蓮剣: 足もとから 炎の 輪
         this.fxGround('ring', 0xff5a1a, e.x, e.z, e.r * 2.4, 0.35, 0.8);
         this.fxBill('pillar', 0xff7a2a, e.x + Math.cos(e.dir) * 1.2, 1.4, e.z + Math.sin(e.dir) * 1.2, 2.6, 0.3, 0.3, 0, 2 / 3);
-        this.shake = Math.max(this.shake, 0.25);
+        this.atkShake(0.25);
         break;
       case 'wshadow': { // 黒影刃: 自分から 敵へ 影の すじが のびて、敵の 所で 紫の 斬撃が クロス
         const px = e.x - Math.cos(e.dir) * e.r;
@@ -5809,7 +5812,7 @@ export class DungeonView {
         this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir + 0.8, 1.9, 0xc07aff, 1, 0.26, 0.05);
         this.fxSlash(e.x - Math.cos(e.dir) * 0.9, e.z - Math.sin(e.dir) * 0.9, e.dir - 0.8, 1.9, 0x7a3aff, -1, 0.26, 0.09);
         this.fxBill('star', 0xe0c0ff, e.x, 1.0, e.z, 1.6, 0.22, 0.6, 0.06);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
         break;
       }
       case 'weruption': // 爆炎ナックル: 大爆発(炎の 柱・大きな 輪・火花)
@@ -5819,19 +5822,19 @@ export class DungeonView {
         this.fxBill('burst', 0xffb03a, e.x, 1.0, e.z, e.r * 1.6, 0.4, 0.7);
         this.fxBill('ex_fire', 0xff4a1a, e.x, 0.8, e.z, e.r * 1.3, 0.45, 0.6);
         this.fxGround('ring', 0xff6a1a, e.x, e.z, e.r * 2.2, 0.45, 0.9);
-        this.shake = Math.max(this.shake, 0.5);
+        this.atkShake(0.5);
         break;
       case 'wabyss': // 冥王の拳: 闇の 渦(紫の 輪が 外から 内へ・黒い けむり・星)
         this.fxGround('ring', 0x9a4aff, e.x, e.z, e.r * 2.2, 0.45, -0.6, 3);
         this.fxGround('ring', 0x4a1a8a, e.x, e.z, e.r * 1.4, 0.5, -0.8, -3);
         this.fxBill('smoke', 0x1a0830, e.x, 0.8, e.z, e.r * 1.2, 0.5, 0.4);
         this.fxBill('star', 0xd0a0ff, e.x, 1.0, e.z, 2.4, 0.3, 0.6, 0.15);
-        this.shake = Math.max(this.shake, 0.45);
+        this.atkShake(0.45);
         break;
       case 'wquake': // ブルドッグガントレット: 灰色の 大きな 輪と けむり
         this.fxGround('ring', 0xd0d0e0, e.x, e.z, e.r * 2, 0.4, 0.8);
         this.fxBill('smoke', 0xb8b8c8, e.x, 0.4, e.z, 2.8, 0.45, 0.6);
-        this.shake = Math.max(this.shake, 0.4);
+        this.atkShake(0.4);
         break;
     }
   }
@@ -5899,7 +5902,7 @@ export class DungeonView {
         this.fxGround('ring', 0x8a3aff, e.x, e.z, e.r * 2, 0.6, 0.9);
         this.fxGround('circle_atk', 0x5a1a8a, e.x, e.z, e.r * 2, 0.7, 0.2, -1.5, 0, 0.7);
         for (let i = 0; i < 6; i++) this.fxBill('smoke', 0x2a0a3a, e.x + (Math.random() - 0.5) * e.r * 1.4, 0.8, e.z + (Math.random() - 0.5) * e.r * 1.4, 1.6, 0.7, 0.5, i * 0.05);
-        this.shake = Math.max(this.shake, 0.15);
+        this.atkShake(0.15);
         break;
       // ===== 僧侶の 技(2026-11-29 MOFU) =====
       case 'healorb':
@@ -5934,7 +5937,7 @@ export class DungeonView {
         this.fxGround('ring', c, e.x, e.z, e.r * 2.2, 0.45, 0.9);
         this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 1.4, 0.3, 0.9);
         this.fxBill('burst', c, e.x, 1.0, e.z, e.r * 1.4, 0.4, 0.7);
-        this.shake = Math.max(this.shake, 0.2 + e.r * 0.05);
+        this.atkShake(0.2 + e.r * 0.05);
         break;
       // ===== 弓矢の 技(2026-11-28 SNEK) =====
       case 'arrow1':
@@ -5995,7 +5998,7 @@ export class DungeonView {
         // 氷の 魔法陣が 光る
         this.fxGround('circle_atk', 0x9ae8ff, e.tx, e.tz, e.r * 2.3, 0.8, 0.2, 1.5);
         this.fxBill('burst', 0xd8f4ff, e.tx, 0.6, e.tz, e.r * 1.6, 0.35, 0.6);
-        if (e.fx === 'blizzard') this.shake = Math.max(this.shake, 0.2);
+        if (e.fx === 'blizzard') this.atkShake(0.2);
         break;
       case 'abszero': {
         // アブソリュートゼロ(2026-11-30 企画者「もう少し 氷っぽい エフェクト」):
@@ -6064,7 +6067,7 @@ export class DungeonView {
           const a = (i / 14) * Math.PI * 2;
           this.fxBill('smoke', 0xe8f8ff, e.x + Math.cos(a) * e.r * 0.7, 0.4, e.z + Math.sin(a) * e.r * 0.7, 1.6, 0.6, 0.6, 0.05);
         }
-        this.shake = Math.max(this.shake, 0.45);
+        this.atkShake(0.45);
         break;
       }
       case 'slideshot':
@@ -6084,7 +6087,7 @@ export class DungeonView {
         // 光狼のキバ: 手もとで 光が はじけ、狼の 遠ぼえの ような 輪
         this.fxBill('burst', 0xbfefff, e.x + Math.cos(dir) * 0.9, 1.0, e.z + Math.sin(dir) * 0.9, 2.6, 0.3, 0.6);
         this.fxGround('ring', 0x9ae8ff, e.x, e.z, 3.4, 0.4, 0.85);
-        this.shake = Math.max(this.shake, 0.25);
+        this.atkShake(0.25);
         break;
       case 'fist3':
         // 巨拳三連弾: 足を ふんばって 気を ためる(足もとに オレンジの 輪)
@@ -6095,7 +6098,7 @@ export class DungeonView {
         // 爆炎ブレス: 口もとで 炎が はじける
         this.fxBill('burst', 0xff7a1a, e.x + Math.cos(dir) * 1.0, 1.0, e.z + Math.sin(dir) * 1.0, 2.4, 0.25, 0.6);
         this.fxBill('flame', 0xff4a1a, e.x + Math.cos(dir) * 1.2, 1.0, e.z + Math.sin(dir) * 1.2, 1.6, 0.3, 0.5, 0, 0.7);
-        this.shake = Math.max(this.shake, 0.15);
+        this.atkShake(0.15);
         break;
       case 'kingclaw':
         // 王者の爪: 剣に 炎が 宿る(足もとに 炎の 陣・炎の 柱)
@@ -6117,7 +6120,7 @@ export class DungeonView {
         // 引きしぼって 放つ: 手もとで 大きく はじける(ためきると もっと 大きく)
         this.fxBill('burst', c, e.x + Math.cos(dir) * 0.9, 0.9, e.z + Math.sin(dir) * 0.9, 1.6 + e.r * 1.6, 0.25, 0.6);
         this.fxGround('ring', c, e.x + Math.cos(dir) * 0.9, e.z + Math.sin(dir) * 0.9, 1.6 + e.r * 2, 0.3, 0.8);
-        if (e.r >= 1) this.shake = Math.max(this.shake, 0.3);
+        if (e.r >= 1) this.atkShake(0.3);
         break;
       // ===== 拳闘士の 技(2026-11-28 技ごとに ちがう 見た目) =====
       case 'jabs':
@@ -6135,13 +6138,13 @@ export class DungeonView {
         this.fxGround('ring', 0xffc080, e.x, e.z, e.r * 2.2, 0.5, 0.85);
         this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 1.3, 0.35, 0.85);
         this.fxBill('smoke', 0xa89cb0, e.x, 0.5, e.z, e.r * 1.2, 0.6, 0.6);
-        this.shake = Math.max(this.shake, 0.4);
+        this.atkShake(0.4);
         break;
       case 'upper':
         // 打ち上げ: 前に 下から 上へ 光の 柱・星
         this.fxBill('pillar', 0xfff0c0, e.x + Math.cos(dir) * 1.3, 1.6, e.z + Math.sin(dir) * 1.3, 3.2, 0.35, 0.3, 0, 2 / 3);
         this.fxBill('star', 0xffffff, e.x + Math.cos(dir) * 1.3, 2.4, e.z + Math.sin(dir) * 1.3, 1.4, 0.4, 0.5, 0.08);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
         break;
       case 'hopcombo':
         break;
@@ -6154,7 +6157,7 @@ export class DungeonView {
         if (e.len >= 1) this.fxGround('ring', 0xffffff, e.x, e.z, 7, 0.4, 0.9);
         this.fxGround('ring', c, e.x + Math.cos(dir) * 1.8, e.z + Math.sin(dir) * 1.8, 3.6, 0.4, 0.8);
         this.fxBill('smoke', 0x9a8a80, e.x + Math.cos(dir) * 2.6, 0.7, e.z + Math.sin(dir) * 2.6, 2.4, 0.6, 0.5, 0.05);
-        this.shake = Math.max(this.shake, 0.5);
+        this.atkShake(0.5);
         break;
       // ===== 剣士の 技(2026-11-28 拳闘士と ちがう 見た目) =====
       case 'arcslash':
@@ -6200,7 +6203,7 @@ export class DungeonView {
           for (const m of [glow, core]) (m.material as THREE.MeshBasicMaterial).opacity = 1 - k;
         });
         this.fxBill('spark', 0xffffff, e.x + Math.cos(dir) * e.len, 0.9, e.z + Math.sin(dir) * e.len, 1.6, 0.25, 0.5, 0.05);
-        this.shake = Math.max(this.shake, 0.2);
+        this.atkShake(0.2);
         break;
       }
       case 'flurry':
@@ -6222,18 +6225,18 @@ export class DungeonView {
         this.fxSlash(e.x, e.z, dir, e.r, 0xffffff, -1, 0.3);
         this.fxSlash(e.x, e.z, dir, e.r * 1.05, c, -1, 0.36, 0.04);
         this.fxBill('spark', 0xffffff, e.x + Math.cos(dir) * e.r * 0.6, 1.0, e.z + Math.sin(dir) * e.r * 0.6, e.r * 1.2, 0.2, 0.6);
-        this.shake = Math.max(this.shake, 0.4);
+        this.atkShake(0.4);
         break;
       case 'skywave':
         this.fxBill('spark', 0xffffff, e.x + Math.cos(dir), 1.0, e.z + Math.sin(dir), 2.2, 0.25, 0.5);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
         break;
       case 'storm':
         // 剣を 天に かかげて 雷を 呼ぶ: 剣先から 空へ 光の 柱・雷が 落ちる 範囲を 黄色い 輪で 見せる
         this.fxGround('circle_atk', c, e.x, e.z, 3.4, 0.9, 0.3, 2);
         this.fxBill('bolt', 0xffffff, e.x, 3.4, e.z, 5.2, 0.35, 0, 0, 2 / 3);
         this.fxGround('ring', 0xffe24a, e.x, e.z, e.r * 2, 1.2, 0.15, 0, 0, 0.6);
-        this.shake = Math.max(this.shake, 0.3);
+        this.atkShake(0.3);
         break;
       case 'melee':
       case 'drain':
@@ -6261,14 +6264,14 @@ export class DungeonView {
         this.fxGround('ring', 0xffffff, e.x, e.z, e.r * 1.4, 0.4, 0.85);
         this.fxBill('smoke', 0x9a90a8, e.x, 0.7, e.z, e.r * 1.4, 0.7, 0.6);
         this.fxBill(ex, exC, e.x, 0.9, e.z, e.r * 1.3, 0.4, 0.6);
-        this.shake = Math.max(this.shake, 0.4);
+        this.atkShake(0.4);
         break;
       case 'drop':
         this.fxBill('pillar', c, e.tx, 1.4, e.tz, 3, 0.35, 0.3, 0, 2 / 3);
         this.fxGround('ring', c, e.tx, e.tz, e.r * 2.3, 0.5, 0.85, 0, 0, 1);
         this.fxBill(ex, exC, e.tx, 0.9, e.tz, e.r * 1.6, 0.45, 0.6, 0.05);
         this.fxBill('smoke', 0x9a90a8, e.tx, 0.6, e.tz, e.r * 1.5, 0.7, 0.6, 0.05);
-        this.shake = Math.max(this.shake, 0.45);
+        this.atkShake(0.45);
         break;
       case 'pillar':
         // 剣を 突き立てて 大きな 柱: 魔法陣 → 光の 柱 2本 → 爆発
@@ -6277,7 +6280,7 @@ export class DungeonView {
         this.fxBill('pillar', 0xffffff, e.tx, e.r * 1.0, e.tz, e.r * 2.0, 0.6, 0.3, 0.08, 2 / 3);
         this.fxBill(ex, exC, e.tx, 1.0, e.tz, e.r * 2, 0.5, 0.6, 0.1);
         this.fxGround('ring', c, e.tx, e.tz, e.r * 2.4, 0.6, 0.85);
-        this.shake = Math.max(this.shake, 0.5);
+        this.atkShake(0.5);
         break;
       case 'beam':
         if (this.fist) {
@@ -6335,7 +6338,7 @@ export class DungeonView {
           const ez2 = sz + Math.sin(dir) * L;
           this.fxBill('burst', 0xffc060, ex2, 0.8, ez2, 2.4, 0.3, 0.6, run);
           this.fxBill('smoke', 0xc8b8a0, ex2, 0.8, ez2, 2.6, 0.6, 0.5, run);
-          this.shake = Math.max(this.shake, 0.45);
+          this.atkShake(0.45);
           break;
         }
         this.techFx(e);

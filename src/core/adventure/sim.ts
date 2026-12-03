@@ -169,7 +169,8 @@ export const ADV = {
   mob: { r: 0.6, hp: 28, atk: 7, speed: 3.0, aggro: 9, range: 1.5, windup: 0.55, cool: 1.3, knock: 2.5 },
   /** 【仮】ごほうび: モブ1体・クリア */
   // 2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値 つけたい」→ 倒した 敵ごとに もらえる(クリアの ごほうびは なし)【仮】
-  reward: { mob: { exp: 5, coins: 3 }, mid: { exp: 40, coins: 25 }, boss: { exp: 80, coins: 50 } } as Record<'mob' | 'mid' | 'boss', { exp: number; coins: number }>,
+  // 2026-12-03 企画者「冒険 経験値 多すぎ。今の 半分 くらい」→ 5・40・80 を 半分(雑魚は 2.5 = 2 と 3 を 交互)
+  reward: { mob: { exp: 2.5, coins: 3 }, mid: { exp: 20, coins: 25 }, boss: { exp: 40, coins: 50 } } as Record<'mob' | 'mid' | 'boss', { exp: number; coins: number }>,
   hurtTime: 0.25,
   /** 【仮】階ごとに 敵が 強くなる 割合(1階ふえるごと)。2026-11-24 企画者「10階は ソロで Lv20 で ぎりぎり」 */
   grow: { hp: 0.25, atk: 0.15, tough: 4 },
@@ -583,7 +584,7 @@ export type AdvEvent =
   | { kind: 'attack'; id: number }
   /** 強化の 文字(頭の 上に 小さく。2026-11-30 企画者「バフ 何が 起きたか 分からない。ATK↑ みたいに」) */
   | { kind: 'buffText'; texts: string[]; x: number; z: number }
-  | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean }
+  | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(ゆらさない・光らせない) */ dot?: boolean }
   /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
   | { kind: 'resist'; x: number; z: number; weak: boolean }
   | { kind: 'die'; id: number; x: number; z: number }
@@ -687,6 +688,8 @@ export interface AdvState {
   jabForm?: number;
   /** 倒した 敵で もらった 経験値・コイン(この 階) */
   earnExp?: number;
+  /** はんぱも ふくめた 経験値(雑魚 2.5 の ため) */
+  earnExpRaw?: number;
   earnCoins?: number;
   events: AdvEvent[];
   techs: (AdvTech | null)[];
@@ -2440,13 +2443,15 @@ function dropFrom(s: AdvState, m: Actor): void {
 export type DropTier = 'mob' | 'mid' | 'boss';
 
 /** 回復の 物が 出た 時の 種類(木の実 80%・ポーション 16%・救急箱 4%)【仮】 */
-function rollUse(s: AdvState): UseKind {
+export function rollUse(s: AdvState): UseKind {
   // 2026-12-01 強く なる アイテムも まれに 落ちる【仮】(よみがえりの葉は 落ちない)
   if (s.rng() < ADV.drop.buffUse) return (['candy', 'cookie', 'drink', 'gum'] as const)[Math.floor(s.rng() * 4)];
   // 2026-12-02 企画者「1Fから 10Fは 回復は きのみ だけ ドロップ」
   if (s.floorNo <= WEAPON_LOW.untilFloor) return 'berry';
   const r = s.rng() * 100;
   const [b, p] = ADV.drop.use;
+  // 2026-12-03 企画者「ステージ 11〜20 は 回復は 木の実と ポーション だけ」(救急箱は 出ない)
+  if (s.floorNo <= WEAPON_LOW.midFloor) return s.rng() * (b + p) < b ? 'berry' : 'potion';
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
 }
 
@@ -3621,7 +3626,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       }
       if (p.act !== 'dead' && Math.hypot(p.x - f.x, p.z - f.z) < f.r + P.r * 0.5) {
         f.next = s.t + 0.5;
+        const n0 = s.events.length;
         damage(s, f.from, p, 0.45);
+        // 2026-12-03 企画者「ファイアーフィールド 当たってる とき 気持ち悪く なった」→ 画面を ゆらさない・赤く 光らせない
+        for (const ev of s.events.slice(n0)) if (ev.kind === 'hit') ev.dot = true;
       }
     }
     s.mobFires = s.mobFires.filter((f) => s.t < f.until);
@@ -4077,7 +4085,11 @@ export function adventureReward(s: AdvState): { exp: number; coins: number } {
 /** 敵を 倒した 時の ごほうび(雑魚・中ボス・ボスで ちがう)。頭の 上に 出す */
 function killReward(s: AdvState, m: Actor): void {
   const R = ADV.reward[!isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid'];
-  s.earnExp = (s.earnExp ?? 0) + R.exp;
+  // 経験値は 整数で わたす(はんぱは 次へ 持ちこす)
+  const before = s.earnExpRaw ?? 0;
+  s.earnExpRaw = before + R.exp;
+  const exp = Math.floor(s.earnExpRaw) - Math.floor(before);
+  s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + R.coins;
-  s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: R.exp, arc: R.coins });
+  s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: R.coins });
 }

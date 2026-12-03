@@ -1209,7 +1209,7 @@ describe('冒険の 動き', () => {
       expect(s.puzzles.every((z) => z.solved)).toBe(true);
       // 2026-11-30 倒した 敵ごとに もらえる(クリアの ごほうびは なし)
       const boss = s.mobs.filter((m) => m.act === 'dead' && isBoss(m)).length;
-      if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: s.kills * ADV.reward.mob.exp });
+      if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: Math.floor(s.kills * ADV.reward.mob.exp) });
     }
   });
   it('弱い MONZ だと 負けることも ある(ボットは よけない)', () => {
@@ -1617,5 +1617,19 @@ describe('ワールド2 の 迷路(2026-12-02)', () => {
       expect(seen[Math.floor(f.exit.z / CELL) * W + Math.floor(f.exit.x / CELL)]).toBe(1);
     }
     expect(turns).toBeGreaterThan(20);
+  });
+});
+
+describe('2026-12-03 ステージ 11〜20 の 回復', () => {
+  it('木の実と ポーション だけ(救急箱は 出ない)', async () => {
+    const { newAdventure, rollUse } = await import('./sim');
+    const st = { power: 30, tough: 30, speed: 30, tech: 30, hp: 30 } as never;
+    const seen = new Set<string>();
+    for (const fl of [11, 15, 20]) {
+      const s = newAdventure(7, st, fl);
+      for (let i = 0; i < 3000; i++) seen.add(rollUse(s));
+    }
+    expect(seen.has('berry') && seen.has('potion')).toBe(true);
+    expect(seen.has('kit')).toBe(false);
   });
 });
