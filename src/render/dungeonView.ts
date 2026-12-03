@@ -12,12 +12,15 @@ import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle
 import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
-import { BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
 type ModelPick = ReturnType<typeof modelFor>;
+/** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
+export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number };
+type FriendView = { rig: MonsterRig; f: AnimeMon; label: THREE.Sprite; x: number; z: number; face: number; sp: string; w: string; h: string; b: string; ready: boolean; atkT: number; pose: FriendPose };
 
 function toonGradient(): THREE.DataTexture {
   const data = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]);
@@ -3620,6 +3623,109 @@ export class DungeonView {
       this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0] });
     });
   }
+  /** 2026-12-03 オンライン: 仲間を 出す・動かす(自分と 同じ 体・装備。動きは 送られて きた 場所へ なめらかに) */
+  private friendViews = new Map<number, FriendView>();
+  setFriends(list: FriendPose[]): void {
+    const keep = new Set(list.map((p) => p.id));
+    for (const [id, v] of this.friendViews)
+      if (!keep.has(id)) {
+        this.scene.remove(v.rig.root, v.label);
+        this.friendViews.delete(id);
+      }
+    for (const p of list) {
+      let v = this.friendViews.get(p.id);
+      if (!v || v.sp !== p.sp) {
+        if (v) this.scene.remove(v.rig.root, v.label);
+        const rig = new MonsterRig(0x8fb4e8, 0xe8f0ff, 0xffd23a, this.grad);
+        rig.human = true;
+        rig.root.visible = false;
+        this.scene.add(rig.root);
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture(p.n || 'MONZ', '#fff'), transparent: true, depthTest: false }));
+        label.scale.set(2.4, 0.6, 1);
+        label.renderOrder = 19;
+        this.scene.add(label);
+        const nv: FriendView = { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0], label, x: p.x, z: p.z, face: p.f, sp: p.sp, w: '', h: '', b: '', ready: false, atkT: 9, pose: p };
+        v = nv;
+        this.friendViews.set(p.id, nv);
+        const file = RPG_MODEL[p.sp];
+        if (file)
+          cachedGltf(
+            assetUrl(file),
+            (g) => {
+              if (this.friendViews.get(p.id) !== nv) return;
+              try {
+                nv.rig.useModel(g.scene, 1.75, 0, true, 1, 'auto');
+                nv.rig.setModelFile(file);
+              } catch {
+                /* 仮の 形の まま */
+              }
+              nv.ready = true;
+            },
+            () => (nv.ready = true),
+          );
+        else nv.ready = true;
+      }
+      if (p.a && !v.pose.a) v.atkT = 0;
+      v.pose = p;
+    }
+  }
+  private friendStep(dt: number): void {
+    for (const v of this.friendViews.values()) {
+      const p = v.pose;
+      if (!v.ready) continue;
+      v.rig.root.visible = true;
+      // 装備(かわった 時だけ 読む)
+      if (p.w !== v.w) {
+        v.w = p.w;
+        v.rig.gloveScale = 1;
+        v.rig.setGloves(isGlove(p.w) ? p.w : '');
+        if (GLOVE_MODEL[p.w]) this.loadGear(GLOVE_MODEL[p.w], () => v.w === p.w, (o) => v.rig.setGloves(p.w, o));
+        const file = WEAPON_MODEL[p.w] ?? (WEAPON_LIST.剣士.includes(p.w) || GACHA_WEAPONS.剣士.includes(p.w) ? WEAPON_MODEL.ストリートソード : undefined);
+        if (file && !isGlove(p.w))
+          this.loadGear(file, () => v.w === p.w, (o) => {
+            if (!o) return v.rig.setWeapon(null);
+            if (isBow(p.w)) v.rig.setWeapon(o, 1.5 * (WEAPON_MODEL_LEN[p.w] ?? 1), 1, true);
+            else if (isStaff(p.w)) v.rig.setWeapon(o, 1.7 * (WEAPON_MODEL_LEN[p.w] ?? 1), 1, false, true);
+            else v.rig.setWeapon(o, 1.05 * (WEAPON_MODEL_LEN[p.w] ?? 1), 1);
+          });
+        else v.rig.setWeapon(null);
+        v.rig.jabThrust = !!WEAPON_STYLE[p.w]?.thrust;
+        v.rig.jabBow = isBow(p.w);
+        v.rig.jabMagic = isStaff(p.w);
+      }
+      if (p.b !== v.b) {
+        v.b = p.b;
+        if (BODY_MODEL[p.b]) this.loadGear(BODY_MODEL[p.b], () => v.b === p.b, (o) => v.rig.setBody(o, !!BODY_BACKFILL[p.b]));
+        else v.rig.setBody(null);
+      }
+      if (p.h !== v.h) {
+        v.h = p.h;
+        if (HEAD_MODEL[p.h]) this.loadGear(HEAD_MODEL[p.h], () => v.h === p.h, (o) => v.rig.setHead(o, HEAD_DROP[p.h] ?? 0));
+        else v.rig.setHead(null);
+      }
+      // 送られて くる 場所は 0.1秒 ごと: 少し 先を 見こして なめらかに 追う
+      const k = Math.min(1, dt * 10);
+      v.x += (p.x + p.vx * 0.05 - v.x) * k;
+      v.z += (p.z + p.vz * 0.05 - v.z) * k;
+      let df = p.f - v.face;
+      df = Math.atan2(Math.sin(df), Math.cos(df));
+      v.face += df * Math.min(1, dt * 14);
+      const f = v.f;
+      f.x = v.x;
+      f.z = v.z;
+      f.y = 0;
+      f.vy = 0;
+      f.vx = p.vx;
+      f.vz = p.vz;
+      f.face = v.face;
+      f.speed = Math.hypot(p.vx, p.vz);
+      v.atkT += dt;
+      const W = ADV.player.windup;
+      f.act = v.atkT < 0.35 ? { k: 'tech', id: 'punch', t: v.atkT, dir: v.face, fired: v.atkT >= W, hit: false, tx: v.x, tz: v.z, windup: W, n: 1, next: W + 0.16 } : { k: 'free' };
+      v.rig.update(f, dt);
+      v.label.position.set(v.x, 2.35, v.z);
+    }
+  }
   private loadHead(file: string, name: string): void {
     this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o, HEAD_DROP[name] ?? 0));
   }
@@ -4111,6 +4217,7 @@ export class DungeonView {
     // ドットの 見た目は 8方向(昔の MMORPG の キャラの 絵と 同じ)
     if (this.pixelOpt?.on) f.face = Math.round(f.face / (Math.PI / 4)) * (Math.PI / 4);
     this.rig.update(f, dt);
+    this.friendStep(dt);
     // ガチャの 武器: 手の まわりに 火の粉・闇の つぶ(特別な 武器の しるし)
     const gw = s.gear.weapon?.name ?? '';
     if (s.weapons && isGachaWeapon(gw)) {

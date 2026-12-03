@@ -11,12 +11,19 @@ import { gearArt, gearDesc } from '../core/rpg/gearInfo';
 import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, weaponRole, HEAD_LIST, WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 import { useArtHtml } from './advIcons';
+import { curRoom, newCode, NET_ERROR_TEXT, OnlineRoom, ROOM_MAX, setRoom } from '../net/online';
 
 export const TOWN_CSS = `
 .adv .ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0b0712c8;font-family:${UI_FONT}}
 .adv .ov .pn{background:#1e1430;border:3px solid #ffd23a;border-radius:18px;padding:16px 18px;min-width:min(520px,86vw);max-width:92vw;max-height:84vh;overflow:auto;color:#fff;box-shadow:0 8px 0 #0b0712}
 .adv .ov h2{margin:0 0 10px;font-size:22px;color:#ffd23a;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .adv .ov .say{font-size:19px;font-weight:900;margin:4px 0 12px;line-height:1.5}
+.adv .ov .ncode{font:900 34px ${UI_FONT};letter-spacing:6px;text-align:center;color:#ffd23a;margin:2px 0 6px}
+.adv .ov .npad{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.adv .ov .npad button{grid-column:span 2;font:900 20px ${UI_FONT};padding:7px 0;border-radius:12px;border:3px solid #16101c;background:#fff;color:#16101c;box-shadow:0 3px 0 #16101c}
+.adv .ov .npad button.wide{grid-column:span 5}
+.adv .ov .npad button.go{background:#ffd23a}
+.adv .ov .npad button:disabled{opacity:.4}
 .adv .ov .bt{display:block;width:100%;margin:8px 0;font:900 18px ${UI_FONT};padding:11px 14px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 4px 0 #16101c;text-align:left}
 .adv .ov .bt[disabled]{background:#5a5068;color:#c8bcd8}
 .adv .ov .bt small{display:block;font-size:12px;font-weight:700;opacity:.85}
@@ -717,7 +724,7 @@ const WORLDS = [
 ];
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
-export function showHideout(root: HTMLElement, reach: number, go: (floor: number) => void, startMap = false): void {
+export function showHideout(root: HTMLElement, reach: number, go: (floor: number) => void, startMap = false, netName = ''): void {
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const close = () => {
@@ -725,15 +732,77 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     ov.remove();
   };
   const step1 = () => {
-    pn.innerHTML = `<button class="close">とじる</button><h2>アジト</h2><div class="say">おう、来たか。どうする？</div>
+    const room = curRoom();
+    // 2026-12-03 オンライン(1つめ: 部屋。いっしょに ダンジョンは 次)
+    pn.innerHTML = room
+      ? `<button class="close">とじる</button><h2>アジト</h2><div class="say">部屋 <b style="font-size:26px;letter-spacing:3px;color:#ffd23a">${room.code}</b>（${room.members.size}/${ROOM_MAX}人）<small style="display:block;font-size:13px;color:#c8bcd8">この 番号を 友だちに 教えてね。みんなで ダンジョンに 行くのは 準備中</small></div>
+      <button class="bt solo">ひとりで 行く<small>部屋から 出ずに ソロで</small></button>
+      <button class="bt leave">部屋を ぬける</button>`
+      : `<button class="close">とじる</button><h2>アジト</h2><div class="say">おう、来たか。どうする？</div>
       <button class="bt solo">ひとりで 行く<small>オフライン ソロ</small></button>
-      <button class="bt" disabled>みんなで 行く<small>オンライン（準備中）</small></button>
-      <button class="bt" disabled>部屋に 入る<small>オンラインの 部屋に 参加（準備中）</small></button>`;
+      <button class="bt make">みんなで 行く<small>オンラインの 部屋を 作る</small></button>
+      <button class="bt join">部屋に 入る<small>オンラインの 部屋に 参加</small></button>`;
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelector('.solo')!.addEventListener('click', () => {
       audio.se('tap');
       stepMap();
     });
+    pn.querySelector('.leave')?.addEventListener('click', () => {
+      audio.se('back');
+      setRoom(null);
+      step1();
+    });
+    pn.querySelector('.make')?.addEventListener('click', async () => {
+      audio.se('tap');
+      pn.innerHTML = `<h2>アジト</h2><div class="say">部屋を 作って いる…</div>`;
+      let r: OnlineRoom | string = 'net';
+      for (let i = 0; i < 5; i++) {
+        r = await OnlineRoom.open(newCode(), true, netName);
+        if (r !== 'used') break;
+      }
+      if (typeof r === 'string') return netFail(r as keyof typeof NET_ERROR_TEXT);
+      setRoom(r);
+      audio.se('select');
+      step1();
+    });
+    pn.querySelector('.join')?.addEventListener('click', () => {
+      audio.se('tap');
+      stepJoin();
+    });
+  };
+  const netFail = (why: keyof typeof NET_ERROR_TEXT) => {
+    audio.se('back');
+    pn.innerHTML = `<button class="close">とじる</button><h2>アジト</h2><div class="say">${NET_ERROR_TEXT[why]}</div><button class="bt again">もどる</button>`;
+    pn.querySelector('.close')!.addEventListener('click', close);
+    pn.querySelector('.again')!.addEventListener('click', () => step1());
+  };
+  /** 部屋の 番号を 入れる(数字の ボタン) */
+  const stepJoin = () => {
+    let code = '';
+    const draw = () => {
+      pn.innerHTML = `<button class="close">とじる</button><h2>部屋に 入る</h2><div class="say">友だちの 部屋の 番号（4けた）</div>
+        <div class="ncode">${(code + '____').slice(0, 4).split('').join(' ')}</div>
+        <div class="npad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((k) => `<button data-k="${k}">${k}</button>`).join('')}<button data-k="けす" class="wide">けす</button><button data-k="入る" class="wide go" ${code.length < 4 ? 'disabled' : ''}>入る</button></div>`;
+      pn.querySelector('.close')!.addEventListener('click', close);
+      pn.querySelectorAll<HTMLButtonElement>('.npad button').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const k = b.dataset.k!;
+          if (k === 'けす') code = code.slice(0, -1);
+          else if (k === '入る') {
+            audio.se('tap');
+            pn.innerHTML = `<h2>部屋に 入る</h2><div class="say">つないで いる…</div>`;
+            const r = await OnlineRoom.open(code, false, netName);
+            if (typeof r === 'string') return netFail(r);
+            setRoom(r);
+            audio.se('select');
+            return step1();
+          } else if (code.length < 4) code += k;
+          audio.se('tap');
+          draw();
+        }),
+      );
+    };
+    draw();
   };
   /**
    * ワールドの 地図(2026-12-01 企画者「ステージの 選び方は 一枚絵で ワールドが 書いてあって パーティの ホストが 選択」)。

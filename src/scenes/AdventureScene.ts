@@ -42,7 +42,8 @@ function advTech(id: string | undefined): AdvTech | null {
   const t = getTech(id);
   return { id, kind: t.kind, power: t.power ?? 0, cooldown: Math.max(2, t.cooldown), element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
 }
-import { DungeonView } from '../render/dungeonView';
+import { DungeonView, type FriendPose } from '../render/dungeonView';
+import { curRoom, type OnlineRoom } from '../net/online';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -594,6 +595,7 @@ export class AdventureScene extends Phaser.Scene {
     if (this.root.clientWidth < this.root.clientHeight) return;
     const dt = Math.min(0.05, delta / 1000);
     const s = this.state;
+    if (rpgTest()) this.netStep(dt);
     // カメラは 真上 より 少し 手前から 見ているので、スティックの 上 = 画面の 奥(-z)
     // 倒れて いる 間: 復活の メニュー(とじて 見て いられる・起きたら 消える)
     this.downUi();
@@ -779,7 +781,51 @@ export class AdventureScene extends Phaser.Scene {
         this.scene.restart();
       },
       startMap,
+      rpgSp().toUpperCase(),
     );
+  }
+
+  /** 2026-12-03 オンライン: 同じ 部屋の 人の 今の 場所(アジト・街・装備屋 だけ。ダンジョンは 次) */
+  private friends = new Map<number, FriendPose>();
+  private netOff?: () => void;
+  private netRoom: OnlineRoom | null = null;
+  private netT = 0;
+  private netStep(dt: number): void {
+    const room = curRoom();
+    if (room !== this.netRoom) {
+      this.netOff?.();
+      this.netOff = undefined;
+      this.friends.clear();
+      this.netRoom = room;
+      if (room)
+        this.netOff = room.on((from, d) => {
+          if (d.t === 'bye') this.friends.delete(from);
+          else if (d.t === 'p') this.friends.set(from, { ...(d as unknown as FriendPose), id: from, at: performance.now() });
+        });
+    }
+    // 画面の 上に 部屋の 番号と 人数
+    let tag = this.root?.querySelector('.netTag') as HTMLElement | null;
+    if (room && !tag && this.root) {
+      tag = document.createElement('div');
+      tag.className = 'netTag';
+      tag.style.cssText = `position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;pointer-events:none;font:900 13px ${UI_FONT};color:#fff;background:rgba(22,16,28,.75);border:2px solid #ffd23a;border-radius:10px;padding:3px 10px`;
+      this.root.appendChild(tag);
+    }
+    if (tag && !room) tag.remove();
+    if (tag && room) {
+      const t = `ROOM ${room.code}　${room.members.size}/4人`;
+      if (tag.textContent !== t) tag.textContent = t;
+    }
+    if (!room) return this.view?.setFriends([]);
+    const s = this.state;
+    const p = s.player;
+    this.netT -= dt;
+    if (this.netT <= 0) {
+      this.netT = 0.1;
+      room.send({ t: 'p', pl: advPlace.kind, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '' });
+    }
+    const now = performance.now();
+    this.view?.setFriends(advPlace.kind === 'dungeon' ? [] : [...this.friends.values()].filter((f) => f.pl === advPlace.kind && now - f.at < 5000));
   }
 
   private hud(): void {
@@ -1420,6 +1466,8 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.netOff?.();
+    this.netOff = undefined;
     this.saveInv();
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.msgT);
