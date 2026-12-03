@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { UI_FONT } from './paint';
+import { ecoMode, setEcoSaved } from '../render/eco';
 
 const DEPTH = 50;
 
@@ -54,7 +55,7 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   shade.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
   layer.add(shade);
   const pw = 600;
-  const ph = 470;
+  const ph = 580;
   const px = (width - pw) / 2;
   const py = (height - ph) / 2;
   const panel = scene.add.graphics();
@@ -63,7 +64,7 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   layer.add(panel);
   const label = (tx: number, ty: number, s: string, size: number, color = '#16101c') =>
     scene.add.text(tx, ty, s, { fontFamily: UI_FONT, fontSize: `${size}px`, fontStyle: '900', color }).setOrigin(0.5);
-  layer.add(label(width / 2, py + 56, '音の設定', 44));
+  layer.add(label(width / 2, py + 56, '設定', 44));
 
   const row = (kind: 'bgm' | 'se', name: string, ry: number) => {
     layer.add(label(px + 100, ry, name, 34));
@@ -93,6 +94,23 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   };
   row('bgm', 'BGM', py + 160);
   row('se', '効果音', py + 270);
+  // 省エネ(2026-12-03 企画者「省エネを 切り替え られる ように したい」): 冒険の 3D を 軽く(スマホが 熱く なりにくい)
+  const ey = py + 380;
+  layer.add(label(px + 100, ey, '省エネ', 34));
+  layer.add(label(px + 60, ey + 40, '冒険で スマホが 熱く なりにくい（少し ぼやける）', 20, '#6a5a7a').setOrigin(0, 0.5));
+  const eco = label(px + pw - 130, ey, '', 34, '#ffffff').setPadding(26, 6, 26, 8).setInteractive({ useHandCursor: true });
+  const drawEco = () => {
+    eco.setText(ecoMode.on ? 'ON' : 'OFF');
+    eco.setBackgroundColor(ecoMode.on ? '#2fae5a' : '#8a7a9a');
+  };
+  drawEco();
+  eco.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+    ev.stopPropagation();
+    setEcoSaved(!ecoMode.on);
+    drawEco();
+    audio.se('select');
+  });
+  layer.add(eco);
 
   const close = label(width / 2, py + ph - 70, '  とじる  ', 38).setBackgroundColor('#ffd23a').setPadding(20, 10, 20, 12).setInteractive({ useHandCursor: true });
   close.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
