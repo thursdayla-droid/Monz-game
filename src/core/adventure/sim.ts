@@ -97,7 +97,8 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   // ステージ15 中ボス: 水の 玉 3連射・水柱(予告 3か所)・ジャンプで どしん・ACORN を 呼ぶ
   fountking: { name: 'FOUNTAIN KING', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.4, moves: ['wave3', 'geyser', 'press', 'wave3', 'geyser', 'summon'] },
   // ステージ20 大ボス: こん棒・回転・花びらの 竜巻(追いかける)・ツタしばり(予告 → 動けない)。打撃に 強く 魔法に 弱い。HP 半分で 速く(怒り)
-  titan: { name: 'GARDEN TITAN', hp: 22, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.4, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.6, moves: ['club', 'tornado', 'spin', 'vine', 'club', 'tornado'], resist: { blow: 0.5, magic: 1.5 } },
+  // 2026-12-03 企画者「ステージ 20 の ボス 威力 1.5倍」→ atk 1.7 → 2.55
+  titan: { name: 'GARDEN TITAN', hp: 22, atk: 2.55, speed: 2.4, tough: 3, style: 'boss', range: 3.4, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.6, moves: ['club', 'tornado', 'spin', 'vine', 'club', 'tornado'], resist: { blow: 0.5, magic: 1.5 } },
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
   troll: { name: 'ALLEY TROLL', hp: 21, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.2, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'rock', 'charge', 'club', 'spin', 'quake'] }, // HP 7 → 14(2026-11-28 企画者)→ 21・攻撃 1.0 → 1.4(2026-11-30)→ 1.7(2026-12-01)
 };
