@@ -45,7 +45,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
-import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, setAlly, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
+import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -147,6 +147,9 @@ const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideou
 const DEV_TYPES = ['power', 'tough', 'speed', 'tech'];
 
 const START_PROFICIENCY: Proficiency = { attack: 2, defense: 2, evasion: 2, counter: 2, spacing: 2 };
+
+/** 仲間の 技の 見た目(0.1秒 ごと): 場 [id,x,z,r,属性,色,形]・弾 [id,x,z,vx,vz,属性,絵,r]・わたげ [id,x,z,大] */
+type NetVis = { f: [number, number, number, number, string, number, string][]; s: [number, number, number, number, number, string, string, number][]; o: [number, number, number, number][] };
 
 export class AdventureScene extends Phaser.Scene {
   private root?: HTMLDivElement;
@@ -683,7 +686,7 @@ export class AdventureScene extends Phaser.Scene {
       if (left.some((n, i) => n !== this.techSet[i])) this.setTechs(left);
       else this.applyTechs(this.techSet);
     }
-    this.view.render(s, s.events, dt);
+    this.renderNet(s, dt);
     this.hud();
     if (s.result !== 'play' && !this.done) this.finish();
     // 街: 近くの 建物・人・ガチャの ボタン
@@ -831,6 +834,14 @@ export class AdventureScene extends Phaser.Scene {
   }
   private netMsg(from: number, d: Record<string, unknown>): void {
     const s = this.state;
+    if (!s) return;
+    // 届いた 時に 起きた できごと(扉が ひらく など)は 次の 画面で 見せる(stepAdventure で 消えない ように)
+    const n0 = s.events.length;
+    this.netMsg0(from, d);
+    if (this.state === s && s.events.length > n0) this.netFx.push(...s.events.splice(n0));
+  }
+  private netMsg0(from: number, d: Record<string, unknown>): void {
+    const s = this.state;
     const room = curRoom();
     if (!room || !s) return;
     if (d.t === 'bye') {
@@ -856,6 +867,18 @@ export class AdventureScene extends Phaser.Scene {
         this.message('REVIVED!');
       }
     } else if (d.t === 'solve') netSolve(s, Number(d.i));
+    else if (d.t === 'box') {
+      netBox(s, Number(d.i), Number(d.x), Number(d.z));
+      this.boxSeen.set(Number(d.i), `${d.x},${d.z}`);
+    } else if (d.t === 'press') netPress(s, Number(d.i), Number(d.k));
+    else if (d.t === 'crate') netCrate(s, Number(d.p), Number(d.h), !!d.b);
+    else if (d.t === 'drop') netDrop(s, String(d.k), Number(d.x), Number(d.z), d.it as AdvItem);
+    else if (d.t === 'pick') {
+      netPick(s, String(d.k));
+      this.dropSeen.delete(String(d.k));
+    }
+    else if (d.t === 'house' && s.netGuest) netHouse(s, d.st as 'wait' | 'locked' | 'done');
+    else if (d.t === 'v') this.netVis.set(from, { ...(d as unknown as NetVis), at: performance.now() });
     else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
     else if (d.t === 'hurt' && s.netGuest) netHurt(s, Number(d.m), Number(d.mul), !!d.web);
     else if (d.t === 'fx' && s.netGuest) this.netFx.push(...(d.e as AdvEvent[]));
@@ -892,6 +915,7 @@ export class AdventureScene extends Phaser.Scene {
         m.actT = 0;
       }
     }
+    netMobFires(s, (d.f as number[][] | undefined) ?? []);
     const shots = d.s as number[][] | undefined;
     if (shots)
       s.mobShots = shots.map(([id, x, z, vx, vz, from, slow]) => {
@@ -953,14 +977,24 @@ export class AdventureScene extends Phaser.Scene {
       if (this.snapT <= 0) {
         this.snapT = 0.1;
         const base = this.baseMobs;
+        // 軽く する: 変わった 敵 だけ 送る(2秒 ごとに 全部)
+        this.fullT -= 0.1;
+        const full = this.fullT <= 0;
+        if (full) this.fullT = 2;
+        const rows: unknown[][] = [];
+        s.mobs.forEach((m, i) => {
+          const row: unknown[] = [m.id, Math.round(m.x * 100), Math.round(m.z * 100), Math.round(m.face * 100), m.hp, m.act === 'dead' ? 3 : m.act === 'attack' ? 1 : m.act === 'hurt' ? 2 : 0, m.awake ? 1 : 0];
+          const key = row.join();
+          if (!full && this.mobSent.get(m.id) === key) return;
+          this.mobSent.set(m.id, key);
+          if (i >= base) row.push({ k: m.mobKind, mh: m.maxHp, a: +m.atk.toFixed(2), t: +m.tough.toFixed(2), r: s.mobRoom[i] ?? -1 });
+          rows.push(row);
+        });
         room.send({
           t: 'ms',
-          m: s.mobs.map((m, i) => {
-            const row: unknown[] = [m.id, Math.round(m.x * 100), Math.round(m.z * 100), Math.round(m.face * 100), m.hp, m.act === 'dead' ? 3 : m.act === 'attack' ? 1 : m.act === 'hurt' ? 2 : 0, m.awake ? 1 : 0];
-            if (i >= base) row.push({ k: m.mobKind, mh: m.maxHp, a: +m.atk.toFixed(2), t: +m.tough.toFixed(2), r: s.mobRoom[i] ?? -1 });
-            return row;
-          }),
+          m: rows,
           s: s.mobShots.map((h) => [h.id, Math.round(h.x * 100), Math.round(h.z * 100), Math.round(h.vx * 100), Math.round(h.vz * 100), h.from.id, h.slow ? 1 : 0]),
+          f: (s.mobFires ?? []).map((f) => [f.id, Math.round(f.x * 100), Math.round(f.z * 100), Math.round(f.r * 100), Math.round((f.at - s.t) * 100), Math.round((f.until - s.t) * 100), f.from.id]),
         });
       }
     } else s.netWait = true;
@@ -1002,6 +1036,48 @@ export class AdventureScene extends Phaser.Scene {
       }
     }
   }
+  private boxT = 0;
+  private fullT = 0;
+  /** 敵の さいごに 送った 形(変わった 時 だけ 送る) */
+  private mobSent = new Map<number, string>();
+  /** みんなに 見える 落とし物(さいごに 見た) */
+  private dropSeen = new Set<string>();
+  private visT = 0;
+  private visSent = false;
+  /** 箱の 場所(さいごに 見た・届いた) */
+  private boxSeen = new Map<number, string>();
+  /** 仲間の 技の 見た目(画面に 出す だけ・当たり は ない) */
+  private netVis = new Map<number, NetVis & { at: number }>();
+  /** 仲間の 技の 見た目を 足して 描く(終わったら もとに もどす) */
+  private renderNet(s: AdvState, dt: number): void {
+    const now = performance.now();
+    if (!this.netVis.size || !this.netRun) return this.view!.render(s, s.events, dt);
+    const keep = { f: s.fields, s: s.shots, o: s.healOrbs };
+    const F: Field[] = [...keep.f];
+    const S: Shot[] = [...keep.s];
+    const O = [...(keep.o ?? [])];
+    for (const [from, v] of this.netVis) {
+      if (now - v.at > 1500) {
+        this.netVis.delete(from);
+        continue;
+      }
+      const base = 10_000_000 + from * 100_000;
+      const age = (now - v.at) / 1000;
+      for (const [id, x, z, r, el, color, fx] of v.f) F.push({ id: base + id, x, z, r, t: 0, life: 99, next: 99, tech: { element: el } as AdvTech, ...(color >= 0 ? { color } : {}), ...(fx ? { fx: fx as Field['fx'] } : {}) });
+      for (const [id, x, z, vx, vz, el, art, r] of v.s) S.push({ id: base + id, x: x + vx * age, z: z + vz * age, vx, vz, r, life: 1, mul: 0, tech: { element: el } as AdvTech, ...(art ? { art } : {}) });
+      for (const [id, x, z, big] of v.o) O.push({ id: base + id, x, z, vx: 0, vz: 0, amt: 0, t: 0, ...(big ? { big: true } : {}) });
+    }
+    s.fields = F;
+    s.shots = S;
+    s.healOrbs = O;
+    try {
+      this.view!.render(s, s.events, dt);
+    } finally {
+      s.fields = keep.f;
+      s.shots = keep.s;
+      s.healOrbs = keep.o;
+    }
+  }
   /** 始めの 敵の 数(これより あとは よばれた 敵 = 仲間の 方でも 作る) */
   private baseMobs = 0;
   /** stepAdventure の あと: 起きた ことを 仲間に 知らせる */
@@ -1014,12 +1090,61 @@ export class AdventureScene extends Phaser.Scene {
       if (e.kind === 'solve') room.send({ t: 'solve', i: e.i });
       else if (e.kind === 'reviveAlly') room.send({ t: 'rev' }, e.ally - 100);
       else if (e.kind === 'allyHit') room.send({ t: 'hurt', m: e.mob, mul: e.mul, web: e.web }, e.ally - 100);
+      else if (e.kind === 'press' || e.kind === 'key') {
+        // 鐘・元栓・鍵(スイッチは solve で 届く)
+        s.puzzles.forEach((z, i) => {
+          if (e.kind === 'key' && z.key && z.key.x === e.x && z.key.z === e.z) room.send({ t: 'press', i, k: -2 });
+          if (e.kind === 'press' && z.valve && z.valve.x === e.x && z.valve.z === e.z) room.send({ t: 'press', i, k: -1 });
+          if (e.kind === 'press') z.bells?.forEach((b, k) => b.x === e.x && b.z === e.z && room.send({ t: 'press', i, k }));
+        });
+      } else if (e.kind === 'crate') {
+        const c = s.crates.find((o) => o.prop === e.prop);
+        room.send({ t: 'crate', p: e.prop, h: c?.hits ?? 0, b: e.broken ? 1 : 0 });
+      } else if (e.kind === 'house' && room.isHost) room.send({ t: 'house', st: e.state });
       else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
         room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
         this.hitAt.set(e.target, performance.now());
       } else if (room.isHost && (e.kind === 'bossWarn' || (e.kind === 'mobFx' && !['counter', 'revived', 'reward'].includes(e.style)))) fx.push(e);
     }
     if (fx.length) room.send({ t: 'fx', e: fx });
+    // みんなに 見える 落とし物(自分で 落とした・木箱から 出た)と ひろった 物
+    const seen = new Set<string>();
+    for (const d of s.drops) {
+      if (!d.share) continue;
+      if (!d.nk) {
+        d.nk = `${room.id}:${d.id}`;
+        room.send({ t: 'drop', k: d.nk, x: +d.x.toFixed(2), z: +d.z.toFixed(2), it: d.item });
+      }
+      seen.add(d.nk);
+    }
+    for (const k of this.dropSeen) if (!seen.has(k)) room.send({ t: 'pick', k });
+    this.dropSeen = seen;
+    // 箱を おした(自分が 動かした 時だけ 送る)
+    this.boxT -= dt;
+    if (this.boxT <= 0)
+      s.puzzles.forEach((z, i) => {
+        if (!z.box || z.solved) return;
+        const k = `${+z.box.x.toFixed(2)},${+z.box.z.toFixed(2)}`;
+        if (this.boxSeen.get(i) === k) return;
+        const first = !this.boxSeen.has(i);
+        this.boxSeen.set(i, k);
+        if (first) return;
+        this.boxT = 0.1;
+        room.send({ t: 'box', i, x: +z.box.x.toFixed(2), z: +z.box.z.toFixed(2) });
+      });
+    // 自分の 技の 見た目(場・弾・いやしの わたげ)を 仲間にも
+    this.visT -= dt;
+    const any = s.fields.length || s.shots.length || (s.healOrbs?.length ?? 0);
+    if (this.visT <= 0 && (any || this.visSent)) {
+      this.visT = 0.1;
+      this.visSent = !!any;
+      room.send({
+        t: 'v',
+        f: s.fields.map((f) => [f.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.r.toFixed(2), f.tech.element, f.color ?? -1, f.fx ?? '']),
+        s: s.shots.map((h) => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.vx.toFixed(2), +h.vz.toFixed(2), h.tech.element, h.art ?? '', +h.r.toFixed(2)]),
+        o: (s.healOrbs ?? []).map((o) => [o.id, +o.x.toFixed(2), +o.z.toFixed(2), o.big ? 1 : 0]),
+      });
+    }
     // 仲間: 敵は 届いた 場所へ なめらかに
     if (s.netGuest)
       for (const m of s.mobs as (Actor & { nx?: number; nz?: number })[]) {
@@ -1697,6 +1822,11 @@ export class AdventureScene extends Phaser.Scene {
     this.netRoom = null;
     this.friends.clear();
     this.netFx = [];
+    this.netVis.clear();
+    this.boxSeen.clear();
+    this.mobSent.clear();
+    this.fullT = 0;
+    this.dropSeen = new Set();
     this.saveInv();
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.msgT);

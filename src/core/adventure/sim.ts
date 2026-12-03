@@ -432,6 +432,9 @@ export interface Drop {
   warned?: boolean;
   /** 自分で 落とした 物: いちど 離れる まで 拾わない */
   hold?: boolean;
+  /** オンライン: みんなに 見える 落とし物(自分で 落とした 物・木箱から 出た 物)。nk = みんなで 同じ 名前 */
+  share?: boolean;
+  nk?: string;
 }
 
 export interface Actor {
@@ -2555,7 +2558,10 @@ export function dropAt(s: AdvState, x: number, z: number, gearP: number, herbP: 
     }
     item = gearItem(s, rank);
   } else if (r < gearP + herbP) item = { kind: 'herb', use: rollUse(s) };
-  if (item) putDrop(s, x, z, item);
+  if (item) {
+    putDrop(s, x, z, item);
+    s.drops[s.drops.length - 1].share = true;
+  }
 }
 
 /**
@@ -3024,6 +3030,7 @@ export function dropBagItem(s: AdvState, index: number, count = 1): boolean {
   if (!it) return false;
   putDrop(s, s.player.x, s.player.z, it);
   s.drops[s.drops.length - 1].hold = true;
+  s.drops[s.drops.length - 1].share = true;
   return true;
 }
 
@@ -4266,4 +4273,72 @@ export function takeLeaf(s: AdvState): boolean {
   if (i < 0) return false;
   takeFromBag(s.bag, i, 1);
   return true;
+}
+
+/** ほかの 人が 箱を おした */
+export function netBox(s: AdvState, i: number, x: number, z: number): void {
+  const b = s.puzzles[i]?.box;
+  if (!b || s.puzzles[i].solved) return;
+  b.x = x;
+  b.z = z;
+  b.stuck = 0;
+}
+/** ほかの 人が 鐘を 鳴らした(k = 何番目)・元栓を しめた(k = -1)・鍵を ひろった(k = -2) */
+export function netPress(s: AdvState, i: number, k: number): void {
+  const z = s.puzzles[i];
+  if (!z) return;
+  if (k === -2) {
+    if (z.key) z.key.taken = true;
+    return;
+  }
+  const o = k === -1 ? z.valve : z.bells?.[k];
+  if (!o) return;
+  if (k === -1 ? !z.valve!.on : z.bells![k].rung) return;
+  if (k === -1) z.valve!.on = false;
+  else z.bells![k].rung = true;
+  s.events.push({ kind: 'press', x: o.x, z: o.z });
+}
+/** ほかの 人が 置き物を たたいた・こわした(落とし物は こわした 人から 届く) */
+export function netCrate(s: AdvState, prop: number, hits: number, broken: boolean): void {
+  const c = s.crates.find((o) => o.prop === prop);
+  if (!c || c.hp <= 0) return;
+  const x = (c.cx + 0.5) * CELL;
+  const z = (c.cy + 0.5) * CELL;
+  if (c.hits) c.hits = Math.max(0, Math.min(c.hits, hits));
+  if (broken) {
+    c.hp = 0;
+    s.floor.tiles[c.cy * s.floor.w + c.cx] = FLOOR;
+  }
+  s.events.push({ kind: 'crate', x, z, prop, broken });
+}
+/** ほかの 人の 落とし物(みんなに 見える) */
+export function netDrop(s: AdvState, nk: string, x: number, z: number, item: AdvItem): void {
+  if (s.drops.some((d) => d.nk === nk)) return;
+  s.drops.push({ id: ++s.seq, x, z, item, share: true, nk });
+}
+/** ほかの 人が 落とし物を ひろった */
+export function netPick(s: AdvState, nk: string): void {
+  s.drops = s.drops.filter((d) => d.nk !== nk);
+}
+/** モンスター部屋(ホストから 届く): 扉を しめる・あける */
+export function netHouse(s: AdvState, state: 'wait' | 'locked' | 'done'): void {
+  const h = s.house;
+  const sd = s.floor.sides.find((x) => x.house);
+  if (!h || !sd || h.state === state || h.state === 'done') return;
+  h.state = state;
+  h.t = 0;
+  if (state === 'wait') return;
+  for (const i of sd.door) s.floor.tiles[i] = state === 'locked' ? DOOR : FLOOR;
+  const r = sd.room;
+  s.events.push({ kind: 'house', state, x: (r.x + r.w / 2) * CELL, z: (r.y + r.h / 2) * CELL });
+}
+/** ホストから 届いた 敵の 炎の 魔法(r・あと 何秒で 燃える・消える) */
+export function netMobFires(s: AdvState, list: number[][]): void {
+  const old = new Map((s.mobFires ?? []).map((f) => [f.id, f]));
+  s.mobFires = list.map(([id, x, z, r, at, until, from]) => {
+    const o = old.get(id);
+    if (o) return o;
+    const m = s.mobs.find((k) => k.id === from) ?? s.mobs[0];
+    return { id, x: x / 100, z: z / 100, r: r / 100, at: s.t + at / 100, until: s.t + until / 100, next: 0, from: m };
+  });
 }
