@@ -667,7 +667,11 @@ export class AdventureScene extends Phaser.Scene {
     // お守りを 付けかえた: スキルを 使える／使えない に
     if (rpgTest() && (s.gear.charm?.name ?? '') !== this.charmSeen) {
       this.charmSeen = s.gear.charm?.name ?? '';
-      this.applyTechs(this.techSet);
+      // 2026-12-03 企画者「お守りの スキル 外しても セット できる スキルに 残ってるの やめて」→ 外したら 枠からも はずす(保存も)
+      const ok = this.charmSkill();
+      const left = this.techSet.map((n) => (n && isCharmSkill(n) && n !== ok ? '' : n));
+      if (left.some((n, i) => n !== this.techSet[i])) this.setTechs(left);
+      else this.applyTechs(this.techSet);
     }
     this.view.render(s, s.events, dt);
     this.hud();
