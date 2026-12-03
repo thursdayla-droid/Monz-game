@@ -41,6 +41,8 @@ const myInfo = (): RumbleFoe => {
 export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
   const pn = document.createElement('div');
   pn.className = 'panel';
+  // 2026-12-03 企画者「ボタン 押した あとも 残っちゃってる」→ 丸い ボタン・ホームより 上に 出す
+  pn.style.zIndex = '8';
   const card = document.createElement('div');
   card.className = 'card';
   pn.appendChild(card);
