@@ -584,7 +584,7 @@ export type AdvEvent =
   | { kind: 'attack'; id: number }
   /** 強化の 文字(頭の 上に 小さく。2026-11-30 企画者「バフ 何が 起きたか 分からない。ATK↑ みたいに」) */
   | { kind: 'buffText'; texts: string[]; x: number; z: number }
-  | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(ゆらさない・光らせない) */ dot?: boolean }
+  | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(画面を ゆらさない) */ dot?: boolean }
   /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
   | { kind: 'resist'; x: number; z: number; weak: boolean }
   | { kind: 'die'; id: number; x: number; z: number }
@@ -3628,7 +3628,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         f.next = s.t + 0.5;
         const n0 = s.events.length;
         damage(s, f.from, p, 0.45);
-        // 2026-12-03 企画者「ファイアーフィールド 当たってる とき 気持ち悪く なった」→ 画面を ゆらさない・赤く 光らせない
+        // 2026-12-03 企画者「ファイアーフィールド 当たってる とき 気持ち悪く なった」「画面の 揺れ だけ やめて」→ 画面を ゆらさない(赤く 光るのは そのまま)
         for (const ev of s.events.slice(n0)) if (ev.kind === 'hit') ev.dot = true;
       }
     }

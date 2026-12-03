@@ -3696,22 +3696,22 @@ export class DungeonView {
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか」「こうかばつぐんも いらない」→ 打撃・魔法の 文字は 出さない(ダメージの 強い・弱いは そのまま)
       // 自分が 大きな ダメージを 受けた: 赤く はじける(当たった ことが 分かる)
-      if (e.kind === 'hit' && e.target === 0 && !e.dot && e.dmg >= s.player.maxHp * 0.08) {
+      if (e.kind === 'hit' && e.target === 0 && e.dmg >= s.player.maxHp * 0.08) {
         this.fxBill('burst', 0xff4a3a, e.x, 1.0, e.z, 2.4, 0.3, 0.5);
         this.burst(e.x, e.z, 0xff5a4a, 10);
-        this.shake = Math.max(this.shake, 0.3);
+        if (!e.dot) this.shake = Math.max(this.shake, 0.3);
       }
       if (e.kind === 'hit') {
         const toMe = e.target === 0;
         // 2026-11-07 企画者「エフェクトで 文字は 出さない・critical 小さく」→「ダメージ数は 出して」
         this.pop(String(e.dmg), toMe ? '#ff6a6a' : e.crit ? '#ffd23a' : '#ffffff', e.x, 2.1, e.z, e.crit ? 0.95 : 0.8);
         if (e.crit) this.pop('CRITICAL', '#ffd23a', e.x, 2.75, e.z, 0.4);
-        if (!e.dot) this.burst(e.x, e.z, toMe ? 0xff4a4a : 0xffc060, e.crit ? 14 : 8);
+        this.burst(e.x, e.z, toMe ? 0xff4a4a : 0xffc060, e.crit ? 14 : 8);
         if (!toMe && !this.pixelOpt) this.impact(e.x, e.z, e.crit ? 0xffd23a : 0xffa040, e.crit);
         if (!toMe && this.pixelOpt) this.rpgHit(e.x, e.z, e.crit);
         // 自分が 当たった 時 だけ ゆらす(炎の 床は ゆらさない)
         if (toMe && !e.dot) this.shake = Math.max(this.shake, 0.25);
-        if (toMe && !e.dot) this.rig.flash = 0.12;
+        if (toMe) this.rig.flash = 0.12;
       } else if (e.kind === 'house') {
         if (this.houseDoor) this.houseDoor.visible = e.state === 'locked';
         if (e.state === 'locked') {
@@ -4744,7 +4744,7 @@ export class DungeonView {
       const lit = s.t >= f.at;
       const { warn, edge, fire } = o.userData as { warn: THREE.Mesh; edge: THREE.Mesh; fire: THREE.Group };
       (warn.material as THREE.MeshBasicMaterial).color.setHex(lit ? 0xff7a1a : 0xff2a1a);
-      (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 7)); // 2026-12-03 点めつを ゆっくり(気持ち悪く ならない ように)
+      (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 18));
       edge.visible = !lit;
       fire.visible = lit;
       if (lit) for (const sp of fire.children as THREE.Sprite[]) {
