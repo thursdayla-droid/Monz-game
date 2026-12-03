@@ -45,7 +45,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
-import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
+import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -881,6 +881,7 @@ export class AdventureScene extends Phaser.Scene {
       netPick(s, String(d.k));
       this.dropSeen.delete(String(d.k));
     }
+    else if (d.t === 'chest') netChest(s);
     else if (d.t === 'house' && s.netGuest) netHouse(s, d.st as 'wait' | 'locked' | 'done');
     else if (d.t === 'v') this.netVis.set(from, { ...(d as unknown as NetVis), at: performance.now() });
     else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
@@ -1105,6 +1106,7 @@ export class AdventureScene extends Phaser.Scene {
         const c = s.crates.find((o) => o.prop === e.prop);
         room.send({ t: 'crate', p: e.prop, h: c?.hits ?? 0, b: e.broken ? 1 : 0 });
       } else if (e.kind === 'house' && room.isHost) room.send({ t: 'house', st: e.state });
+      else if (e.kind === 'chest') room.send({ t: 'chest' });
       else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
         room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
         this.hitAt.set(e.target, performance.now());

@@ -1032,6 +1032,15 @@ function openChest(s: AdvState): void {
   const mz = r ? (r.y + r.h / 2) * CELL : p.z;
   const d = Math.hypot(mx - c.x, mz - c.z) || 1;
   putDrop(s, c.x + ((mx - c.x) / d) * 1.4, c.z + ((mz - c.z) / d) * 1.4, gearItem(s, rank));
+  // みんなで 遊ぶ 時: 中身は みんなに 見える(だれかが 拾うと なくなる)
+  if ((s.party ?? 1) > 1) s.drops[s.drops.length - 1].share = true;
+}
+/** ほかの 人が 宝箱を あけた(中身は あけた 人から 落とし物として 届く) */
+export function netChest(s: AdvState): void {
+  const c = s.chest;
+  if (!c || c.open) return;
+  c.open = true;
+  s.events.push({ kind: 'chest', x: c.x, z: c.z });
 }
 
 /** わき道の 部屋の モブの 部屋番号(-100, -101, …)・モンスター部屋で 出た モブ(-50) */
@@ -2558,6 +2567,14 @@ function stepTechs(s: AdvState, dt: number): void {
  * 回復の実は 別の 抽選(今まで どおり)
  */
 function dropFrom(s: AdvState, m: Actor): void {
+  // 2026-12-03 企画者「オンラインで 宝箱の 中身も、敵が ドロップ するのも みんなの 画面に。だれかが 拾ったら なくなる」
+  // → みんなで 遊ぶ 時は ホストだけが 落とし物を 決めて みんなに 送る(仲間の スマホでは 出さない)
+  if (s.netGuest) return;
+  const n0 = s.drops.length;
+  dropFrom0(s, m);
+  if ((s.party ?? 1) > 1) for (const d of s.drops.slice(n0)) d.share = true;
+}
+function dropFrom0(s: AdvState, m: Actor): void {
   const tier: DropTier = !isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid';
   const base = ADV.drop.table[tier];
   const want = ADV.drop.floorTotal[tier]?.[s.floorNo];
