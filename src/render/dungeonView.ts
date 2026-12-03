@@ -1799,6 +1799,8 @@ class MobView {
  * 一度 読んだ 3D を 覚えて おく(2026-12-03 企画者「街や ダンジョンに 入った 時 キャラが 一瞬 消えるの 嫌」)。
  * 場所が かわる たびに 読み直さない。使う 側は 形を 書きかえる ので、毎回 形・色の 写しを わたす
  */
+/** 冒険で 使い回す 描く 道具(WebGL)。1つ だけ */
+let sharedGL: THREE.WebGLRenderer | null = null;
 const gltfCache = new Map<string, Promise<{ scene: THREE.Object3D }>>();
 function readGltf(url: string): Promise<{ scene: THREE.Object3D }> {
   let p = gltfCache.get(url);
@@ -1821,21 +1823,38 @@ function readGltf(url: string): Promise<{ scene: THREE.Object3D }> {
       }
     } else loader.load(url, ok, undefined, ng);
   });
+  // 覚えて おく 3D の 絵は 場面を かえても 片づけない
+  p.then((g) => g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+    for (const mat of mats) for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) (v as THREE.Texture).userData.keep = true;
+  }), () => {});
   gltfCache.set(url, p);
   p.catch(() => gltfCache.delete(url));
   return p;
 }
+/** 読み終わった 3D(すぐ 使える ように。待たずに その場で 写しを わたす) */
+const gltfDone = new Map<string, { scene: THREE.Object3D }>();
 function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng: () => void): void {
+  const copy = (g: { scene: THREE.Object3D }) => {
+    const scene = SkeletonUtils.clone(g.scene);
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry = m.geometry.clone();
+      m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+    });
+    return { scene };
+  };
+  const have = gltfDone.get(url);
+  if (have) {
+    ok(copy(have));
+    return;
+  }
   readGltf(url).then(
     (g) => {
-      const scene = SkeletonUtils.clone(g.scene);
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.geometry = m.geometry.clone();
-        m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
-      });
-      ok({ scene });
+      gltfDone.set(url, g);
+      ok(copy(g));
     },
     () => ng(),
   );
@@ -2009,7 +2028,14 @@ export class DungeonView {
     if (pixel) this.viewH = 14.5;
     // 2026-11-20 企画者「モンズランブル やってると たまに 最初に 戻っちゃう」: iPhone で メモリが 足りず ページが 読み直される →
     // 3D の 描く 細かさを 少し 下げる(細かい 画面では なめらか処理なし・最大 1.5倍)。見た目の 大きさは 同じ
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2 });
+    // 2026-12-03 企画者「場面が 切り替わる とき キャラが すぐ 出て こない。読み込み 遅い」→ 描く 道具は 1つを 使い回す(作り直すと 色や 形の 準備を 毎回 やり直して 遅い)
+    if (sharedGL) {
+      canvas.replaceWith(sharedGL.domElement);
+      this.renderer = sharedGL;
+      this.renderer.setRenderTarget(null);
+    } else {
+      this.renderer = sharedGL = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2 });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     // 街(2026-12-01 企画者「街が 暗すぎる。ドラクエの 街とか 村 みたいな 感じ」)は 昼の 空
@@ -6392,7 +6418,8 @@ export class DungeonView {
 
   /**
    * 2026-12-03 企画者「途中 とまった。重いのかな？ 携帯 熱く なってきた」→ 場所・ステージが かわる たびに 新しい 描く 道具(WebGL)を 作って いたのに、
-   * 前の 物を 片づけて いなかった(iPhone は たまると 重く なって とまる)。形・色・絵も 片づけて、描く 道具 ごと 手放す
+   * 前の 物を 片づけて いなかった(iPhone は たまると 重く なって とまる)。→ 描く 道具は 1つを 使い回し、場面の 形・絵・影を 片づける。
+   * 色(材質)と 覚えて おく 3D の 絵は 片づけない(次の 場面で すぐ 使える ように)
    */
   dispose(): void {
     const seen = new Set<unknown>();
@@ -6408,15 +6435,12 @@ export class DungeonView {
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) free(m.geometry);
+      const sh = (o as THREE.DirectionalLight).shadow;
+      if (sh?.map) free(sh.map);
       const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
-      for (const mat of mats) {
-        for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) free(v as THREE.Texture);
-        free(mat);
-      }
+      for (const mat of mats) for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture && !(v as THREE.Texture).userData.keep) free(v as THREE.Texture);
     });
     free(this.pixRT);
     this.renderer.renderLists.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 }
