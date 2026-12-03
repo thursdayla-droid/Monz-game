@@ -10,9 +10,9 @@ import type { RumbleParams } from './Battle3DScene';
  * 冒険と 同じ 部屋の 番号で 2人だけ つなぐ。部屋を 作った人(ホスト)が「たいせん スタート」を 押すと 2人とも 技えらびへ
  */
 export const RUMBLE_ONLINE_CSS = `
-/* 【仮】企画者の ボタンの 絵が できるまで の ボタン(右上の 王冠の ステージ) */
-.rmb .onl{position:absolute;z-index:4;right:calc(env(safe-area-inset-right) + 22px);top:calc(env(safe-area-inset-top) + 74px);border:3px solid #16101c;border-radius:14px;background:linear-gradient(#ffe36a,#ffb02a);color:#16101c;font:900 17px ${UI_FONT};padding:9px 16px;box-shadow:0 4px 0 #16101c,0 0 14px #ffd23a99;line-height:1.15}
-.rmb .onl small{display:block;font-size:10px;font-weight:700}
+/* 【仮】企画者の ボタンの 絵が できるまで の ボタン(右上の 王冠の ステージ)。2026-12-03 企画者「丸で 良いよ」 */
+.rmb .onl{position:absolute;z-index:4;right:calc(env(safe-area-inset-right) + 40px);top:calc(env(safe-area-inset-top) + 72px);width:104px;height:104px;border-radius:50%;border:4px solid #16101c;background:radial-gradient(circle at 40% 35%,#ffe36a,#ffb02a 70%);color:#16101c;font:900 15px ${UI_FONT};padding:0;box-shadow:0 4px 0 #16101c,0 0 16px #ffd23a99;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rmb .onl small{display:block;font-size:9px;font-weight:700;margin-top:2px}
 .rmb .onl:active{transform:scale(.95)}
 .rmb .card .bt{border:3px solid #16101c;border-radius:12px;padding:9px;font:900 17px ${UI_FONT};background:#ffd23a;color:#16101c;box-shadow:0 3px 0 #16101c}
 .rmb .card .bt small{display:block;font-size:11px;font-weight:700}

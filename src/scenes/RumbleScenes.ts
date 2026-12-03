@@ -159,7 +159,7 @@ export class RumbleModeScene extends Phaser.Scene {
        <img class="logo" src="${assetUrl(LOGO)}" alt="MONZ RUMBLE">
        <div class="modes"><button class="big story">${STORY_NAME}<small>ストーリー・ぜんぶで${STORY_COUNT}ステージ</small></button>
        <button class="big free">バトルモード<small>CPU の強さを えらんで たたかう</small></button></div>
-       <button class="onl">オンライン対戦<small>友だちと たたかう</small></button>`,
+       <button class="onl">オンライン<br>対戦<small>友だちと</small></button>`,
     );
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
     $('.back').addEventListener('click', () => {
