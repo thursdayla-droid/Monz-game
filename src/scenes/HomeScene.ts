@@ -51,8 +51,8 @@ export function homePlace(): HomePlace | undefined {
   return savedHomePlace(loadLife().place);
 }
 /** 企画者のアイコン(design/home/icons.png → design/home/make_icons.py で切り分け) */
-/** 企画者のアイコンがあるもの(ステータスはまだないので仮の絵) */
-export const HOME_ICONS = ['food', 'minigame', 'battle', 'shop', 'settings', 'coin'] as const;
+/** 企画者のアイコンがあるもの(ステータスはまだないので仮の絵)。adventure = 2026-12-03 企画者の 絵(design/home/adventure_icon.png → 256 の webp) */
+export const HOME_ICONS = ['food', 'minigame', 'battle', 'shop', 'settings', 'coin', 'adventure'] as const;
 export const homeIconKey = (name: string) => `home:icon:${name}`;
 /**
  * 企画者のBUNKの姿(design/bunk/poses/ → make_poses.py で切り抜き)。お世話画面の行動に合わせて出す。
