@@ -1803,6 +1803,20 @@ class MobView {
  * 場所が かわる たびに 読み直さない。使う 側は 形を 書きかえる ので、毎回 形・色の 写しを わたす
  */
 /** 冒険で 使い回す 描く 道具(WebGL)。1つ だけ */
+/**
+ * 省エネ(2026-12-03 企画者「なんで 携帯 熱く なる？」→「画面の 細かさを 少し 下げて 影を 薄く 簡単に した 確認用」)【仮】
+ * 細かさ 最大 1.5倍 → 1.1倍・影は ぼかし なしの 小さい 影(1024 → 512)
+ */
+export const ECO = { pixel: 1.1, shadow: 512 };
+export const ecoMode = {
+  on: (() => {
+    try {
+      return localStorage.getItem('monz:eco') !== '0';
+    } catch {
+      return true;
+    }
+  })(),
+};
 let sharedGL: THREE.WebGLRenderer | null = null;
 /**
  * 2026-12-03 企画者「複数の 敵 攻撃 したり すると 重く なる」→ 光や 数字を 消す たびに 色の ぬり方(シェーダー)まで 捨てて、
@@ -2116,8 +2130,9 @@ export class DungeonView {
       this.renderer = sharedGL = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2 });
       pinPrograms(sharedGL);
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ecoMode.on ? ECO.pixel : 1.5));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = ecoMode.on ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     // 街(2026-12-01 企画者「街が 暗すぎる。ドラクエの 街とか 村 みたいな 感じ」)は 昼の 空
     // 2026-12-02 ワールド2(明るい 広場)も 昼の 空
     const town = s.place === 'town' || (!s.place && isField(s.floorNo));
@@ -2131,7 +2146,7 @@ export class DungeonView {
     const moon = new THREE.DirectionalLight(town ? 0xfff0d0 : 0xffffff, town ? 1.7 : 1.2);
     moon.position.set(-4, 20, 8);
     moon.castShadow = true;
-    moon.shadow.mapSize.set(1024, 1024);
+    moon.shadow.mapSize.set(ecoMode.on ? ECO.shadow : 1024, ecoMode.on ? ECO.shadow : 1024);
     const sc = moon.shadow.camera;
     sc.left = -24;
     sc.right = 24;
@@ -3822,6 +3837,27 @@ export class DungeonView {
     return art;
   }
 
+  /** 省エネ(2026-12-03 企画者「画面の 細かさを 少し 下げて 影を 薄く 簡単に」): その場で 切りかえる */
+  setEco(on: boolean): void {
+    ecoMode.on = on;
+    try {
+      localStorage.setItem('monz:eco', on ? '1' : '0');
+    } catch {
+      /* 保存 できなくても 今は 切りかわる */
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, on ? ECO.pixel : 1.5));
+    const c = this.renderer.domElement;
+    this.renderer.setSize(c.clientWidth, c.clientHeight, false);
+    this.renderer.shadowMap.type = on ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    const n = on ? ECO.shadow : 1024;
+    this.moon.shadow.mapSize.set(n, n);
+    this.moon.shadow.map?.dispose();
+    this.moon.shadow.map = null;
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const mm of Array.isArray(m) ? m : m ? [m] : []) mm.needsUpdate = true;
+    });
+  }
   resize(w: number, h: number): void {
     this.renderer.setSize(w, h, false);
     const a = w / Math.max(1, h);
