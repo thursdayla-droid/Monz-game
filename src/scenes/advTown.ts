@@ -710,7 +710,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
 const WORLDS = [
   // need = 倒した ボスの ステージ(この ステージの ボスを 倒すと 地図に 出る)。2026-12-02 企画者「ワールド2 開けて」
   { w: 1, x: 13, y: 60, name: '路地裏', open: true, need: 0 },
-  { w: 2, x: 33, y: 33, name: '明るい広場', open: true, need: 10 },
+  { w: 2, x: 33, y: 33, name: '広場', open: true, need: 10 },
   { w: 3, x: 52, y: 52, name: '竜宮城', open: false, need: 20 },
   { w: 4, x: 63, y: 8, name: '天空', open: false, need: 30 },
   { w: 5, x: 86, y: 14, name: 'マグマ', open: false, need: 40 },
