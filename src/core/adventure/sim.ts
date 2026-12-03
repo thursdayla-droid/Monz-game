@@ -2875,6 +2875,17 @@ function hitCrates(s: AdvState, test: (x: number, z: number) => boolean, mul = 1
 const inConeAt = (px: number, pz: number, dir: number, range: number, arc: number) => (x: number, z: number) =>
   Math.hypot(x - px, z - pz) < range + 1.0 && Math.abs(angDiff(Math.atan2(z - pz, x - px), dir)) < arc + 0.3;
 
+/** 装備 1つで 上がる 数字(長押しの 説明 用。2026-12-03 企画者「その 装備と 説明と 攻撃力」)。applyGear と 同じ 計算 */
+export function gearPlus(it: AdvItem): { label: string; n: number }[] {
+  if (it.kind !== 'gear') return [];
+  const G = ADV.gear;
+  const m = G.mul[it.rank];
+  if (it.slot === 'weapon') return [{ label: 'こうげき', n: Math.round(G.weapon * m * (WEAPON_POWER[it.name ?? ''] ?? 1)) }];
+  if (it.slot === 'head') return [{ label: 'こうげき', n: Math.round(G.head * m) }];
+  if (it.slot === 'armor') return [{ label: 'まもり', n: Math.round(G.armor * m) }];
+  return [{ label: 'HP', n: Math.round(G.charm * m) }];
+}
+
 /** 装備で 数字を 足し直す(HP の 割合は そのまま) */
 function applyGear(s: AdvState): void {
   const p = s.player;

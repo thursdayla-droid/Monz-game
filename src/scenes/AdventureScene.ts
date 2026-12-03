@@ -3,7 +3,7 @@ import { audio } from '../audio/engine';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
-import { showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
@@ -935,6 +935,11 @@ export class AdventureScene extends Phaser.Scene {
     let mode: 'items' | 'techs' = 'items';
     /** 持ち物の 枠を ふやす: 1回 さわった あと(もう一度で 買う) */
     let capSure = false;
+    // 2026-12-03 企画者「持ち物 長押し すると 装備 見たい」→ 持ち物・装備中の 物を 長押しで くわしく(1回 だけ つなぐ)
+    if (!box.dataset.hold) {
+      box.dataset.hold = '1';
+      holdToInfo(this.root!, box, '.it[data-i],.gs[data-g]', (el) => (el.dataset.i !== undefined ? this.state.bag[Number(el.dataset.i)] : this.state.gear[el.dataset.g as GearSlot]));
+    }
     let sel: number | null = null;
     // 2026-12-01 企画者「アイテム欄から タップすると 使うか 落とすか 選べる。数が ある 物は 何個 落とすか 決められる」
     let pick: number | null = null;

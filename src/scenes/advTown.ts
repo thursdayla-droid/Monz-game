@@ -3,12 +3,12 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
-import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
+import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
-import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, HEAD_LIST, WEAPON_LIST } from '../core/rpg/roles';
+import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, weaponRole, HEAD_LIST, WEAPON_LIST } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 import { useArtHtml } from './advIcons';
 
@@ -116,6 +116,13 @@ export const TOWN_CSS = `
 .adv .fusuma i{flex:1;background:#f3ead2;border:8px solid #5a3a1a;transition:transform .9s ease-in}
 .adv .fusuma.open i:first-child{transform:translateX(-100%)}
 .adv .fusuma.open i:last-child{transform:translateX(100%)}
+.adv .iinfo{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0008}
+.adv .iinfo .iib{max-width:min(440px,80vw);background:#1e1630;border:3px solid #ffd23a;border-radius:16px;padding:16px 20px;color:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;font:700 15px ${UI_FONT}}
+.adv .iinfo .nm{font:900 20px ${UI_FONT}}
+.adv .iinfo .pl b{color:#7aff9a;font:900 18px ${UI_FONT}}
+.adv .iinfo p{margin:0;font-size:14px;line-height:1.5}
+.adv .iinfo small{color:#c8bcd8}
+.adv .bxc,.adv .bag .it,.adv .grid10>div{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 `;
 
 /** 装備の 絵(px の 大きさ) */
@@ -127,6 +134,67 @@ export const artHtml = (slot: string, name: string | undefined, px: number): str
 /** 物の 名前(ランクは 色つきで) */
 export const itemLabel = (it: AdvItem): string =>
   it.kind === 'herb' ? USE_ITEMS[it.use ?? 'berry'].name : `${it.name ?? SLOT_NAMES[it.slot]}<b style="color:#${RANK_HEX[it.rank].toString(16).padStart(6, '0')};margin-left:6px">${it.rank}</b>`;
+
+/**
+ * 長押しで 物の くわしい 説明(2026-12-03 企画者「持ち物と 倉庫と ガチャの やつ 長押し すると 装備 見たい。その 装備と 説明と 攻撃力」)。
+ * 絵・名前・ランク・説明・上がる 数字。タップで とじる
+ */
+export function showItemInfo(root: HTMLElement, it: AdvItem): void {
+  root.querySelector('.iinfo')?.remove();
+  const el = document.createElement('div');
+  el.className = 'iinfo';
+  const plus = gearPlus(it).map((x) => `<b>${x.label} +${x.n}</b>`).join('　');
+  const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 96) : `<span class="art" style="width:96px;height:96px">${useArtHtml(it.use ?? 'berry', 96)}</span>`;
+  const desc = it.kind === 'gear' ? gearDesc(it.slot, it.name) : USE_ITEMS[it.use ?? 'berry'].desc;
+  const kind = it.kind === 'gear' ? `<small>${SLOT_NAMES[it.slot]}${it.slot === 'weapon' && it.name ? `・${weaponRole(it.name)}` : ''}</small>` : '';
+  el.innerHTML = `<div class="iib">${art}<div class="nm">${itemLabel(it)}</div>${kind}${plus ? `<div class="pl">${plus}</div>` : ''}<p>${desc}</p><small>タップで とじる</small></div>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    el.remove();
+  });
+  root.appendChild(el);
+  audio.se('tap');
+}
+
+/** container の 中の selector を 長押し(0.45秒)で 説明。長押しの あとの タップは 止める */
+export function holdToInfo(root: HTMLElement, container: HTMLElement, selector: string, getItem: (el: HTMLElement) => AdvItem | null | undefined): void {
+  let timer = 0;
+  let sx = 0;
+  let sy = 0;
+  let fired = false;
+  const stop = () => window.clearTimeout(timer);
+  container.addEventListener('pointerdown', (e) => {
+    const t = (e.target as HTMLElement).closest(selector) as HTMLElement | null;
+    fired = false;
+    if (!t || !container.contains(t)) return;
+    sx = e.clientX;
+    sy = e.clientY;
+    stop();
+    timer = window.setTimeout(() => {
+      const it = getItem(t);
+      if (!it) return;
+      fired = true;
+      showItemInfo(root, it);
+    }, 450);
+  });
+  container.addEventListener('pointermove', (e) => {
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) stop();
+  });
+  container.addEventListener('pointerup', stop);
+  container.addEventListener('pointercancel', stop);
+  container.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 長押しの あとの タップ(えらぶ・うつす・とじる)は しない
+  container.addEventListener(
+    'click',
+    (e) => {
+      if (!fired) return;
+      fired = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+}
 
 const panel = (root: HTMLElement, html: string): HTMLElement => {
   const ov = document.createElement('div');
@@ -419,6 +487,7 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   pn.style.width = 'min(860px,94vw)';
+  holdToInfo(root, pn, '.bxc.on', (el) => (el.dataset.s === 'bag' ? ctx.bag() : ctx.box())[Number(el.dataset.i)]);
   const cell = (it: AdvItem | undefined, i: number, side: string) => {
     if (!it) return `<div class="bxc"></div>`;
     const a = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : `<span class="art" style="width:30px;height:30px;font-size:24px">${useArtHtml(it.use ?? 'berry', 30)}</span>`;
@@ -605,9 +674,10 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
           // 10連: 出た 物を ならべる(いっぱいで 入らなかった ぶんは ジェムを もどした)
           pr.innerHTML =
             all.length > 1
-              ? `<div>${all.length}こ 出た！</div><div class="grid10">${all.map((x) => (x.kind === 'gear' ? `<div style="border-color:${RANK_CAP[x.rank]}">${artHtml(x.slot, x.name, 44)}${itemLabel(x)}</div>` : '')).join('')}</div>${all.length < n ? `<p>持ち物が いっぱいで ${n - all.length}回 ぶんの ジェムを もどした</p>` : ''}<small>タップで とじる</small>`
-              : `${artHtml(sl, nm, 96)}<div>${itemLabel(got)}</div><p>${gearDesc(sl, nm)}</p><small>タップで とじる</small>`;
+              ? `<div>${all.length}こ 出た！</div><div class="grid10">${all.map((x, i) => (x.kind === 'gear' ? `<div data-i="${i}" style="border-color:${RANK_CAP[x.rank]}">${artHtml(x.slot, x.name, 44)}${itemLabel(x)}</div>` : '')).join('')}</div><small>長押しで くわしく</small>${all.length < n ? `<p>持ち物が いっぱいで ${n - all.length}回 ぶんの ジェムを もどした</p>` : ''}<small>タップで とじる</small>`
+              : `${artHtml(sl, nm, 96)}<div>${itemLabel(got)}</div>${gearPlus(got).map((x) => `<b style="color:#7aff9a">${x.label} +${x.n}</b>`).join('')}<p>${gearDesc(sl, nm)}</p><small>タップで とじる</small>`;
           ov.appendChild(pr);
+          holdToInfo(ov, pr, '.grid10>div', (el) => all[Number(el.dataset.i)]);
           pr.addEventListener('click', () => pr.remove());
           requestAnimationFrame(() => pr.classList.add('on'));
           if (rank === 'S' || rank === 'A') {
