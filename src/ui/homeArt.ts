@@ -166,34 +166,77 @@ export function drawIcon(ctx: CanvasRenderingContext2D, action: HomeAction | 'pe
       ctx.stroke();
     }
   } else if (action === 'adventure') {
-    // 【仮】冒険: たからの地図(企画者の アイコンの絵が できたら 入れかえ)
-    ctx.fillStyle = '#f3dca0';
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.9, -s * 0.65);
-    ctx.lineTo(-s * 0.3, -s * 0.8);
-    ctx.lineTo(s * 0.3, -s * 0.65);
-    ctx.lineTo(s * 0.9, -s * 0.8);
-    ctx.lineTo(s * 0.9, s * 0.7);
-    ctx.lineTo(s * 0.3, s * 0.85);
-    ctx.lineTo(-s * 0.3, s * 0.7);
-    ctx.lineTo(-s * 0.9, s * 0.85);
-    ctx.closePath();
+    // 冒険: ダンジョンの 扉(2026-12-03 企画者「お世話画面の 冒険の アイコン 変えようか」→ ダンジョンの 扉)
+    const lw = ctx.lineWidth;
+    // 石の アーチ(外わく)
+    const arch = (r: number, bottom: number) => {
+      ctx.beginPath();
+      ctx.moveTo(-r, bottom);
+      ctx.lineTo(-r, -s * 0.1);
+      ctx.arc(0, -s * 0.1, r, Math.PI, 0);
+      ctx.lineTo(r, bottom);
+      ctx.closePath();
+    };
+    ctx.fillStyle = '#8a8fa3';
+    arch(s * 0.92, s * 0.9);
     ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([s * 0.12, s * 0.12]);
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.6, s * 0.45);
-    ctx.quadraticCurveTo(-s * 0.1, -s * 0.2, s * 0.35, s * 0.05);
+    // 石の 目地
+    ctx.lineWidth = Math.max(2, lw * 0.5);
+    for (let k = 0; k < 7; k++) {
+      const a0 = Math.PI + (k / 6) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * s * 0.66, -s * 0.1 + Math.sin(a0) * s * 0.66);
+      ctx.lineTo(Math.cos(a0) * s * 0.92, -s * 0.1 + Math.sin(a0) * s * 0.92);
+      ctx.stroke();
+    }
+    for (const sx of [-1, 1])
+      for (const y of [s * 0.25, s * 0.6]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * s * 0.66, y);
+        ctx.lineTo(sx * s * 0.92, y);
+        ctx.stroke();
+      }
+    ctx.lineWidth = lw;
+    // 木の 扉(2枚)
+    ctx.fillStyle = '#9a5a2a';
+    arch(s * 0.66, s * 0.9);
+    ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = '#e0303a';
-    ctx.lineWidth = Math.max(3, s * 0.16);
+    ctx.save();
+    arch(s * 0.66, s * 0.9);
+    ctx.clip();
+    ctx.lineWidth = Math.max(2, lw * 0.5);
+    ctx.strokeStyle = '#5e3416';
+    for (const x of [-s * 0.33, s * 0.33]) {
+      ctx.beginPath();
+      ctx.moveTo(x, -s * 0.8);
+      ctx.lineTo(x, s * 0.9);
+      ctx.stroke();
+    }
+    // 鉄の 帯
+    ctx.fillStyle = '#3a3a48';
+    for (const y of [-s * 0.3, s * 0.45]) ctx.fillRect(-s * 0.66, y, s * 1.32, s * 0.12);
+    ctx.restore();
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = INK;
     ctx.beginPath();
-    ctx.moveTo(s * 0.3, -s * 0.45);
-    ctx.lineTo(s * 0.65, -s * 0.1);
-    ctx.moveTo(s * 0.65, -s * 0.45);
-    ctx.lineTo(s * 0.3, -s * 0.1);
+    ctx.moveTo(0, -s * 0.76);
+    ctx.lineTo(0, s * 0.9);
     ctx.stroke();
+    // 取っ手の 輪(金・右の 扉に 1つ)
+    for (const x of [s * 0.2]) {
+      ctx.beginPath();
+      ctx.arc(x, s * 0.12, s * 0.11, 0, Math.PI * 2);
+      ctx.lineWidth = Math.max(4, s * 0.1);
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = Math.max(2, s * 0.05);
+      ctx.strokeStyle = COLORS.yellow;
+      ctx.stroke();
+    }
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = INK;
   } else {
     // 歯車
     ctx.fillStyle = '#9aa0b4';
