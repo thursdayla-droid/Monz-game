@@ -1463,13 +1463,13 @@ describe('お守りの スキル(2026-12-02)', () => {
 });
 
 describe('ワールド2(2026-12-02)', () => {
-  it('ステージ 11〜20 は 広い 原っぱ・しかけは 1〜3つ(鐘・噴水・鍵)・のこりは 敵を 倒す', () => {
+  it('ステージ 11〜20 は 広い 原っぱ・しかけは 1〜3つ(鐘・噴水・鍵)・のこりは 敵を 倒す(扉なしの 敵の 多い 門も。2026-12-03)', () => {
     const seen = new Set<string>();
     const counts = new Set<number>();
     let s = newAdventure(9, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
     for (let seed = 1; seed < 80; seed++) {
       const t = newAdventure(seed, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 11);
-      const g = t.puzzles.filter((z) => z.kind !== 'kill');
+      const g = t.puzzles.filter((z) => z.kind !== 'kill' && !z.many);
       expect(g.length).toBeGreaterThanOrEqual(1);
       expect(g.length).toBeLessThanOrEqual(3);
       counts.add(g.length);
@@ -1670,5 +1670,38 @@ describe('2026-12-03 みんなで 行くと 経験値と コインを 割る', (
     const want = Math.max(1, Math.floor(S.killExp(3, m.mobKind, false) / 2));
     expect(a.earnExp).toBe(want);
     expect(a.earnCoins).toBe(Math.max(1, Math.floor(S.ADV.reward.mob.coins / 2)));
+  });
+});
+
+describe('宝箱と 扉(2026-12-03)', () => {
+  const st = { hp: 50, power: 50, tough: 50, speed: 50, tech: 50 } as never;
+  it('宝箱は 10% ぐらいの 階に 1つ・わき道の 壁ぎわ', () => {
+    let n = 0;
+    for (let seed = 1; seed <= 600; seed++) {
+      const s = newAdventure(seed, st, 1 + (seed % 20));
+      if (!s.chest) continue;
+      n++;
+      const c = s.chest;
+      expect(s.floor.sides.some((sd) => !sd.house && c.cx >= sd.room.x && c.cx < sd.room.x + sd.room.w && c.cy >= sd.room.y && c.cy < sd.room.y + sd.room.h)).toBe(true);
+    }
+    expect(n).toBeGreaterThan(30);
+    expect(n).toBeLessThan(95);
+  });
+  it('あけると 装備が 1つ 出る', () => {
+    let seed = 1;
+    let s = newAdventure(seed, st, 3);
+    while (!s.chest) s = newAdventure(++seed, st, 3);
+    const c = s.chest!;
+    s.player.x = c.x;
+    s.player.z = c.z + 1.6;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false }, 0.016);
+    expect(c.open).toBe(true);
+    expect([...s.drops.map((d) => d.item), ...s.bag].some((it) => it.kind === 'gear')).toBe(true);
+  });
+  it('正解の 道の 閉じた 扉は へった(ワールド1 は しかけ 1つ + 倒す 1つ)', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = newAdventure(seed, st, 2);
+      expect(s.puzzles.filter((z) => !z.solved).length).toBe(2);
+    }
   });
 });

@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, DOOR, FIELD_PROPS, FLOOR, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
+import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -618,6 +618,7 @@ export type AdvEvent =
   | { kind: 'mobFx'; style: string; x: number; z: number; dir: number; r: number; arc: number }
   | { kind: 'tcombo'; n: number; x: number; z: number }
   | { kind: 'house'; state: 'wait' | 'locked' | 'done'; x: number; z: number }
+  | { kind: 'chest'; x: number; z: number }
   | { kind: 'crate'; x: number; z: number; prop: number; broken: boolean }
   | { kind: 'lose' };
 
@@ -640,6 +641,8 @@ export interface Puzzle {
   bells?: { x: number; z: number; rung: boolean }[];
   /** 噴水の 元栓(fountain・ワールド2): 止めると 水の かべが 消える */
   valve?: { x: number; z: number; on: boolean };
+  /** 扉は ないが 敵は 多い 部屋(2026-12-03 企画者「ドアが ある 方が 正解とは かぎらない」→ 正解の 道の 扉を へらした。敵の 数は 前の まま) */
+  many?: boolean;
 }
 
 /** こわせる 木箱(2026-11-26 企画者「木箱は 壊れて アイテムが 出る」)。prop = floor.props の 番号 */
@@ -661,6 +664,8 @@ export interface AdvState {
   floor: Floor;
   /** モンスター部屋(2026-11-27 企画者): idle → 入ると wait(10秒) → locked(とじこめ・敵が いっぱい) → done(全部 倒す か 1分) */
   house: { state: 'idle' | 'wait' | 'locked' | 'done'; t: number } | null;
+  /** 宝箱(2026-12-03 企画者「ステージ 10個 回って 1つ だけ 出る ぐらい」・わき道の 部屋の 壁ぎわ)。cx・cy = マス */
+  chest?: { x: number; z: number; cx: number; cy: number; open: boolean } | null;
   crates: Crate[];
   /** 部屋ごとの しかけ(puzzles[i] で 扉 i が ひらく) */
   puzzles: Puzzle[];
@@ -878,16 +883,18 @@ function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
   const pool = (['bell', 'fountain', 'key'] as PuzzleKind[]).sort(() => rng() - 0.5);
   const slots = f.doors.length - (boss ? 1 : 0);
   const n = 1 + Math.floor(rng() * 3);
-  const kinds: PuzzleKind[] = [...pool.slice(0, n), ...Array<PuzzleKind>(slots - n).fill('kill')];
+  // 2026-12-03 企画者「ドアが ある 方が 正解とは かぎらない」→ 敵を 倒す 門は 2つ だけ・のこりは 門なし(敵の 数は 前の まま many)【仮】
+  const kinds: PuzzleKind[] = [...pool.slice(0, n), ...Array.from({ length: slots - n }, (_, k) => (k < 2 ? 'kill' : 'many') as PuzzleKind)];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
   if (boss) kinds.push('kill');
   const list: PuzzleKind[] = kinds.slice(0, f.doors.length);
-  return list.map((kind, room) => {
+  return list.map((k0, room) => {
     const r = f.rooms[room];
-    const z: Puzzle = { room, kind, solved: kind === 'none' };
+    const kind = (k0 as string) === 'many' ? 'none' : k0;
+    const z: Puzzle = { room, kind, solved: kind === 'none', ...((k0 as string) === 'many' ? { many: true } : {}) };
     if (kind === 'bell') {
       // 鐘 3つ(ゾーンの 上・まん中・下に ちらす)
       z.bells = [0, 1, 2].map((k) => {
@@ -917,15 +924,18 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
   // ボスの 階は ワープの 前の 部屋が ボスの 部屋(倒すまで 扉が ひらかない)
   const m = boss ? n - 2 : n - 1;
   const kinds: PuzzleKind[] = [(['switch', 'box', 'key'] as PuzzleKind[])[Math.floor(rng() * 3)]];
-  while (kinds.length < m) kinds.push(kinds.length % 2 ? 'kill' : 'none');
+  // 2026-12-03 企画者「ギミックの ドアが ある 方 進んで いれば ワープに 行けちゃう。ドアが ある 方が 正解とは かぎらない 方が いい」→ 正解の 道の 扉を へらす:
+  // 敵を 倒す 扉は 1つ だけ(前は 3つ)。のこりの 敵の 多い 部屋は 扉なし(many)【仮】
+  while (kinds.length < m) kinds.push(kinds.length === 1 ? 'kill' : kinds.length % 2 ? 'many' as PuzzleKind : 'none');
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
   const list: PuzzleKind[] = ['none', ...kinds.slice(0, m), ...(boss ? (['kill'] as PuzzleKind[]) : [])];
-  return list.map((kind, room) => {
+  return list.map((k0, room) => {
     const r = f.rooms[room];
-    const z: Puzzle = { room, kind, solved: kind === 'none' };
+    const kind = (k0 as string) === 'many' ? 'none' : k0;
+    const z: Puzzle = { room, kind, solved: kind === 'none', ...((k0 as string) === 'many' ? { many: true } : {}) };
     const at = (cx: number, cy: number) => cellToWorld(cx, cy);
     const rnd = () => at(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     if (kind === 'switch') z.plate = { ...rnd(), pressed: false };
@@ -943,6 +953,52 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
     if (!z.solved) setDoor(f, room, true);
     return z;
   });
+}
+
+/**
+ * 宝箱を 置く(2026-12-03 企画者「宝箱を 作る。ステージ 10個 回って 1つ だけ 出る ぐらいの 確率。端っこの エリアの 壁ぎわ」)。
+ * 10% の 階に 1つ【仮】。わき道の 部屋(モンスター部屋 以外)の 北の 壁ぎわ(なければ 横の 壁ぎわ)。べつの 乱数(部屋・敵は 変わらない)
+ */
+export const CHEST_RATE = 0.1;
+function placeChest(f: Floor, seed: number): AdvState['chest'] {
+  const rng = mulberry32((seed ^ 0x7f4a7c15) >>> 0);
+  if (rng() >= CHEST_RATE) return null;
+  const sides = f.sides.filter((sd) => !sd.house);
+  if (!sides.length) return null;
+  const sd = sides[Math.floor(rng() * sides.length)];
+  const r = sd.room;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? WALL : f.tiles[y * f.w + x]);
+  // 壁ぎわ(外がわが 壁)で まわりに 置き物の ない 床
+  const ok = (x: number, y: number, ox: number, oy: number) => at(x, y) === FLOOR && at(x + ox, y + oy) === WALL && at(x - 1, y) !== PROP && at(x + 1, y) !== PROP && at(x, y + 1) !== PROP && at(x, y - 1) !== PROP;
+  const north: [number, number][] = [];
+  const side: [number, number][] = [];
+  for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (ok(x, r.y, 0, -1)) north.push([x, r.y]);
+  for (let y = r.y + 1; y < r.y + r.h - 1; y++) {
+    if (ok(r.x, y, -1, 0)) side.push([r.x, y]);
+    if (ok(r.x + r.w - 1, y, 1, 0)) side.push([r.x + r.w - 1, y]);
+  }
+  const list = north.length ? north : side;
+  if (!list.length) return null;
+  const [cx, cy] = list[Math.floor(rng() * list.length)];
+  f.tiles[cy * f.w + cx] = PROP;
+  const w = cellToWorld(cx, cy);
+  return { x: w.x, z: w.z, cx, cy, open: false };
+}
+/** 宝箱を あける(そばに 来ると)。中身は その ステージで 敵が 落とす 装備(武器・頭・体・お守り)から 1つ【仮】 */
+function openChest(s: AdvState): void {
+  const c = s.chest;
+  const p = s.player;
+  if (!c || c.open || p.act === 'dead' || Math.hypot(p.x - c.x, p.z - c.z) > CELL * 0.5 + ADV.pickR) return;
+  c.open = true;
+  s.events.push({ kind: 'chest', x: c.x, z: c.z });
+  // ランクは 雑魚が 落とす 時の 割合(ステージで しぼる)
+  const rank = rollGearRank(s, ADV.drop.table.mob.map((v) => (v * 100) / ADV.drop.table.mob.reduce((a, b) => a + b, 0))) ?? 'D';
+  // 宝箱の 手前(部屋の 内がわ)に 出す
+  const r = s.floor.sides.find((sd) => c.cx >= sd.room.x && c.cx < sd.room.x + sd.room.w && c.cy >= sd.room.y && c.cy < sd.room.y + sd.room.h)?.room;
+  const mx = r ? (r.x + r.w / 2) * CELL : p.x;
+  const mz = r ? (r.y + r.h / 2) * CELL : p.z;
+  const d = Math.hypot(mx - c.x, mz - c.z) || 1;
+  putDrop(s, c.x + ((mx - c.x) / d) * 1.4, c.z + ((mz - c.z) / d) * 1.4, gearItem(s, rank));
 }
 
 /** わき道の 部屋の モブの 部屋番号(-100, -101, …)・モンスター部屋で 出た モブ(-50) */
@@ -964,6 +1020,7 @@ export function toPlace(s: AdvState, kind: PlaceKind): AdvState {
   s.puzzles = [];
   s.crates = [];
   s.house = null;
+  s.chest = null;
   s.exitOpen = false;
   s.player.x = floor.start.x;
   s.player.z = floor.start.z;
@@ -1043,7 +1100,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   // (2026-11-28 企画者「敵 もう少し 気持ち 多く」3〜4・0〜2 → 4〜5・1〜3)
   floor.rooms.forEach((r, i) => {
     if (i === 0 || i === floor.rooms.length - 1 || (boss && i === bossRoom)) return;
-    const kind = puzzles[i]?.kind;
+    const kind = puzzles[i]?.many ? 'kill' : puzzles[i]?.kind;
     // ワールド2 は 敵を 多めに(倒す 門 5〜6・ほか 3〜4)【仮】
     const n = field ? (kind === 'kill' ? 5 + Math.floor(rng() * 2) : 3 + Math.floor(rng() * 2)) : kind === 'kill' ? 4 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
     for (let k = 0; k < more(n); k++) addMob(r, i);
@@ -1069,8 +1126,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     }
   }
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
+  const chest = placeChest(floor, seed);
   return {
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
+    ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
     floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
@@ -3709,6 +3768,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         moveBy(s, b, (dx / d) * pb, (dz / d) * pb, mobR(b));
       }
     }
+  openChest(s);
   if (p.act !== 'dead') pickUp(s);
   stepHouse(s, dt);
   stepPuzzles(s, dt);

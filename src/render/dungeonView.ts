@@ -2007,6 +2007,52 @@ export class DungeonView {
   private mobShotObjs = new Map<number, THREE.Object3D>();
   private fieldObjs = new Map<number, THREE.Object3D>();
   private mobFireObjs = new Map<number, THREE.Object3D>();
+  /** 宝箱(2026-12-03)。【仮】の 形(企画者の 3D が できたら 入れかえ) */
+  private chestObj: THREE.Group | null = null;
+  private chestOf: object | null = null;
+  private chestStep(s: AdvState, now: number): void {
+    const c = s.chest;
+    if (this.chestObj && this.chestOf !== c) {
+      this.scene.remove(this.chestObj);
+      this.chestObj = null;
+    }
+    if (!c) return;
+    if (!this.chestObj) {
+      const g = new THREE.Group();
+      const wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a });
+      const gold = new THREE.MeshLambertMaterial({ color: 0xffc83a, emissive: 0x553300 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.9), wood);
+      body.position.y = 0.4;
+      body.castShadow = true;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.12, 0.94), gold);
+      band.position.y = 0.62;
+      const lid = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 16, 1, false, 0, Math.PI), wood);
+      top.rotation.z = Math.PI / 2;
+      top.position.z = 0.45;
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.08), gold);
+      lock.position.set(0, -0.02, 0.92);
+      lid.add(top, lock);
+      lid.position.set(0, 0.8, -0.45);
+      // 中の 光(あけた 時)
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe07a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.setScalar(2.4);
+      glow.position.y = 1.1;
+      g.add(body, band, lid, glow);
+      g.userData = { lid, glow };
+      g.position.set(c.x, 0, c.z);
+      // 壁に 背を むける(部屋の 内がわを むく)
+      const r = s.floor.sides.find((sd) => c.cx >= sd.room.x && c.cx < sd.room.x + sd.room.w && c.cy >= sd.room.y && c.cy < sd.room.y + sd.room.h)?.room;
+      if (r) g.rotation.y = Math.atan2((r.x + r.w / 2) * CELL - c.x, (r.y + r.h / 2) * CELL - c.z);
+      this.scene.add(g);
+      this.chestObj = g;
+      this.chestOf = c;
+    }
+    const { lid, glow } = this.chestObj.userData as { lid: THREE.Group; glow: THREE.Sprite };
+    const want = c.open ? -1.9 : 0;
+    lid.rotation.x += (want - lid.rotation.x) * 0.12;
+    (glow.material as THREE.SpriteMaterial).opacity = c.open ? 0.5 + 0.2 * Math.sin(now * 4) : 0;
+  }
   private trapObjs = new Map<number, THREE.Object3D>();
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
@@ -4888,6 +4934,7 @@ export class DungeonView {
         sp.position.y = h * 0.45;
       }
     }
+    this.chestStep(s, now);
     for (const [id, o] of this.mobFireObjs) if (!liveMF.has(id)) {
       this.scene.remove(o);
       this.mobFireObjs.delete(id);

@@ -676,6 +676,10 @@ export class AdventureScene extends Phaser.Scene {
         audio.se('mcHeal');
       }
       else if (e.kind === 'full') this.message('BAG FULL!');
+      else if (e.kind === 'chest') {
+        audio.se('cheer');
+        this.message('TREASURE!');
+      }
     }
     // お守りを 付けかえた: スキルを 使える／使えない に
     if (rpgTest() && (s.gear.charm?.name ?? '') !== this.charmSeen) {
