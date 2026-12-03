@@ -1808,20 +1808,28 @@ function readGltf(url: string): Promise<{ scene: THREE.Object3D }> {
   p = new Promise((ok, ng) => {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    if (url.startsWith('data:')) {
-      const bin = atob(url.slice(url.indexOf(',') + 1));
-      const buf = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-      // iPhone の アプリでは 絵を fetch で 読めないので、その間だけ createImageBitmap を かくす(animeField と 同じ)
+    // 絵は ふつうの 画像で 読む(createImageBitmap を かくす)。
+    // 2026-12-03 企画者「急に 一瞬 止まって キャラ 黒く なって 音も なくなった」→ iPhone が 描く 道具を 一度 失って 戻した 時、
+    // createImageBitmap の 絵は 消えて いて 描き直せず 黒く なる。ふつうの 画像なら 描き直せる
+    const parse = (buf: ArrayBuffer) => {
       const w = window as unknown as { createImageBitmap?: unknown };
       const cib = w.createImageBitmap;
       w.createImageBitmap = undefined;
       try {
-        loader.parse(buf.buffer, '', ok, ng);
+        loader.parse(buf, '', ok, ng);
       } finally {
         w.createImageBitmap = cib;
       }
-    } else loader.load(url, ok, undefined, ng);
+    };
+    if (url.startsWith('data:')) {
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      parse(buf.buffer);
+    } else
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then(parse, ng);
   });
   // 覚えて おく 3D の 絵は 場面を かえても 片づけない
   p.then((g) => g.scene.traverse((o) => {

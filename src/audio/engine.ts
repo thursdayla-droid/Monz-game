@@ -60,6 +60,14 @@ class AudioEngine {
         if (document.hidden) void this.ctx.suspend();
         else void this.ctx.resume();
       });
+      // 2026-12-03 企画者「急に 音も なくなった」: iPhone が 音を 止めた(interrupted)時は、次に さわった 時に もどす
+      document.addEventListener(
+        'pointerdown',
+        () => {
+          if (this.ctx && !document.hidden && this.ctx.state !== 'running') void this.ctx.resume();
+        },
+        true,
+      );
     }
     this.touched = true;
     if (this.ctx.state !== 'running') void this.ctx.resume();
