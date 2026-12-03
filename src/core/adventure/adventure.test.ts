@@ -1701,7 +1701,33 @@ describe('宝箱と 扉(2026-12-03)', () => {
   it('正解の 道の 閉じた 扉は へった(ワールド1 は しかけ 1つ + 倒す 1つ)', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const s = newAdventure(seed, st, 2);
-      expect(s.puzzles.filter((z) => !z.solved).length).toBe(2);
+      expect(s.puzzles.filter((z) => !z.solved && !z.side).length).toBe(2);
     }
+  });
+  it('わき道にも 扉(半分ぐらい)。つながる 部屋の 敵を 倒すと ひらく', () => {
+    let n = 0;
+    let all = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = newAdventure(seed, st, 4);
+      const side = s.puzzles.filter((z) => z.side);
+      n += side.length;
+      all += s.floor.sides.filter((sd) => !sd.house && sd.from !== 0).length;
+      expect(s.floor.doors.length).toBe(s.puzzles.length);
+    }
+    expect(n).toBeGreaterThan(all * 0.3);
+    expect(n).toBeLessThan(all * 0.7);
+    let seed = 1;
+    let s = newAdventure(seed, st, 4);
+    while (!s.puzzles.some((z) => z.side)) s = newAdventure(++seed, st, 4);
+    const i = s.puzzles.findIndex((z) => z.side);
+    const z = s.puzzles[i];
+    const cell = s.floor.doors[i].cells[0];
+    expect(s.floor.tiles[cell]).toBe(DOOR);
+    s.mobs.forEach((m, k) => {
+      if (s.mobRoom[k] === z.room) (m.hp = 0), (m.act = 'dead');
+    });
+    stepAdventure(s, { mx: 0, mz: 0, attack: false }, 0.016);
+    expect(z.solved).toBe(true);
+    expect(s.floor.tiles[cell]).toBe(FLOOR);
   });
 });

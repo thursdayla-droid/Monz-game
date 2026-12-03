@@ -643,6 +643,8 @@ export interface Puzzle {
   valve?: { x: number; z: number; on: boolean };
   /** 扉は ないが 敵は 多い 部屋(2026-12-03 企画者「ドアが ある 方が 正解とは かぎらない」→ 正解の 道の 扉を へらした。敵の 数は 前の まま) */
   many?: boolean;
+  /** わき道の 扉(room = つながる 一本道の 部屋。その 部屋の 敵を 全部 倒すと ひらく) */
+  side?: boolean;
 }
 
 /** こわせる 木箱(2026-11-26 企画者「木箱は 壊れて アイテムが 出る」)。prop = floor.props の 番号 */
@@ -956,6 +958,27 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
 }
 
 /**
+ * わき道の 扉(2026-12-03 企画者「わき道にも ドアが あったり しよう」)。半分の わき道【仮】(モンスター部屋・はじまりの 部屋・ボスの 部屋 から の 道は なし)。
+ * つながる 部屋の 敵を 全部 倒すと ひらく(その 部屋の 正解の 扉と いっしょに ひらく ことも ある)。扉の 番号は 一本道の 扉の あと
+ */
+export const SIDE_DOOR_RATE = 0.5;
+function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number): void {
+  const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
+  for (const sd of f.sides) {
+    if (sd.house || sd.from === 0 || sd.from === f.rooms.length - 1 || sd.from === bossRoom || sd.door.length < 2) continue;
+    if (rng() >= SIDE_DOOR_RATE) continue;
+    const xs = sd.door.map((c) => c % f.w);
+    const ys = sd.door.map((c) => Math.floor(c / f.w));
+    const horiz = ys[0] !== ys[1];
+    const x = ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * CELL;
+    const z = ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * CELL;
+    f.doors.push({ cells: [...sd.door], x, z, horiz });
+    puzzles.push({ room: sd.from, kind: 'kill', solved: false, side: true });
+    setDoor(f, f.doors.length - 1, true);
+  }
+}
+
+/**
  * 宝箱を 置く(2026-12-03 企画者「宝箱を 作る。ステージ 10個 回って 1つ だけ 出る ぐらいの 確率。端っこの エリアの 壁ぎわ」)。
  * 10% の 階に 1つ【仮】。わき道の 部屋(モンスター部屋 以外)の 北の 壁ぎわ(なければ 横の 壁ぎわ)。べつの 乱数(部屋・敵は 変わらない)
  */
@@ -1126,6 +1149,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     }
   }
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
+  sideDoors(floor, puzzles, seed, boss ? bossRoom : -1);
   const chest = placeChest(floor, seed);
   return {
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
@@ -3887,7 +3911,7 @@ function stepPuzzles(s: AdvState, dt: number): void {
   s.puzzles.forEach((z, i) => {
     if (z.solved) return;
     let done = false;
-    if (z.kind === 'kill') done = s.mobs.every((m, k) => s.mobRoom[k] !== i || m.act === 'dead');
+    if (z.kind === 'kill') done = s.mobs.every((m, k) => s.mobRoom[k] !== z.room || m.act === 'dead');
     else if (z.kind === 'switch' && z.plate) {
       if (Math.hypot(p.x - z.plate.x, p.z - z.plate.z) < Z.plate) done = true;
     } else if (z.kind === 'box' && z.box && z.plate) {
