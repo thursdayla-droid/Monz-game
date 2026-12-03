@@ -1206,7 +1206,8 @@ describe('冒険の 動き', () => {
     for (const seed of [1, 2, 3]) {
       const s = play(seed);
       expect(s.result).toBe('clear');
-      expect(s.puzzles.every((z) => z.solved)).toBe(true);
+      // わき道の 扉(2026-12-03)は 解かなくても いい
+      expect(s.puzzles.every((z) => z.solved || z.side)).toBe(true);
       // 2026-11-30 倒した 敵ごとに もらえる(クリアの ごほうびは なし)
       const boss = s.mobs.filter((m) => m.act === 'dead' && isBoss(m)).length;
       if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: s.earnExp ?? 0 });
@@ -1704,7 +1705,7 @@ describe('宝箱と 扉(2026-12-03)', () => {
       expect(s.puzzles.filter((z) => !z.solved && !z.side).length).toBe(2);
     }
   });
-  it('わき道にも 扉(3分の1ぐらい)。つながる 部屋の 敵を 倒すと ひらく', () => {
+  it('わき道にも 扉(3つに 1つ ぐらい・正解の 道に 扉が ない 部屋の わき道には できれば かならず 1つ)。つながる 部屋の 敵を 倒すと ひらく', () => {
     let n = 0;
     let all = 0;
     for (let seed = 1; seed <= 60; seed++) {
@@ -1714,8 +1715,8 @@ describe('宝箱と 扉(2026-12-03)', () => {
       all += s.floor.sides.filter((sd) => !sd.house && sd.from !== 0).length;
       expect(s.floor.doors.length).toBe(s.puzzles.length);
     }
-    expect(n).toBeGreaterThan(all * 0.18);
-    expect(n).toBeLessThan(all * 0.48);
+    expect(n).toBeGreaterThan(all * 0.25);
+    expect(n).toBeLessThan(all * 0.75);
     let seed = 1;
     let s = newAdventure(seed, st, 4);
     while (!s.puzzles.some((z) => z.side)) s = newAdventure(++seed, st, 4);

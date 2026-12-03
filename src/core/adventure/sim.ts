@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type PlaceSpot, type Room } from './dungeon';
+import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -965,9 +965,18 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
 export const SIDE_DOOR_RATE = 0.33;
 function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number): void {
   const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
-  for (const sd of f.sides) {
-    if (sd.house || sd.from === 0 || sd.from === f.rooms.length - 1 || sd.from === bossRoom || sd.door.length < 2) continue;
-    if (rng() >= SIDE_DOOR_RATE) continue;
+  const cand = f.sides.filter((sd) => !(sd.house || sd.from === 0 || sd.from === f.rooms.length - 1 || sd.from === bossRoom || sd.door.length < 2));
+  const pick = cand.filter(() => rng() < SIDE_DOOR_RATE);
+  // 2026-12-03 企画者「ドアが ない 方が 正解の 道の 場合も ほしい」→ 正解の 道に 扉が ない 部屋の わき道に 扉を、できる 階では かならず 1つ
+  // (数は ふやさない: ほかの わき道の 扉と 入れかえ)
+  const openMain = (sd: SideRoom) => !!puzzles[sd.from]?.solved;
+  const pool = cand.filter(openMain);
+  if (pool.length && !pick.some(openMain)) {
+    const other = pick.findIndex((sd) => !openMain(sd));
+    if (other >= 0) pick.splice(other, 1);
+    pick.push(pool[Math.floor(rng() * pool.length)]);
+  }
+  for (const sd of pick) {
     const xs = sd.door.map((c) => c % f.w);
     const ys = sd.door.map((c) => Math.floor(c / f.w));
     const horiz = ys[0] !== ys[1];
