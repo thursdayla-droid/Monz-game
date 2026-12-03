@@ -623,8 +623,7 @@ export class AdventureScene extends Phaser.Scene {
     }
     const shape = this.aim ? aimPreview(s, this.aim.slot, this.aim.dir) : null;
     this.view.setAim(shape && this.aim ? { ...shape, dir: this.aim.dir ?? s.player.face, auto: this.aim.dir === null } : null);
-    // 拳闘士の 技は 1発 1発 重く(長めに 止める)
-    for (const e of s.events) if (e.kind === 'hit' && e.target !== 0) this.hitStop = Math.max(this.hitStop, s.brawler && s.player.act === 'tech' ? 0.12 : e.crit || s.chain === 3 ? 0.09 : 0.05);
+    // 2026-12-03 企画者「敵に 攻撃 当たると カクカク 止まるの やめて」→ 当てた 時に 止めない(11-26 の 止める 手ごたえは やめ)
     if (this.bagOpen && s.events.some((e) => e.kind === 'pick')) this.bagRedraw?.();
     // 2026-12-02 企画者「敵を 倒して ゲット したら そのまま 入って ほしい」→ 倒した その場で 経験値と コインを 受け取る
     for (const e of s.events)
