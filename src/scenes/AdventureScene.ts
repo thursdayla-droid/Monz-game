@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
+import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
@@ -335,7 +336,8 @@ export class AdventureScene extends Phaser.Scene {
     root.insertAdjacentHTML(
       'beforeend',
       `<div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 62px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -365,6 +367,12 @@ export class AdventureScene extends Phaser.Scene {
       this.wallet();
     }
     $('.back').addEventListener('click', () => this.leave());
+    // 2026-12-03 企画者「冒険モード だけ。左上の 戻るの 下に じゃまに ならない ように 設定。そこから 省エネと 音を 変えられる ように」
+    $('.advSet').addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      audio.se('tap');
+      this.openSettings();
+    });
     // 2026-11-09 企画者「横から 縦に すると 戻る 押せない」→「横にしてね」の 上にも もどる
     $('.rback').addEventListener('click', () => this.leave());
     $('.leave').addEventListener('click', () => this.leave());
@@ -1236,6 +1244,52 @@ export class AdventureScene extends Phaser.Scene {
     const goalEl = root.querySelector('.goal') as HTMLElement;
     goalEl.innerHTML = goal + (s.keys > 0 ? '　🔑' : '');
     goalEl.style.visibility = goalEl.innerHTML ? 'visible' : 'hidden';
+  }
+
+  /** 冒険の 設定(音・省エネ)。開いて いる 間も ゲームは 進む */
+  private openSettings(): void {
+    const root = this.root;
+    if (!root || root.querySelector('.setOv')) return;
+    const ov = document.createElement('div');
+    ov.className = 'setOv';
+    ov.style.cssText = `position:absolute;inset:0;z-index:30;background:#0d0614b3;display:flex;align-items:center;justify-content:center;font-family:${UI_FONT}`;
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fbf1dc;color:#16101c;border:5px solid #16101c;border-radius:18px;padding:14px 20px;min-width:300px;text-align:center';
+    ov.appendChild(box);
+    const btn = 'font:900 20px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:2px 14px;background:#8a35e0;color:#fff';
+    const draw = () => {
+      const bars = (v: number) => Array.from({ length: VOLUME_STEPS }, (_, i) => `<i style="display:inline-block;width:9px;height:${8 + i * 2}px;margin:0 1px;border-radius:2px;vertical-align:bottom;background:${i < v ? '#ff8a1f' : '#d9c7a0'}"></i>`).join('');
+      const row = (k: 'bgm' | 'se', name: string) =>
+        `<div style="display:flex;align-items:center;gap:10px;margin:8px 0"><b style="width:64px;text-align:left;font-size:17px">${name}</b><button data-k="${k}" data-d="-1" style="${btn}">−</button><span style="flex:1">${bars(audio.settings[k])}</span><button data-k="${k}" data-d="1" style="${btn}">＋</button></div>`;
+      box.innerHTML = `<div style="font-weight:900;font-size:22px;margin-bottom:4px">設定</div>${row('bgm', 'BGM')}${row('se', '効果音')}
+        <div style="display:flex;align-items:center;gap:10px;margin:12px 0 4px"><div style="text-align:left;flex:1"><b style="font-size:17px">省エネ</b><div style="font-size:11px;color:#6a5a7a">スマホが 熱く なりにくい（少し ぼやける）</div></div>
+        <button class="eco" style="font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:4px 16px;color:#fff;background:${ecoMode.on ? '#2fae5a' : '#8a7a9a'}">${ecoMode.on ? 'ON' : 'OFF'}</button></div>
+        <button class="shut" style="margin-top:10px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 26px;background:#ffd23a;color:#16101c">とじる</button>`;
+    };
+    draw();
+    ov.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const t = e.target as HTMLElement;
+      if (t === ov || t.classList.contains('shut')) {
+        audio.se('tap');
+        ov.remove();
+        return;
+      }
+      if (t.classList.contains('eco')) {
+        this.view?.setEco(!ecoMode.on);
+        audio.se('select');
+        const dv = root.querySelector('.devEco');
+        if (dv) dv.textContent = `省エネ：${ecoMode.on ? 'ON' : 'OFF'}`;
+        return draw();
+      }
+      const k = t.dataset.k as 'bgm' | 'se' | undefined;
+      if (k) {
+        audio.setVolume(k, Math.max(0, Math.min(VOLUME_STEPS, audio.settings[k] + Number(t.dataset.d))));
+        audio.se(k === 'se' ? 'select' : 'tap');
+        draw();
+      }
+    });
+    root.appendChild(ov);
   }
 
   private msgT = 0;
