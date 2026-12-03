@@ -6,7 +6,7 @@ import type { Proficiency } from '../core/battle3d/config';
 import { ANIME, type TechId } from '../core/battle3d/animeConfig';
 import { formAt, growTechs, SLOT_LEVELS, slotsAt } from '../core/battle3d/techLearn';
 import { LifeRecord, loadLife } from '../core/lifeSave';
-import { addStats, autoGrowthAt, ONLINE_LEVEL, onlineStats, speciesStats, type StatKey } from '../core/stats';
+import { addStats, autoGrowthAt, speciesStats, type StatKey } from '../core/stats';
 import { applySnap, snapOf, type NetSnap } from '../core/battle3d/netSync';
 import { curRoom, setRoom, type OnlineRoom } from '../net/online';
 import type { RumbleFoe } from './rumbleOnline';
@@ -292,18 +292,10 @@ export class Battle3DScene extends Phaser.Scene {
       const inst = instinctFor(dsp, stats);
       me = { ...me, species: dsp, name: dsp === 'bunk' ? me.name : dsp.toUpperCase(), stats, instinct: inst, techs: growTechs(dsp, level, stats, undefined, inst).state.equipped };
     }
-    // オンライン対戦: 2人とも Lv.50 に そろえる【仮】(2026-12-03 企画者「同じに そろえる」)。見た目は ほんとうの 形
+    // オンライン対戦: 育って いる ところ(レベル・ステータス・覚えた 技)の まま(2026-12-03 企画者「50に 揃えないで いいや」)
     const online = this.params.mode === 'online' && this.params.net && curRoom() ? this.params.net : undefined;
-    let onlineLearned: string[] | null = null;
     if (online) {
       const myLv = level;
-      level = ONLINE_LEVEL;
-      const stats = onlineStats(mon);
-      const inst = instinctFor(me.species, stats);
-      const g = growTechs(me.species, level, stats, undefined, inst, mon.growType ?? null).state;
-      onlineLearned = g.learned;
-      const mine = (mon.techs?.equipped ?? []).filter((n) => g.learned.includes(n));
-      me = { ...me, stats, instinct: inst, techs: mine.length ? mine : g.equipped };
       this.net = {
         room: curRoom()!,
         host: curRoom()!.isHost,
@@ -346,13 +338,12 @@ export class Battle3DScene extends Phaser.Scene {
       if (keep.length) me.techs = keep;
     }
     this.learned = devPick && isPreview() ? growTechs(me.species, level, me.stats, undefined, me.instinct).state.learned : mon.techs?.learned ?? me.techs ?? [];
-    if (onlineLearned) this.learned = onlineLearned;
     // 形態で通常攻撃が変わる(Lv.30 で4連・Lv.60 で5連)
     me.form = formAt(level);
     foe.form = stage ? stage.enemy.form : formAt(foeLevel);
     // オンライン: 相手は 技えらびの あとに とどく(それまでは 名前と 種族だけ)
     if (online && this.net) {
-      Object.assign(foe, { name: online.foe.nm, species: online.foe.sp, stats: me.stats, instinct: me.instinct, techs: [], proficiency: { ...START_PROFICIENCY }, form: formAt(ONLINE_LEVEL) });
+      Object.assign(foe, { name: online.foe.nm, species: online.foe.sp, stats: me.stats, instinct: me.instinct, techs: [], proficiency: { ...START_PROFICIENCY }, form: formAt(online.foe.lv) });
       me.proficiency = { ...START_PROFICIENCY };
       this.net.me = me;
       this.foeLevel = online.foe.lv;

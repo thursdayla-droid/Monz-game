@@ -120,7 +120,7 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
   };
   const first = () => {
     foe = null;
-    card.innerHTML = `<h3>オンライン対戦</h3><p>友だちと 部屋の 番号で つないで たたかう。レベルは 2人とも Lv.50 に そろうよ。</p>
+    card.innerHTML = `<h3>オンライン対戦</h3><p>友だちと 部屋の 番号で つないで たたかう。</p>
       <button class="bt make">部屋を 作る<small>番号を 友だちに 教える</small></button>
       <button class="bt join">部屋に 入る<small>友だちの 番号を 入れる</small></button>
       <button class="bt sub cl">とじる</button>`;

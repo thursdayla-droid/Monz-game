@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newAnimeBattle, stepAnime, type AnimeEntrant } from './anime';
 import { applySnap, snapOf, swapSides } from './netSync';
-import { onlineStats, ONLINE_LEVEL, STAT_KEYS, zeroStats } from '../stats';
 
 const ent = (species: string, name: string): AnimeEntrant => ({
   name,
@@ -35,12 +34,5 @@ describe('オンライン対戦の 送りかた', () => {
     const guest = newAnimeBattle(ent('mofu', 'B'), ent('bunk', 'A'), 2, 'manual');
     const ev = applySnap(guest, snapOf(host, [{ kind: 'ko', side: 1 }]), true);
     expect(ev).toEqual([{ kind: 'ko', side: 0 }]);
-  });
-  it(`オンラインは Lv.${ONLINE_LEVEL} に そろえる(振り分けの 割合は そのまま)`, () => {
-    const a = onlineStats({ species: 'bunk', uid: 'x', auto: zeroStats(), alloc: { hp: 0, power: 4, tough: 0, speed: 0, tech: 0 }, love: 0 });
-    const b = onlineStats({ species: 'bunk', uid: 'x', auto: zeroStats(), alloc: zeroStats(), love: 0 });
-    const sum = (s: typeof a) => STAT_KEYS.reduce((n, k) => n + s[k], 0);
-    expect(sum(a)).toBe(sum(b));
-    expect(a.power).toBeGreaterThan(b.power);
   });
 });
