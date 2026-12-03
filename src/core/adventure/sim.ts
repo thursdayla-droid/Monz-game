@@ -169,8 +169,8 @@ export const ADV = {
   mob: { r: 0.6, hp: 28, atk: 7, speed: 3.0, aggro: 9, range: 1.5, windup: 0.55, cool: 1.3, knock: 2.5 },
   /** 【仮】ごほうび: モブ1体・クリア */
   // 2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値 つけたい」→ 倒した 敵ごとに もらえる(クリアの ごほうびは なし)【仮】
-  // 2026-12-03 企画者「冒険 経験値 多すぎ。今の 半分 くらい」→ 5・40・80 を 半分(雑魚は 2.5 = 2 と 3 を 交互)
-  reward: { mob: { exp: 2.5, coins: 3 }, mid: { exp: 20, coins: 25 }, boss: { exp: 40, coins: 50 } } as Record<'mob' | 'mid' | 'boss', { exp: number; coins: number }>,
+  // 経験値は killExp(2026-12-03 敵の 強さ・ステージで かわる)。ここの exp は 使わない
+  reward: { mob: { exp: 2, coins: 3 }, mid: { exp: 20, coins: 25 }, boss: { exp: 40, coins: 50 } } as Record<'mob' | 'mid' | 'boss', { exp: number; coins: number }>,
   hurtTime: 0.25,
   /** 【仮】階ごとに 敵が 強くなる 割合(1階ふえるごと)。2026-11-24 企画者「10階は ソロで Lv20 で ぎりぎり」 */
   grow: { hp: 0.25, atk: 0.15, tough: 4 },
@@ -688,8 +688,6 @@ export interface AdvState {
   jabForm?: number;
   /** 倒した 敵で もらった 経験値・コイン(この 階) */
   earnExp?: number;
-  /** はんぱも ふくめた 経験値(雑魚 2.5 の ため) */
-  earnExpRaw?: number;
   earnCoins?: number;
   events: AdvEvent[];
   techs: (AdvTech | null)[];
@@ -4082,13 +4080,21 @@ export const playerRoom = (s: AdvState): number => roomAt(s.floor, s.player.x, s
 export function adventureReward(s: AdvState): { exp: number; coins: number } {
   return { exp: s.earnExp ?? 0, coins: s.earnCoins ?? 0 };
 }
+/**
+ * 敵を 倒した 時の 経験値(2026-12-03 企画者「経験値は 敵の 強さに よって 変えて。ステージ 1〜10 は 1から 3 とか」)。
+ * ふつうの 敵: 弱い 1・ふつう 2・強い 3(ステージ 11〜20 は +1 で 2〜4)。
+ * ボス: ステージ 5 = 15・10 = 25・15 = 30・20 = 50(同じ日「ステージで 増やす」)
+ */
+export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3 };
+export const BOSS_EXP: Record<number, number> = { 5: 15, 10: 25, 15: 30, 20: 50 };
+export function killExp(floorNo: number, kind: string | undefined, boss: boolean): number {
+  if (boss) return BOSS_EXP[floorNo] ?? (floorNo % 10 === 0 ? 25 : 15) + Math.floor((floorNo - 1) / 10) * 15;
+  return (EXP_TIER[kind ?? ''] ?? 2) + (floorNo > 10 ? 1 : 0);
+}
 /** 敵を 倒した 時の ごほうび(雑魚・中ボス・ボスで ちがう)。頭の 上に 出す */
 function killReward(s: AdvState, m: Actor): void {
   const R = ADV.reward[!isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid'];
-  // 経験値は 整数で わたす(はんぱは 次へ 持ちこす)
-  const before = s.earnExpRaw ?? 0;
-  s.earnExpRaw = before + R.exp;
-  const exp = Math.floor(s.earnExpRaw) - Math.floor(before);
+  const exp = killExp(s.floorNo, m.mobKind, isBoss(m));
   s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + R.coins;
   s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: R.coins });

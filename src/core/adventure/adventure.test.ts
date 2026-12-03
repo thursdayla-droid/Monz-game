@@ -1209,7 +1209,7 @@ describe('冒険の 動き', () => {
       expect(s.puzzles.every((z) => z.solved)).toBe(true);
       // 2026-11-30 倒した 敵ごとに もらえる(クリアの ごほうびは なし)
       const boss = s.mobs.filter((m) => m.act === 'dead' && isBoss(m)).length;
-      if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: Math.floor(s.kills * ADV.reward.mob.exp) });
+      if (!boss) expect(adventureReward(s)).toEqual({ coins: s.kills * ADV.reward.mob.coins, exp: s.earnExp ?? 0 });
     }
   });
   it('弱い MONZ だと 負けることも ある(ボットは よけない)', () => {
@@ -1631,5 +1631,17 @@ describe('2026-12-03 ステージ 11〜20 の 回復', () => {
     }
     expect(seen.has('berry') && seen.has('potion')).toBe(true);
     expect(seen.has('kit')).toBe(false);
+  });
+});
+
+describe('2026-12-03 経験値は 敵の 強さで', () => {
+  it('ステージ 1〜10 は 1〜3・11〜20 は 2〜4・ボスは ステージで 増える', async () => {
+    const { killExp } = await import('./sim');
+    expect(killExp(1, 'ratz', false)).toBe(1);
+    expect(killExp(1, 'slime', false)).toBe(2);
+    expect(killExp(9, 'golem', false)).toBe(3);
+    expect(killExp(11, 'beez', false)).toBe(2);
+    expect(killExp(18, 'statue', false)).toBe(4);
+    expect([5, 10, 15, 20].map((f) => killExp(f, undefined, true))).toEqual([15, 25, 30, 50]);
   });
 });
