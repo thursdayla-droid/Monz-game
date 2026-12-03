@@ -127,6 +127,8 @@ const BTN_FRAME = 'assets/story/btn_frame.webp';
 const BTN_CPU = 'assets/story/btn_cpu.webp';
 /** MONZ RUMBLE の ロゴ(2026-11-07 企画者。元は design/rumble_ui/logo.png) */
 const LOGO = 'assets/story/rumble_logo.webp';
+/** オンライン対戦の 丸い ボタン(2026-12-03 企画者の 絵。元は design/rumble_ui/online_btn.png) */
+const ONLINE_BTN = 'assets/story/online_btn.webp';
 
 /**
  * ボタンを さわったら すすむ(2度押し しない)。
@@ -159,7 +161,7 @@ export class RumbleModeScene extends Phaser.Scene {
        <img class="logo" src="${assetUrl(LOGO)}" alt="MONZ RUMBLE">
        <div class="modes"><button class="big story">${STORY_NAME}<small>ストーリー・ぜんぶで${STORY_COUNT}ステージ</small></button>
        <button class="big free">バトルモード<small>CPU の強さを えらんで たたかう</small></button></div>
-       <button class="onl">オンライン<br>対戦<small>友だちと</small></button>`,
+       <button class="onl" style="--onl:url('${assetUrl(ONLINE_BTN)}')"><i></i><b>オンライン対戦</b></button>`,
     );
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
     $('.back').addEventListener('click', () => {
