@@ -309,3 +309,34 @@ describe('ワールド3 の ドロップ(2026-12-04)', () => {
     expect([...ranks].every((r) => ['D', 'C', 'B', 'A'].includes(r))).toBe(true);
   });
 });
+
+describe('回復の スキルで 手下も 回復(2026-12-04)', () => {
+  it('サンクチュアリの 上の 手下は 回復する', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    s.petKind = 'golem';
+    step(s, 20, 0);
+    const pet = s.minions!.find((x) => x.kind === 'pet')!;
+    pet.hp = 1;
+    pet.x = s.player.x;
+    pet.z = s.player.z;
+    s.fields.push({ id: 999, x: s.player.x, z: s.player.z, r: 3, t: 0, life: 8, next: 0, tech: SOUL as never, every: 0.5, mul: 0, color: 0, fx: 'sanct', shape: 'cross', healK: 0.035 } as never);
+    step(s, 45);
+    expect(pet.hp).toBeGreaterThan(1);
+  });
+  it('いやしのしずくを 手下の 方へ 投げると 手下が 回復する', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    s.petKind = 'golem';
+    step(s, 20, 0);
+    const pet = s.minions!.find((x) => x.kind === 'pet')!;
+    pet.hp = 1;
+    pet.x = s.player.x + 3;
+    pet.z = s.player.z;
+    pet.spd = 0;
+    s.techs[1] = { id: 'いやしのしずく', kind: 'buff', power: 0, cooldown: 2, element: '光', effect: 'なし', strength: '中' } as never;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: 0 }, 1 / 30);
+    step(s, 90);
+    expect(pet.hp).toBeGreaterThan(1);
+  });
+});

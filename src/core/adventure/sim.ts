@@ -2842,6 +2842,8 @@ function stepTechs(s: AdvState, dt: number): void {
     if (f.t >= f.next) {
       f.next = f.t + (f.every ?? T.field.every);
       if (f.healK && inField(f, p.x, p.z)) heal(s, Math.max(1, Math.round(p.maxHp * f.healK)));
+      // 2026-12-04 企画者「仲間の モンスターにも 回復系の スキルは 回復 できる ように」→ 十字の 上の 手下(仲間に した 雑魚・影の 手下 など)も 回復
+      if (f.healK) for (const mi of s.minions ?? []) if (mi.hp > 0 && mi.hp < mi.maxHp && inField(f, mi.x, mi.z)) healMinion(s, mi, Math.max(1, Math.round(mi.maxHp * f.healK)));
       // 回復 だけの 場(サンクチュアリ)は 敵に 何も しない(敵は 回復 しない)
       if (f.mul === 0) continue;
       for (const m of inCircle(s, f.x, f.z, f.r)) {
