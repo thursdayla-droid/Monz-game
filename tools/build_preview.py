@@ -324,7 +324,8 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
     if not (MJ or SLOT or MYTH or B3D) and p.startswith('assets/bgm/') and any(k in p for k in ('mahjong', 'slot', 'mythclash') + (('dash', 'slugger', 'card', 'battle') if CARE else ())):
         continue
     # 2026-12-04 冒険の ページは 15MB に 入れるため、冒険で 使わない 曲は 入れない
-    if ADV and p.startswith('assets/bgm/') and any(k in p for k in ('dash', 'slugger', 'card', 'ending', 'battle2', 'battle3', 'mythclash')):
+    # 2026-12-04 冒険の 曲が 2つに なり 15MB を こえるので、冒険で まだ 使わない 戦いの 曲(ステージ21〜)も 外す
+    if ADV and p.startswith('assets/bgm/') and (p == 'assets/bgm/battle.mp3' or any(k in p for k in ('dash', 'slugger', 'card', 'ending', 'battle2', 'battle3', 'mythclash'))):
         continue
     if p in BGM_NOT_YET or (MYTH and 'mythclash' not in p) or (B3D and 'battle' not in p and not (STORY and 'ending' in p) and not p.startswith('assets/se/')) or (B3D and not STORY and p.endswith(('battle2.mp3', 'battle3.mp3'))):
         continue

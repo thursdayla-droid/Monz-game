@@ -356,7 +356,8 @@ export class AdventureScene extends Phaser.Scene {
       this.openHideout(true);
     }
     // 2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」(街・アジト・お店も)。ステージ 11〜 は 今までの 戦闘BGM【仮】
-    audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : 'battle');
+    // 2026-12-04 企画者: 街〜ステージ10 は adventure・11〜20 は adventure2。21〜 は【仮】戦いの 曲(ワールド3 の 曲が 来るまで)
+    audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : 'battle');
     window.addEventListener('resize', this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
