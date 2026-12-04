@@ -138,7 +138,8 @@ for p in paths:
         if (ADV or RPG) and p.startswith('assets/rpg/'):
             # 2026-12-01 装備(武器・頭・体)は 小さく 見える ので もっと へらす(15MB に 入れる ため)
             # 2026-12-02 ボスの 3D は 冒険の ページ では 形を 0.25 に
-            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.5)
+            # 2026-12-04 ワールド3 の ボス 3D(3体)で 15MB を こえた → ボスは 形 0.25・色の 絵 384
+            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.25 if p.startswith('assets/rpg/boss_') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
@@ -160,6 +161,8 @@ for p in paths:
                     if (ADV or RPG) and p.startswith('assets/rpg/gear/'):
                         # 2026-12-02 ボスの 3D で 15MB を こえた → 128
                         lim = 128
+                    if (ADV or RPG) and p.startswith('assets/rpg/boss_'):
+                        lim = min(lim, 384)
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()
@@ -268,7 +271,14 @@ for p in paths:
             im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 40, method=6)
             data = bb.getvalue()
         # 2026-12-02 ワールド2 の 敵の 絵も 同じく 軽く
-        elif (ADV or RPG) and (p.startswith(('assets/adventure/w2_', 'assets/adventure/w3_')) or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju'))):
+        elif (ADV or RPG) and (p.startswith(('assets/adventure/shot_', 'assets/adventure/fx_')) or p in ('assets/adventure/mob_kingslime.webp', 'assets/adventure/mob_troll.webp')):
+            # 2026-12-04 ワールド3 の 絵で 15MB を こえた → 確認用ページ だけ 弾・攻撃の 絵は 128・路地裏の ボスの 絵は 256(ゲーム本体は そのまま)
+            bb = io.BytesIO()
+            im = Image.open(pub + p)
+            im.thumbnail((256, 256) if 'mob_' in p else (128, 128), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=50, method=6)
+            data = bb.getvalue()
+        elif (ADV or RPG) and (p.startswith(('assets/adventure/w2_', 'assets/adventure/w3_')) or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('slime', 'ratz', 'pige', 'batz', 'ghost', 'spider', 'mimic', 'shroom', 'skele', 'golem', 'acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju'))):
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
