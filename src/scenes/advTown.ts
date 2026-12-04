@@ -4,7 +4,7 @@
  */
 import { audio } from '../audio/engine';
 import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
-import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem } from '../core/adventure/shop';
+import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem, type StallItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
@@ -306,6 +306,66 @@ export interface TownCtx {
   saveBag: () => void;
   rng: () => number;
   refresh: () => void;
+}
+
+/**
+ * 海底の 商人の 露店(2026-12-04 企画者「露天を 出して、リンクベリーと 装備を 買える」)。
+ * stock = その ステージの 品物(装備は 1つずつ。買うと 売り切れ)。リンクベリーは 数を えらんで 買える
+ */
+export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | null)[]): void {
+  let q = 1;
+  const ov = panel(root, '');
+  const pn = ov.querySelector('.pn') as HTMLElement;
+  const draw = (msg = 'ようこそ… 海の 底まで よく 来たね。') => {
+    pn.innerHTML = `<button class="close">とじる</button><h2>海底の商人</h2><div class="say">${msg}</div>
+      ${stock
+        .map((x, i) => {
+          if (!x) return '';
+          const it = x.item;
+          const link = it.kind === 'herb';
+          const n = link ? q : 1;
+          const total = x.price * n;
+          const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 34) : useArtHtml(it.use ?? 'link', 28);
+          const desc = it.kind === 'herb' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[it.use ?? 'link'].desc}</small>` : '';
+          const qBtn = (d: string, t: string) => `<button class="qn" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
+          const qUi = link ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${q}</b>${qBtn('1', '＋')} ` : '';
+          return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span style="white-space:nowrap">${qUi}${total} コイン <button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>${n > 1 ? `${n}こ 買う` : '買う'}</button></span></div>`;
+        })
+        .join('')}
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
+    pn.querySelector('.close')!.addEventListener('click', () => {
+      audio.se('back');
+      ov.remove();
+    });
+    pn.querySelectorAll<HTMLButtonElement>('.qn').forEach((b) =>
+      b.addEventListener('click', () => {
+        q = Math.max(1, Math.min(10, q + Number(b.dataset.d)));
+        audio.se('tap');
+        draw();
+      }),
+    );
+    pn.querySelectorAll<HTMLButtonElement>('.by').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        const x = stock[i];
+        if (!x) return;
+        const n = x.item.kind === 'herb' ? q : 1;
+        const it: AdvItem = x.item.kind === 'herb' ? { ...x.item, n } : x.item;
+        if (ctx.coins() < x.price * n) return;
+        if (!ctx.give(it)) {
+          audio.se('back');
+          draw('持ち物が いっぱい みたいだね…');
+          return;
+        }
+        ctx.spendCoins(x.price * n);
+        if (x.item.kind === 'gear') stock[i] = null;
+        audio.se('select');
+        ctx.refresh();
+        draw(`まいど… ${itemLabel(x.item)}${n > 1 ? ` ×${n}` : ''} だよ。`);
+      }),
+    );
+  };
+  draw();
 }
 
 /** 装備屋(カウンターの 店の 人に 話す) */

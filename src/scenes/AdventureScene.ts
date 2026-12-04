@@ -4,9 +4,10 @@ import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
-import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showStall, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, TAME, throwLink, linkAimAt, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -124,6 +125,7 @@ const CSS = `
 .adv .bag .tk small{display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3}
 .adv .bag .ts i,.adv .bag .tk i{font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;margin-right:4px;color:#16101c}
 .adv .bag .close{align-self:center;font:900 16px ${UI_FONT};padding:7px 26px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c}
+.adv .stallBtn{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);font:900 17px ${UI_FONT};padding:10px 20px;border-radius:14px;border:3px solid #16101c;background:#5ae0ff;color:#16101c;box-shadow:0 4px 0 #16101c;display:none}
 .adv .smsg{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 64px);text-align:center;font:900 14px ${UI_FONT};color:#fff;text-shadow:0 2px 0 #16101c,0 0 4px #16101c;pointer-events:none;opacity:0;transition:opacity .3s;z-index:5}
 .adv .msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 min(30px,7vh) ${UI_FONT};color:#ffe680;text-shadow:0 3px 0 #16101c,0 0 4px #16101c,0 0 8px #16101c;pointer-events:none;opacity:0;transition:opacity .3s}
 .adv .result{position:absolute;inset:0;background:#0b0712d0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
@@ -142,7 +144,7 @@ const CSS = `
 /** 確認用ページかどうか(MONZ RUMBLE から 入った) */
 const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window as { __MONZ_START?: string }).__MONZ_START ?? '');
 /** 確認用: ためす レベルと 型 */
-const advDev: { level: number; type: string; species: string | null } = { level: 1, type: 'power', species: null };
+const advDev: { level: number; type: string; species: string | null; w3?: boolean } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
 const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
 /**
@@ -211,6 +213,8 @@ export class AdventureScene extends Phaser.Scene {
   create(): void {
     this.done = false;
     this.granted = false;
+    this.stallItems = null;
+    this.linkAim = null;
     this.runKey = `${Date.now()}`;
     this.rewardN = 0;
     this.stick = { x: 0, y: 0 };
@@ -261,6 +265,10 @@ export class AdventureScene extends Phaser.Scene {
     this.techNames = techs.map((t) => (t ? getTech(t.id).name : ''));
     this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1);
     if (advRun.net && !curRoom()?.isHost) this.state.netGuest = true;
+    if (isPreview() && advDev.w3 && advPlace.kind === 'dungeon') {
+      this.state.devLink = true;
+      if (!this.state.stall) placeStall(this.state);
+    }
     // 手下に した 雑魚(2026-12-04 企画者「ずっと 残る」)
     const pet = loadLife().adv?.pet;
     if (pet && pet.kind in MOB_KINDS && !isBoss({ mobKind: pet.kind } as Actor)) {
@@ -363,7 +371,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button>${advPlace.kind === 'dungeon' ? `<button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button>` : ''}<button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -374,6 +382,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="bag"><div class="box"></div></div>
        <div class="msg"></div>
        <button class="act"></button>
+       <button class="stallBtn">海底の商人</button>
        ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
@@ -381,6 +390,7 @@ export class AdventureScene extends Phaser.Scene {
     document.body.appendChild(root);
     this.root = root;
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    $('.stallBtn').addEventListener('click', () => this.openStall());
     if (this.state.place) {
       root.classList.add('inplace');
       $('.act').addEventListener('click', () => this.useSpot());
@@ -543,6 +553,16 @@ export class AdventureScene extends Phaser.Scene {
     if (isPreview()) {
       $('.devLv').addEventListener('click', () => {
         advDev.level = DEV_LEVELS[(DEV_LEVELS.indexOf(advDev.level) + 1) % DEV_LEVELS.length];
+        this.scene.restart();
+      });
+      // 2026-12-04 確認用: ワールド3 の しくみ(リンクベリーが 落ちる・露店・リンクベリー 5こ)を 今の ステージで ためす
+      root.querySelector('.devW3')?.addEventListener('click', () => {
+        advDev.w3 = !advDev.w3;
+        if (advDev.w3) {
+          addToBag(this.state.bag, { kind: 'herb', use: 'link', n: 5 }, bagCap(this.state));
+          this.learnSoul();
+          this.saveInv();
+        }
         this.scene.restart();
       });
       $('.devFl').addEventListener('click', () => {
@@ -790,6 +810,10 @@ export class AdventureScene extends Phaser.Scene {
     this.renderNet(s, dt);
     this.hud();
     if (s.result !== 'play' && !this.done) this.finish();
+    // 海底の 商人の 露店の 近く
+    const sb = this.root.querySelector('.stallBtn') as HTMLElement;
+    const showSb = nearStall(s) && !this.root.querySelector('.ov');
+    if ((sb.style.display === 'block') !== showSb) sb.style.display = showSb ? 'block' : 'none';
     // 街: 近くの 建物・人・ガチャの ボタン
     if (s.place) {
       const sp = nearSpot(s);
@@ -816,18 +840,9 @@ export class AdventureScene extends Phaser.Scene {
     rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...(old?.techs ? { techs: old.techs } : {}), bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
   }
 
-  /** 街の ボタン(入る・話す・ガチャ) */
-  private useSpot(): void {
-    const sp = nearSpot(this.state);
-    if (!sp || !this.root) return;
-    audio.se('tap');
-    const go = (kind: typeof advPlace.kind, from: string) => {
-      this.saveInv();
-      advPlace.kind = kind;
-      advPlace.from = from;
-      this.scene.restart();
-    };
-    const ctx: TownCtx = {
+  /** 店・ガチャ・倉庫・露店で 使う 中身 */
+  private townCtx(): TownCtx {
+    return {
       level: this.level,
       opened: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP,
       weapons: this.state.weapons ?? [],
@@ -871,6 +886,29 @@ export class AdventureScene extends Phaser.Scene {
       rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
       refresh: () => this.wallet(),
     };
+  }
+
+  /** 海底の 商人の 露店(2026-12-04)。品物は ステージごとに 1回 決める */
+  private stallItems: (StallItem | null)[] | null = null;
+  private openStall(): void {
+    if (!this.root || this.root.querySelector('.ov')) return;
+    audio.se('tap');
+    this.stallItems ??= stallStock(mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0), this.state.weapons ?? []);
+    showStall(this.root, this.townCtx(), this.stallItems);
+  }
+
+  /** 街の ボタン(入る・話す・ガチャ) */
+  private useSpot(): void {
+    const sp = nearSpot(this.state);
+    if (!sp || !this.root) return;
+    audio.se('tap');
+    const go = (kind: typeof advPlace.kind, from: string) => {
+      this.saveInv();
+      advPlace.kind = kind;
+      advPlace.from = from;
+      this.scene.restart();
+    };
+    const ctx = this.townCtx();
     if (sp.id === 'shop') go('shop', '');
     else if (sp.id === 'hideout') go('hideout', '');
     else if (sp.id === 'out') go('town', this.state.place === 'shop' ? 'shop' : 'hideout');

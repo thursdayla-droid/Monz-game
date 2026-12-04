@@ -81,6 +81,28 @@ export function shopStock(_level: number, weapons: string[], opened = true): Sho
   return out;
 }
 
+/**
+ * 海底の 商人の 露店(2026-12-04 企画者「露天を 出して、リンクベリーと 装備を 買える」)。
+ * リンクベリー ＋ 装備 3つ(武器・頭・体。ランク C か B。その ロールの 下から 2〜3番めの 武器)。値段は【仮】
+ */
+export const STALL_PRICE = { C: 500, B: 1200 } as Record<Rank, number>;
+export type StallItem = { item: AdvItem; price: number };
+export function stallStock(rng: Rng, weapons: string[]): StallItem[] {
+  const rank = (): Rank => (rng() < 0.7 ? 'C' : 'B');
+  const one = <T,>(l: readonly T[]): T => l[Math.floor(rng() * l.length)];
+  const out: StallItem[] = [{ item: { kind: 'herb', use: 'link' }, price: SHOP.usePrice.link }];
+  const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
+  if (lists.length) {
+    const r = rank();
+    out.push({ item: { kind: 'gear', slot: 'weapon', rank: r, name: one(one(lists).slice(1, 3)) }, price: STALL_PRICE[r] });
+  }
+  for (const slot of ['head', 'armor'] as const) {
+    const r = rank();
+    out.push({ item: { kind: 'gear', slot, rank: r, name: one((slot === 'head' ? HEAD_LIST : BODY_LIST).slice(1, 3)) }, price: STALL_PRICE[r] });
+  }
+  return out;
+}
+
 const pick = <T,>(rng: Rng, list: readonly T[], weights: readonly number[]): T => {
   const sum = weights.reduce((a, b) => a + b, 0);
   let r = rng() * sum;

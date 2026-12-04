@@ -818,6 +818,10 @@ export interface AdvState {
   petRare?: boolean;
   petHp?: number;
   petDead?: boolean;
+  /** 海底の 商人の 露店(2026-12-04) */
+  stall?: { x: number; z: number };
+  /** 確認用: どの ステージでも リンクベリーが 落ちる */
+  devLink?: boolean;
   /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
   orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number>; color?: number } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
@@ -1237,7 +1241,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
   sideDoors(floor, puzzles, seed, boss ? bossRoom : -1);
   const chest = placeChest(floor, seed);
+  // 2026-12-04 企画者「海底の 商人も。露店を 出して リンクベリーと 装備を 買える」→ ワールド3 の ステージの 途中に たまに【仮】
+  const stall = level > ALLEY_TOP * 2 && rareRng() < STALL.p ? stallSpot(floor, rareRng) : null;
   return {
+    ...(stall ? { stall } : {}),
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
@@ -1248,6 +1255,22 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     ...(party > 1 ? { party } : {}),
   };
 }
+
+/** 海底の 商人の 露店: 出る 確率・話せる 近さ【仮】 */
+export const STALL = { p: 0.4, near: 2.2 };
+/** 露店の 場所(はじまりの 部屋と ボス・ワープの 部屋 以外の 部屋の まん中 あたり) */
+function stallSpot(f: Floor, rng: Rng): { x: number; z: number } | null {
+  const n = f.rooms.length - 3;
+  if (n < 1) return null;
+  const room = 1 + Math.floor(rng() * n);
+  return freeSpot(f, f.rooms[room], rng, 2);
+}
+/** 確認用: この ステージに 露店を 出す */
+export function placeStall(s: AdvState): void {
+  s.stall = stallSpot(s.floor, mulberry32(s.floorNo * 7919)) ?? undefined;
+}
+/** 露店の 近くか */
+export const nearStall = (s: AdvState): boolean => !!s.stall && s.player.act !== 'dead' && Math.hypot(s.stall.x - s.player.x, s.stall.z - s.player.z) < STALL.near;
 
 /** 技の 名前(古い 呼び名も 今の 名前に) */
 const techName = (id: string): string => {
@@ -2690,7 +2713,7 @@ function dropFrom0(s: AdvState, m: Actor): void {
   // レアモンスター: 良い 装備を もう 1つ(かならず)
   if (m.rare) putDrop(s, m.x - 0.6, m.z, gearItem(s, rollGearRank(s, RARE.gear) ?? 'B'));
   // ワールド3(ステージ 21〜): リンクベリーを 落とす(2026-12-04 企画者)
-  if (s.floorNo > ALLEY_TOP * 2 && !isBoss(m) && s.rng() < LINK_DROP) putDrop(s, m.x, m.z + 0.6, { kind: 'herb', use: 'link' });
+  if ((s.floorNo > ALLEY_TOP * 2 || s.devLink) && !isBoss(m) && s.rng() < LINK_DROP) putDrop(s, m.x, m.z + 0.6, { kind: 'herb', use: 'link' });
 }
 /** ワールド3 の 敵が リンクベリーを 落とす 確率【仮】 */
 export const LINK_DROP = 0.15;
