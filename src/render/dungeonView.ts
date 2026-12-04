@@ -13,7 +13,7 @@ import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, ALLEY_TOP, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -2062,6 +2062,8 @@ export class DungeonView {
   private doorObjs: THREE.Object3D[] = [];
   /** ワールド2 か・鐘・元栓の 見た目 */
   private field = false;
+  /** 2026-12-04 ワールド3(竜宮城・ステージ21〜)。部屋の 形は 路地裏と 同じ・床と 壁と 置き物の 絵が ちがう */
+  private sea = false;
   private bellObjs: { g: THREE.Group; mat: THREE.MeshLambertMaterial; b: { rung: boolean } }[] = [];
   private valveObjs: { g: THREE.Group; wheel: THREE.Object3D; mat: THREE.MeshLambertMaterial; v: { on: boolean } }[] = [];
   private houseDoor: THREE.Mesh | null = null;
@@ -2199,12 +2201,14 @@ export class DungeonView {
     // 2026-12-02 ワールド2(明るい 広場)も 昼の 空
     const town = s.place === 'town' || (!s.place && isField(s.floorNo));
     this.field = !s.place && isField(s.floorNo);
+    this.sea = !s.place && s.floorNo > ALLEY_TOP * 2;
     // ワールド2 は 地図の 外を 森の 色に
-    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : 0x0b0712);
+    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : this.sea ? 0x0a2a4a : 0x0b0712);
     
     // 2026-11-07 企画者「もっと 2D 感」→ 光は 平らに(明るさの むらを なくす)。床は 光の 当たらない 絵の タイル
     // 2026-11-26 企画者「暗すぎて あんまり 見えない」→ あかりを 強く・床と 壁の 絵を 明るく
-    this.scene.add(town ? new THREE.HemisphereLight(0xffffff, 0x9ac87a, 2.4) : new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
+    // ワールド3(海の 底): 少し 青い あかり
+    this.scene.add(town ? new THREE.HemisphereLight(0xffffff, 0x9ac87a, 2.4) : this.sea ? new THREE.HemisphereLight(0xe0f4ff, 0x5a7aa0, 2.3) : new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
     const moon = new THREE.DirectionalLight(town ? 0xfff0d0 : 0xffffff, town ? 1.7 : 1.2);
     moon.position.set(-4, 20, 8);
     moon.castShadow = true;
@@ -3462,7 +3466,7 @@ export class DungeonView {
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
     fg.computeVertexNormals();
     // ワールド2: 草の 原っぱ・生けがき【仮】(企画者の 絵が とどくまで)
-    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? this.tileTex('w2_floor', grassTexture) : this.tileTex('tile_floor', tileTexture) }));
+    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field || this.sea ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? this.tileTex('w2_floor', grassTexture) : this.sea ? this.tileTex('w3_floor', tileTexture) : this.tileTex('tile_floor', tileTexture) }));
     fl.receiveShadow = true;
     this.scene.add(fl);
     // 壁: 上の 面(コンクリート)と、床に 向いた 横の 面(レンガ)
@@ -3507,6 +3511,10 @@ export class DungeonView {
     if (this.field) {
       mk(tp, tu, this.tileTex('w2_walltop', () => hedgeTexture(true)), 1);
       mk(sp, su, this.tileTex('w2_wall', () => hedgeTexture(false)), 1);
+    } else if (this.sea) {
+      // ワールド3(2026-12-04 企画者の 絵): 壁の 上 = 青緑の 瓦・横 = 朱色の 柱と しっくい
+      mk(tp, tu, this.tileTex('w3_walltop', wallTexture), 1);
+      mk(sp, su, this.tileTex('w3_wall', wallTexture), 1.1);
     } else {
       mk(tp, tu, this.tileTex('tile_walltop', wallTexture), 1.3);
       mk(sp, su, this.tileTex('tile_wall', wallTexture), 1.7);
@@ -3546,6 +3554,15 @@ export class DungeonView {
       lamp: { h: 3.4, aspect: 105 / 384 },
     };
     const STAND = Math.SQRT2;
+    // ワールド3 の 置き物(2026-12-04 企画者の 絵)の 高さと 形【仮】
+    const SEA_SIZE: Record<string, { h: number; aspect: number }> = {
+      torii: { h: 3.2, aspect: 368 / 384 },
+      coral: { h: 1.5, aspect: 384 / 383 },
+      lantern: { h: 2.6, aspect: 253 / 384 },
+      shell: { h: 1.6, aspect: 356 / 384 },
+      seaweed: { h: 1.9, aspect: 320 / 384 },
+      chest: { h: 1.4, aspect: 384 / 357 },
+    };
     // ワールド2 の 置き物の 絵(2026-12-02 企画者)。はば は 1マスより 少し 広く(木は 大きく)
     SIZE.tree = { h: 3.4, aspect: 1106 / 1228 };
     SIZE.flower = { h: 1.05, aspect: 1225 / 659 };
@@ -3571,8 +3588,11 @@ export class DungeonView {
         this.propObjs.set(pi, o);
         continue;
       }
-      const z = SIZE[p.kind];
-      const name = `prop_${p.kind}`;
+      // ワールド3: 路地裏の 置き物の 代わりに 竜宮城の 置き物(2026-12-04 企画者の 絵)。木箱(こわせる)は 玉手箱
+      const SEA: Partial<Record<string, string>> = { trash: 'coral', dumpster: 'torii', boxes: 'shell', bags: 'seaweed', drum: 'coral', crate: 'chest', lamp: 'lantern' };
+      const seaK = this.sea ? SEA[p.kind] : undefined;
+      const z = seaK ? SEA_SIZE[seaK] : SIZE[p.kind];
+      const name = seaK ? `w3_${seaK}` : `prop_${p.kind}`;
       const x = (p.cx + 0.5) * CELL;
       const zz = (p.cy + 0.5) * CELL;
       if (!has(name)) {
@@ -3583,7 +3603,7 @@ export class DungeonView {
         this.propObjs.set(pi, b);
         continue;
       }
-      const w = Math.min(CELL * 1.05, z.h * z.aspect);
+      const w = Math.min(CELL * (seaK === 'torii' ? 1.5 : 1.05), z.h * z.aspect);
       const h = (w / z.aspect) * STAND;
       const g = new THREE.PlaneGeometry(w, h);
       g.translate(0, h / 2, 0);
@@ -3595,12 +3615,12 @@ export class DungeonView {
       this.propObjs.set(pi, m);
       if (p.kind === 'lamp') {
         // 街灯の あかり(光の 玉 + 足もとの 光)
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb860, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: this.sea ? 0x5ae0ff : 0xffb860, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
         glow.scale.set(2.6, 2.6, 1);
-        glow.position.set(x + jx, h * 0.83, zz + 0.25);
+        glow.position.set(x + jx, h * (this.sea ? 0.6 : 0.83), zz + 0.25);
         this.scene.add(glow);
         m.userData.extra = [glow];
-        const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x806030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ map: glowTexture(), color: this.sea ? 0x2a6080 : 0x806030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
         pool.rotation.x = -Math.PI / 2;
         pool.position.set(x + jx, 0.03, zz + 1.2);
         this.scene.add(pool);
@@ -3610,7 +3630,8 @@ export class DungeonView {
     // 床の 模様(水たまり・マンホール)。床に ぴったり
     for (const d of f.decals) {
       const name = `prop_${d.kind}`;
-      if (!has(name)) continue;
+      // ワールド3 は 水たまり・マンホール なし(床の 絵に 貝がら・泡)
+      if (!has(name) || this.sea) continue;
       const aspect = d.kind === 'puddle' ? 384 / 216 : 374 / 384;
       const g = new THREE.PlaneGeometry(d.size * aspect, d.size);
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex(name), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, opacity: d.kind === 'puddle' ? 0.9 : 1 }));
@@ -3620,7 +3641,7 @@ export class DungeonView {
       this.scene.add(m);
     }
     // ネオン看板(北の 壁の 面に はりつく。光る)
-    if (has('prop_neon'))
+    if (has('prop_neon') && !this.sea)
       for (const sg of f.signs) {
         const w = 1.7;
         const h = (w * 312) / 320;

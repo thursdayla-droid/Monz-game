@@ -268,7 +268,7 @@ for p in paths:
             im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 40, method=6)
             data = bb.getvalue()
         # 2026-12-02 ワールド2 の 敵の 絵も 同じく 軽く
-        elif (ADV or RPG) and (p.startswith('assets/adventure/w2_') or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju'))):
+        elif (ADV or RPG) and (p.startswith(('assets/adventure/w2_', 'assets/adventure/w3_')) or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju'))):
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
