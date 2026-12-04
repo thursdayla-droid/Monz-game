@@ -2129,7 +2129,7 @@ export class DungeonView {
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
   private orbitObjs: THREE.Object3D[] = [];
-  private lureObjs = new Map<number, THREE.Mesh>();
+  private lureObjs = new Map<number, THREE.Sprite>();
   private stallObj: THREE.Group | null = null;
   /** 手下に した 雑魚(ソウルシード)の 見た目 */
   private petViews = new Map<number, MobView>();
@@ -2344,7 +2344,7 @@ export class DungeonView {
       tex.colorSpace = THREE.SRGBColorSpace;
       this.propTex.set(`item_${name}`, tex);
     }
-    const c = item.kind === 'herb' ? ({ berry: 0x7aff8a, potion: 0xff6ab0, kit: 0xff4a4a, candy: 0xff8a3a, cookie: 0xc8a070, drink: 0x5ac8ff, gum: 0xffe24a, leaf: 0x7aff9a } as Record<string, number>)[use!] : RANK_HEX[item.rank];
+    const c = item.kind === 'herb' ? ({ berry: 0x7aff8a, potion: 0xff6ab0, kit: 0xff4a4a, candy: 0xff8a3a, cookie: 0xc8a070, drink: 0x5ac8ff, gum: 0xffe24a, leaf: 0x7aff9a, link: 0x8a6aff } as Record<string, number>)[use!] : RANK_HEX[item.rank];
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: glowTexture(), color: c, transparent: true, opacity: item.kind === 'herb' ? 0.35 : 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = -0.4;
@@ -4525,35 +4525,15 @@ export class DungeonView {
     // レアモンスター: ときどき きらきら
     for (const m of s.mobs) if (m.rage && m.act !== 'dead' && Math.random() < 0.3) this.fxBill('spark', 0xff4a2a, m.x + (Math.random() - 0.5) * 2.4, 0.3 + Math.random() * 3.5, m.z + (Math.random() - 0.5) * 2.4, 0.5, 0.6, 0.35);
     for (const m of s.mobs) if (m.rare && m.act !== 'dead' && Math.random() < 0.15) this.fxBill('spark', 0xfff0a0, m.x + (Math.random() - 0.5) * 1.0, 0.3 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 1.0, 0.35, 0.5, 0.3);
-    // 海底の 商人の 露店(2026-12-04。企画者の 絵が 来るまで 仮の 形)【仮】
+    // 海底の 商人の 露店(2026-12-04 企画者の 絵。カメラの ほうを 向く 板)
     if (s.stall && !this.stallObj) {
       const g = new THREE.Group();
-      const toon = (c: number) => new THREE.MeshToonMaterial({ color: c, gradientMap: this.grad });
-      const counter = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.8, 0.8), toon(0x8a5a3a));
-      counter.position.y = 0.4;
-      g.add(counter);
-      for (const sx of [-0.95, 0.95]) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), toon(0xd8c8a8));
-        pole.position.set(sx, 1.1, -0.35);
-        g.add(pole);
-      }
-      // しまの 屋根(海の 色)
-      for (let i = 0; i < 6; i++) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 1.3), toon(i % 2 ? 0xffffff : 0x2ac8d8));
-        st.position.set(-0.9 + i * 0.36, 2.2, 0);
-        st.rotation.x = -0.25;
-        g.add(st);
-      }
-      // 売り物: リンクベリー
-      for (let i = 0; i < 3; i++) {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), toon(0x8a5aff));
-        b.position.set(-0.5 + i * 0.25, 0.92, 0.1);
-        g.add(b);
-      }
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture('SHOP', '#5ae0ff'), transparent: true, depthTest: false }));
-      tag.scale.set(1.8, 0.45, 1);
-      tag.position.y = 2.75;
-      g.add(tag);
+      const tex = new THREE.TextureLoader().load(assetUrl('assets/adventure/w3_stall.webp'));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05 }));
+      sp.center.set(0.5, 0.06);
+      sp.scale.set(3.4, 3.4, 1);
+      g.add(sp);
       g.position.set(s.stall.x, 0, s.stall.z);
       this.scene.add(g);
       this.stallObj = g;
@@ -4565,18 +4545,22 @@ export class DungeonView {
       liveLu.add(lu.id);
       let o = this.lureObjs.get(lu.id);
       if (!o) {
-        o = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshToonMaterial({ color: 0x8a5aff, gradientMap: this.grad, emissive: 0x2a1a6a }));
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 6), new THREE.MeshToonMaterial({ color: 0x4ad05a, gradientMap: this.grad }));
-        leaf.position.y = 0.24;
-        o.add(leaf);
+        // 2026-12-04 企画者の リンクベリーの 絵
+        let tex = this.propTex.get('item_link');
+        if (!tex) {
+          tex = new THREE.TextureLoader().load(assetUrl('assets/adventure/item_link.webp'));
+          tex.colorSpace = THREE.SRGBColorSpace;
+          this.propTex.set('item_link', tex);
+        }
+        o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+        o.scale.set(0.8, 0.8, 1);
         this.scene.add(o);
         this.lureObjs.set(lu.id, o);
       }
       const k = Math.min(1, lu.t / lu.fly);
       o.position.set(lu.sx + (lu.x - lu.sx) * k, 0.25 + Math.sin(Math.PI * k) * 1.6 + (k >= 1 ? Math.abs(Math.sin(now * 4)) * 0.06 : 0), lu.sz + (lu.z - lu.sz) * k);
-      o.rotation.y = now * 2;
       // 食べて いる 間は 小さく なる
-      o.scale.setScalar(lu.eater != null && lu.eatT > 0 ? Math.max(0.2, 1 - lu.eatT / TAME.eat) : 1);
+      o.scale.setScalar(0.8 * (lu.eater != null && lu.eatT > 0 ? Math.max(0.2, 1 - lu.eatT / TAME.eat) : 1));
       if (k >= 1 && Math.random() < 0.06) this.fxBill('spark', 0xc8a0ff, lu.x, 0.4 + Math.random() * 0.5, lu.z, 0.3, 0.5, 0.3);
     }
     for (const [id, o] of this.lureObjs)
