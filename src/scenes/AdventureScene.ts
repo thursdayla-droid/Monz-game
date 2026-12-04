@@ -49,7 +49,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, ecoMode, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
-import { takeLeaf, netHeal, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
+import { takeLeaf, netHeal, netHealArea, type HealArea, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -1117,7 +1117,10 @@ export class AdventureScene extends Phaser.Scene {
     }
     if (d.t === 'heal' && this.netRun) {
       // 仲間の いやしの 玉を とった(2026-12-04 企画者「仲間が 回復 取れなかった」)
-      if (netHeal(s, Number(d.a) || 0)) audio.se('mcHeal');
+      // サンクチュアリ など(2026-12-04): 場の 上に いる 自分の 手下も 回復
+      if (d.ar && typeof d.ar === 'object') netHealArea(s, d.ar as HealArea);
+      // 場の 回復は 0.5秒 ごとに 届く → 音は 玉の 時 だけ
+      if (netHeal(s, Number(d.a) || 0) && !d.ar) audio.se('mcHeal');
       return;
     }
     // ひとりで ダンジョンに いる 時は 呼ばれない
@@ -1373,7 +1376,7 @@ export class AdventureScene extends Phaser.Scene {
     for (const e of s.events) {
       if (e.kind === 'solve') room.send({ t: 'solve', i: e.i });
       else if (e.kind === 'reviveAlly') room.send({ t: 'rev' }, e.ally - 100);
-      else if (e.kind === 'healAlly') room.send({ t: 'heal', a: e.amt }, e.ally - 100);
+      else if (e.kind === 'healAlly') room.send({ t: 'heal', a: e.amt, ...(e.area ? { ar: e.area } : {}) }, e.ally - 100);
       else if (e.kind === 'allyHit') room.send({ t: 'hurt', m: e.mob, mul: e.mul, web: e.web }, e.ally - 100);
       else if (e.kind === 'press' || e.kind === 'key') {
         // 鐘・元栓・鍵(スイッチは solve で 届く)

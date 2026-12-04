@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrateLife, newLife } from '../lifeSave';
-import { MOB_KINDS, RARE, TAME, petLvK, ranchFull, newAdventure, stepAdventure, tameChance, throwLink, type AdvState, type Actor } from './sim';
+import { MOB_KINDS, RARE, TAME, netHealArea, petLvK, ranchFull, newAdventure, stepAdventure, tameChance, throwLink, type AdvState, type Actor } from './sim';
 
 const ST = { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 };
 const SOUL = { id: 'ソウルシード', kind: 'buff', power: 0, cooldown: 2, element: '無', effect: 'なし', strength: '中' };
@@ -338,5 +338,47 @@ describe('回復の スキルで 手下も 回復(2026-12-04)', () => {
     stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1, techDir: 0 }, 1 / 30);
     step(s, 90);
     expect(pet.hp).toBeGreaterThan(1);
+  });
+  it('サンクチュアリの 上の オンラインの 仲間へ 回復を 送る(仲間の 画面で 手下も 回復)', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    setAlly(s, 101, s.player.x, s.player.z, 10, 100, 1, false);
+    s.fields.push({ id: 999, x: s.player.x, z: s.player.z, r: 3, t: 0, life: 8, next: 0, tech: SOUL as never, every: 0.5, mul: 0, color: 0, fx: 'sanct', shape: 'cross', healK: 0.035 } as never);
+    let got = 0;
+    let area: unknown;
+    for (let i = 0; i < 45; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false }, 1 / 30);
+      for (const e of s.events) if (e.kind === 'healAlly' && e.ally === 101) (got += e.amt), (area = e.area);
+    }
+    expect(got).toBeGreaterThan(0);
+    expect(area).toBeTruthy();
+    // 仲間の スマホ: 場の 上の 自分の 手下が 回復
+    const o = oneSlime();
+    o.m.act = 'dead';
+    o.s.petKind = 'golem';
+    step(o.s, 20, 0);
+    const pet = o.s.minions!.find((x) => x.kind === 'pet')!;
+    pet.hp = 1;
+    expect(netHealArea(o.s, { x: pet.x, z: pet.z, r: 3, k: 0.035, cross: true })).toBe(true);
+    expect(pet.hp).toBeGreaterThan(1);
+  });
+  it('生命樹の抱擁を その 場で 使うと 近くの 手下と 仲間にも 玉が 飛ぶ', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    s.petKind = 'golem';
+    step(s, 20, 0);
+    const pet = s.minions!.find((x) => x.kind === 'pet')!;
+    pet.hp = 1;
+    pet.spd = 0;
+    setAlly(s, 101, s.player.x - 3, s.player.z, 10, 100, 1, false);
+    s.techs[1] = { id: '生命樹の抱擁', kind: 'buff', power: 0, cooldown: 2, element: '光', effect: 'なし', strength: '中' } as never;
+    stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: 1 }, 1 / 30);
+    let got = 0;
+    for (let i = 0; i < 90; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false }, 1 / 30);
+      for (const e of s.events) if (e.kind === 'healAlly' && e.ally === 101) got += e.amt;
+    }
+    expect(pet.hp).toBeGreaterThan(1);
+    expect(got).toBeGreaterThan(0);
   });
 });

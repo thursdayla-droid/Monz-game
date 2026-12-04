@@ -721,6 +721,8 @@ export interface Shot {
   color?: number;
 }
 
+/** 回復の 場の 形(仲間の スマホへ 送る) */
+export interface HealArea { x: number; z: number; r: number; k: number; cross?: boolean }
 /** 床に 残る 場(魔法陣 など) */
 export interface Field {
   id: number;
@@ -742,6 +744,8 @@ export interface Field {
   shape?: 'cross';
   /** 中に いる 自分を 回復(1回に 最大HP の 割合) */
   healK?: number;
+  /** 仲間の 場(見た目 だけ。仲間へ 回復を 送らない) */
+  remote?: boolean;
 }
 
 export type AdvEvent =
@@ -752,7 +756,7 @@ export type AdvEvent =
   | { kind: 'solve'; i: number }
   | { kind: 'reviveAlly'; ally: number }
   /** 2026-12-04 オンライン: 自分の いやしの 玉を 仲間が とった(仲間の スマホで 回復) */
-  | { kind: 'healAlly'; ally: number; amt: number }
+  | { kind: 'healAlly'; ally: number; amt: number; /** 回復の 場(サンクチュアリ など): 仲間の スマホで その 場の 上の 手下も 回復 */ area?: HealArea }
   | { kind: 'hit'; target: number; x: number; z: number; dmg: number; crit: boolean; /** 炎の 床などで 少しずつ 減る(画面を ゆらさない) */ dot?: boolean }
   /** 打撃・魔法に 強い / 弱い 敵に 当てた(weak = 弱い ところを ついた) */
   | { kind: 'resist'; x: number; z: number; weak: boolean }
@@ -2023,6 +2027,18 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
         const sp = throwIt ? 9 : 6;
         (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(throwIt ? f : a) * sp, vz: Math.sin(throwIt ? f : a) * sp, amt: Math.ceil(total / n), t: 0, mode: throwIt ? 'float' : 'self', tx: tx + Math.cos(f + Math.PI / 2) * k * 0.7, tz: tz + Math.sin(f + Math.PI / 2) * k * 0.7, big: n > 3, to: pal?.id, toAlly: mate?.id });
       }
+      // 2026-12-04 企画者「生命樹の抱擁も 手下や 友達も 回復する ように」: その 場で はなした 時は、近くの 手下・オンラインの 仲間 にも
+      // 大きな 玉が 1つずつ 飛んで 回復(1つで 自分の 分の 6割)【仮】
+      if (n > 3 && !s.aimed) {
+        const amt = Math.ceil(total * 0.6);
+        const near = (x: number, z: number) => Math.hypot(x - p.x, z - p.z) < 8;
+        const spawn = (x: number, z: number, o: { to?: number; toAlly?: number }) => {
+          const a = Math.atan2(z - p.z, x - p.x);
+          (s.healOrbs ??= []).push({ id: ++s.seq, x: p.x + Math.cos(a) * 0.6, z: p.z + Math.sin(a) * 0.6, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6, amt, t: 0, mode: 'self', big: true, ...o });
+        };
+        for (const mi of s.minions ?? []) if (mi.hp > 0 && near(mi.x, mi.z)) spawn(mi.x, mi.z, { to: mi.id });
+        for (const al of s.allies ?? []) if (al.act !== 'dead' && near(al.x, al.z)) spawn(al.x, al.z, { toAlly: al.id });
+      }
       ev('healorb', 1);
       break;
     }
@@ -2509,7 +2525,7 @@ function stepTechs(s: AdvState, dt: number): void {
           if (p.act !== 'dead') heal(s, o.amt);
           o.t = 99;
         } else if (o.t > 0.35 && mate) {
-          s.events.push({ kind: 'healAlly', ally: mate.id, amt: o.amt });
+          healMate(s, mate, o.amt);
           o.t = 99;
         } else if (o.t > 0.35 && mi) {
           healMinion(s, mi, o.amt);
@@ -2530,7 +2546,7 @@ function stepTechs(s: AdvState, dt: number): void {
         o.x += o.vx * dt;
         o.z += o.vz * dt;
         if ((o.t > 0.2 && md < 0.8) || o.t > 3) {
-          s.events.push({ kind: 'healAlly', ally: mate.id, amt: o.amt });
+          healMate(s, mate, o.amt);
           o.t = 99;
         }
         continue;
@@ -2844,6 +2860,16 @@ function stepTechs(s: AdvState, dt: number): void {
       if (f.healK && inField(f, p.x, p.z)) heal(s, Math.max(1, Math.round(p.maxHp * f.healK)));
       // 2026-12-04 企画者「仲間の モンスターにも 回復系の スキルは 回復 できる ように」→ 十字の 上の 手下(仲間に した 雑魚・影の 手下 など)も 回復
       if (f.healK) for (const mi of s.minions ?? []) if (mi.hp > 0 && mi.hp < mi.maxHp && inField(f, mi.x, mi.z)) healMinion(s, mi, Math.max(1, Math.round(mi.maxHp * f.healK)));
+      // 2026-12-04 企画者「サンクチュアリも 手下や 友達も 回復するし、表示される ように」→ 場の 近くの オンラインの 仲間へ 回復を 送る
+      // (仲間の スマホで 仲間 本人と、場の 上に いる 仲間の 手下が 回復。こちらの 画面にも 仲間の 上に +数字)
+      if (f.healK && !f.remote)
+        for (const a of s.allies ?? []) {
+          if (a.act === 'dead' || Math.hypot(a.x - f.x, a.z - f.z) > f.r + 6) continue;
+          const on = inField(f, a.x, a.z);
+          const amt = on ? Math.min(Math.max(1, Math.round(a.maxHp * f.healK)), Math.max(0, a.maxHp - a.hp)) : 0;
+          s.events.push({ kind: 'healAlly', ally: a.id, amt, area: { x: +f.x.toFixed(2), z: +f.z.toFixed(2), r: +f.r.toFixed(2), k: f.healK, ...(f.shape === 'cross' ? { cross: true } : {}) } });
+          if (amt > 0) s.events.push({ kind: 'mobFx', style: 'minionheal', x: a.x, z: a.z, dir: 0, r: amt, arc: 0 });
+        }
       // 回復 だけの 場(サンクチュアリ)は 敵に 何も しない(敵は 回復 しない)
       if (f.mul === 0) continue;
       for (const m of inCircle(s, f.x, f.z, f.r)) {
@@ -4811,6 +4837,24 @@ export function netHeal(s: AdvState, amt: number): boolean {
   if (s.player.act === 'dead' || amt <= 0) return false;
   heal(s, Math.round(amt));
   return true;
+}
+/** 仲間の 回復の 場(サンクチュアリ など)の 上に いる 自分の 手下(仲間に した モンスター・影の 手下)を 回復 */
+export function netHealArea(s: AdvState, a: HealArea): boolean {
+  if (!(a.r > 0) || !(a.k > 0)) return false;
+  const f = { x: a.x, z: a.z, r: a.r, ...(a.cross ? { shape: 'cross' as const } : {}) } as Field;
+  let any = false;
+  for (const mi of s.minions ?? [])
+    if (mi.hp > 0 && mi.hp < mi.maxHp && inField(f, mi.x, mi.z)) {
+      healMinion(s, mi, Math.max(1, Math.round(mi.maxHp * Math.min(a.k, 0.2))));
+      any = true;
+    }
+  return any;
+}
+/** オンラインの 仲間を 回復(仲間の スマホへ 送る。こちらの 画面にも 仲間の 上に +数字) */
+function healMate(s: AdvState, mate: Actor, amt: number): void {
+  s.events.push({ kind: 'healAlly', ally: mate.id, amt });
+  const got = Math.min(amt, Math.max(0, mate.maxHp - mate.hp));
+  s.events.push({ kind: 'mobFx', style: 'minionheal', x: mate.x, z: mate.z, dir: 0, r: got, arc: 0 });
 }
 export function dropAlly(s: AdvState, id: number): void {
   s.allies = (s.allies ?? []).filter((a) => a.id !== id);
