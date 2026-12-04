@@ -19,6 +19,8 @@ export const SHOP = {
   weaponPrice: [150, 300, 600, 1200],
   /** 防具の 値段(頭・体・お守り)【仮】 */
   armorPrice: 200,
+  /** 下から 3番目の 頭・体(騎士の かぶと・騎士の 鎧)【仮】 */
+  armorPrice3: 400,
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
   usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
@@ -63,8 +65,12 @@ const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
  * - 倒したら(2026-12-02 企画者「武器・装備は 下位 2種目の ランクD・アイテムは ポーションと ちからのあめ を 増やす」)
  * お守り・ほかの アイテム・よみがえりの葉は まだ 売らない【仮】。level は 今は 使わない
  */
-export function shopStock(_level: number, weapons: string[], opened = true): ShopItem[] {
-  const n = opened ? 2 : 1;
+/**
+ * opened = 10 の ボスを 倒した・opened2 = 20 の ボスを 倒した(2026-12-04 企画者「ステージ 20 クリアしたら 街の アイテムショップも 更新。
+ * 武器、装備は 下位 3種類の ランク D、ドリンク とかも 出して。救急箱は まだ 出さないで」)
+ */
+export function shopStock(_level: number, weapons: string[], opened = true, opened2 = false): ShopItem[] {
+  const n = opened2 ? 3 : opened ? 2 : 1;
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
   const seen = new Set<string>();
   const out: ShopItem[] = [];
@@ -74,10 +80,11 @@ export function shopStock(_level: number, weapons: string[], opened = true): Sho
         seen.add(w);
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
-  for (const h of HEAD_LIST.slice(0, n)) out.push({ kind: 'armor', slot: 'head', price: SHOP.armorPrice, name: h });
-  for (const h of BODY_LIST.slice(0, n)) out.push({ kind: 'armor', slot: 'armor', price: SHOP.armorPrice, name: h });
+  for (const [i, h] of HEAD_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'head', price: i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice, name: h });
+  for (const [i, h] of BODY_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'armor', price: i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice, name: h });
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (opened) for (const u of ['potion', 'candy'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
+  if (opened2) for (const u of ['cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   return out;
 }
 

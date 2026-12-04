@@ -532,7 +532,7 @@ export const isGachaWeapon = (name: string): boolean => Object.values(GACHA_WEAP
 /** 下位の 武器の 数・下位 だけが 落ちる 階 */
 // 2026-12-02 企画者「1〜10階で 落とす 装備は 武器・防具・お守り 全部 下位 1種類」2 → 1
 // 2026-12-02 企画者「11〜20階は 下位 1種類の C〜A と 下位 2種目の D〜B」→ midFloor
-export const WEAPON_LOW = { count: 1, untilFloor: 10, midFloor: 20 };
+export const WEAPON_LOW = { count: 1, untilFloor: 10, midFloor: 20, w3Floor: 30 };
 export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 'assets/rpg/gear/w_sword1.glb', 鉄骨ブレード: 'assets/rpg/gear/w_sword2.glb', ネオンレイピア: 'assets/rpg/gear/w_sword3.glb', ムーンエッジ: 'assets/rpg/gear/w_sword4.glb', 雷刃: 'assets/rpg/gear/w_sword5.glb', 紅蓮剣: 'assets/rpg/gear/w_sword6.glb', 黒影刃: 'assets/rpg/gear/w_sword7.glb', ショートボウ: 'assets/rpg/gear/w_bow1.glb', ハンターボウ: 'assets/rpg/gear/w_bow2.glb', ツインアロー: 'assets/rpg/gear/w_bow3.glb', ファルコンボウ: 'assets/rpg/gear/w_bow4.glb', 流星弓: 'assets/rpg/gear/w_bow5.glb', 火竜弓: 'assets/rpg/gear/w_bow6.glb', 冥府の弓: 'assets/rpg/gear/w_bow7.glb', ウッドスタッフ: 'assets/rpg/gear/w_staff1.glb', ランタンロッド: 'assets/rpg/gear/w_staff2.glb', クリスタルロッド: 'assets/rpg/gear/w_staff3.glb', 時計塔の杖: 'assets/rpg/gear/w_staff4.glb', ほうき星の杖: 'assets/rpg/gear/w_staff5.glb', 業火の杖: 'assets/rpg/gear/w_staff6.glb', 深淵の杖: 'assets/rpg/gear/w_staff7.glb' };
 /**
  * 頭の 装備(2026-12-01 企画者「頭と 体は 7種類ずつ。顔まで 覆う。1番 下の 頭は 強盗マスク」→ 2026-12-01「目出し帽」)。名前は【仮】・3D が ある 物だけ 頭に かぶる

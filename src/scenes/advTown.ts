@@ -280,6 +280,8 @@ export interface TownCtx {
   level: number;
   /** 10階の ボスを 倒した(店の 品物が 増える) */
   opened: boolean;
+  /** 20 の ボスを 倒した(店の 品物が もっと 増える) */
+  opened2: boolean;
   weapons: string[];
   special: string[];
   coins: () => number;
@@ -460,7 +462,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
   const name = (x: ShopItem) => (x.kind === 'weapon' ? x.name : x.kind === 'armor' ? x.name ?? SLOT_NAMES[x.slot] : USE_ITEMS[x.use].name);
   // 2026-12-02 企画者「ランクは 買って からの お楽しみ も やめて」
   const draw = (msg = 'いらっしゃい！') => {
-    const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons, ctx.opened).filter((x) => x.kind === tab);
+    const items = tab === 'sell' ? [] : shopStock(ctx.level, ctx.weapons, ctx.opened, ctx.opened2).filter((x) => x.kind === tab);
     const bag = ctx.bag();
     // 2026-12-01 企画者「装備屋で 売っている 装備は ランクは D〜B 表示で いい」
     const sellRows = bag.length

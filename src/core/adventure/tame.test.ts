@@ -288,3 +288,24 @@ describe('牧場・手下の レベル(2026-12-04)', () => {
     expect(l2!.adv?.ranch).toHaveLength(3);
   });
 });
+
+import { dropAt } from './sim';
+import { BODY_LIST, HEAD_LIST, WEAPON_LIST } from '../rpg/roles';
+describe('ワールド3 の ドロップ(2026-12-04)', () => {
+  it('21〜30 の 装備は 下位 3種類・D〜A・救急箱は 出ない', () => {
+    const low3 = new Set([...Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)), ...HEAD_LIST.slice(0, 3), ...BODY_LIST.slice(0, 3)]);
+    const ranks = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      const s = newAdventure(seed, ST, 25);
+      for (let i = 0; i < 40; i++) dropAt(s, 0, 0, 0.6, 0.4);
+      for (const d of s.drops) {
+        const it = d.item;
+        if (it.kind === 'gear') {
+          ranks.add(it.rank);
+          if (it.slot !== 'charm' && it.name) expect(low3.has(it.name), it.name).toBe(true);
+        } else expect(it.use).not.toBe('kit');
+      }
+    }
+    expect([...ranks].every((r) => ['D', 'C', 'B', 'A'].includes(r))).toBe(true);
+  });
+});

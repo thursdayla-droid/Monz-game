@@ -2909,7 +2909,8 @@ export function rollUse(s: AdvState): UseKind {
   const r = s.rng() * 100;
   const [b, p] = ADV.drop.use;
   // 2026-12-03 企画者「ステージ 11〜20 は 回復は 木の実と ポーション だけ」(救急箱は 出ない)
-  if (s.floorNo <= WEAPON_LOW.midFloor) return s.rng() * (b + p) < b ? 'berry' : 'potion';
+  // 2026-12-04 企画者「21-30 も 回復アイテムは 救急箱は まだ 出さないで」
+  if (s.floorNo <= WEAPON_LOW.w3Floor) return s.rng() * (b + p) < b ? 'berry' : 'potion';
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
 }
 
@@ -2934,6 +2935,8 @@ function floorPick(s: AdvState, rank: Rank): { rank: Rank; idx: number | null } 
     const r = s.rng();
     return r < 0.4 ? { rank: clamp(0, 2), idx: 0 } : r < 0.8 ? { rank: clamp(0, 2), idx: 1 } : { rank: clamp(0, 1), idx: 2 };
   }
+  // 2026-12-04 企画者「21-30 まで 敵が ドロップする 武器、装備は 下位 3種類の D〜A」→ 3種類 同じ くらい(各 1/3)・D〜A【仮】
+  if (s.floorNo <= WEAPON_LOW.w3Floor) return { rank: clamp(0, 3), idx: Math.floor(s.rng() * 3) };
   return { rank, idx: null };
 }
 

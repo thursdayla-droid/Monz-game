@@ -261,9 +261,10 @@ describe('冒険の 動き', () => {
     };
     const low = [...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 1)))].sort();
     expect(names(10)).toEqual(low);
-    // 2026-12-02 11〜20階は 下から 3種類まで・21階から ぜんぶ
+    // 2026-12-02 11〜20階は 下から 3種類まで・2026-12-04 21〜30階も 下から 3種類(D〜A)・31階から ぜんぶ
     expect(names(15)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
-    expect(names(21).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+    expect(names(25)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
+    expect(names(31).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
   });
   it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 下から 3種類(3種目は D〜C で 出にくい)', () => {
     const look = (floor: number) => {

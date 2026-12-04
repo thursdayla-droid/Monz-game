@@ -96,5 +96,10 @@ describe('10階の ボスを 倒す まで(2026-12-02)', () => {
     expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 2));
     expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', 'セットアップ', '鎖かたびら']);
     expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy']);
+  });  it('20 の ボスを 倒したら 下位 3種目と クッキー・ドリンク・ガム(救急箱は なし)', () => {
+    const st = shopStock(1, WEAPON_LIST.剣士, true, true);
+    expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 3));
+    expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', '騎士のかぶと', 'セットアップ', '鎖かたびら', '騎士の鎧']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'cookie', 'drink', 'gum']);
   });
 });
