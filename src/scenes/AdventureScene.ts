@@ -1506,7 +1506,11 @@ export class AdventureScene extends Phaser.Scene {
     const goal = H?.state === 'locked'
       ? `<b style="color:#ff5a6a">モンスターハウス</b>　のこり <b>${houseLeft}</b> 体・<b>${Math.max(0, Math.ceil(60 - H.t))}</b> 秒`
       : boss && s.mobRoom[s.mobs.indexOf(boss)] === ri
-        ? `<b>${MOB_KINDS[boss.mobKind!].name}</b>　HP <b>${Math.ceil((boss.hp / boss.maxHp) * 100)}%</b>`
+        ? // 2026-12-04 企画者「30F の ボス 2匹は 体力 別々」→ 部屋の ボスを 全員 出す
+          s.mobs
+            .filter((m, k) => isBoss(m) && m.act !== 'dead' && s.mobRoom[k] === ri)
+            .map((m) => `<b>${MOB_KINDS[m.mobKind!].name}</b>　HP <b>${Math.ceil((m.hp / m.maxHp) * 100)}%</b>`)
+            .join('　')
         : ''; // 2026-11-27 企画者「わき道？とか 敵を 倒そう とか ガイド いらない」→ めあての 文は 出さない(ボスの HP・モンスターハウスの のこり だけ)
     void z;
     void left;

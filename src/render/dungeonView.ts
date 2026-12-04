@@ -2394,6 +2394,27 @@ export class DungeonView {
     tick(0);
   }
 
+  /** 竜宮王の 水の ビーム(0.3秒 ごとに 出す。重ねて つづいて 見える) */
+  private waterBeam(x: number, z: number, dir: number, len: number): void {
+    const g = new THREE.Group();
+    // 明るい 砂の 上でも 見える ように 外がわは こい 青(ふつうの 重ね)・芯は 白く 光る
+    for (const [w, c, o, add] of [[1.7, 0x1a6ae0, 0.7, false], [1.0, 0x5ac8ff, 0.8, false], [0.45, 0xffffff, 0.95, true]] as const) {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, len, 14, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      cyl.rotation.z = Math.PI / 2;
+      cyl.position.x = len / 2;
+      g.add(cyl);
+    }
+    g.rotation.y = -dir;
+    g.position.set(x + Math.cos(dir) * 0.8, 1.1, z + Math.sin(dir) * 0.8);
+    this.addFx(g, 0.36, (k) => {
+      g.scale.set(1, 1 - k * 0.3 + Math.sin(k * 20) * 0.06, 1 - k * 0.3 + Math.sin(k * 20) * 0.06);
+      g.children.forEach((c, i) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = [0.7, 0.8, 0.95][i] * (1 - k * 0.6)));
+    });
+    // 先と 根もとに しぶき
+    this.burst(x + Math.cos(dir) * len, z + Math.sin(dir) * len, 0x8ad8ff, 4);
+    this.atkShake(0.08);
+  }
+
   /** 床に 広がる 輪(r まで) */
   private groundRing(x: number, z: number, r: number, color: number, life = 0.45, width = 0.25): void {
     const m = new THREE.Mesh(new THREE.RingGeometry(1 - width, 1, 48), this.glowMat(color));
@@ -2411,21 +2432,30 @@ export class DungeonView {
     let geo: THREE.BufferGeometry;
     if (e.move === 'club') geo = new THREE.CircleGeometry(e.r, 24, -0.8, 1.6);
     else if (e.move === 'quake') geo = new THREE.RingGeometry(e.r - 0.3, e.r, 48);
-    else if (e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado') {
-      // 走る・投げる 道すじ(帯)
-      const wd = e.move === 'rock' ? 1.6 : 2.6;
+    else if (e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado' || e.move === 'beam') {
+      // 走る・投げる 道すじ(帯)・水の ビームの 線
+      const wd = e.move === 'rock' ? 1.6 : e.move === 'beam' ? 1.6 : 2.6;
       geo = new THREE.PlaneGeometry(e.r, wd);
       geo.translate(e.r / 2, 0, 0);
     } else geo = new THREE.CircleGeometry(e.r, 32);
     // 2026-12-02 ワールド2: 水柱は 青・ツタは 緑・竜巻は 道すじ
-    const wc = e.move === 'geyser' ? 0x3a9aff : e.move === 'vine' ? 0x3ad05a : 0xff2a3a;
+    const wc = e.move === 'geyser' || e.move === 'beam' ? 0x3a9aff : e.move === 'vine' ? 0x3ad05a : 0xff2a3a;
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: wc, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2;
-    if (e.move === 'club' || e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado') m.rotation.z = -e.dir;
+    if (e.move === 'club' || e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado' || e.move === 'beam') m.rotation.z = -e.dir;
     m.position.set(e.x, 0.06, e.z);
     this.addFx(m, e.time, (k) => {
       (m.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.3 * k;
     });
+    // 水の ビームの ため: ボスの 口もとに 水の 光が あつまる
+    if (e.move === 'beam') {
+      const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x6ad8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      orb.position.set(e.x + Math.cos(e.dir) * 1.4, 2.2, e.z + Math.sin(e.dir) * 1.4);
+      this.addFx(orb, e.time, (k) => {
+        orb.scale.setScalar(0.4 + k * 2.2);
+        orb.material.opacity = 0.4 + 0.6 * k;
+      });
+    }
     // ボスの 魔法(水柱・ツタ・竜巻): うすい 紫の モヤ
     if (e.move === 'geyser' || e.move === 'vine' || e.move === 'tornado') {
       const hz = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7a2ad0, transparent: true, opacity: 0, depthWrite: false }));
@@ -4223,7 +4253,10 @@ export class DungeonView {
       else if (e.kind === 'mobFx' && e.style === 'geyser') {
         this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
         this.burst(e.x, e.z, 0x6ac8ff, 12);
-      } else if (e.kind === 'mobFx' && e.style === 'vine') {
+      } else if (e.kind === 'mobFx' && (e.style === 'beam' || e.style === 'pillar3')) {
+        // 見た目は beamtick・geyser で 出す
+      } else if (e.kind === 'mobFx' && e.style === 'beamtick') this.waterBeam(e.x, e.z, e.dir, e.r);
+      else if (e.kind === 'mobFx' && e.style === 'vine') {
         // 2026-12-02 企画者「ツタ縛りは ちゃんと 草 出して」→ 地面から ツタが にょきにょき 生えて しばらく のこる
         this.vines(e.x, e.z, e.r);
         this.groundRing(e.x, e.z, e.r, 0x3ad05a, 0.5, 0.2);

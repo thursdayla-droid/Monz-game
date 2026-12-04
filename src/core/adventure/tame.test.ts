@@ -183,6 +183,37 @@ describe('ワールド3 の ボス(2026-12-04)', () => {
     netKill(s, ryuo);
     expect(koryu.act).not.toBe('dead');
     expect(koryu.rage).toBeFalsy();
+    // 2体とも 倒すまで ワープは 開かない
+    expect(s.events.some((e) => e.kind === 'open')).toBe(false);
+    netKill(s, koryu);
+    expect(s.events.some((e) => e.kind === 'open')).toBe(true);
+  });
+  it('竜宮王の 水の ビーム: 線の 上に いると 当たる・ため の 間に よければ 当たらない', () => {
+    const run = (dodge: boolean) => {
+      const s = newAdventure(5, ST, 30);
+      const ryuo = s.mobs.find((m) => m.mobKind === 'ryuo')!;
+      for (const o of s.mobs) if (o !== ryuo) (o.act = 'dead'), (o.hp = 0);
+      s.player.maxHp = s.player.hp = 100000;
+      // 竜宮王の 右か 左の 広い ほうへ 6 はなれて 立つ
+      const p = s.player;
+      p.x = ryuo.x + 6;
+      p.z = ryuo.z;
+      ryuo.awake = true;
+      ryuo.bossStep = 1; // beam
+      ryuo.coolUntil = 0;
+      const hp0 = p.hp;
+      let warned = false;
+      for (let i = 0; i < 30 * 4; i++) {
+        stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 30);
+        if (s.events.some((e) => e.kind === 'bossWarn' && e.move === 'beam')) warned = true;
+        p.x = dodge && warned ? ryuo.x + 4 : ryuo.x + 6;
+        p.z = dodge && warned ? ryuo.z + 3 : ryuo.z;
+      }
+      expect(warned).toBe(true);
+      return hp0 - p.hp;
+    };
+    expect(run(false)).toBeGreaterThan(0);
+    expect(run(true)).toBe(0);
   });
 });
 
