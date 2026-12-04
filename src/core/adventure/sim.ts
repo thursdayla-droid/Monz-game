@@ -1192,8 +1192,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     m.speed = K.speed;
     // 何人かで 遊ぶ 時は かたく(ボスは 多めに)
     if (party > 1) m.maxHp = m.hp = Math.round(m.maxHp * (K.style === 'boss' ? PARTY_BOSS_HP[party] ?? 1 : pm));
-    // 2026-12-04 企画者「低確率で 出て くる レアモンスター」【仮】
-    if (K.style !== 'boss' && rareRng() < RARE.p) {
+    // 2026-12-04 企画者「低確率で 出て くる レアモンスター」【仮】。企画者「他の ワールドの 金色の レアは ないよね？」→ ワールド3(ステージ21〜)だけ
+    if (K.style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2) {
       m.rare = true;
       m.maxHp = m.hp = Math.round(m.maxHp * RARE.hp);
       m.atk *= RARE.atk;

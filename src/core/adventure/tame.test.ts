@@ -83,11 +83,12 @@ describe('リンクベリー と 手下(2026-12-04)', () => {
     expect(s.minions?.some((x) => x.kind === 'pet')).toBe(false);
   });
 
-  it('レアモンスターは ときどき 出る(体力が 多い)', () => {
+  it('レアモンスターは ワールド3 で ときどき 出る・ワールド1・2 には 出ない', () => {
+    for (let seed = 1; seed <= 100; seed++) for (const lv of [3, 15]) expect(newAdventure(seed, ST, lv).mobs.some((m) => m.rare), `${seed} ${lv}`).toBe(false);
     let rare = 0;
     let all = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const s = newAdventure(seed, ST, 3);
+      const s = newAdventure(seed, ST, 21);
       for (const m of s.mobs) {
         all++;
         if (m.rare) rare++;
