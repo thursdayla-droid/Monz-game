@@ -1777,6 +1777,12 @@ class MobView {
       this.crown.position.set(0, top + 0.05, 0);
       this.crown.scale.setScalar(this.art ? 1.6 : 1.2);
     }
+    if (this.mark) {
+      // 輪が ゆっくり 光る・♥ が ふわふわ
+      (this.mark.ring.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(now * 4) * 0.25;
+      this.mark.ring.scale.setScalar(1 + Math.sin(now * 4) * 0.06);
+      this.mark.heart.position.y = this.barBg.position.y + 0.3 + Math.sin(now * 3) * 0.06;
+    }
     const r = Math.max(0, m.hp / m.maxHp);
     this.bar.scale.x = r;
     this.bar.position.x = 0;
@@ -1800,16 +1806,23 @@ class MobView {
     this.base = mixHex(this.base, c);
     if (bar !== undefined) (this.bar.material as THREE.MeshBasicMaterial).color.setHex(bar);
     if (ring !== undefined) {
-      // 足もとの 輪(仲間の しるし)
-      const g = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 28), new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.8, depthWrite: false }));
+      // 足もとの 光る 輪(仲間の しるし。2026-12-04 企画者「緑 微妙」→ 色は 元の まま・光る 輪 ＋ 頭の 上に ♥)
+      const g = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.78, 32), new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending }));
       g.rotation.x = -Math.PI / 2;
       g.position.y = 0.05;
       this.root.add(g);
+      const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture('♥', '#ff6a9a'), transparent: true, depthTest: false }));
+      heart.scale.set(2.6, 0.65, 1);
+      heart.renderOrder = 12;
+      heart.position.y = this.barBg.position.y + 0.3;
+      this.root.add(heart);
+      this.mark = { ring: g, heart };
     }
   }
+  /** 仲間の しるし(光る 輪・♥) */
+  private mark: { ring: THREE.Mesh; heart: THREE.Sprite } | null = null;
 }
-/** 手下に した 雑魚の 色・レアの 色【仮】 */
-const PET_TINT = 0x8affc0;
+/** レアの 色【仮】 */
 const RARE_TINT = 0xffd84a;
 /** 2つの 色の まん中 */
 function mixHex(a: number, b: number): number {
@@ -5389,7 +5402,7 @@ export class DungeonView {
         let v = this.petViews.get(mi.id);
         if (!v) {
           v = new MobView(this.grad, this.mobArt(mi.mob), mi.mob ?? 'slime');
-          v.setTint(mi.rare ? RARE_TINT : PET_TINT, 0x5aff8a, 0x5aff8a);
+          v.setTint(mi.rare ? RARE_TINT : 0xffffff, 0x5aff8a, 0xffe08a);
           this.scene.add(v.root);
           this.petViews.set(mi.id, v);
           this.fxColumn(mi.x, mi.z, 0.6, 3, 0x5aff8a, 0.5);
