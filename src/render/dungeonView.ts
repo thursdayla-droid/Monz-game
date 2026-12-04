@@ -1766,7 +1766,7 @@ class MobView {
     sp.position.x = shift;
     sp.position.y = (this.fly ? 0.7 + Math.sin(now * 5 + m.id) * 0.12 : 0) + hopY;
     mat.color.setHex(this.tint);
-    if (m.act === 'attack' && !m.struck && m.actT / ADV.mob.windup > 0.5) mat.color.setHex(0xff6a7a);
+    if (m.act === 'attack' && !m.struck && m.actT / ADV.mob.windup > 0.5 && !this.friendly) mat.color.setHex(0xff6a7a);
     if (m.act === 'hurt') mat.color.setHex(0xff9a9a);
     mat.opacity = m.act === 'hurt' && Math.floor(now * 20) % 2 ? 0.55 : 1;
   }
@@ -1791,7 +1791,7 @@ class MobView {
         // ため: ちぢんで 赤く 光る(よける 合図)
         sy = 0.85 - w * 0.25;
         sx = 1 + w * 0.2;
-        this.mat.color.setHex(w > 0.5 ? 0xff4a6a : this.base);
+        this.mat.color.setHex(w > 0.5 && !this.friendly ? 0xff4a6a : this.base);
       } else {
         sx = 1.25;
         sy = 0.7;
@@ -1836,8 +1836,11 @@ class MobView {
   hidden = false;
   /** 絵の 色(2026-12-04 手下に した 雑魚 = 緑っぽい・レア = 金色) */
   tint = 0xffffff;
+  /** 仲間(手下に した 雑魚): ため の 時に 赤く 光らない(敵の 合図と まちがえない) */
+  private friendly = false;
   setTint(c: number, bar?: number, ring?: number): void {
     this.tint = c;
+    if (ring !== undefined) this.friendly = true;
     this.base = mixHex(this.base, c);
     if (bar !== undefined) (this.bar.material as THREE.MeshBasicMaterial).color.setHex(bar);
     if (ring !== undefined) {
@@ -2261,6 +2264,23 @@ export class DungeonView {
       m.visible = false;
       this.scene.add(m);
       this.mist.push(m);
+    }
+    // 2026-12-04 企画者「竜宮城だと ファイアフィールドと いやしの わたげの エフェクトが 見えにくい」
+    // → 竜宮城の 床は 明るい 砂 なので、光を 足す 描き方(白っぽく 消える)を ふつうの 重ね方に(この あと 出る 技の 見た目 すべて)
+    if (this.sea) {
+      const add = this.scene.add.bind(this.scene);
+      const solid = (o: THREE.Object3D) => {
+        const mats = (o as THREE.Mesh).material;
+        for (const m of Array.isArray(mats) ? mats : mats ? [mats] : [])
+          if (m.blending === THREE.AdditiveBlending) {
+            m.blending = THREE.NormalBlending;
+            m.needsUpdate = true;
+          }
+      };
+      this.scene.add = ((...objs: THREE.Object3D[]) => {
+        for (const o of objs) o.traverse(solid);
+        return add(...objs);
+      }) as typeof this.scene.add;
     }
     // 守りの ドーム(頑丈ドーム など)・強くなった 光
     // 2D: 守りは 床の 青い 六角の わく・強化は 赤い 輪
@@ -4241,7 +4261,8 @@ export class DungeonView {
           this.fxColumn(e.x, e.z, 0.7, 3.5, 0x5aff8a, 0.6);
         } else this.burst(e.x, e.z, 0xc8c0d8, 8);
       } else if (e.kind === 'mobFx' && e.style === 'pethit') {
-        for (const v of this.petViews.values()) (v.root.userData as { hitT?: number }).hitT = performance.now() / 1000 + 0.25;
+        // 2026-12-04 企画者「捕まえた モンスターも ちゃんと 攻撃してる 感じで 動いて ほしい」→ ため → 前へ とびこんで 打つ
+        for (const [id, v] of this.petViews) if (e.arc === id || !e.arc) Object.assign(v.root.userData, { hitAt: performance.now() / 1000, hitDir: e.dir });
       }
       else if (e.kind === 'open') this.burst(e.x, e.z, 0x7affd0, 24);
       else if (e.kind === 'door') {
@@ -5657,8 +5678,15 @@ export class DungeonView {
           this.fxColumn(mi.x, mi.z, 0.6, 3, 0x5aff8a, 0.5);
           this.fxGround('ring', 0x5aff8a, mi.x, mi.z, 2.2, 0.5, 0.8);
         }
-        const ud = v.root.userData as { px?: number; pz?: number; hitT?: number };
-        const fake = { id: mi.id, x: mi.x, z: mi.z, vx: 0, vz: 0, face: mi.face, hp: mi.hp, maxHp: mi.maxHp, atk: 0, tough: 0, speed: 0, act: (ud.hitT ?? 0) > now ? 'attack' : 'free', actT: 0.6, struck: true, coolUntil: 0, awake: true, mobKind: mi.mob } as Actor;
+        const ud = v.root.userData as { px?: number; pz?: number; hitAt?: number; hitDir?: number };
+        // 攻撃の 動き: 0.14秒 ため(うしろへ そる)→ 0.3秒 打つ(前へ とびこむ・もどる)
+        const W = mobSpec({ mobKind: mi.mob } as Actor).windup;
+        const el = now - (ud.hitAt ?? -9);
+        const hitting = el >= 0 && el < 0.44;
+        const struck = el >= 0.14;
+        const lunge = hitting && struck ? Math.sin(Math.PI * Math.min(1, (el - 0.14) / 0.3)) * 0.55 : 0;
+        const face = hitting ? ud.hitDir ?? mi.face : mi.face;
+        const fake = { id: mi.id, x: mi.x + Math.cos(face) * lunge, z: mi.z + Math.sin(face) * lunge, vx: 0, vz: 0, face, hp: mi.hp, maxHp: mi.maxHp, atk: 0, tough: 0, speed: 0, act: hitting ? 'attack' : 'free', actT: struck ? W + (el - 0.14) : (W * el) / 0.14, struck, coolUntil: 0, awake: true, mobKind: mi.mob } as Actor;
         ud.px = mi.x;
         ud.pz = mi.z;
         v.update(fake, dt, this.camera, now);
@@ -5791,8 +5819,9 @@ export class DungeonView {
       let o = this.healObjs.get(ho.id);
       if (!o) {
         const g = new THREE.Group();
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: 0x5aff8a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-        glow.scale.setScalar(ho.big ? 2.0 : 1.3);
+        // 竜宮城(明るい 砂の 床)は こい 緑で 見やすく(2026-12-04)
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightTexture('burst'), color: this.sea ? 0x12c24a : 0x5aff8a, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        glow.scale.setScalar((ho.big ? 2.0 : 1.3) * (this.sea ? 1.15 : 1));
         const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
         core.scale.setScalar(ho.big ? 0.8 : 0.5);
         g.add(glow, core);
@@ -5801,7 +5830,7 @@ export class DungeonView {
         o = g;
       }
       o.position.set(ho.x, 1.2 + Math.sin(ho.t * 9) * 0.15, ho.z);
-      if (Math.random() < 0.5) this.fxBill('spark', 0x9affb0, ho.x, 1.2, ho.z, 0.5, 0.3, 0.3);
+      if (Math.random() < 0.5) this.fxBill('spark', this.sea ? 0x2ae060 : 0x9affb0, ho.x, 1.2, ho.z, 0.5, 0.3, 0.3);
     }
     for (const [id, o] of this.healObjs)
       if (!liveH.has(id)) {

@@ -2443,7 +2443,7 @@ function stepTechs(s: AdvState, dt: number): void {
           if (mi.ranged) {
             // 手下に した 雑魚の 弾
             s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.6, z: mi.z + Math.sin(a) * 0.6, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.35, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'small' });
-            s.events.push({ kind: 'mobFx', style: 'pethit', x: mi.x, z: mi.z, dir: a, r: 0.6, arc: 0 });
+            s.events.push({ kind: 'mobFx', style: 'pethit', x: mi.x, z: mi.z, dir: a, r: 0.6, arc: mi.id });
           } else {
             s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true, onHit: mi.onHit === 'burn' ? 'burn' : undefined });
             s.events.push({ kind: 'mobFx', style: 'dragonbreath', x: mi.x, z: mi.z, dir: a, r: 1, arc: 0 });
@@ -2452,6 +2452,11 @@ function stepTechs(s: AdvState, dt: number): void {
       } else if (td < (mi.reach ?? K.reach) + mobR(t)) {
         mi.next = s.t + (mi.every ?? K.every);
         t.awake = true;
+        // 手下に した 雑魚: 敵の 方を 向いて 打つ 動き(2026-12-04 企画者「ちゃんと 攻撃してる 感じで」)
+        if (mi.kind === 'pet') {
+          mi.face = Math.atan2(t.z - mi.z, t.x - mi.x);
+          s.events.push({ kind: 'mobFx', style: 'pethit', x: mi.x, z: mi.z, dir: mi.face, r: 0.6, arc: mi.id });
+        }
         damage(s, p, t, mi.mul * buff, mi.tech);
         minionExtra(s, mi, t);
         // 影の 剣士: 剣の ひとふりで まわりの 敵も 切る
