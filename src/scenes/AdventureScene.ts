@@ -518,6 +518,18 @@ export class AdventureScene extends Phaser.Scene {
       let lp: number | null = null;
       let lx = 0;
       let ly = 0;
+      // 2026-12-04 企画者「リンクベリーも ドラッグ してる 時 技と 同じ とこに キャンセル」
+      const cancel = $('.cancel');
+      const bagBtn = $('.bagBtn');
+      const overCancel = (e: PointerEvent) => {
+        const r = cancel.getBoundingClientRect();
+        return cancel.style.display === 'flex' && Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.7;
+      };
+      const showCancel = (on: boolean) => {
+        cancel.style.display = on ? 'flex' : 'none';
+        bagBtn.style.visibility = on ? 'hidden' : '';
+        if (!on) cancel.classList.remove('over');
+      };
       ib.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         audio.unlock();
@@ -538,13 +550,18 @@ export class AdventureScene extends Phaser.Scene {
         const dy = e.clientY - ly;
         const far = Math.hypot(dx, dy);
         this.linkAim = far > 14 ? { dir: Math.atan2(dy, dx), dist: Math.min(TAME.far, 1 + far / 22) } : { dir: null, dist: TAME.far * 0.6 };
+        showCancel(far > 14);
+        cancel.classList.toggle('over', overCancel(e));
       });
       const lup = (e: PointerEvent, go: boolean) => {
         if (e.pointerId !== lp) return;
         lp = null;
         const a = this.linkAim;
         this.linkAim = null;
-        if (!go || !a) return;
+        const canceled = overCancel(e);
+        showCancel(false);
+        if (canceled) audio.se('back');
+        if (!go || !a || canceled) return;
         const t = linkAimAt(this.state, a.dir, a.dist);
         if (throwLink(this.state, t.dir, t.dist)) audio.se('whoosh');
         else audio.se('back');
