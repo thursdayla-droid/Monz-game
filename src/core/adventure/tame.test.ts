@@ -268,7 +268,7 @@ describe('牧場・手下の レベル(2026-12-04)', () => {
     const hp0 = pet.maxHp;
     const mul0 = pet.mul;
     // 敵を 何体か 倒す
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 40; i++) {
       const o = { ...m, id: 5000 + i, act: 'free' as const, hp: 1, maxHp: 1, mobKind: 'golem' as const, tamed: false };
       s.mobs.push(o);
       netKill(s, o);
