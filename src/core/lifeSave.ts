@@ -180,7 +180,7 @@ function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;
   if (!o || typeof o !== 'object' || typeof o.kind !== 'string' || !o.kind) return null;
   const n = (x: unknown) => (typeof x === 'number' && isFinite(x) ? Math.max(0, Math.floor(x)) : 0);
-  return { kind: o.kind.slice(0, 20), ...(o.rare === true ? { rare: true } : {}), ...(n(o.lv) > 1 ? { lv: Math.min(99, n(o.lv)) } : {}), ...(n(o.exp) ? { exp: n(o.exp) } : {}) };
+  return { kind: o.kind.slice(0, 20), ...(o.rare === true ? { rare: true } : {}), ...(n(o.lv) > 1 ? { lv: Math.min(30, n(o.lv)) } : {}), ...(n(o.exp) ? { exp: n(o.exp) } : {}) };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */

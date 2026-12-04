@@ -444,7 +444,8 @@ export const RANCH_MAX = 3;
  * 手下の レベル(2026-12-04 企画者「仲間に したけど すぐ 死んじゃう。モンスターも レベル 上がる ように」)【仮】
  * 出して いる 時に 敵を 倒すと 自分と 同じ 経験値。1 レベル ごとに 体力 +hp・攻撃 +atk。need = 次の レベルまでの 経験値
  */
-export const PET_LV = { max: 99, hp: 0.1, atk: 0.06, need: (lv: number) => 6 + lv * 4 };
+// 2026-12-04 企画者「強く なりすぎる」→ 1 レベルで 体力 +3%・攻撃 +2%・最大 Lv30(Lv30 で 体力は 自分 くらい・攻撃は 自分の 6割 くらい)
+export const PET_LV = { max: 30, hp: 0.03, atk: 0.02, need: (lv: number) => 6 + lv * 4 };
 /** 手下の レベルの 倍(体力・攻撃) */
 export function petLvK(lv: number | undefined): { hp: number; atk: number } {
   const l = Math.max(1, Math.min(PET_LV.max, lv ?? 1)) - 1;
