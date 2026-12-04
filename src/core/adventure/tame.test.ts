@@ -199,13 +199,14 @@ describe('ワールド3 の ボス(2026-12-04)', () => {
       p.x = ryuo.x + 6;
       p.z = ryuo.z;
       ryuo.awake = true;
-      ryuo.bossStep = 1; // beam
+      ryuo.bossStep = 2; // beam
       ryuo.coolUntil = 0;
       const hp0 = p.hp;
       let warned = false;
       for (let i = 0; i < 30 * 4; i++) {
         stepAdventure(s, { mx: 0, mz: 0, attack: false, tech: null, techDir: null }, 1 / 30);
         if (s.events.some((e) => e.kind === 'bossWarn' && e.move === 'beam')) warned = true;
+        if ((ryuo.beamUntil ?? 0) > 0 && s.t > ryuo.beamUntil!) break;
         p.x = dodge && warned ? ryuo.x + 4 : ryuo.x + 6;
         p.z = dodge && warned ? ryuo.z + 3 : ryuo.z;
       }

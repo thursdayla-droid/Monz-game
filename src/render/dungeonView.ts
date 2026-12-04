@@ -2394,6 +2394,30 @@ export class DungeonView {
     tick(0);
   }
 
+  /** 水柱: 地面から 一気に ふき上がり、少し のこって 細く なって 消える */
+  private waterPillar(x: number, z: number, r: number): void {
+    const H = 5.5;
+    const g = new THREE.Group();
+    for (const [w, c, o, add] of [[r * 1.7, 0x1a6ae0, 0.65, false], [r * 1.15, 0x5ac8ff, 0.8, false], [r * 0.5, 0xffffff, 0.9, true]] as const) {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.75, w, H, 16, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      cyl.position.y = H / 2;
+      g.add(cyl);
+    }
+    // 上の しぶき
+    const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xc8f0ff, transparent: true, opacity: 0.9, depthWrite: false }));
+    top.position.y = H;
+    top.scale.setScalar(r * 2.6);
+    g.add(top);
+    g.position.set(x, 0, z);
+    const ops = [0.65, 0.8, 0.9, 0.9];
+    this.addFx(g, 0.9, (k) => {
+      const up = Math.min(1, k / 0.15);
+      const thin = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+      g.scale.set(0.3 + 0.7 * up * (0.4 + 0.6 * thin), up, 0.3 + 0.7 * up * (0.4 + 0.6 * thin));
+      g.children.forEach((c, i) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = ops[i] * thin));
+    });
+    this.atkShake(0.12);
+  }
   /** 竜宮王の 水の ビーム(0.3秒 ごとに 出す。重ねて つづいて 見える) */
   private waterBeam(x: number, z: number, dir: number, len: number): void {
     const g = new THREE.Group();
@@ -4251,9 +4275,12 @@ export class DungeonView {
       // BEEZ の ぐるっと 回る 攻撃: 回る 道すじを 黄色く
       // 大ボス・中ボスの 技の 見た目【仮】
       else if (e.kind === 'mobFx' && e.style === 'geyser') {
+        // 2026-12-04 企画者「地面に 丸いのが 出てきた 時 柱の 攻撃」→ 青い 輪から 水の 柱が ふき上がる
+        // (ボスの 足もとの 合図(arc あり)には 柱を 出さない)
+        if (!e.arc) this.waterPillar(e.x, e.z, e.r);
         this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
         this.burst(e.x, e.z, 0x6ac8ff, 12);
-      } else if (e.kind === 'mobFx' && (e.style === 'beam' || e.style === 'pillar3')) {
+      } else if (e.kind === 'mobFx' && e.style === 'beam') {
         // 見た目は beamtick・geyser で 出す
       } else if (e.kind === 'mobFx' && e.style === 'beamtick') this.waterBeam(e.x, e.z, e.dir, e.r);
       else if (e.kind === 'mobFx' && e.style === 'vine') {

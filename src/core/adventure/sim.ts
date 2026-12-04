@@ -17,7 +17,7 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, genera
 export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
-export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine' | 'beam' | 'pillar3';
+export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine' | 'beam';
 export interface MobSpec {
   name: string;
   hp: number;
@@ -137,7 +137,7 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   onigani: { name: 'ONIGANI SHOGUN', hp: 20, atk: 1.7, speed: 2.2, tough: 3, style: 'boss', range: 3.4, arc: 0.9, windup: 0.9, cool: 1.3, knock: 6, size: 1.5, moves: ['club', 'charge', 'spin', 'club', 'quake', 'summon'], resist: { blow: 0.6, magic: 1.3 } },
   // ステージ30 大ボス(2体。2026-12-04 企画者「30F の ボスは 2匹。ボスは 遠隔で 攻撃が メインで 手下は 近づいて 攻撃。手下の 方が HP 低い。手下が やられたら ボスの 攻撃スピードと 威力が 強く なる」)
   // 竜宮王: はなれて 水の 玉 3連射・水柱・竜巻・水の 雨。近づくと 下がる
-  ryuo: { name: 'RYUGU KING', hp: 24, atk: 2.2, speed: 2.4, tough: 3, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.5, bossKeep: 5, moves: ['pillar3', 'beam', 'geyser', 'pillar3', 'rain', 'beam'] }, // 2026-12-04 企画者「風みたいな 攻撃 20F と 一緒 だから やめよう。水の ビームを 直線に 出し続ける 技に」「水の 3個 ぐらいの 攻撃 → 水の 柱を 出す 技に」
+  ryuo: { name: 'RYUGU KING', hp: 24, atk: 2.2, speed: 2.4, tough: 3, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.5, bossKeep: 5, moves: ['wave3', 'geyser', 'beam', 'wave3', 'rain', 'geyser'] }, // 2026-12-04 企画者「風みたいな 攻撃 20F と 一緒 だから やめよう。水の ビームを 直線に 出し続ける 技に」「水の 球は 残して。地面に 丸いのが 出てきた 時 柱の 攻撃」
   // 手下の 竜(ピンク・名前【仮】): 近づいて 槍・突進・回転・ジャンプ。体力は 竜宮王の 半分
   koryu: { name: 'KORYU', hp: 12, atk: 2.2, speed: 3.0, tough: 2, style: 'boss', range: 3.2, arc: 0.9, windup: 0.8, cool: 1.2, knock: 5, size: 1.4, moves: ['club', 'charge', 'spin', 'club', 'press'] },
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
@@ -4218,14 +4218,6 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
           m.beamDir = g;
           m.beamLen = Math.max(2, wallDist(s, m.x, m.z, g, bossReach('beam')));
           s.events.push({ kind: 'bossWarn', move: mv, x: m.x, z: m.z, dir: g, r: m.beamLen, time: bw });
-        } else if (mv === 'pillar3') {
-          // 水柱 3本: 自分と ボスを むすぶ 線の 上(自分の 手前・足もと・うしろ)
-          const dp = Math.hypot(p.x - m.x, p.z - m.z);
-          m.spots = [-2.2, 0, 2.2].map((o) => {
-            const dd = Math.max(1.6, dp + o);
-            return { x: m.x + Math.cos(g) * dd, z: m.z + Math.sin(g) * dd };
-          });
-          for (const sp of m.spots) s.events.push({ kind: 'bossWarn', move: 'geyser', x: sp.x, z: sp.z, dir: g, r: bossReach(mv), time: bw });
         } else if (mv === 'rain' || mv === 'geyser' || mv === 'vine') {
           // 毒の 雨: 自分の 足もと + まわり 2か所
           m.spots = [{ x: p.x, z: p.z }];
@@ -4553,12 +4545,12 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
 export const BEAM = { dur: 1.6, every: 0.3, w: 1.4, mul: 0.45 };
 /** ボスの 技の ため時間 */
 function bossWindup(m: Actor): number {
-  const W: Record<BossMove, number> = { press: 1.0, spit: 0.7, summon: 0.8, club: 0.85, spin: 0.9, quake: 1.3, rain: 1.1, roll: 0.8, charge: 0.85, rock: 0.75, wave3: 0.7, geyser: 1.1, tornado: 0.8, vine: 1.2, beam: 1.3, pillar3: 1.0 };
+  const W: Record<BossMove, number> = { press: 1.0, spit: 0.7, summon: 0.8, club: 0.85, spin: 0.9, quake: 1.3, rain: 1.1, roll: 0.8, charge: 0.85, rock: 0.75, wave3: 0.7, geyser: 1.1, tornado: 0.8, vine: 1.2, beam: 1.3 };
   return W[m.bossMove ?? 'club'] * (m.rage ? BOSS_RAGE.windup : 1);
 }
 /** ボスの 技の 広さ */
 function bossReach(mv: BossMove): number {
-  return ({ press: 2.6, spit: 7, summon: 2, club: 3.4, spin: 3.0, quake: 5.5, rain: 1.7, roll: 8, charge: 8, rock: 9, wave3: 8, geyser: 1.7, tornado: 9, vine: 1.6, beam: 11, pillar3: 1.5 } as Record<BossMove, number>)[mv];
+  return ({ press: 2.6, spit: 7, summon: 2, club: 3.4, spin: 3.0, quake: 5.5, rain: 1.7, roll: 8, charge: 8, rock: 9, wave3: 8, geyser: 1.7, tornado: 9, vine: 1.6, beam: 11 } as Record<BossMove, number>)[mv];
 }
 function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
   const p = s.player;
@@ -4566,7 +4558,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
   const mv = m.bossMove ?? 'club';
   const r = bossReach(mv);
   // ボスの 攻撃は 木・花だんを 1発で こわす(とどく 広さ)
-  if (mv !== 'summon' && mv !== 'spit' && mv !== 'wave3' && mv !== 'tornado' && mv !== 'rock' && mv !== 'beam' && mv !== 'pillar3') mobHitsProps(s, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.x : m.x, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.z : m.z, Math.min(r, 6), true);
+  if (mv !== 'summon' && mv !== 'spit' && mv !== 'wave3' && mv !== 'tornado' && mv !== 'rock' && mv !== 'beam') mobHitsProps(s, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.x : m.x, mv === 'rain' || mv === 'geyser' || mv === 'vine' ? s.player.z : m.z, Math.min(r, 6), true);
   const d = () => Math.hypot(p.x - m.x, p.z - m.z);
   s.events.push({ kind: 'mobFx', style: mv, x: m.x, z: m.z, dir: m.face, r, arc: mv === 'club' ? K.arc : Math.PI });
   if (mv === 'press') {
@@ -4617,13 +4609,8 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
     // 水の ビーム: 1.6秒 出し つづける(向きは ため の 時の まま)
     m.beamUntil = s.t + BEAM.dur;
     m.beamNext = s.t;
-  } else if (mv === 'pillar3') {
-    for (const sp of m.spots ?? []) {
-      s.events.push({ kind: 'mobFx', style: 'geyser', x: sp.x, z: sp.z, dir: 0, r, arc: 0 });
-      mobHitsProps(s, sp.x, sp.z, r, true);
-    }
-    if ((m.spots ?? []).some((sp) => Math.hypot(p.x - sp.x, p.z - sp.z) < r + P.r)) damage(s, m, p, 1.0);
-    m.spots = undefined;
+    // 出し おわってから 次の 技まで 少し 間を あける(つづけて 来ない ように)
+    m.coolUntil = Math.max(m.coolUntil, s.t + BEAM.dur + 0.9 * (m.rage ? BOSS_RAGE.cool : 1));
   } else if (mv === 'geyser' || mv === 'vine') {
     // 水柱(ジャンプで ふき上がる)・ツタしばり(当たると 少しの 間 動けない)
     for (const sp of m.spots ?? []) {
