@@ -162,13 +162,14 @@ for p in paths:
                         # 2026-12-02 ボスの 3D で 15MB を こえた → 128
                         lim = 128
                     if (ADV or RPG) and p.startswith('assets/rpg/boss_'):
-                        lim = min(lim, 384)
+                        # 2026-12-04 冒険の 曲(3つ)を 入れる ため 256
+                        lim = min(lim, 256)
                     if max(pim.size) > lim:
                         pim.thumbnail((lim, lim), Image.LANCZOS)
                         bb = io.BytesIO()
                         # 2026-11-24 STREET KING の ページが 冒険の しかけで 15MB を こえた → 74
                         # 2026-12-02 黒鉄の鎧で 冒険の ページが 15MB を こえた → 装備の 色の 絵は 70
-                        pim.save(bb, 'WEBP', quality=70 if B3D2 or ((ADV or RPG) and p.startswith('assets/rpg/gear/')) else 74 if STORY else 82, method=6)
+                        pim.save(bb, 'WEBP', quality=70 if B3D2 or ((ADV or RPG) and p.startswith(('assets/rpg/gear/', 'assets/rpg/boss_'))) else 74 if STORY else 82, method=6)
                         data = bb.getvalue()
                         im['mimeType'] = 'image/webp'
                 except Exception:
@@ -338,17 +339,21 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
     # 2026-12-04 ワールド3 の 曲を 入れるため、お世話画面の 曲(home。冒険から 始まる ページでは ほぼ 流れない)も 外す
     if ADV and p.startswith('assets/bgm/') and (p in ('assets/bgm/battle.mp3', 'assets/bgm/main.mp3', 'assets/bgm/home.mp3') or any(k in p for k in ('dash', 'slugger', 'card', 'ending', 'battle2', 'battle3', 'mythclash'))):
         continue
-    if p in BGM_NOT_YET or (MYTH and 'mythclash' not in p) or (B3D and 'battle' not in p and not (STORY and 'ending' in p) and not p.startswith('assets/se/')) or (B3D and not STORY and p.endswith(('battle2.mp3', 'battle3.mp3'))):
+    # 2026-12-04 冒険の 曲(3つ)を 入れる ため、冒険で 鳴らない 効果音(麻雀・MYTHCLASH・3Dバトル。回復と 打撃の 音 だけ 残す)は 入れない
+    if ADV and p.startswith(('assets/se/mahjong/', 'assets/se/mythclash/', 'assets/se/battle3d/')) and p not in ('assets/se/mythclash/heal.mp3', 'assets/se/battle3d/punch_hit.mp3'):
+        continue
+    if p in BGM_NOT_YET or (MYTH and 'mythclash' not in p) or (B3D and 'battle' not in p and not (STORY and 'ending' in p) and not (ADV and 'adventure' in p) and not p.startswith('assets/se/')) or (B3D and not STORY and p.endswith(('battle2.mp3', 'battle3.mp3'))):
         continue
     # 確認用ページの大きさの上限(16MB)のため、曲は軽く(モノラル20kbps・2026-10-26 に28k→24k→20kと下げた。22kHzでは実際は16kbpsになる)して埋め込む。ゲーム本体は元の音質のまま
     # 2026-11-04: 戦闘BGM が増えて ゲームのページが 15MB をこえたので、ゲームのページだけ 16k
     import subprocess, tempfile
     tmp = tempfile.mktemp(suffix='.mp3')
     # 2026-11-07: STREET KING のページが 15MB をこえたので、エンディング曲だけ 12k
+    # 2026-12-04 冒険の ページは 曲が 3つ(ワールド 1〜3)に なり 15MB に 入らない ので 8k(ゲーム本体は 元の 音質)
     # 効果音は短いので、確認用ページでも音質をあまり落とさない(48kbps)
     # 2026-11-09: 麻雀クエストの ページは 軽いので 曲も 64kbps(企画者の 対戦BGM)
     se = p.startswith('assets/se/')
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', pub + p, '-c:a', 'libmp3lame', '-ac', '1', '-ar', '32000' if se or MJ or SLOT else ('16000' if (STORY and 'ending' in p) else '22050' if (B3D or MYTH) else '16000'), '-b:a', '48k' if se else ('64k' if MJ else '32k' if SLOT else '12k' if (STORY and 'ending' in p) else '20k' if (B3D or MYTH) else '12k'), tmp], check=True)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', pub + p, '-c:a', 'libmp3lame', '-ac', '1', '-ar', '32000' if se or MJ or SLOT else '12000' if ADV else ('16000' if (STORY and 'ending' in p) else '22050' if (B3D or MYTH) else '16000'), '-b:a', '48k' if se else ('8k' if ADV else '64k' if MJ else '32k' if SLOT else '12k' if (STORY and 'ending' in p) else '20k' if (B3D or MYTH) else '12k'), tmp], check=True)
     assets[p] = 'data:audio/mpeg;base64,' + base64.b64encode(open(tmp, 'rb').read()).decode()
     os.remove(tmp)
 jsons = {p: json.load(open(pub + p)) for p in ['assets/bunk/parts/parts.json', 'assets/bunk/down/parts.json', 'assets/bunk/faces/faces.json']}
