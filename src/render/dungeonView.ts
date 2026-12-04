@@ -1511,6 +1511,10 @@ interface MobArt {
   fly: boolean;
 }
 /** 絵の ある 敵(企画者の 絵が とどいたら ここに 足す) */
+/** 敵の 絵の ファイル(牧場の 画面で 使う) */
+export function mobArtFile(kind: string): string | undefined {
+  return MOB_ART[kind]?.file;
+}
 const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   slime: { file: 'assets/adventure/mob_slime.webp', h: 1.5, fly: false },
   kingslime: { file: 'assets/adventure/mob_kingslime.webp', h: 3.6, fly: false },
@@ -3119,6 +3123,125 @@ export class DungeonView {
         add(rail);
       }
     }
+    if (s.spots?.some((sp) => sp.id === 'farmer')) this.buildRanch();
+  }
+
+  /**
+   * 牧場(2026-12-04 企画者「ワールド3 行ったら 街の 右下に 牧場。牧場の 前に 農家の おじさん」)。
+   * 絵が 来るまでの 【仮】の 形: 木の さく・赤い 小屋・干し草・看板。中で 牧場の 手下が 歩く(ranchStep)
+   */
+  private buildRanch(): void {
+    const add = (o: THREE.Object3D) => this.scene.add(o);
+    const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
+    const x0 = 15 * CELL + 0.2;
+    const x1 = 19 * CELL - 0.2;
+    const z0 = 11 * CELL + 0.2;
+    const z1 = 15 * CELL - 0.2;
+    // 草(少し こい 緑)
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: this.patternTex('grass', 3), color: 0xb8e090, roughness: 1 }));
+    g.rotation.x = -Math.PI / 2;
+    g.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2);
+    g.receiveShadow = true;
+    add(g);
+    // さく
+    const fm = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xe0b078, roughness: 0.85 });
+    const side = (ax: number, az: number, bx: number, bz: number) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.round(len / 1.3));
+      for (let i = 0; i <= n; i++) {
+        const pst = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 0.2), fm);
+        pst.position.set(ax + ((bx - ax) * i) / n, 0.55, az + ((bz - az) * i) / n);
+        pst.castShadow = true;
+        add(pst);
+      }
+      for (const yy of [0.45, 0.85]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(bx !== ax ? len : 0.1, 0.12, bz !== az ? len : 0.1), fm);
+        rail.position.set((ax + bx) / 2, yy, (az + bz) / 2);
+        add(rail);
+      }
+    };
+    side(x0, z0, x1, z0);
+    side(x0, z1, x1, z1);
+    side(x0, z0, x0, z1);
+    side(x1, z0, x1, z1);
+    // 小屋(奥の 右)
+    const barn = new THREE.Group();
+    const red = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xc8443a, roughness: 0.8 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.0, 2.0), red);
+    body.position.y = 1.0;
+    body.castShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0x6a3a2a, roughness: 0.8 }));
+    roof.position.y = 2.6;
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.0, 1, 0.75);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }));
+    door.position.set(0, 0.7, 1.02);
+    barn.add(body, roof, door);
+    barn.position.set(x1 - 1.9, 0, z0 + 1.4);
+    add(barn);
+    // 干し草
+    for (const [hx, hz] of [[x0 + 1.0, z0 + 1.0], [x0 + 1.9, z0 + 0.9]] as const) {
+      const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0xe8c860, roughness: 1 }));
+      hay.rotation.z = Math.PI / 2;
+      hay.position.set(hx, 0.5, hz);
+      hay.castShadow = true;
+      add(hay);
+    }
+    const sign = this.signBoard('牧場', 2.4, 0.8, '#8ad86a', '#16101c');
+    sign.position.set((x0 + x1) / 2 - 1.5, 1.5, z1 + 0.1);
+    add(sign);
+    // 農家の おじさん(緑の 服・麦わら 色の ぼうし)
+    const fa = this.npcFigure(0x4a8a3a, 0xe8c860);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0xe8c860, roughness: 0.9 }));
+    brim.position.y = 1.7;
+    fa.add(brim);
+    fa.position.set(C(13, 12).x, 0, C(13, 12).z);
+    fa.rotation.y = -0.4;
+    add(fa);
+    this.ranchArea = { x0: x0 + 0.8, x1: x1 - 0.8, z0: z0 + 2.6, z1: z1 - 0.8 };
+  }
+  private ranchArea: { x0: number; x1: number; z0: number; z1: number } | null = null;
+  private ranchViews: { v: MobView; key: string; x: number; z: number; tx: number; tz: number; face: number; wait: number }[] = [];
+  /** 牧場の 手下が さくの 中を ゆっくり 歩く(手下を 入れかえたら 見た目も 変わる) */
+  private ranchStep(s: AdvState, dt: number): void {
+    const A = this.ranchArea;
+    if (!A || s.place !== 'town') return;
+    const list = s.ranch ?? [];
+    const key = (r: { kind: string; rare?: boolean }, i: number) => `${i}:${r.kind}:${r.rare ? 1 : 0}`;
+    if (this.ranchViews.length !== list.length || this.ranchViews.some((o, i) => o.key !== key(list[i], i))) {
+      for (const o of this.ranchViews) this.scene.remove(o.v.root);
+      this.ranchViews = list.map((r, i) => {
+        const v = new MobView(this.grad, this.mobArt(r.kind), r.kind);
+        v.setTint(r.rare ? rareTint(r.kind) : 0xffffff, 0x5aff8a, 0xffe08a);
+        this.scene.add(v.root);
+        const x = A.x0 + ((i + 0.5) / 3) * (A.x1 - A.x0);
+        const z = (A.z0 + A.z1) / 2;
+        return { v, key: key(r, i), x, z, tx: x, tz: z, face: Math.PI / 2, wait: 1 + i };
+      });
+    }
+    const now = performance.now() / 1000;
+    this.ranchViews.forEach((o, i) => {
+      let vx = 0;
+      let vz = 0;
+      if ((o.wait -= dt) <= 0) {
+        const dx = o.tx - o.x;
+        const dz = o.tz - o.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.1) {
+          o.wait = 1.5 + Math.random() * 3;
+          o.tx = A.x0 + Math.random() * (A.x1 - A.x0);
+          o.tz = A.z0 + Math.random() * (A.z1 - A.z0);
+        } else {
+          const sp = Math.min(d, 1.2 * dt);
+          vx = (dx / d) * 1.2;
+          vz = (dz / d) * 1.2;
+          o.x += (dx / d) * sp;
+          o.z += (dz / d) * sp;
+          o.face = Math.atan2(dz, dx);
+        }
+      }
+      o.v.update({ id: 950 + i, x: o.x, z: o.z, vx, vz, face: o.face, hp: 1, maxHp: 1, atk: 0, tough: 0, speed: 0, act: 'free', actT: 0, struck: false, coolUntil: 0, awake: true, mobKind: list[i].kind } as Actor, dt, this.camera, now);
+    });
   }
 
   /** 建物の 中の 出口(2026-12-01 企画者「出口 分かりづらい。文字は 入れずに 出口っぽく」):
@@ -4438,6 +4561,7 @@ export class DungeonView {
     this.rig.update(f, dt);
     this.friendStep(dt);
     this.friendPets(dt);
+    this.ranchStep(s, dt);
     // ガチャの 武器: 手の まわりに 火の粉・闇の つぶ(特別な 武器の しるし)
     const gw = s.gear.weapon?.name ?? '';
     if (s.weapons && isGachaWeapon(gw)) {

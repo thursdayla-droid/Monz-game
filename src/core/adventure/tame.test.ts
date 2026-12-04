@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MOB_KINDS, RARE, TAME, newAdventure, stepAdventure, tameChance, throwLink, type AdvState, type Actor } from './sim';
+import { migrateLife, newLife } from '../lifeSave';
+import { MOB_KINDS, RARE, TAME, petLvK, ranchFull, newAdventure, stepAdventure, tameChance, throwLink, type AdvState, type Actor } from './sim';
 
 const ST = { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 };
 const SOUL = { id: 'ソウルシード', kind: 'buff', power: 0, cooldown: 2, element: '無', effect: 'なし', strength: '中' };
@@ -182,5 +183,76 @@ describe('ワールド3 の ボス(2026-12-04)', () => {
     netKill(s, ryuo);
     expect(koryu.act).not.toBe('dead');
     expect(koryu.rage).toBeFalsy();
+  });
+});
+
+describe('牧場・手下の レベル(2026-12-04)', () => {
+  /** 食べたら かならず 手下に なる ように(rng を 0 に) */
+  const tameOne = (s: AdvState) => {
+    s.rng = () => 0;
+    expect(throwLink(s, 0, 2)).toBe(true);
+    step(s, 90);
+  };
+  it('はじめての 手下は 手下に・2体目からは 牧場へ', () => {
+    const { s, m } = oneSlime();
+    tameOne(s);
+    expect(s.petKind).toBe('slime');
+    expect(s.petLv).toBe(1);
+    expect(s.ranch ?? []).toHaveLength(0);
+    // 2体目
+    m.act = 'free';
+    m.hp = m.maxHp;
+    m.tamed = false;
+    m.mobKind = 'ratz';
+    m.x = s.player.x + 3;
+    m.z = s.player.z;
+    s.useCdUntil = 0;
+    tameOne(s);
+    expect(s.petKind).toBe('slime');
+    expect(s.ranch).toEqual([{ kind: 'ratz' }]);
+  });
+
+  it('手下が いて 牧場に 3体 → 牧場が いっぱい(投げない)', () => {
+    const { s } = oneSlime();
+    s.petKind = 'golem';
+    s.ranch = [{ kind: 'slime' }, { kind: 'ratz' }, { kind: 'pige' }];
+    expect(ranchFull(s)).toBe(true);
+    expect(throwLink(s, 0, 2)).toBe(false);
+    expect(s.bag[0]).toMatchObject({ n: 5 });
+    expect(s.events.some((e) => e.kind === 'ranchFull')).toBe(true);
+    // 手下が いなければ 牧場が 3体でも 捕まえられる
+    s.petKind = undefined;
+    s.useCdUntil = 0;
+    expect(ranchFull(s)).toBe(false);
+    expect(throwLink(s, 0, 2)).toBe(true);
+  });
+
+  it('出して いる 手下は 敵を 倒すと レベルが 上がり 強く なる', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    s.petKind = 'slime';
+    step(s, 20, 0);
+    const pet = s.minions!.find((x) => x.kind === 'pet')!;
+    const hp0 = pet.maxHp;
+    const mul0 = pet.mul;
+    // 敵を 何体か 倒す
+    for (let i = 0; i < 10; i++) {
+      const o = { ...m, id: 5000 + i, act: 'free' as const, hp: 1, maxHp: 1, mobKind: 'golem' as const, tamed: false };
+      s.mobs.push(o);
+      netKill(s, o);
+    }
+    expect(s.petLv ?? 1).toBeGreaterThan(1);
+    expect(pet.maxHp).toBeGreaterThan(hp0);
+    expect(pet.mul).toBeGreaterThan(mul0);
+    expect(petLvK(10).hp).toBeGreaterThan(petLvK(1).hp);
+  });
+
+  it('古い 保存(レベル・牧場 なし)も 読める', () => {
+    const life = migrateLife({ ...newLife(), adv: { inv: {}, pet: { kind: 'slime' } } } as never);
+    expect(life!.adv?.pet).toEqual({ kind: 'slime' });
+    expect(life!.adv?.ranch).toBeUndefined();
+    const l2 = migrateLife({ ...newLife(), adv: { inv: {}, pet: { kind: 'slime', lv: 5, exp: 3 }, ranch: [{ kind: 'ratz', lv: 2 }, { bad: 1 }, { kind: 'a' }, { kind: 'b' }, { kind: 'c' }] } } as never);
+    expect(l2!.adv?.pet).toEqual({ kind: 'slime', lv: 5, exp: 3 });
+    expect(l2!.adv?.ranch).toHaveLength(3);
   });
 });

@@ -141,7 +141,16 @@ export interface AdvSave {
   /** リンクベリーを 手に 入れた(スキル ソウルシードを ずっと セット できる。2026-12-04 企画者) */
   soul?: boolean;
   /** 手下に した 雑魚(1体 だけ。新しく 手下に すると 入れかわる・2026-12-04 企画者「ずっと 残る」)。kind = 敵の 種類 */
-  pet?: { kind: string; rare?: boolean };
+  pet?: PetSave;
+  /** 牧場に あずけた 手下(3体まで。2026-12-04 企画者「3匹まで 捕まえられる。すでに いる 場合は 農家に 送られる」) */
+  ranch?: PetSave[];
+}
+/** 手下 1体(lv・exp = 手下の レベルと 経験値。2026-12-04 企画者「モンスターも レベル 上がる ように」。古い データは Lv1) */
+export interface PetSave {
+  kind: string;
+  rare?: boolean;
+  lv?: number;
+  exp?: number;
 }
 /** 装備の 名前を 変えた 時の 読みかえ(古い 名前 → 新しい 名前) */
 const GEAR_RENAME: Record<string, string> = { 強盗マスク: '目出し帽', 冥王の鎧: '黒影の鎧', パーカーセットアップ: 'セットアップ' }; // 2026-12-01 企画者「強盗マスクの 名前を 目出し帽に」・2026-12-02「パーカーセットアップを セットアップに」
@@ -165,12 +174,13 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 3) } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
-  const o = v as { kind?: unknown; rare?: unknown } | null;
+  const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;
   if (!o || typeof o !== 'object' || typeof o.kind !== 'string' || !o.kind) return null;
-  return { kind: o.kind.slice(0, 20), ...(o.rare === true ? { rare: true } : {}) };
+  const n = (x: unknown) => (typeof x === 'number' && isFinite(x) ? Math.max(0, Math.floor(x)) : 0);
+  return { kind: o.kind.slice(0, 20), ...(o.rare === true ? { rare: true } : {}), ...(n(o.lv) > 1 ? { lv: Math.min(99, n(o.lv)) } : {}), ...(n(o.exp) ? { exp: n(o.exp) } : {}) };
 }
 
 /** dayKey どうしの 日数(0時を こえた 回数) */

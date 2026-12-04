@@ -436,6 +436,42 @@ export const TAME = {
   atk: 0.6,
   rareK: 1.5,
 };
+/**
+ * 牧場(2026-12-04 企画者「3匹まで 捕まえられる。すでに 捕まえた やつが いる 場合 農家に 送られる。農家に 3匹 いて すでに 1体 いる 場合は 牧場が いっぱいで 捕まえられない」)
+ */
+export const RANCH_MAX = 3;
+/**
+ * 手下の レベル(2026-12-04 企画者「仲間に したけど すぐ 死んじゃう。モンスターも レベル 上がる ように」)【仮】
+ * 出して いる 時に 敵を 倒すと 自分と 同じ 経験値。1 レベル ごとに 体力 +hp・攻撃 +atk。need = 次の レベルまでの 経験値
+ */
+export const PET_LV = { max: 99, hp: 0.1, atk: 0.06, need: (lv: number) => 6 + lv * 4 };
+/** 手下の レベルの 倍(体力・攻撃) */
+export function petLvK(lv: number | undefined): { hp: number; atk: number } {
+  const l = Math.max(1, Math.min(PET_LV.max, lv ?? 1)) - 1;
+  return { hp: 1 + l * PET_LV.hp, atk: 1 + l * PET_LV.atk };
+}
+/** 手下に 経験値(レベルが 上がれば 出て いる 手下も 強く なる) */
+function petGain(s: AdvState, exp: number): void {
+  let lv = s.petLv ?? 1;
+  let e = (s.petExp ?? 0) + exp;
+  const was = lv;
+  while (lv < PET_LV.max && e >= PET_LV.need(lv)) e -= PET_LV.need(lv++);
+  s.petExp = lv >= PET_LV.max ? 0 : e;
+  if (lv === was) return;
+  s.petLv = lv;
+  const mi = s.minions?.find((m) => m.kind === 'pet' && m.hp > 0);
+  if (mi) {
+    const nw = makePet(s, mi.x, mi.z);
+    mi.hp = Math.min(nw.maxHp, mi.hp + (nw.maxHp - mi.maxHp));
+    mi.maxHp = nw.maxHp;
+    mi.mul = nw.mul;
+  }
+  s.events.push({ kind: 'petLv', lv });
+}
+/** 牧場が いっぱいで もう 手下に できない(手下が いて 牧場に 3体) */
+export function ranchFull(s: AdvState): boolean {
+  return !!s.petKind && (s.ranch?.length ?? 0) >= RANCH_MAX;
+}
 /** その 敵が 手下に なる 確率(ボス・手下に できない 敵は 0) */
 export function tameChance(m: Pick<Actor, 'mobKind' | 'hp' | 'maxHp' | 'rare'>): number {
   const b = TAME.base[m.mobKind ?? ''] ?? 0;
@@ -739,9 +775,11 @@ export type AdvEvent =
   | { kind: 'lose' }
   /** 2026-12-04 リンクベリー・ソウルシード: 投げた・食べて 手下に なった(ok)/ ならなかった・オンラインでは できない・手下が 倒れた・出した/もどした/出せない */
   | { kind: 'lure'; x: number; z: number; tx: number; tz: number }
-  | { kind: 'tame'; ok: boolean; mob: MobKind; rare: boolean; x: number; z: number }
+  | { kind: 'tame'; ok: boolean; mob: MobKind; rare: boolean; x: number; z: number; ranch?: boolean }
   | { kind: 'tameNo' }
   | { kind: 'petDown'; x: number; z: number }
+  | { kind: 'petLv'; lv: number }
+  | { kind: 'ranchFull' }
   | { kind: 'bossRage'; id: number; x: number; z: number }
   | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number };
 
@@ -890,6 +928,11 @@ export interface AdvState {
   petRare?: boolean;
   petHp?: number;
   petDead?: boolean;
+  /** 手下の レベル・経験値(2026-12-04 企画者「モンスターも レベル 上がる ように」) */
+  petLv?: number;
+  petExp?: number;
+  /** 牧場の 手下(3体まで。街で 牧場に 見せる・いっぱいか 調べる。保存は 街の 記録) */
+  ranch?: { kind: MobKind; rare?: boolean; lv?: number }[];
   /** 海底の 商人の 露店(2026-12-04) */
   stall?: { x: number; z: number };
   /** 確認用: どの ステージでも リンクベリーが 落ちる */
@@ -1186,8 +1229,8 @@ export function newPlace(kind: PlaceKind, stats: StatBlock, level = 1, species =
   return toPlace(newAdventure(1, stats, level, [], null, species), kind);
 }
 /** 冒険の 状態を 街・アジト・装備屋に する(持ち物・装備・技は そのまま) */
-export function toPlace(s: AdvState, kind: PlaceKind): AdvState {
-  const { floor, spots } = placeFloor(kind);
+export function toPlace(s: AdvState, kind: PlaceKind, opts: { ranch?: boolean } = {}): AdvState {
+  const { floor, spots } = placeFloor(kind, opts);
   s.floor = floor;
   s.place = kind;
   s.spots = spots;
@@ -3456,6 +3499,11 @@ export function throwLink(s: AdvState, dir: number, dist: number): boolean {
     return false;
   }
   if (s.t < (s.useCdUntil ?? 0)) return false;
+  if (ranchFull(s)) {
+    s.useCdUntil = s.t + ADV.useCd;
+    s.events.push({ kind: 'ranchFull' });
+    return false;
+  }
   let i = -1;
   s.bag.forEach((b, j) => {
     if (useKindOf(b) === 'link' && (i < 0 || itemCount(b) < itemCount(s.bag[i]))) i = j;
@@ -3506,8 +3554,16 @@ function lureFor(s: AdvState, m: Actor): NonNullable<AdvState['lures']>[number] 
 /** 食べ おわった: 手下に なるか(なると その 敵は いなく なる。ごほうびは なし) */
 function eatLure(s: AdvState, m: Actor, lu: NonNullable<AdvState['lures']>[number]): void {
   lu.done = true;
+  if (ranchFull(s)) {
+    // 投げた あとで いっぱいに なった(食べて 行って しまう)
+    s.events.push({ kind: 'ranchFull' });
+    m.coolUntil = s.t + 0.6;
+    return;
+  }
   const ok = s.rng() < tameChance(m);
-  s.events.push({ kind: 'tame', ok, mob: m.mobKind ?? 'slime', rare: !!m.rare, x: m.x, z: m.z });
+  // すでに 手下が いる 時は 牧場へ(2026-12-04 企画者「すでに 捕まえた やつが いる 場合、農家に 送られる」)
+  const toRanch = ok && !!s.petKind;
+  s.events.push({ kind: 'tame', ok, mob: m.mobKind ?? 'slime', rare: !!m.rare, x: m.x, z: m.z, ...(toRanch ? { ranch: true } : {}) });
   if (!ok) {
     m.coolUntil = s.t + 0.6;
     return;
@@ -3516,26 +3572,29 @@ function eatLure(s: AdvState, m: Actor, lu: NonNullable<AdvState['lures']>[numbe
   m.hp = 0;
   m.act = 'dead';
   m.actT = 0;
-  // 新しく 手下に した: 前の 手下は 入れかわる(体力は 満タンで)
+  if (toRanch) {
+    (s.ranch ??= []).push({ kind: m.mobKind ?? 'slime', ...(m.rare ? { rare: true } : {}) });
+    return;
+  }
+  // はじめての 手下(Lv1・体力は 満タン)
   s.petKind = m.mobKind;
   s.petRare = !!m.rare;
   s.petHp = undefined;
   s.petDead = false;
-  if (s.minions?.some((x) => x.kind === 'pet')) {
-    s.minions = s.minions.filter((x) => x.kind !== 'pet');
-    s.minions.push(makePet(s, m.x, m.z));
-  }
+  s.petLv = 1;
+  s.petExp = 0;
 }
 /** 手下に した 雑魚を 出す(体力は この ステージで 前に もどした 時の まま) */
 function makePet(s: AdvState, x: number, z: number): Minion {
   const p = s.player;
   const K = MOB_KINDS[s.petKind ?? 'slime'];
   const rk = s.petRare ? TAME.rareK : 1;
-  const maxHp = Math.max(1, Math.round(p.maxHp * TAME.hp * K.hp * rk));
+  const lk = petLvK(s.petLv);
+  const maxHp = Math.max(1, Math.round(p.maxHp * TAME.hp * K.hp * rk * lk.hp));
   const ranged = K.keep !== undefined;
   const tc: AdvTech = { id: 'ソウルシード', kind: 'jab', power: 7, cooldown: 0, element: '無', effect: 'なし', strength: '中' };
   return {
-    id: ++s.seq, x, z, until: s.t + MINION.pet.life, kind: 'pet', big: false, next: s.t + 0.6, mul: TAME.atk * K.atk * rk, tech: tc,
+    id: ++s.seq, x, z, until: s.t + MINION.pet.life, kind: 'pet', big: false, next: s.t + 0.6, mul: TAME.atk * K.atk * rk * lk.atk, tech: tc,
     hp: Math.min(maxHp, s.petHp ?? maxHp), maxHp, face: p.face,
     spd: Math.max(3, K.speed * 1.2), mob: s.petKind, rare: s.petRare, ranged, reach: ranged ? Math.min(6.5, K.range) : Math.max(1.2, Math.min(2.2, K.range)), toughK: 0.5 + K.tough * 0.5, every: Math.max(0.8, K.cool),
   };
@@ -4672,6 +4731,7 @@ function killReward(s: AdvState, m: Actor): void {
   const coins = split(R.coins * (m.mobKind === 'goldfugu' ? SEA_RARE.goldCoins : m.rare ? RARE.coins : 1));
   s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + coins;
+  if (s.petKind && !s.petDead && s.minions?.some((x) => x.kind === 'pet' && x.hp > 0)) petGain(s, exp);
   s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: coins });
 }
 

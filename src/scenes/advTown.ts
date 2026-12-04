@@ -370,6 +370,80 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
   draw();
 }
 
+/** 手下 1体(牧場の 画面) */
+export interface RanchPet {
+  kind: string;
+  rare?: boolean;
+  lv?: number;
+  exp?: number;
+}
+/**
+ * 牧場の 農家の おじさん(2026-12-04 企画者「話しかけると 今 スキルで 出せる モンスターを 入れ替えたり 逃したり できる」)。
+ * pet = ソウルシードで 出す 手下・ranch = 牧場(3体まで)。逃がす 時は 2回 さわる
+ */
+export function showRanch(root: HTMLElement, io: { get: () => { pet: RanchPet | null; ranch: RanchPet[] }; set: (pet: RanchPet | null, ranch: RanchPet[]) => void; name: (kind: string) => string; art: (kind: string) => string | undefined; max: number }): void {
+  const ov = panel(root, '');
+  const pn = ov.querySelector('.pn') as HTMLElement;
+  let sure = '';
+  const card = (p: RanchPet | null, btns: string) => {
+    if (!p) return `<div class="row" style="opacity:.6"><span>（いない）</span><span>${btns}</span></div>`;
+    const a = io.art(p.kind);
+    const img = a ? `<img src="${assetUrl(a)}" style="width:44px;height:44px;object-fit:contain">` : '';
+    return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${img}<span>${io.name(p.kind)}${p.rare ? ' <b style="color:#ffd23a">★</b>' : ''}<small style="display:block;color:#c8bcd8;font-size:12px;font-weight:700">Lv.${p.lv ?? 1}</small></span></span><span style="white-space:nowrap">${btns}</span></div>`;
+  };
+  const bt = (cls: string, key: string, t: string, on = true) => `<button class="by ${cls}" data-k="${key}" ${on ? '' : 'disabled'} style="${sure === key && cls === 'rel' ? 'background:#ff6a6a;color:#fff' : ''}">${sure === key && cls === 'rel' ? 'もう一度 さわると 逃がす' : t}</button>`;
+  const draw = (msg = 'おう、牧場の 手下を 入れかえるかい？') => {
+    const { pet, ranch } = io.get();
+    pn.innerHTML = `<button class="close">とじる</button><h2>牧場</h2><div class="say">${msg}</div>
+      <h3 style="margin:8px 0 2px">手下（ソウルシードで 出す）</h3>
+      ${card(pet, pet ? `${bt('put', 'pet', '牧場へ', ranch.length < io.max)} ${bt('rel', 'pet', '逃がす')}` : '')}
+      <h3 style="margin:10px 0 2px">牧場 ${ranch.length}/${io.max}</h3>
+      ${ranch.length ? ranch.map((r, i) => card(r, `${bt('swap', `r${i}`, pet ? '入れかえ' : '手下に する')} ${bt('rel', `r${i}`, '逃がす')}`)).join('') : '<div class="row" style="opacity:.6"><span>（だれも いない）</span></div>'}`;
+    pn.querySelector('.close')!.addEventListener('click', () => {
+      audio.se('back');
+      ov.remove();
+    });
+    pn.querySelectorAll<HTMLButtonElement>('.by').forEach((b) =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.k ?? '';
+        const { pet, ranch } = io.get();
+        const ri = k.startsWith('r') ? Number(k.slice(1)) : -1;
+        const who = ri >= 0 ? ranch[ri] : pet;
+        if (!who) return;
+        const nm = io.name(who.kind);
+        if (b.classList.contains('rel')) {
+          if (sure !== k) {
+            sure = k;
+            audio.se('tap');
+            draw(`${nm} を 本当に 逃がすのかい？`);
+            return;
+          }
+          sure = '';
+          if (ri >= 0) io.set(pet, ranch.filter((_, i) => i !== ri));
+          else io.set(null, ranch);
+          audio.se('back');
+          draw(`${nm} は 元気に 帰って いったよ。`);
+          return;
+        }
+        sure = '';
+        if (b.classList.contains('put') && pet && ranch.length < io.max) {
+          io.set(null, [...ranch, pet]);
+          audio.se('select');
+          draw(`${nm} を 牧場で あずかるよ。`);
+        } else if (b.classList.contains('swap') && ri >= 0) {
+          const next = ranch.slice();
+          if (pet) next[ri] = pet;
+          else next.splice(ri, 1);
+          io.set(ranch[ri], next);
+          audio.se('select');
+          draw(`${nm} が 手下に なった。ソウルシードで 出せるよ。`);
+        }
+      }),
+    );
+  };
+  draw();
+}
+
 /** 装備屋(カウンターの 店の 人に 話す) */
 export function showShop(root: HTMLElement, ctx: TownCtx): void {
   let tab: 'weapon' | 'armor' | 'use' | 'sell' = 'weapon';

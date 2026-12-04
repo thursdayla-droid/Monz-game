@@ -1,15 +1,15 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
-import { nearSpot, toPlace } from '../core/adventure/sim';
+import { nearSpot, toPlace, RANCH_MAX } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
-import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showStall, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showStall, showRanch, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
-import { RANK_HEX } from '../render/dungeonView';
+import { RANK_HEX, mobArtFile } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import type { Proficiency } from '../core/battle3d/config';
 import type { AnimeEntrant } from '../core/battle3d/anime';
@@ -160,7 +160,7 @@ const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> |
 const OPEN_TOP = 20;
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
-const SPOT_LABEL: Record<string, string> = { shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
+const SPOT_LABEL: Record<string, string> = { farmer: '話す', shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
 const DEV_TYPES = ['power', 'tough', 'speed', 'tech'];
 
@@ -277,7 +277,11 @@ export class AdventureScene extends Phaser.Scene {
     if (pet && pet.kind in MOB_KINDS && !isBoss({ mobKind: pet.kind } as Actor)) {
       this.state.petKind = pet.kind as MobKind;
       this.state.petRare = !!pet.rare;
+      this.state.petLv = pet.lv ?? 1;
+      this.state.petExp = pet.exp ?? 0;
     }
+    // 牧場の 手下(2026-12-04 企画者「3匹まで 牧場に あずけられる」)
+    this.state.ranch = (loadLife().adv?.ranch ?? []).filter((r) => r.kind in MOB_KINDS).map((r) => ({ kind: r.kind as MobKind, ...(r.rare ? { rare: true } : {}), lv: r.lv ?? 1 }));
     this.baseMobs = this.state.mobs.length;
     // 持ち物の 枠(課金で 増やした ぶん。古い データは 20)
     this.state.bagMax = life.advBag;
@@ -319,7 +323,8 @@ export class AdventureScene extends Phaser.Scene {
     if (rpgTest()) equipStartWeapon(this.state, this.state.gear.weapon?.name ?? START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
-      toPlace(this.state, advPlace.kind);
+      // 牧場は ワールド3 に 行って から(確認用: W3 ためし ON でも)
+      toPlace(this.state, advPlace.kind, { ranch: (loadLife().adv?.reach ?? 0) > ALLEY_TOP * 2 || (isPreview() && advDev.w3) });
       const sp = this.state.spots?.find((x) => x.id === advPlace.from);
       if (sp) {
         this.state.player.x = sp.x;
@@ -376,7 +381,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button>${advPlace.kind === 'dungeon' ? `<button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button>` : ''}<button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -808,13 +813,29 @@ export class AdventureScene extends Phaser.Scene {
         const nm = MOB_KINDS[e.mob]?.name ?? '';
         if (e.ok) {
           audio.se('cheer');
-          this.smallMsg(`${nm} が 手下に なった！`);
-          new LifeRecord(loadLife()).setAdv({ pet: { kind: e.mob, ...(e.rare ? { rare: true } : {}) } });
+          const one = { kind: e.mob, ...(e.rare ? { rare: true } : {}) };
+          if (e.ranch) {
+            // すでに 手下が いる → 牧場へ
+            this.smallMsg(`${nm} が 仲間に なった！ 牧場に 送ったよ`);
+            const rec = new LifeRecord(loadLife());
+            rec.setAdv({ ranch: [...(rec.adv.ranch ?? []), one].slice(0, RANCH_MAX) });
+          } else {
+            this.smallMsg(`${nm} が 手下に なった！`);
+            new LifeRecord(loadLife()).setAdv({ pet: one });
+          }
         } else {
           audio.se('back');
           this.smallMsg(`${nm} は 食べて 行って しまった…`);
         }
       } else if (e.kind === 'tameNo') this.smallMsg('みんなで 遊ぶ 時は 手下に できない');
+      else if (e.kind === 'ranchFull') {
+        audio.se('back');
+        this.smallMsg('牧場が いっぱいで 捕まえられない（街の 農家で 逃がせる）');
+      } else if (e.kind === 'petLv') {
+        audio.se('select');
+        this.smallMsg(`手下が Lv.${e.lv} に 上がった！`);
+        this.savePet();
+      }
       else if (e.kind === 'bossRage') {
         audio.se('back');
         this.smallMsg(`${MOB_KINDS[this.state.mobs.find((m) => m.id === e.id)?.mobKind ?? 'ryuo'].name} が 怒った！ 攻撃が 速く 強く なった`);
@@ -866,7 +887,17 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   /** 持ち物・装備を 保存(擬人化の 冒険・キャラごと) */
+  /** 手下の レベル・経験値を 保存(同じ 手下の 時だけ) */
+  private savePet(): void {
+    const s = this.state;
+    if (!s?.petKind) return;
+    const rec = new LifeRecord(loadLife());
+    const pt = rec.adv.pet;
+    if (!pt || pt.kind !== s.petKind || (s.petLv ?? 1) < (pt.lv ?? 1)) return;
+    rec.setAdv({ pet: { ...pt, lv: s.petLv ?? 1, exp: s.petExp ?? 0 } });
+  }
   private saveInv(): void {
+    this.savePet();
     if (!rpgTest() || !this.state) return;
     const rec = new LifeRecord(loadLife());
     const old = rec.adv.inv?.[rpgSp()];
@@ -949,6 +980,33 @@ export class AdventureScene extends Phaser.Scene {
     else if (sp.id === 'clerk') showShop(this.root, ctx);
     else if (sp.id === 'box') showBox(this.root, ctx, isPreview());
     else if (sp.id === 'npc') this.openHideout(false);
+    else if (sp.id === 'farmer') this.openRanch();
+  }
+
+  /** 農家の おじさん(牧場の 手下を 入れかえ・逃がす) */
+  private openRanch(): void {
+    showRanch(this.root!, {
+      max: RANCH_MAX,
+      name: (k) => MOB_KINDS[k as MobKind]?.name ?? k,
+      art: (k) => mobArtFile(k),
+      get: () => {
+        const a = loadLife().adv;
+        return { pet: a?.pet ?? null, ranch: a?.ranch ?? [] };
+      },
+      set: (pet, ranch) => {
+        const rec = new LifeRecord(loadLife());
+        rec.setAdv({ pet: pet ?? undefined, ranch });
+        const s = this.state;
+        s.petKind = pet ? (pet.kind as MobKind) : undefined;
+        s.petRare = !!pet?.rare;
+        s.petLv = pet?.lv ?? 1;
+        s.petExp = pet?.exp ?? 0;
+        s.petHp = undefined;
+        s.petDead = false;
+        s.minions = (s.minions ?? []).filter((m) => m.kind !== 'pet');
+        s.ranch = ranch.map((r) => ({ kind: r.kind as MobKind, ...(r.rare ? { rare: true } : {}), lv: r.lv ?? 1 }));
+      },
+    });
   }
 
   /** アジトの 人(ワールドの 地図 → 階)。startMap = すぐ 地図 */
