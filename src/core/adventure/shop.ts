@@ -19,8 +19,8 @@ export const SHOP = {
   weaponPrice: [150, 300, 600, 1200],
   /** 防具の 値段(頭・体・お守り)【仮】 */
   armorPrice: 200,
-  /** 下から 3番目の 頭・体(騎士の かぶと・騎士の 鎧)【仮】 */
-  armorPrice3: 400,
+  /** 下から 3番目の 頭・体(騎士の かぶと・騎士の 鎧)。2026-12-04 企画者「騎士セットは 2,000 ずつ」 */
+  armorPrice3: 2000,
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
   usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
