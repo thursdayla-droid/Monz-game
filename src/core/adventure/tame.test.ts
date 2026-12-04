@@ -97,3 +97,29 @@ describe('リンクベリー と 手下(2026-12-04)', () => {
     expect(rare / all).toBeLessThan(RARE.p * 3);
   });
 });
+
+import { setAlly, netHeal } from './sim';
+describe('オンライン: いやしの 玉を 仲間が とる(2026-12-04)', () => {
+  it('漂う 玉に 仲間が ふれると 仲間へ 回復を 送る・受けた 方は 回復', () => {
+    const s = newAdventure(4, ST, 1);
+    s.party = 2;
+    setAlly(s, 101, s.player.x + 3, s.player.z, 50, 100, 1, false);
+    s.healOrbs = [{ id: 1, x: s.player.x + 3, z: s.player.z, vx: 0, vz: 0, amt: 12, t: 0.5, mode: 'float', tx: s.player.x + 3, tz: s.player.z }];
+    stepAdventure(s, { mx: 0, mz: 0, attack: false }, 1 / 30);
+    expect(s.events.find((e) => e.kind === 'healAlly')).toMatchObject({ ally: 101, amt: 12 });
+    s.player.hp = 10;
+    expect(netHeal(s, 12)).toBe(true);
+    expect(s.player.hp).toBe(22);
+  });
+  it('仲間へ 向かう 玉', () => {
+    const s = newAdventure(4, ST, 1);
+    setAlly(s, 102, s.player.x + 2, s.player.z, 50, 100, 1, false);
+    s.healOrbs = [{ id: 1, x: s.player.x, z: s.player.z, vx: 0, vz: 0, amt: 7, t: 0, toAlly: 102 }];
+    let got = false;
+    for (let i = 0; i < 60 && !got; i++) {
+      stepAdventure(s, { mx: 0, mz: 0, attack: false }, 1 / 30);
+      got = s.events.some((e) => e.kind === 'healAlly');
+    }
+    expect(got).toBe(true);
+  });
+});

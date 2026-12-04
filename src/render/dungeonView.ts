@@ -19,7 +19,7 @@ import { MonsterRig } from './monsterRig';
 
 type ModelPick = ReturnType<typeof modelFor>;
 /** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
-export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number; dead?: number };
+export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number; dead?: number; /** 届いた 場所から 出した 歩く 速さ */ ux?: number; uz?: number };
 type FriendView = { rig: MonsterRig; f: AnimeMon; label: THREE.Sprite; x: number; z: number; face: number; sp: string; w: string; h: string; b: string; ready: boolean; atkT: number; pose: FriendPose; deadT?: number };
 
 function toonGradient(): THREE.DataTexture {
@@ -3781,9 +3781,11 @@ export class DungeonView {
         else v.rig.setHead(null);
       }
       // 送られて くる 場所は 0.1秒 ごと: 少し 先を 見こして なめらかに 追う
-      const k = Math.min(1, dt * 10);
-      v.x += (p.x + p.vx * 0.05 - v.x) * k;
-      v.z += (p.z + p.vz * 0.05 - v.z) * k;
+      // 2026-12-04 届いた 時からの 時間 ぶん 歩く 速さで 先へ(0.2秒 まで)→ 止まらずに なめらか
+      const ahead = Math.min(0.2, (performance.now() - p.at) / 1000);
+      const k = Math.min(1, dt * 12);
+      v.x += (p.x + (p.ux ?? 0) * ahead - v.x) * k;
+      v.z += (p.z + (p.uz ?? 0) * ahead - v.z) * k;
       let df = p.f - v.face;
       df = Math.atan2(Math.sin(df), Math.cos(df));
       v.face += df * Math.min(1, dt * 14);

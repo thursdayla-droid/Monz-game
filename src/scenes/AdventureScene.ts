@@ -49,7 +49,7 @@ function advTech(id: string | undefined): AdvTech | null {
 }
 import { DungeonView, ecoMode, type FriendPose } from '../render/dungeonView';
 import { curRoom, type OnlineRoom } from '../net/online';
-import { takeLeaf, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
+import { takeLeaf, netHeal, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
 const UI_FONT_Q = UI_FONT.replace(/"/g, "'");
 import { partnerEntrant } from './AutoBattleScene';
@@ -1009,7 +1009,23 @@ export class AdventureScene extends Phaser.Scene {
       return;
     }
     if (d.t === 'p') {
-      this.friends.set(from, { ...(d as unknown as FriendPose), id: from, at: performance.now() });
+      // 2026-12-04 企画者「友達の ほう カクカク」→ 前の 場所との ちがいで 動く 速さを 出して、次が 届くまで 先を 見こして 動かす
+      const now = performance.now();
+      const prev = this.friends.get(from);
+      const np = { ...(d as unknown as FriendPose), id: from, at: now, ux: 0, uz: 0 };
+      if (prev && prev.pl === np.pl) {
+        const gap = (now - prev.at) / 1000;
+        if (gap > 0.03 && gap < 0.4) {
+          np.ux = ((np.x - prev.x) / gap) * 0.7 + (prev.ux ?? 0) * 0.3;
+          np.uz = ((np.z - prev.z) / gap) * 0.7 + (prev.uz ?? 0) * 0.3;
+        }
+      }
+      this.friends.set(from, np);
+      return;
+    }
+    if (d.t === 'heal' && this.netRun) {
+      // 仲間の いやしの 玉を とった(2026-12-04 企画者「仲間が 回復 取れなかった」)
+      if (netHeal(s, Number(d.a) || 0)) audio.se('mcHeal');
       return;
     }
     // ひとりで ダンジョンに いる 時は 呼ばれない
@@ -1063,7 +1079,15 @@ export class AdventureScene extends Phaser.Scene {
         netKill(s, m);
         continue;
       }
-      const nm = m as Actor & { nx?: number; nz?: number };
+      const nm = m as Actor & { nx?: number; nz?: number; ux?: number; uz?: number; nat?: number };
+      // 動く 速さ(前に 届いた 場所との ちがい)。次が 届くまで 先を 見こす
+      const now = performance.now();
+      const gap = nm.nat ? (now - nm.nat) / 1000 : 0;
+      if (nm.nx != null && gap > 0.03 && gap < 0.4) {
+        nm.ux = ((x / 100 - nm.nx) / gap) * 0.7 + (nm.ux ?? 0) * 0.3;
+        nm.uz = ((z / 100 - nm.nz!) / gap) * 0.7 + (nm.uz ?? 0) * 0.3;
+      } else nm.ux = nm.uz = 0;
+      nm.nat = now;
       nm.nx = x / 100;
       nm.nz = z / 100;
       m.face = face / 100;
@@ -1229,7 +1253,9 @@ export class AdventureScene extends Phaser.Scene {
       const age = (now - v.at) / 1000;
       for (const [id, x, z, r, el, color, fx] of v.f) F.push({ id: base + id, x, z, r, t: 0, life: 99, next: 99, tech: { element: el } as AdvTech, ...(color >= 0 ? { color } : {}), ...(fx ? { fx: fx as Field['fx'] } : {}) });
       for (const [id, x, z, vx, vz, el, art, r] of v.s) S.push({ id: base + id, x: x + vx * age, z: z + vz * age, vx, vz, r, life: 1, mul: 0, tech: { element: el } as AdvTech, ...(art ? { art } : {}) });
-      for (const [id, x, z, big] of v.o) O.push({ id: base + id, x, z, vx: 0, vz: 0, amt: 0, t: 0, ...(big ? { big: true } : {}) });
+      // いやしの 玉: 次が 届くまで 動く 向きへ(0.15秒 まで)
+      const ah = Math.min(age, 0.15);
+      for (const [id, x, z, big, vx = 0, vz = 0] of v.o) O.push({ id: base + id, x: x + vx * ah, z: z + vz * ah, vx, vz, amt: 0, t: age, ...(big ? { big: true } : {}) });
     }
     s.fields = F;
     s.shots = S;
@@ -1253,6 +1279,7 @@ export class AdventureScene extends Phaser.Scene {
     for (const e of s.events) {
       if (e.kind === 'solve') room.send({ t: 'solve', i: e.i });
       else if (e.kind === 'reviveAlly') room.send({ t: 'rev' }, e.ally - 100);
+      else if (e.kind === 'healAlly') room.send({ t: 'heal', a: e.amt }, e.ally - 100);
       else if (e.kind === 'allyHit') room.send({ t: 'hurt', m: e.mob, mul: e.mul, web: e.web }, e.ally - 100);
       else if (e.kind === 'press' || e.kind === 'key') {
         // 鐘・元栓・鍵(スイッチは solve で 届く)
@@ -1307,18 +1334,21 @@ export class AdventureScene extends Phaser.Scene {
         t: 'v',
         f: s.fields.map((f) => [f.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.r.toFixed(2), f.tech.element, f.color ?? -1, f.fx ?? '']),
         s: s.shots.map((h) => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.vx.toFixed(2), +h.vz.toFixed(2), h.tech.element, h.art ?? '', +h.r.toFixed(2)]),
-        o: (s.healOrbs ?? []).map((o) => [o.id, +o.x.toFixed(2), +o.z.toFixed(2), o.big ? 1 : 0]),
+        o: (s.healOrbs ?? []).map((o) => [o.id, +o.x.toFixed(2), +o.z.toFixed(2), o.big ? 1 : 0, +o.vx.toFixed(2), +o.vz.toFixed(2)]),
       });
     }
     // 仲間: 敵は 届いた 場所へ なめらかに
     if (s.netGuest)
-      for (const m of s.mobs as (Actor & { nx?: number; nz?: number })[]) {
+      for (const m of s.mobs as (Actor & { nx?: number; nz?: number; ux?: number; uz?: number; nat?: number })[]) {
         if (m.act === 'dead') continue;
         m.actT += dt;
         if (m.nx == null) continue;
-        const k = Math.min(1, dt * 12);
-        m.x += (m.nx - m.x) * k;
-        m.z += (m.nz! - m.z) * k;
+        // 動いて いる 敵は 0.1秒 ごとに 届く。届かない = 止まった(先読みを やめて もどす)
+        const age = (performance.now() - (m.nat ?? 0)) / 1000;
+        const ahead = age < 0.15 ? age : Math.max(0, 0.3 - age);
+        const k = Math.min(1, dt * 15);
+        m.x += (m.nx + (m.ux ?? 0) * ahead - m.x) * k;
+        m.z += (m.nz! + (m.uz ?? 0) * ahead - m.z) * k;
       }
   }
 
