@@ -157,7 +157,7 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
 const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null; net?: { seed: number; party: number } } = { floor: 1, carry: null };
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
 /** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
-const OPEN_TOP = 20;
+const OPEN_TOP = 30; // 2026-12-04 企画者「ステージ21 開けて」
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
 const SPOT_LABEL: Record<string, string> = { farmer: '話す', shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
@@ -324,7 +324,7 @@ export class AdventureScene extends Phaser.Scene {
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
       // 牧場は ワールド3 に 行って から(確認用: W3 ためし ON でも)
-      toPlace(this.state, advPlace.kind, { ranch: (loadLife().adv?.reach ?? 0) > ALLEY_TOP * 2 || (isPreview() && advDev.w3) });
+      toPlace(this.state, advPlace.kind, { ranch: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 2 || (isPreview() && advDev.w3) });
       const sp = this.state.spots?.find((x) => x.id === advPlace.from);
       if (sp) {
         this.state.player.x = sp.x;
