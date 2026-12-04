@@ -14,7 +14,7 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, genera
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine';
@@ -41,6 +41,10 @@ export interface MobSpec {
   moves?: BossMove[];
   /** 打撃(blow)・魔法(magic)の 受ける ダメージの 倍(2026-12-02 企画者「魔法に 強くて 打撃に 弱い 敵・その 逆」)。なし = 1 */
   resist?: { blow: number; magic: number };
+  /** 2026-12-04 黄金のフグ: 攻撃 しないで 自分から 逃げる */
+  flee?: boolean;
+  /** 2026-12-04 真珠姫: 手下に すると ときどき 自分を 回復(最大 体力の 割合) */
+  petHeal?: number;
   /** 2つめの 技(2026-11-27 企画者「敵キャラに よって 技 変えて」)。every 回に 1回 */
   alt?: { style: MobAltStyle; range: number; windup: number; every: number };
 }
@@ -112,6 +116,11 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   ebi: { name: 'EBI MUSHA', hp: 1.2, atk: 1.2, speed: 3.0, tough: 1.5, style: 'lunge', range: 3.2, arc: 0.9, windup: 0.5, cool: 1.5, knock: 4 }, // 突進
   umibozu: { name: 'UMIBOZU', hp: 2.6, atk: 1.6, speed: 1.6, tough: 2.5, style: 'smash', range: 2.2, arc: 1.4, windup: 1.0, cool: 2.2, knock: 6, resist: { blow: 1.3, magic: 0.7 } }, // 強い 力
   tatsu: { name: 'TATSU MAGE', hp: 0.9, atk: 1.2, speed: 2.6, tough: 0.6, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, resist: { blow: 1.5, magic: 0.5 } }, // 遠くから 水の 魔法
+  // ワールド3 の レア(2026-12-04 企画者の 仕様・絵)。ふつうの 敵の 代わりに たまに 出る(RARE.p)。数字は【仮】
+  // 黄金のフグ: 足が 速く 逃げまわる・倒すと コインが たくさん・仲間に できる
+  goldfugu: { name: 'GOLDEN FUGU', hp: 1.0, atk: 0.6, speed: 5.2, tough: 1, style: 'lunge', range: 2.4, arc: 1.1, windup: 0.5, cool: 1.5, knock: 2, flee: true },
+  // 真珠姫: 大きな 貝に 座った 小さな 人魚。水の 玉で 攻撃。仲間に すると 回復の 魔法で 助ける
+  shinju: { name: 'SHINJU HIME', hp: 1.2, atk: 1.0, speed: 2.2, tough: 1, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 1.5, petHeal: 0.08 },
   same: { name: 'SAME RONIN', hp: 1.5, atk: 1.5, speed: 3.2, tough: 1.5, style: 'slash', range: 2.2, arc: 1.5, windup: 0.45, cool: 1.2, knock: 3.5 }, // 刀で 斬る
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
@@ -396,7 +405,7 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
  * base = 体力 満タンの 時の なりやすさ の もと。体力が 少ない ほど なりやすい(満タン ×0.4 → ほぼ 0 で ×1.6)。レアは ×0.3。数字は【仮】
  */
 export const TAME = {
-  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15 } as Partial<Record<string, number>>,
+  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15, goldfugu: 0.5, shinju: 0.4 } as Partial<Record<string, number>>,
   full: 0.4,
   low: 1.6,
   rare: 0.3,
@@ -421,6 +430,10 @@ export function tameChance(m: Pick<Actor, 'mobKind' | 'hp' | 'maxHp' | 'rare'>):
  * 出る 確率・体力・攻撃・コイン・装備の 出やすさ(D〜S)【仮】
  */
 export const RARE = { p: 0.02, hp: 2.5, atk: 1.3, coins: 5, gear: [0, 10, 40, 35, 15] as readonly number[] };
+/** 2026-12-04 ワールド3 の レアは 決まった 2種(企画者の 絵)。黄金のフグ 6割・真珠姫 4割【仮】。黄金のフグは コイン 10倍・逃げ足が 速い ので 体力は ふつう */
+/** 真珠姫(手下)の 回復の 間(秒)【仮】 */
+export const PET_HEAL_EVERY = 6;
+export const SEA_RARE = { gold: 0.6, goldCoins: 10, goldHp: 1 };
 /** 強く なる アイテム: 時間と 上がる 量【仮】(1割 ちょっと) */
 export const ITEM_BUFF = { time: 30, atk: 1.12, def: 0.88, spd: 1.12, cd: 0.88 };
 /** よみがえりの葉で 起きた あと 攻撃が 当たらない 時間 */
@@ -570,6 +583,8 @@ export interface Actor {
 export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'knight' | 'pet';
 export interface Minion {
   id: number;
+  /** 真珠姫の 次の 回復 */
+  healAt?: number;
   x: number;
   z: number;
   until: number;
@@ -1212,7 +1227,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
     const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 3, Math.max(1, level))] ?? ALLEY_MOBS;
-    const kind = forceKind ?? list[Math.floor(rng() * list.length)];
+    let kind = forceKind ?? list[Math.floor(rng() * list.length)];
+    // 2026-12-04 レアモンスター(ワールド3 だけ): ふつうの 敵の 代わりに 黄金のフグ か 真珠姫
+    const rare = MOB_KINDS[kind].style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2;
+    if (rare) kind = rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
     forceKind = null;
     const K = MOB_KINDS[kind];
     m.mobKind = kind;
@@ -1231,9 +1249,9 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     // 何人かで 遊ぶ 時は かたく(ボスは 多めに)
     if (party > 1) m.maxHp = m.hp = Math.round(m.maxHp * (K.style === 'boss' ? PARTY_BOSS_HP[party] ?? 1 : pm));
     // 2026-12-04 企画者「低確率で 出て くる レアモンスター」【仮】。企画者「他の ワールドの 金色の レアは ないよね？」→ ワールド3(ステージ21〜)だけ
-    if (K.style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2) {
+    if (rare) {
       m.rare = true;
-      m.maxHp = m.hp = Math.round(m.maxHp * RARE.hp);
+      m.maxHp = m.hp = Math.round(m.maxHp * (kind === 'goldfugu' ? SEA_RARE.goldHp : RARE.hp));
       m.atk *= RARE.atk;
     }
     if (K.style === 'boss') {
@@ -2348,6 +2366,14 @@ function stepTechs(s: AdvState, dt: number): void {
     // 手下に した 雑魚: 倒れたら 次の ステージまで 出せない・自分が 倒れたら 体力を おぼえて もどる
     for (const mi of s.minions)
       if (mi.kind === 'pet') {
+        // 真珠姫: ときどき 自分を 回復(2026-12-04 企画者「仲間に すると 回復の 魔法で 助けて くれる」)【仮】6秒 ごと・最大 体力の 8%
+        const ph = mi.mob ? MOB_KINDS[mi.mob].petHeal : undefined;
+        if (ph && mi.hp > 0 && p.act !== 'dead' && p.hp < p.maxHp && s.t >= (mi.healAt ?? 0)) {
+          mi.healAt = s.t + PET_HEAL_EVERY;
+          const got = Math.min(p.maxHp - p.hp, Math.max(1, Math.round(p.maxHp * ph * (mi.rare ? TAME.rareK : 1))));
+          p.hp += got;
+          s.events.push({ kind: 'heal', amount: got, x: p.x, z: p.z });
+        }
         if (mi.hp <= 0) {
           s.petDead = true;
           s.petHp = 0;
@@ -4013,7 +4039,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       continue;
     }
     // 影の 手下を ねらう(ボスは 自分 だけを ねらう): ゴーレムは まわりの 敵を 引きつける(盾)
-    const foe = K.style === 'boss' ? null : minionFoe(s, m, d);
+    const foe = K.style === 'boss' || K0.flee ? null : minionFoe(s, m, d);
     if (foe) {
       const fd = Math.hypot(foe.x - m.x, foe.z - m.z);
       const fg = Math.atan2(foe.z - m.z, foe.x - m.x);
@@ -4033,6 +4059,22 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     }
     m.foeId = undefined;
     m.face = g;
+    if (K0.flee) {
+      // 黄金のフグ: 自分から 逃げる(壁に つまったら 横へ)
+      if (d < 9) {
+        for (const off of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+          const a = g + Math.PI + off;
+          const ox = m.x;
+          const oz = m.z;
+          moveBy(s, m, Math.cos(a) * m.speed * slow * dt, Math.sin(a) * m.speed * slow * dt, mobR(m));
+          if (Math.hypot(m.x - ox, m.z - oz) > m.speed * slow * dt * 0.5) {
+            m.face = a;
+            break;
+          }
+        }
+      }
+      continue;
+    }
     if (K.style === 'boss') {
       // ボス: 近づきながら 順番に 技(技の 前に ねらう 場所が 出る)
       const mv = K.moves![(m.bossStep ?? 0) % K.moves!.length];
@@ -4577,7 +4619,7 @@ export function adventureReward(s: AdvState): { exp: number; coins: number } {
  * ふつうの 敵: 弱い 1・ふつう 2・強い 3(ステージ 11〜20 は +1 で 2〜4)。
  * ボス: ステージ 5 = 15・10 = 25・15 = 30・20 = 50(同じ日「ステージで 増やす」)
  */
-export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3 };
+export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3, goldfugu: 1, shinju: 2 };
 export const BOSS_EXP: Record<number, number> = { 5: 15, 10: 25, 15: 30, 20: 50 };
 export function killExp(floorNo: number, kind: string | undefined, boss: boolean): number {
   if (boss) return BOSS_EXP[floorNo] ?? (floorNo % 10 === 0 ? 25 : 15) + Math.floor((floorNo - 1) / 10) * 15;
@@ -4590,7 +4632,7 @@ function killReward(s: AdvState, m: Actor): void {
   const n = s.party ?? 1;
   const split = (v: number) => (n > 1 ? Math.max(1, Math.floor(v / n)) : v);
   const exp = split(killExp(s.floorNo, m.mobKind, isBoss(m)));
-  const coins = split(R.coins * (m.rare ? RARE.coins : 1));
+  const coins = split(R.coins * (m.mobKind === 'goldfugu' ? SEA_RARE.goldCoins : m.rare ? RARE.coins : 1));
   s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + coins;
   s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: coins });

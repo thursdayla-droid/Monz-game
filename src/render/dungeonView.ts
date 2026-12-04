@@ -619,7 +619,9 @@ export function meleeTexture(name: string): THREE.CanvasTexture {
 }
 
 const SHOT_EL: Record<string, string> = { 炎: 'fire', 水: 'water', 雷: 'thunder', 自然: 'leaf', 光: 'light', 闇: 'dark' };
-const MOB_SHOT: Partial<Record<string, string>> = { kurage: 'poison', tako: 'dark', tatsu: 'water', slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
+/** レアの 色: 自分の 絵が ある レア(黄金のフグ・真珠姫)は 色を 変えない */
+const rareTint = (k?: string): number => (k === 'goldfugu' || k === 'shinju' ? 0xffffff : RARE_TINT);
+const MOB_SHOT: Partial<Record<string, string>> = { shinju: 'water', kurage: 'poison', tako: 'dark', tatsu: 'water', slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
 
 /**
  * 技の 光の 形(白。色は 材料で 染める・光を 足して 重ねる)。spark = 放射の すじ・burst = 爆発の 光・star = 4本の きらめき・
@@ -1541,6 +1543,9 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   umibozu: { file: 'assets/adventure/mob_umibozu.webp', h: 2.8, fly: false },
   tatsu: { file: 'assets/adventure/mob_tatsu.webp', h: 1.7, fly: false },
   same: { file: 'assets/adventure/mob_same.webp', h: 2.0, fly: false },
+  // ワールド3 の レア(2026-12-04 企画者の 絵)
+  goldfugu: { file: 'assets/adventure/mob_goldfugu.webp', h: 1.5, fly: false },
+  shinju: { file: 'assets/adventure/mob_shinju.webp', h: 1.9, fly: false },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1577,6 +1582,8 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   umibozu: { color: 0x4aa8e8, size: 1.5, shape: 'block', ghost: true },
   tatsu: { color: 0xf0a030, size: 0.85, shape: 'ball' },
   same: { color: 0x4a5a8a, size: 1.1, shape: 'ball' },
+  goldfugu: { color: 0xffd84a, size: 0.85, shape: 'ball' },
+  shinju: { color: 0xe8b8ff, size: 1, shape: 'can' },
 };
 
 class MobView {
@@ -2225,7 +2232,7 @@ export class DungeonView {
     for (let i = 0; i < s.mobs.length; i++) {
       const v = new MobView(this.grad, this.mobArt(s.mobs[i].mobKind), s.mobs[i].mobKind);
       // レアモンスター: 金色(2026-12-04)
-      if (s.mobs[i].rare) v.setTint(RARE_TINT);
+      if (s.mobs[i].rare) v.setTint(rareTint(s.mobs[i].mobKind));
       this.mobs.push(v);
       this.scene.add(v.root);
       this.bossModel(s.mobs[i], v);
@@ -3798,7 +3805,7 @@ export class DungeonView {
       }
       if (!o) {
         const v = new MobView(this.grad, this.mobArt(kind), kind as MobKind);
-        v.setTint(rare ? RARE_TINT : 0xffffff, 0x5aff8a, 0xffe08a);
+        v.setTint(rare ? rareTint(kind) : 0xffffff, 0x5aff8a, 0xffe08a);
         this.scene.add(v.root);
         o = { v, kind, x, z };
         this.friendPetViews.set(id, o);
@@ -4498,7 +4505,7 @@ export class DungeonView {
     while (this.mobs.length < s.mobs.length) {
       const m = s.mobs[this.mobs.length];
       const v = new MobView(this.grad, this.mobArt(m.mobKind), m.mobKind);
-      if (m.rare) v.setTint(RARE_TINT);
+      if (m.rare) v.setTint(rareTint(m.mobKind));
       this.mobs.push(v);
       this.scene.add(v.root);
       this.bossModel(m, v);
@@ -5460,7 +5467,7 @@ export class DungeonView {
         let v = this.petViews.get(mi.id);
         if (!v) {
           v = new MobView(this.grad, this.mobArt(mi.mob), mi.mob ?? 'slime');
-          v.setTint(mi.rare ? RARE_TINT : 0xffffff, 0x5aff8a, 0xffe08a);
+          v.setTint(mi.rare ? rareTint(mi.mob) : 0xffffff, 0x5aff8a, 0xffe08a);
           this.scene.add(v.root);
           this.petViews.set(mi.id, v);
           this.fxColumn(mi.x, mi.z, 0.6, 3, 0x5aff8a, 0.5);

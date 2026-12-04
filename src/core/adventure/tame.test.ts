@@ -91,7 +91,10 @@ describe('リンクベリー と 手下(2026-12-04)', () => {
       const s = newAdventure(seed, ST, 21);
       for (const m of s.mobs) {
         all++;
-        if (m.rare) rare++;
+        if (m.rare) {
+          rare++;
+          expect(['goldfugu', 'shinju']).toContain(m.mobKind);
+        }
       }
     }
     expect(rare).toBeGreaterThan(0);
@@ -122,5 +125,28 @@ describe('オンライン: いやしの 玉を 仲間が とる(2026-12-04)', ()
       got = s.events.some((e) => e.kind === 'healAlly');
     }
     expect(got).toBe(true);
+  });
+});
+
+describe('ワールド3 の レア(2026-12-04)', () => {
+  it('黄金のフグは 逃げる', () => {
+    const { s, m } = oneSlime();
+    m.mobKind = 'goldfugu';
+    m.speed = MOB_KINDS.goldfugu.speed;
+    m.x = s.player.x + 2;
+    const d0 = Math.hypot(m.x - s.player.x, m.z - s.player.z);
+    step(s, 30);
+    expect(Math.hypot(m.x - s.player.x, m.z - s.player.z)).toBeGreaterThan(d0);
+    expect(s.player.hp).toBe(s.player.maxHp);
+  });
+  it('真珠姫の 手下は ときどき 回復して くれる', () => {
+    const { s, m } = oneSlime();
+    m.act = 'dead';
+    s.petKind = 'shinju';
+    step(s, 20, 0);
+    expect(s.minions?.some((x) => x.kind === 'pet' && x.mob === 'shinju')).toBe(true);
+    s.player.hp = 10;
+    step(s, 30 * 7);
+    expect(s.player.hp).toBeGreaterThan(10);
   });
 });
