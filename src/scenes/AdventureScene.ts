@@ -355,7 +355,8 @@ export class AdventureScene extends Phaser.Scene {
       advPlace.openMap = false;
       this.openHideout(true);
     }
-    audio.playBgm('battle');
+    // 2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」(街・アジト・お店も)。ステージ 11〜 は 今までの 戦闘BGM【仮】
+    audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : 'battle');
     window.addEventListener('resize', this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
@@ -1168,7 +1169,9 @@ export class AdventureScene extends Phaser.Scene {
     this.netT -= dt;
     if (this.netT <= 0) {
       this.netT = 0.1;
-      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', nm: this.myName, lv: this.level, hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.hp <= 0 || p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0 });
+      // 出して いる 手下(ソウルシード)も みんなに 見せる
+      const pet = s.minions?.find((m) => m.kind === 'pet');
+      room.send({ t: 'p', pl: key, sp: rpgSp(), n: rpgSp().toUpperCase(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), f: +p.face.toFixed(2), vx: +p.vx.toFixed(2), vz: +p.vz.toFixed(2), a: p.act === 'attack' || p.act === 'tech' ? 1 : 0, w: s.gear.weapon?.name ?? '', h: s.gear.head?.name ?? '', b: s.gear.armor?.name ?? '', nm: this.myName, lv: this.level, hp: p.hp, mhp: p.maxHp, tg: +p.tough.toFixed(1), dead: p.hp <= 0 || p.act === 'dead' ? 1 : 0, ex: s.atExit ? 1 : 0, ...(pet ? { pet: [pet.mob ?? 'slime', +pet.x.toFixed(2), +pet.z.toFixed(2), pet.hp, pet.maxHp, pet.rare ? 1 : 0, +pet.face.toFixed(2)] } : {}) });
     }
     const now = performance.now();
     const here = [...this.friends.values()].filter((f) => f.pl === key && now - f.at < 5000);

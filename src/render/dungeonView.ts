@@ -19,7 +19,7 @@ import { MonsterRig } from './monsterRig';
 
 type ModelPick = ReturnType<typeof modelFor>;
 /** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
-export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number; dead?: number; /** 届いた 場所から 出した 歩く 速さ */ ux?: number; uz?: number };
+export type FriendPose = { id: number; pl: string; sp: string; n: string; x: number; z: number; f: number; vx: number; vz: number; a: number; w: string; h: string; b: string; at: number; dead?: number; /** 届いた 場所から 出した 歩く 速さ */ ux?: number; uz?: number; /** 手下に した 雑魚(種類・x・z・体力・最大・レア・向き) */ pet?: [string, number, number, number, number, number, number] };
 type FriendView = { rig: MonsterRig; f: AnimeMon; label: THREE.Sprite; x: number; z: number; face: number; sp: string; w: string; h: string; b: string; ready: boolean; atkT: number; pose: FriendPose; deadT?: number };
 
 function toonGradient(): THREE.DataTexture {
@@ -3759,6 +3759,42 @@ export class DungeonView {
       v.pose = p;
     }
   }
+  /** 2026-12-04 企画者「仲間の モンスター オンラインでも 友達たちに 表示される よね？」→ 仲間の 手下も 見せる(見た目 だけ) */
+  private friendPetViews = new Map<number, { v: MobView; kind: string; x: number; z: number }>();
+  private friendPets(dt: number): void {
+    const now = performance.now() / 1000;
+    const live = new Set<number>();
+    for (const f of this.friendViews.values()) {
+      const pt = f.pose.pet;
+      if (!pt || !f.ready) continue;
+      const [kind, x, z, hp, mhp, rare, face] = pt;
+      const id = f.pose.id;
+      live.add(id);
+      let o = this.friendPetViews.get(id);
+      if (o && o.kind !== kind) {
+        this.scene.remove(o.v.root);
+        o = undefined;
+      }
+      if (!o) {
+        const v = new MobView(this.grad, this.mobArt(kind), kind as MobKind);
+        v.setTint(rare ? RARE_TINT : 0xffffff, 0x5aff8a, 0xffe08a);
+        this.scene.add(v.root);
+        o = { v, kind, x, z };
+        this.friendPetViews.set(id, o);
+        this.fxGround('ring', 0x5aff8a, x, z, 2.2, 0.5, 0.8);
+      }
+      const k = Math.min(1, dt * 10);
+      o.x += (x - o.x) * k;
+      o.z += (z - o.z) * k;
+      o.v.update({ id: 900 + id, x: o.x, z: o.z, vx: 0, vz: 0, face, hp, maxHp: Math.max(1, mhp), atk: 0, tough: 0, speed: 0, act: 'free', actT: 0, struck: true, coolUntil: 0, awake: true, mobKind: kind as MobKind } as Actor, dt, this.camera, now);
+    }
+    for (const [id, o] of this.friendPetViews)
+      if (!live.has(id)) {
+        this.fxGround('ring', 0x5aff8a, o.x, o.z, 2.0, 0.4, 0.7);
+        this.scene.remove(o.v.root);
+        this.friendPetViews.delete(id);
+      }
+  }
   private friendStep(dt: number): void {
     for (const v of this.friendViews.values()) {
       const p = v.pose;
@@ -4341,6 +4377,7 @@ export class DungeonView {
     if (this.pixelOpt?.on) f.face = Math.round(f.face / (Math.PI / 4)) * (Math.PI / 4);
     this.rig.update(f, dt);
     this.friendStep(dt);
+    this.friendPets(dt);
     // ガチャの 武器: 手の まわりに 火の粉・闇の つぶ(特別な 武器の しるし)
     const gw = s.gear.weapon?.name ?? '';
     if (s.weapons && isGachaWeapon(gw)) {

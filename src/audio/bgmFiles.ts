@@ -16,9 +16,10 @@
  * - slotBonus: ROYAL JACKPOT の フリーゲームと 宝箱ボーナス(2026-11-12 企画者。元は music/slot_bonus.m4a)
  * - slotJackpot: ROYAL JACKPOT の 7の 大当たり(2026-11-17 企画者「これは 当たりの 時の 曲」。元は music/slot_jackpot.m4a)
  * - slotJackpot2: 7の 大当たりの 2曲め(2026-11-17 企画者「もう 一つの 曲と どっちか ランダムで」。元は music/slot_jackpot2.m4a)
+ * - adventure: 冒険(2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」。街・アジト・お店・ステージ 1〜10。元は music/adventure.m4a)
  * - battle: 「Combat Pulse」バトル(MONZ RUMBLE・オートバトルなど)(2026-11-04 企画者「これは戦闘BGMにしてください」。元は music/battle_Combat_Pulse.m4a)
  */
-export type BgmName = 'main' | 'home' | 'card' | 'dash' | 'slugger' | 'mythclash' | 'mythclashPack' | 'battle' | 'battle2' | 'battle3' | 'ending' | 'mahjong' | 'slot' | 'slotBonus' | 'slotJackpot' | 'slotJackpot2';
+export type BgmName = 'main' | 'home' | 'card' | 'dash' | 'slugger' | 'mythclash' | 'mythclashPack' | 'battle' | 'battle2' | 'battle3' | 'ending' | 'mahjong' | 'slot' | 'slotBonus' | 'slotJackpot' | 'slotJackpot2' | 'adventure';
 
 export interface BgmFile {
   file: string;
@@ -47,4 +48,6 @@ export const BGM_FILES: Record<BgmName, BgmFile> = {
   slotBonus: { file: 'slot_bonus.mp3', loop: true, volume: 0.45 },
   slotJackpot: { file: 'slot_jackpot.mp3', loop: true, volume: 0.45 },
   slotJackpot2: { file: 'slot_jackpot2.mp3', loop: true, volume: 0.45 },
+  // 戦闘BGM と 同じ 大きさに【仮】
+  adventure: { file: 'adventure.mp3', loop: true, volume: 0.55 },
 };
