@@ -590,13 +590,15 @@ export class AdventureScene extends Phaser.Scene {
           addToBag(this.state.bag, { kind: 'herb', use: 'link', n: 5 }, bagCap(this.state));
           this.learnSoul();
           this.saveInv();
+          // 2026-12-04 ワールド3 の 敵の 絵が 来た → ステージ21 へ(床・壁は 絵が 来るまで 路地裏の まま)
+          if (advRun.floor <= ALLEY_TOP * 2) (advRun.floor = ALLEY_TOP * 2 + 1), (advRun.carry = null);
         }
         this.scene.restart();
       });
       $('.devFl').addEventListener('click', () => {
         // 2026-12-02 確認用: ワールド2(ステージ 11〜20)も
         // 街に いる 時は 1つめを 押すと その ステージへ(街の 外へ)
-        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % OPEN_TOP) + 1;
+        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (advDev.w3 ? ALLEY_TOP * 3 : OPEN_TOP)) + 1; // W3 ためし の 時は 30 まで
         advRun.carry = null;
         advPlace.kind = 'dungeon';
         advPlace.from = '';

@@ -14,7 +14,7 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, genera
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine';
@@ -69,6 +69,17 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   bubble: { style: 'blink', range: 8, windup: 0.7, every: 3 }, // はじけて うしろに 出る
   // 2026-12-02 企画者「ピクシーは 炎の 魔法。そこが 燃える。敵の 魔法は わかりやすく」→ 足もとに 赤い 予告の 輪 → 火の 柱 → しばらく 燃える
   pixie: { style: 'fire', range: 8, windup: 0.6, every: 2 },
+  // ワールド3(竜宮城・2026-12-04 企画者の 仕様と 絵)。動きは【仮】
+  fugu: { style: 'ring', range: 2.6, windup: 0.8, every: 3 }, // ふくらんで まわりに トゲ
+  kani: { style: 'lunge', range: 4, windup: 0.6, every: 3 }, // 横に とびこんで ハサミ
+  kurage: { style: 'shot', range: 6, windup: 0.8, every: 2 }, // 毒の 玉
+  tako: { style: 'shot3', range: 7, windup: 0.5, every: 2 }, // 墨を 3方向
+  utsubo: { style: 'lunge', range: 5, windup: 0.4, every: 2 }, // 遠くから かみつき
+  hotate: { style: 'ring', range: 2.4, windup: 0.6, every: 3 }, // 貝を 開いて まわりを かむ
+  ebi: { style: 'lunge', range: 6.5, windup: 0.55, every: 2 }, // 槍で 長い 突進
+  umibozu: { style: 'ring', range: 3.6, windup: 1.2, every: 3 }, // 地面を たたいて 波
+  tatsu: { style: 'fire', range: 8, windup: 0.7, every: 2 }, // 足もとに 予告 → 水の 柱
+  same: { style: 'blink', range: 8, windup: 0.6, every: 3 }, // 消えて うしろから 斬る
 };
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
@@ -91,6 +102,17 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   armorbug: { name: 'ARMORBUG', hp: 1.6, atk: 1.2, speed: 2.8, tough: 2, style: 'lunge', range: 3.2, arc: 1.0, windup: 0.55, cool: 1.6, knock: 4 }, // 2026-12-02 企画者「カブトムシと バブルは 魔法と 打撃 ふつう」
   bubble: { name: 'BUBBLE', hp: 1.0, atk: 1.0, speed: 2.2, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 2, fly: true },
   pixie: { name: 'PIXIE', hp: 0.9, atk: 1.2, speed: 3.0, tough: 0.5, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, fly: true, resist: { blow: 1.5, magic: 0.5 } },
+  // ワールド3(竜宮城)の ふつうの 敵(2026-12-04 企画者の 仕様・絵)。名前の 英語と 数字は【仮】
+  fugu: { name: 'FUGUMARU', hp: 1.1, atk: 1.0, speed: 3.2, tough: 1, style: 'lunge', range: 2.6, arc: 1.2, windup: 0.5, cool: 1.3, knock: 3.5 }, // ふくらんで 体当たり
+  kani: { name: 'KANI SAMURAI', hp: 1.5, atk: 1.1, speed: 2.6, tough: 2, style: 'slash', range: 1.9, arc: 1.4, windup: 0.5, cool: 1.3, knock: 3, resist: { blow: 0.6, magic: 1.3 } }, // ハサミ・かたい
+  kurage: { name: 'DOKU KURAGE', hp: 0.8, atk: 0.8, speed: 1.8, tough: 0.6, style: 'spore', range: 2.6, arc: Math.PI, windup: 0.8, cool: 2.2, knock: 1, fly: true, resist: { blow: 1.3, magic: 0.8 } }, // 毒
+  tako: { name: 'TAKO NINJA', hp: 0.8, atk: 0.8, speed: 4.2, tough: 0.6, style: 'slash', range: 1.7, arc: 1.3, windup: 0.25, cool: 0.6, knock: 1.2 }, // すばやい 連続攻撃・墨
+  utsubo: { name: 'UTSUBO', hp: 1.0, atk: 1.2, speed: 3.6, tough: 0.8, style: 'bite', range: 1.5, arc: 1.0, windup: 0.35, cool: 1.0, knock: 2 }, // かみつき
+  hotate: { name: 'HOTATE MIMIC', hp: 1.4, atk: 1.5, speed: 3.6, tough: 1.5, style: 'ambush', range: 1.6, arc: 1.3, windup: 0.25, cool: 1.1, knock: 3 }, // 不意打ち
+  ebi: { name: 'EBI MUSHA', hp: 1.2, atk: 1.2, speed: 3.0, tough: 1.5, style: 'lunge', range: 3.2, arc: 0.9, windup: 0.5, cool: 1.5, knock: 4 }, // 突進
+  umibozu: { name: 'UMIBOZU', hp: 2.6, atk: 1.6, speed: 1.6, tough: 2.5, style: 'smash', range: 2.2, arc: 1.4, windup: 1.0, cool: 2.2, knock: 6, resist: { blow: 1.3, magic: 0.7 } }, // 強い 力
+  tatsu: { name: 'TATSU MAGE', hp: 0.9, atk: 1.2, speed: 2.6, tough: 0.6, style: 'shot', range: 8, arc: 0, windup: 0.7, cool: 1.9, keep: 5.5, knock: 1.5, resist: { blow: 1.5, magic: 0.5 } }, // 遠くから 水の 魔法
+  same: { name: 'SAME RONIN', hp: 1.5, atk: 1.5, speed: 3.2, tough: 1.5, style: 'slash', range: 2.2, arc: 1.5, windup: 0.45, cool: 1.2, knock: 3.5 }, // 刀で 斬る
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
   // ワールド2 の ボス(2026-12-02 企画者 OK・3D は 企画者が Tripo で 作る。名前・数字は【仮】)
@@ -133,9 +155,22 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
   18: ['statue', 'armorbug', 'armorbug', 'bubble', 'pixie', 'pixie', 'golem'],
   19: ['statue', 'armorbug', 'bubble', 'pixie', 'pixie', 'spider', 'golem', 'golem'],
   20: ['statue', 'armorbug', 'bubble', 'pixie', 'spider', 'golem'],
+  // ワールド3(竜宮城・2026-12-04)。進むほど 強い 敵【仮】。25・30 の ボスは 絵が 来てから
+  21: ['fugu', 'fugu', 'kurage', 'utsubo', 'utsubo', 'tako'],
+  22: ['fugu', 'kurage', 'kurage', 'utsubo', 'tako', 'kani'],
+  23: ['fugu', 'kurage', 'tako', 'tako', 'kani', 'hotate'],
+  24: ['kurage', 'utsubo', 'tako', 'kani', 'hotate', 'ebi'],
+  25: ['fugu', 'kurage', 'tako', 'kani', 'ebi'],
+  26: ['tako', 'kani', 'hotate', 'ebi', 'tatsu', 'umibozu'],
+  27: ['kurage', 'kani', 'ebi', 'tatsu', 'tatsu', 'same', 'umibozu'],
+  28: ['tako', 'hotate', 'ebi', 'tatsu', 'same', 'same', 'umibozu'],
+  29: ['kani', 'ebi', 'tatsu', 'same', 'same', 'umibozu', 'umibozu'],
+  30: ['kani', 'ebi', 'tatsu', 'same', 'umibozu'],
 };
 /** ワールド2 の 敵の 強さの 倍(2026-12-02 企画者「ステージ 11 は Lv25・20 は Lv40 ぐらいで クリア」)。攻撃 ×1.3・体力 ×1.0(11)→ ×0.8(20)【仮】 */
 export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
+/** ワールド3 の 敵の 強さの 倍(ワールド2 の 終わりと 同じ)【仮】 */
+export const SEA_MOB = { atk: 1.3, hp: 0.8 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
 export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan' };
 /** 路地裏の いちばん 上の 階 */
@@ -361,7 +396,7 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
  * base = 体力 満タンの 時の なりやすさ の もと。体力が 少ない ほど なりやすい(満タン ×0.4 → ほぼ 0 で ×1.6)。レアは ×0.3。数字は【仮】
  */
 export const TAME = {
-  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22 } as Partial<Record<string, number>>,
+  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15 } as Partial<Record<string, number>>,
   full: 0.4,
   low: 1.6,
   rare: 0.3,
@@ -1176,7 +1211,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const c = field ? freeSpot(floor, r, rng, 2) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
-    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 2, Math.max(1, level))] ?? ALLEY_MOBS;
+    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 3, Math.max(1, level))] ?? ALLEY_MOBS;
     const kind = forceKind ?? list[Math.floor(rng() * list.length)];
     forceKind = null;
     const K = MOB_KINDS[kind];
@@ -1188,6 +1223,9 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     if (field) {
       m.atk *= FIELD_MOB.atk;
       m.maxHp = m.hp = Math.round(m.maxHp * (FIELD_MOB.hp11 + ((FIELD_MOB.hp20 - FIELD_MOB.hp11) * (level - 11)) / 9));
+    } else if (level > ALLEY_TOP * 2) {
+      m.atk *= SEA_MOB.atk;
+      m.maxHp = m.hp = Math.round(m.maxHp * SEA_MOB.hp);
     }
     m.speed = K.speed;
     // 何人かで 遊ぶ 時は かたく(ボスは 多めに)
@@ -4539,7 +4577,7 @@ export function adventureReward(s: AdvState): { exp: number; coins: number } {
  * ふつうの 敵: 弱い 1・ふつう 2・強い 3(ステージ 11〜20 は +1 で 2〜4)。
  * ボス: ステージ 5 = 15・10 = 25・15 = 30・20 = 50(同じ日「ステージで 増やす」)
  */
-export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3 };
+export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3 };
 export const BOSS_EXP: Record<number, number> = { 5: 15, 10: 25, 15: 30, 20: 50 };
 export function killExp(floorNo: number, kind: string | undefined, boss: boolean): number {
   if (boss) return BOSS_EXP[floorNo] ?? (floorNo % 10 === 0 ? 25 : 15) + Math.floor((floorNo - 1) / 10) * 15;

@@ -619,7 +619,7 @@ export function meleeTexture(name: string): THREE.CanvasTexture {
 }
 
 const SHOT_EL: Record<string, string> = { 炎: 'fire', 水: 'water', 雷: 'thunder', 自然: 'leaf', 光: 'light', 闇: 'dark' };
-const MOB_SHOT: Partial<Record<string, string>> = { slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
+const MOB_SHOT: Partial<Record<string, string>> = { kurage: 'poison', tako: 'dark', tatsu: 'water', slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
 
 /**
  * 技の 光の 形(白。色は 材料で 染める・光を 足して 重ねる)。spark = 放射の すじ・burst = 爆発の 光・star = 4本の きらめき・
@@ -1530,6 +1530,17 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   armorbug: { file: 'assets/adventure/mob_armorbug.webp', h: 1.6, fly: false },
   bubble: { file: 'assets/adventure/mob_bubble.webp', h: 1.5, fly: true },
   pixie: { file: 'assets/adventure/mob_pixie.webp', h: 1.4, fly: true },
+  // ワールド3(2026-12-04 企画者の 絵)
+  fugu: { file: 'assets/adventure/mob_fugu.webp', h: 1.5, fly: false },
+  kani: { file: 'assets/adventure/mob_kani.webp', h: 1.7, fly: false },
+  kurage: { file: 'assets/adventure/mob_kurage.webp', h: 1.6, fly: true },
+  tako: { file: 'assets/adventure/mob_tako.webp', h: 1.5, fly: false },
+  utsubo: { file: 'assets/adventure/mob_utsubo.webp', h: 1.6, fly: false },
+  hotate: { file: 'assets/adventure/mob_hotate.webp', h: 1.6, fly: false },
+  ebi: { file: 'assets/adventure/mob_ebi.webp', h: 1.8, fly: false },
+  umibozu: { file: 'assets/adventure/mob_umibozu.webp', h: 2.8, fly: false },
+  tatsu: { file: 'assets/adventure/mob_tatsu.webp', h: 1.7, fly: false },
+  same: { file: 'assets/adventure/mob_same.webp', h: 2.0, fly: false },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1556,6 +1567,16 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   armorbug: { color: 0x3a5a8a, size: 1.1, shape: 'flat' },
   bubble: { color: 0xbfe8ff, size: 0.9, shape: 'ball', ghost: true },
   pixie: { color: 0xff9ad8, size: 0.6, shape: 'ball' },
+  fugu: { color: 0x3a4a9a, size: 0.85, shape: 'ball' },
+  kani: { color: 0xe0402a, size: 1.0, shape: 'flat' },
+  kurage: { color: 0x8ae8ff, size: 0.85, shape: 'cap', ghost: true },
+  tako: { color: 0xe04a6a, size: 0.8, shape: 'ball' },
+  utsubo: { color: 0x3a5ad0, size: 0.9, shape: 'flat' },
+  hotate: { color: 0xe8c8d8, size: 1, shape: 'can' },
+  ebi: { color: 0xe0402a, size: 0.95, shape: 'ball' },
+  umibozu: { color: 0x4aa8e8, size: 1.5, shape: 'block', ghost: true },
+  tatsu: { color: 0xf0a030, size: 0.85, shape: 'ball' },
+  same: { color: 0x4a5a8a, size: 1.1, shape: 'ball' },
 };
 
 class MobView {
