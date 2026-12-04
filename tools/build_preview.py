@@ -106,7 +106,8 @@ else:
     # 2026-11-15 お世話の 姿の 絵(BUNK 以外)は お世話の ページ(--care)だけ。そのページには ミニゲームの 絵を 入れない
     # (15MB に 入れるため MYTHCLASH の 絵は MYTHCLASH の ページ(--myth)だけに)
     if CARE:
-        paths = [p for p in paths if not p.startswith('assets/minigame/')]
+        # 2026-12-04 RIOTER の 姿で 15MB を こえた → スクラッチ・スロットの 絵も 外す(お世話の 確認には いらない)
+        paths = [p for p in paths if not p.startswith(('assets/minigame/', 'assets/scratch/', 'assets/slot/'))]
         paths += sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/poses/*/*.webp'))
 assets = {}
 def lighter_glb(raw: bytes, ratio: float = 0.5) -> bytes:
@@ -252,7 +253,8 @@ for p in paths:
             bb = io.BytesIO()
             im = Image.open(pub + p)
             # 2026-11-22 姿が ふえて 15MB を こえた → 34・高さ 220
-            im.resize((round(im.width * 220 / im.height), 220), Image.LANCZOS).save(bb, 'WEBP', quality=34, method=6)
+            # 2026-12-04 RIOTER の 姿で また こえた → 30・高さ 200
+            im.resize((round(im.width * 200 / im.height), 200), Image.LANCZOS).save(bb, 'WEBP', quality=30, method=6)
             data = bb.getvalue()
         elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
             # 2026-12-02 ワールドマップ・はじめの 話の 一枚絵(画面 いっぱい)は あまり 圧縮 しない。起きる 絵(キャラごと)は 枚数が 多いので 少し 軽く
