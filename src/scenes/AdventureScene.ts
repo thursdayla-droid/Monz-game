@@ -64,6 +64,9 @@ const CSS = `
 .adv .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);pointer-events:none}
 .adv .top>*{pointer-events:auto}
 .adv .back{background:#16101ccc;border:0;color:#fff;font:900 15px ${UI_FONT};padding:8px 12px;border-radius:10px}
+/* 確認用の ボタン(2026-12-04 企画者「確認の ボタン 邪魔すぎる」→ ふだんは とじる・小さく 1行) */
+.adv .dev .back:not(.devTog){font-size:12px;padding:5px 8px;white-space:nowrap}
+.adv .dev:not(.open) .back:not(.devTog){display:none}
 .adv .mates{position:absolute;z-index:4;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .adv .mates .mt{width:118px;background:#16101cb8;border-radius:9px;padding:3px 7px 3px;color:#fff}
 .adv .mates .mt.dn{opacity:.6}
@@ -144,7 +147,7 @@ const CSS = `
 /** 確認用ページかどうか(MONZ RUMBLE から 入った) */
 const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window as { __MONZ_START?: string }).__MONZ_START ?? '');
 /** 確認用: ためす レベルと 型 */
-const advDev: { level: number; type: string; species: string | null; w3?: boolean } = { level: 1, type: 'power', species: null };
+const advDev: { level: number; type: string; species: string | null; w3?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
 const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
 /**
@@ -371,7 +374,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);display:flex;gap:6px"><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button>${advPlace.kind === 'dungeon' ? `<button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button>` : ''}<button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button>${advPlace.kind === 'dungeon' ? `<button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button>` : ''}<button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -554,6 +557,12 @@ export class AdventureScene extends Phaser.Scene {
       $('.devLv').addEventListener('click', () => {
         advDev.level = DEV_LEVELS[(DEV_LEVELS.indexOf(advDev.level) + 1) % DEV_LEVELS.length];
         this.scene.restart();
+      });
+      if (advDev.open) $('.dev').classList.add('open');
+      $('.devTog').addEventListener('click', () => {
+        advDev.open = !advDev.open;
+        $('.dev').classList.toggle('open', advDev.open);
+        $('.devTog').textContent = `確認 ${advDev.open ? '▲' : '▼'}`;
       });
       // 2026-12-04 確認用: ワールド3 の しくみ(リンクベリーが 落ちる・露店・リンクベリー 5こ)を 今の ステージで ためす
       root.querySelector('.devW3')?.addEventListener('click', () => {
