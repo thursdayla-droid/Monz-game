@@ -22,6 +22,7 @@ Claude Code が、音量をそろえてから `public/assets/bgm/` に入れ、`
 | ROYAL JACKPOT 7の 大当たり（2026-11-17） | slot_jackpot.m4a | public/assets/bgm/slot_jackpot.mp3 |
 | 冒険（街・アジト・お店・ステージ 1〜10。2026-12-04） | adventure.m4a | public/assets/bgm/adventure.mp3 |
 | 冒険（ステージ 11〜20。2026-12-04） | adventure2.m4a | public/assets/bgm/adventure2.mp3 |
+| 冒険 ワールド3（ステージ 21〜30。2026-12-04） | adventure3.m4a | public/assets/bgm/adventure3.mp3 |
 | ROYAL JACKPOT 7の 大当たり 2曲め（2026-11-17。2曲から ランダム） | slot_jackpot2.m4a | public/assets/bgm/slot_jackpot2.mp3 |
 
 - 歌・ラップなし（インスト）。
