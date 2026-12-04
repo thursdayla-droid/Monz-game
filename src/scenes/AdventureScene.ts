@@ -815,7 +815,10 @@ export class AdventureScene extends Phaser.Scene {
           this.smallMsg(`${nm} は 食べて 行って しまった…`);
         }
       } else if (e.kind === 'tameNo') this.smallMsg('みんなで 遊ぶ 時は 手下に できない');
-      else if (e.kind === 'petDown') {
+      else if (e.kind === 'bossRage') {
+        audio.se('back');
+        this.smallMsg(`${MOB_KINDS[this.state.mobs.find((m) => m.id === e.id)?.mobKind ?? 'ryuo'].name} が 怒った！ 攻撃が 速く 強く なった`);
+      } else if (e.kind === 'petDown') {
         audio.se('back');
         this.smallMsg('手下が 倒れた… 次の ステージまで 出せない');
       } else if (e.kind === 'soul') {

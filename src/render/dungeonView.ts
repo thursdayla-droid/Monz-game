@@ -1583,6 +1583,9 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   tatsu: { color: 0xf0a030, size: 0.85, shape: 'ball' },
   same: { color: 0x4a5a8a, size: 1.1, shape: 'ball' },
   goldfugu: { color: 0xffd84a, size: 0.85, shape: 'ball' },
+  onigani: { color: 0xd0302a, size: 2.6, shape: 'flat' },
+  ryuo: { color: 0x3ab8b0, size: 2.6, shape: 'can' },
+  koryu: { color: 0xe04a9a, size: 2.4, shape: 'can' },
   shinju: { color: 0xe8b8ff, size: 1, shape: 'can' },
 };
 
@@ -1957,11 +1960,15 @@ function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng:
 }
 
 /** ボスの 弾(下に 当たる 広さの 輪を 出す) */
-const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime']);
-const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost']);
+const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime', 'onigani', 'ryuo', 'koryu']);
+const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost', 'ryuo']);
 const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
   titan: { file: 'assets/rpg/boss_titan.glb', h: 4.8 },
+  // ワールド3(2026-12-04 企画者の 3D。骨 なし → 体 ぜんたいで 動く)。高さ【仮】
+  onigani: { file: 'assets/rpg/boss_onigani.glb', h: 4.4 },
+  ryuo: { file: 'assets/rpg/boss_ryuo.glb', h: 4.6 },
+  koryu: { file: 'assets/rpg/boss_koryu.glb', h: 4.2 },
 };
 
 export class DungeonView {
@@ -4042,7 +4049,11 @@ export class DungeonView {
           this.addFx(new THREE.Object3D(), 0.18, (k) => (m.position.x = x0 + Math.sin(k * 30) * 0.12 * (1 - k)));
         }
       } else if (e.kind === 'die') this.burst(e.x, e.z, 0xb070ff, 18);
-      else if (e.kind === 'tame') {
+      else if (e.kind === 'bossRage') {
+        // 竜宮王が 怒った: 赤い 光の 柱
+        this.burst(e.x, e.z, 0xff3a2a, 30);
+        this.fxColumn(e.x, e.z, 1.4, 6, 0xff3a2a, 0.9);
+      } else if (e.kind === 'tame') {
         // 手下に なった: 緑の 光・ならなかった: 小さい けむり
         if (e.ok) {
           this.burst(e.x, e.z, 0x5aff8a, 24);
@@ -4512,6 +4523,7 @@ export class DungeonView {
     }
     s.mobs.forEach((m, i) => this.mobs[i].update(m, dt, this.camera, now));
     // レアモンスター: ときどき きらきら
+    for (const m of s.mobs) if (m.rage && m.act !== 'dead' && Math.random() < 0.3) this.fxBill('spark', 0xff4a2a, m.x + (Math.random() - 0.5) * 2.4, 0.3 + Math.random() * 3.5, m.z + (Math.random() - 0.5) * 2.4, 0.5, 0.6, 0.35);
     for (const m of s.mobs) if (m.rare && m.act !== 'dead' && Math.random() < 0.15) this.fxBill('spark', 0xfff0a0, m.x + (Math.random() - 0.5) * 1.0, 0.3 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 1.0, 0.35, 0.5, 0.3);
     // 海底の 商人の 露店(2026-12-04。企画者の 絵が 来るまで 仮の 形)【仮】
     if (s.stall && !this.stallObj) {
@@ -4996,7 +5008,7 @@ export class DungeonView {
         const c = sh.kind === 'ghost' ? 0x6ae8ff : sh.slow ? 0xf0f0ff : sh.kind === 'slime' ? 0xb05aff : sh.kind === 'shroom' ? 0xff5ab0 : sh.kind === 'skele' ? 0xf0e8d0 : sh.kind === 'troll' ? 0x9a8a70 : sh.kind === 'kingslime' ? 0x9aff5a : 0xd8d0ff;
         void c;
         // 2026-12-02 ワールド2: 水の 玉(DUCKY・噴水の王)は 青い 光・花びらの 竜巻(大ボス)・花の 魔法(PIXIE)【仮】
-        const W2: Partial<Record<string, number>> = { ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
+        const W2: Partial<Record<string, number>> = { ryuo: 0x3ad8ff, ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
         if (sh.kind === 'titan') {
           // 2026-12-02 企画者「花びらの 竜巻 エフェクトが 変」→ 光の 輪を 重ねた 竜巻(上ほど 広い)と まわりを 回る 花びら
           const g = new THREE.Group();

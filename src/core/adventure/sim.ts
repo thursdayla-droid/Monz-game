@@ -14,7 +14,7 @@ import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, genera
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine';
@@ -41,6 +41,8 @@ export interface MobSpec {
   moves?: BossMove[];
   /** 打撃(blow)・魔法(magic)の 受ける ダメージの 倍(2026-12-02 企画者「魔法に 強くて 打撃に 弱い 敵・その 逆」)。なし = 1 */
   resist?: { blow: number; magic: number };
+  /** 2026-12-04 ボスが 近づかれたら 下がる 距離(遠くから 撃つ ボス) */
+  bossKeep?: number;
   /** 2026-12-04 黄金のフグ: 攻撃 しないで 自分から 逃げる */
   flee?: boolean;
   /** 2026-12-04 真珠姫: 手下に すると ときどき 自分を 回復(最大 体力の 割合) */
@@ -130,6 +132,14 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   // ステージ20 大ボス: こん棒・回転・花びらの 竜巻(追いかける)・ツタしばり(予告 → 動けない)。打撃に 強く 魔法に 弱い。HP 半分で 速く(怒り)
   // 2026-12-03 企画者「ステージ 20 の ボス 威力 1.5倍」→ atk 1.7 → 2.55
   titan: { name: 'GARDEN TITAN', hp: 22, atk: 2.55, speed: 2.4, tough: 3, style: 'boss', range: 3.4, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.6, moves: ['club', 'tornado', 'spin', 'vine', 'club', 'tornado'], resist: { blow: 0.5, magic: 1.5 } },
+  // ワールド3 の ボス(2026-12-04 企画者の 3D・仕様。動きと 数字は【仮】)
+  // ステージ25 中ボス 大将軍・鬼ガニ: ハサミ・突進・回転・地ひびき・カニ侍を 呼ぶ。かたい(打撃に 強い)
+  onigani: { name: 'ONIGANI SHOGUN', hp: 20, atk: 1.7, speed: 2.2, tough: 3, style: 'boss', range: 3.4, arc: 0.9, windup: 0.9, cool: 1.3, knock: 6, size: 1.5, moves: ['club', 'charge', 'spin', 'club', 'quake', 'summon'], resist: { blow: 0.6, magic: 1.3 } },
+  // ステージ30 大ボス(2体。2026-12-04 企画者「30F の ボスは 2匹。ボスは 遠隔で 攻撃が メインで 手下は 近づいて 攻撃。手下の 方が HP 低い。手下が やられたら ボスの 攻撃スピードと 威力が 強く なる」)
+  // 竜宮王: はなれて 水の 玉 3連射・水柱・竜巻・水の 雨。近づくと 下がる
+  ryuo: { name: 'RYUGU KING', hp: 24, atk: 2.2, speed: 2.4, tough: 3, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.5, bossKeep: 5, moves: ['wave3', 'geyser', 'tornado', 'wave3', 'rain', 'geyser'] },
+  // 手下の 竜(ピンク・名前【仮】): 近づいて 槍・突進・回転・ジャンプ。体力は 竜宮王の 半分
+  koryu: { name: 'KORYU', hp: 12, atk: 2.2, speed: 3.0, tough: 2, style: 'boss', range: 3.2, arc: 0.9, windup: 0.8, cool: 1.2, knock: 5, size: 1.4, moves: ['club', 'charge', 'spin', 'club', 'press'] },
   // 10階の ボス: こん棒の 振り下ろし・回転攻撃・衝撃波(2026-11-24 企画者)
   troll: { name: 'ALLEY TROLL', hp: 21, atk: 1.7, speed: 2.4, tough: 3, style: 'boss', range: 3.2, arc: 0.8, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'rock', 'charge', 'club', 'spin', 'quake'] }, // HP 7 → 14(2026-11-28 企画者)→ 21・攻撃 1.0 → 1.4(2026-11-30)→ 1.7(2026-12-01)
 };
@@ -181,14 +191,18 @@ export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
 /** ワールド3 の 敵の 強さの 倍(ワールド2 の 終わりと 同じ)【仮】 */
 export const SEA_MOB = { atk: 1.3, hp: 0.8 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
-export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan' };
+export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo' };
+/** 2体めの ボス(2026-12-04 企画者「30F の ボスは 2匹」) */
+export const BOSS_PAIR: Record<number, MobKind> = { 30: 'koryu' };
+/** 手下の ボスが 倒れた 時の 竜宮王の 怒り(攻撃 ×1.4・つぎの 技までの 間 ×0.6・ため ×0.75)【仮】 */
+export const BOSS_RAGE = { atk: 1.4, cool: 0.6, windup: 0.75 };
 /** 路地裏の いちばん 上の 階 */
 export const ALLEY_TOP = 10;
 /** 敵の 体の 大きさ */
 export const mobR = (m: Actor): number => mobSpec(m).size ?? ADV.mob.r;
 export const isBoss = (m: Actor): boolean => mobSpec(m).style === 'boss';
 /** 階の さいごの ボス(中ボスは ふくまない) */
-export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2]);
+export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2] || m.mobKind === BOSS_AT[ALLEY_TOP * 3] || m.mobKind === BOSS_PAIR[ALLEY_TOP * 3]);
 /** 敵の 弾(羽・エネルギー弾・クモの 糸) */
 export interface MobShot {
   id: number;
@@ -521,6 +535,8 @@ export interface Actor {
   id: number;
   /** 2026-12-03 オンライン(ホスト): ほかの スマホの 仲間(ここでは 計算 しない) */
   ally?: boolean;
+  /** 2026-12-04 手下の ボスが 倒れて 怒った(竜宮王) */
+  rage?: boolean;
   x: number;
   z: number;
   vx: number;
@@ -723,6 +739,7 @@ export type AdvEvent =
   | { kind: 'tame'; ok: boolean; mob: MobKind; rare: boolean; x: number; z: number }
   | { kind: 'tameNo' }
   | { kind: 'petDown'; x: number; z: number }
+  | { kind: 'bossRage'; id: number; x: number; z: number }
   | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number };
 
 /**
@@ -1286,6 +1303,21 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   if (boss) {
     forceKind = boss;
     addMob(floor.rooms[bossRoom], bossRoom);
+    // 2体めの ボス: 少し 横に
+    const pair = BOSS_PAIR[level];
+    if (pair) {
+      forceKind = pair;
+      addMob(floor.rooms[bossRoom], bossRoom);
+      const a = mobs[mobs.length - 2];
+      const b = mobs[mobs.length - 1];
+      for (const dx of [3.2, -3.2, 2.2, -2.2]) {
+        if (fits(floor, a.x + dx, a.z, mobR(b))) {
+          b.x = a.x + dx;
+          break;
+        }
+      }
+      a.z -= 1.2;
+    }
     // ワールド2: ボスの まわり(半径 5マス)の 木・花だん・ベンチを どける(戦う 広場に する)
     if (field) {
       const b = mobs[mobs.length - 1];
@@ -3658,10 +3690,10 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
       s.kills++;
       killReward(s, to);
       // ボスを たおすと 呼んだ 敵も 消える(→ 扉が ひらく)
-      if (isBoss(to)) {
+      if (isBoss(to) && !bossLeft(s, to)) {
         s.events.push({ kind: 'open', x: to.x, z: to.z });
         for (const o of s.mobs) if (o !== to && o.act !== 'dead') o.hp = 0, o.act = 'dead';
-      }
+      } else if (isPairBoss(to)) bossRage(s);
       s.events.push({ kind: 'die', id: to.id, x: to.x, z: to.z });
       dropFrom(s, to);
     }
@@ -4089,7 +4121,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         m.tx = p.x;
         m.tz = p.z;
         // 怒り: HP 半分 以下で 早くなる【仮】
-        m.coolUntil = s.t + K.cool * (m.hp < m.maxHp / 2 ? 0.7 : 1);
+        m.coolUntil = s.t + K.cool * (m.hp < m.maxHp / 2 ? 0.7 : 1) * (m.rage ? BOSS_RAGE.cool : 1);
         s.events.push({ kind: 'attack', id: m.id });
         const bw = bossWindup(m);
         if (mv === 'press') {
@@ -4108,7 +4140,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
           for (const sp of m.spots) s.events.push({ kind: 'bossWarn', move: mv, x: sp.x, z: sp.z, dir: g, r: bossReach(mv), time: bw });
         } else
           s.events.push({ kind: 'bossWarn', move: mv, x: mv === 'press' ? p.x : m.x, z: mv === 'press' ? p.z : m.z, dir: g, r: mv === 'roll' || mv === 'charge' ? Math.min(bossReach(mv), wallDist(s, m.x, m.z, g, bossReach(mv))) : bossReach(mv), time: bw });
-      } else if (d > K.range * 0.7) moveBy(s, m, Math.cos(g) * m.speed * slow * dt, Math.sin(g) * m.speed * slow * dt, mobR(m));
+      } else if (K.bossKeep && d < K.bossKeep) moveBy(s, m, -Math.cos(g) * m.speed * 0.8 * slow * dt, -Math.sin(g) * m.speed * 0.8 * slow * dt, mobR(m));
+      else if (d > K.range * 0.7) moveBy(s, m, Math.cos(g) * m.speed * slow * dt, Math.sin(g) * m.speed * slow * dt, mobR(m));
       continue;
     }
     const ranged = K.keep !== undefined;
@@ -4422,7 +4455,7 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
 /** ボスの 技の ため時間 */
 function bossWindup(m: Actor): number {
   const W: Record<BossMove, number> = { press: 1.0, spit: 0.7, summon: 0.8, club: 0.85, spin: 0.9, quake: 1.3, rain: 1.1, roll: 0.8, charge: 0.85, rock: 0.75, wave3: 0.7, geyser: 1.1, tornado: 0.8, vine: 1.2 };
-  return W[m.bossMove ?? 'club'];
+  return W[m.bossMove ?? 'club'] * (m.rage ? BOSS_RAGE.windup : 1);
 }
 /** ボスの 技の 広さ */
 function bossReach(mv: BossMove): number {
@@ -4460,7 +4493,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
       if (!fits(s.floor, x, z, ADV.mob.r)) continue;
       const c = actor(Math.max(...s.mobs.map((o) => o.id)) + 1, x, z);
       // ワールド2 の 中ボスは ACORN を 呼ぶ
-      const ck: MobKind = m.mobKind === 'fountking' ? 'acorn' : 'slime';
+      const ck: MobKind = m.mobKind === 'fountking' ? 'acorn' : m.mobKind === 'onigani' ? 'kani' : 'slime';
       const S = MOB_KINDS[ck];
       c.mobKind = ck;
       c.maxHp = c.hp = Math.round(ADV.mob.hp * S.hp * 0.6 * (1 + (s.floorNo - 1) * ADV.grow.hp));
@@ -4689,6 +4722,20 @@ export function netMobHit(s: AdvState, id: number, dmg: number): void {
   if (m.hp <= 0) netKill(s, m);
 }
 
+/** 手下の ボス(竜宮王の 手下の 竜) */
+const isPairBoss = (m: Actor): boolean => Object.values(BOSS_PAIR).includes(m.mobKind as MobKind);
+/** ほかの ボスが まだ いる */
+const bossLeft = (s: AdvState, m: Actor): boolean => s.mobs.some((o) => o !== m && o.act !== 'dead' && isBoss(o));
+/** 手下の ボスが 倒れた → のこった ボスが 怒る(2026-12-04 企画者「手下が やられたら ボスの 攻撃スピードと 威力が 強く なる」) */
+function bossRage(s: AdvState): void {
+  for (const o of s.mobs)
+    if (o.act !== 'dead' && isBoss(o) && !o.rage) {
+      o.rage = true;
+      o.atk *= BOSS_RAGE.atk;
+      s.events.push({ kind: 'bossRage', id: o.id, x: o.x, z: o.z });
+    }
+}
+
 /** 敵が 倒れた(ほかの 人が 倒した): 自分にも 経験値・コイン・落とし物(みんな もらえる) */
 export function netKill(s: AdvState, m: Actor): void {
   if (m.act === 'dead') return;
@@ -4698,7 +4745,9 @@ export function netKill(s: AdvState, m: Actor): void {
   m.actT = 0;
   s.kills++;
   killReward(s, m);
-  if (isBoss(m)) {
+  if (isBoss(m) && bossLeft(s, m)) {
+    if (isPairBoss(m)) bossRage(s);
+  } else if (isBoss(m)) {
     s.events.push({ kind: 'open', x: m.x, z: m.z });
     for (const o of s.mobs) if (o !== m && o.act !== 'dead') (o.hp = 0), (o.act = 'dead'), (o.netDone = true);
   }

@@ -150,3 +150,37 @@ describe('ワールド3 の レア(2026-12-04)', () => {
     expect(s.player.hp).toBeGreaterThan(10);
   });
 });
+
+import { BOSS_RAGE, isTopBoss, netKill } from './sim';
+describe('ワールド3 の ボス(2026-12-04)', () => {
+  it('25 は 鬼ガニ・30 は 竜宮王と 手下の 2体(手下の 方が 体力が 少ない)', () => {
+    expect(newAdventure(5, ST, 25).mobs.filter((m) => m.mobKind === 'onigani')).toHaveLength(1);
+    const s = newAdventure(5, ST, 30);
+    const ryuo = s.mobs.find((m) => m.mobKind === 'ryuo')!;
+    const koryu = s.mobs.find((m) => m.mobKind === 'koryu')!;
+    expect(ryuo && koryu).toBeTruthy();
+    expect(koryu.maxHp).toBeLessThan(ryuo.maxHp);
+    expect(isTopBoss(ryuo) && isTopBoss(koryu)).toBe(true);
+  });
+  it('手下が 倒れると 竜宮王が 怒る(攻撃 アップ)・竜宮王を 倒すと 終わり', () => {
+    const s = newAdventure(5, ST, 30);
+    const ryuo = s.mobs.find((m) => m.mobKind === 'ryuo')!;
+    const koryu = s.mobs.find((m) => m.mobKind === 'koryu')!;
+    const atk = ryuo.atk;
+    netKill(s, koryu);
+    expect(ryuo.act).not.toBe('dead');
+    expect(ryuo.rage).toBe(true);
+    expect(ryuo.atk).toBeCloseTo(atk * BOSS_RAGE.atk);
+    expect(s.events.some((e) => e.kind === 'open')).toBe(false);
+    netKill(s, ryuo);
+    expect(s.events.some((e) => e.kind === 'open')).toBe(true);
+  });
+  it('竜宮王を 先に 倒しても 手下は 残る', () => {
+    const s = newAdventure(5, ST, 30);
+    const ryuo = s.mobs.find((m) => m.mobKind === 'ryuo')!;
+    const koryu = s.mobs.find((m) => m.mobKind === 'koryu')!;
+    netKill(s, ryuo);
+    expect(koryu.act).not.toBe('dead');
+    expect(koryu.rage).toBeFalsy();
+  });
+});
