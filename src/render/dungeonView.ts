@@ -3164,40 +3164,23 @@ export class DungeonView {
     side(x0, z1, x1, z1);
     side(x0, z0, x0, z1);
     side(x1, z0, x1, z1);
-    // 小屋(奥の 右)
-    const barn = new THREE.Group();
-    const red = new THREE.MeshStandardMaterial({ map: this.patternTex('wood', 1), color: 0xc8443a, roughness: 0.8 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.0, 2.0), red);
-    body.position.y = 1.0;
-    body.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0x6a3a2a, roughness: 0.8 }));
-    roof.position.y = 2.6;
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.0, 1, 0.75);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }));
-    door.position.set(0, 0.7, 1.02);
-    barn.add(body, roof, door);
-    barn.position.set(x1 - 1.9, 0, z0 + 1.4);
-    add(barn);
-    // 干し草
-    for (const [hx, hz] of [[x0 + 1.0, z0 + 1.0], [x0 + 1.9, z0 + 0.9]] as const) {
-      const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0xe8c860, roughness: 1 }));
-      hay.rotation.z = Math.PI / 2;
-      hay.position.set(hx, 0.5, hz);
-      hay.castShadow = true;
-      add(hay);
-    }
+    // 小屋・干し草(2026-12-04 企画者の 絵。カメラの ほうを 向く 板)
+    const bill = (file: string, h: number, aspect: number, x: number, z: number) => {
+      const tex = new THREE.TextureLoader().load(assetUrl(file));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05 }));
+      sp.center.set(0.5, 0.02);
+      sp.scale.set(h * aspect, h, 1);
+      sp.position.set(x, 0, z);
+      add(sp);
+    };
+    bill('assets/adventure/town_barn.webp', 3.8, 424 / 512, x1 - 1.9, z0 + 1.3);
+    bill('assets/adventure/town_hay.webp', 2.0, 504 / 512, x0 + 1.4, z0 + 1.2);
     const sign = this.signBoard('牧場', 2.4, 0.8, '#8ad86a', '#16101c');
     sign.position.set((x0 + x1) / 2 - 1.5, 1.5, z1 + 0.1);
     add(sign);
-    // 農家の おじさん(緑の 服・麦わら 色の ぼうし)
-    const fa = this.npcFigure(0x4a8a3a, 0xe8c860);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0xe8c860, roughness: 0.9 }));
-    brim.position.y = 1.7;
-    fa.add(brim);
-    fa.position.set(C(13, 12).x, 0, C(13, 12).z);
-    fa.rotation.y = -0.4;
-    add(fa);
+    // 農家の おじさん(2026-12-04 企画者の 絵)
+    bill('assets/adventure/town_farmer.webp', 2.3, 426 / 512, C(13, 12).x, C(13, 12).z);
     this.ranchArea = { x0: x0 + 0.8, x1: x1 - 0.8, z0: z0 + 2.6, z1: z1 - 0.8 };
   }
   private ranchArea: { x0: number; x1: number; z0: number; z1: number } | null = null;
