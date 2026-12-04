@@ -90,7 +90,8 @@ export type StallItem = { item: AdvItem; price: number };
 export function stallStock(rng: Rng, weapons: string[]): StallItem[] {
   const rank = (): Rank => (rng() < 0.7 ? 'C' : 'B');
   const one = <T,>(l: readonly T[]): T => l[Math.floor(rng() * l.length)];
-  const out: StallItem[] = [{ item: { kind: 'herb', use: 'link' }, price: SHOP.usePrice.link }];
+  // 2026-12-04 企画者「商人、きのみと ポーションも 売ろう」(値段は 街の 店と 同じ)
+  const out: StallItem[] = (['link', 'berry', 'potion'] as const).map((use) => ({ item: { kind: 'herb', use }, price: SHOP.usePrice[use] }));
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
   if (lists.length) {
     const r = rank();

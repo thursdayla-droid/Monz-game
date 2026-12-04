@@ -188,8 +188,11 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
 };
 /** ワールド2 の 敵の 強さの 倍(2026-12-02 企画者「ステージ 11 は Lv25・20 は Lv40 ぐらいで クリア」)。攻撃 ×1.3・体力 ×1.0(11)→ ×0.8(20)【仮】 */
 export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
-/** ワールド3 の 敵の 強さの 倍(ワールド2 の 終わりと 同じ)【仮】 */
-export const SEA_MOB = { atk: 1.3, hp: 0.8 };
+/**
+ * ワールド3 の 敵の 強さの 倍(2026-12-04 企画者「ワールド 21-30 は 60 レベルで やっと クリア できる ように」)
+ * → ステージ 30 を Lv60 で = ステージ 20 を Lv40 と 同じ 手ごたえ(倒すのに かかる 回数・倒れるまでの 回数)に 合わせた。ボスは 別の 倍【仮】
+ */
+export const SEA_MOB = { atk: 1.3, hp: 0.5, bossAtk: 1.75, bossHp: 0.5 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
 export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo' };
 /** 2体めの ボス(2026-12-04 企画者「30F の ボスは 2匹」) */
@@ -1259,8 +1262,9 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
       m.atk *= FIELD_MOB.atk;
       m.maxHp = m.hp = Math.round(m.maxHp * (FIELD_MOB.hp11 + ((FIELD_MOB.hp20 - FIELD_MOB.hp11) * (level - 11)) / 9));
     } else if (level > ALLEY_TOP * 2) {
-      m.atk *= SEA_MOB.atk;
-      m.maxHp = m.hp = Math.round(m.maxHp * SEA_MOB.hp);
+      const bs = K.style === 'boss';
+      m.atk *= bs ? SEA_MOB.bossAtk : SEA_MOB.atk;
+      m.maxHp = m.hp = Math.round(m.maxHp * (bs ? SEA_MOB.bossHp : SEA_MOB.hp));
     }
     m.speed = K.speed;
     // 何人かで 遊ぶ 時は かたく(ボスは 多めに)

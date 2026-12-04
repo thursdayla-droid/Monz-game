@@ -313,7 +313,8 @@ export interface TownCtx {
  * stock = その ステージの 品物(装備は 1つずつ。買うと 売り切れ)。リンクベリーは 数を えらんで 買える
  */
 export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | null)[]): void {
-  let q = 1;
+  // 数は 品物ごと(リンクベリー・きのみ・ポーション)
+  const qs = stock.map(() => 1);
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   const draw = (msg = 'ようこそ… 海の 底まで よく 来たね。') => {
@@ -323,12 +324,12 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
           if (!x) return '';
           const it = x.item;
           const link = it.kind === 'herb';
-          const n = link ? q : 1;
+          const n = link ? qs[i] : 1;
           const total = x.price * n;
           const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 34) : useArtHtml(it.use ?? 'link', 28);
           const desc = it.kind === 'herb' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[it.use ?? 'link'].desc}</small>` : '';
-          const qBtn = (d: string, t: string) => `<button class="qn" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
-          const qUi = link ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${q}</b>${qBtn('1', '＋')} ` : '';
+          const qBtn = (d: string, t: string) => `<button class="qn" data-i="${i}" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
+          const qUi = link ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${qs[i]}</b>${qBtn('1', '＋')} ` : '';
           return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span style="white-space:nowrap">${qUi}${total} コイン <button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>${n > 1 ? `${n}こ 買う` : '買う'}</button></span></div>`;
         })
         .join('')}
@@ -339,7 +340,8 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
     });
     pn.querySelectorAll<HTMLButtonElement>('.qn').forEach((b) =>
       b.addEventListener('click', () => {
-        q = Math.max(1, Math.min(10, q + Number(b.dataset.d)));
+        const k = Number(b.dataset.i);
+        qs[k] = Math.max(1, Math.min(10, qs[k] + Number(b.dataset.d)));
         audio.se('tap');
         draw();
       }),
@@ -349,7 +351,7 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
         const i = Number(b.dataset.i);
         const x = stock[i];
         if (!x) return;
-        const n = x.item.kind === 'herb' ? q : 1;
+        const n = x.item.kind === 'herb' ? qs[i] : 1;
         const it: AdvItem = x.item.kind === 'herb' ? { ...x.item, n } : x.item;
         if (ctx.coins() < x.price * n) return;
         if (!ctx.give(it)) {
