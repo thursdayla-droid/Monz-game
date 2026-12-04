@@ -13,7 +13,7 @@ import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -1730,7 +1730,7 @@ class MobView {
     sp.scale.set(this.artH * aspect * sx * wx, this.artH * (sy / 0.85) * wy, 1);
     sp.position.x = shift;
     sp.position.y = (this.fly ? 0.7 + Math.sin(now * 5 + m.id) * 0.12 : 0) + hopY;
-    mat.color.setHex(0xffffff);
+    mat.color.setHex(this.tint);
     if (m.act === 'attack' && !m.struck && m.actT / ADV.mob.windup > 0.5) mat.color.setHex(0xff6a7a);
     if (m.act === 'hurt') mat.color.setHex(0xff9a9a);
     mat.opacity = m.act === 'hurt' && Math.floor(now * 20) % 2 ? 0.55 : 1;
@@ -1793,6 +1793,28 @@ class MobView {
   }
   /** 3D の 体に 入れかえた(仮の 形・絵を 出さない) */
   hidden = false;
+  /** 絵の 色(2026-12-04 手下に した 雑魚 = 緑っぽい・レア = 金色) */
+  tint = 0xffffff;
+  setTint(c: number, bar?: number, ring?: number): void {
+    this.tint = c;
+    this.base = mixHex(this.base, c);
+    if (bar !== undefined) (this.bar.material as THREE.MeshBasicMaterial).color.setHex(bar);
+    if (ring !== undefined) {
+      // 足もとの 輪(仲間の しるし)
+      const g = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 28), new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.8, depthWrite: false }));
+      g.rotation.x = -Math.PI / 2;
+      g.position.y = 0.05;
+      this.root.add(g);
+    }
+  }
+}
+/** 手下に した 雑魚の 色・レアの 色【仮】 */
+const PET_TINT = 0x8affc0;
+const RARE_TINT = 0xffd84a;
+/** 2つの 色の まん中 */
+function mixHex(a: number, b: number): number {
+  const ch = (v: number, k: number) => (v >> k) & 255;
+  return ([16, 8, 0] as const).reduce<number>((o, k) => o | (Math.round((ch(a, k) + ch(b, k)) / 2) << k), 0);
 }
 
 /** 3D の ボス(2026-12-02 企画者「中ボスと 大ボスは 3D で 作る」)。file・高さ(世界の 長さ) */
@@ -2059,6 +2081,9 @@ export class DungeonView {
   private healObjs = new Map<number, THREE.Object3D>();
   private zzzAt = new Map<number, number>();
   private orbitObjs: THREE.Object3D[] = [];
+  private lureObjs = new Map<number, THREE.Mesh>();
+  /** 手下に した 雑魚(ソウルシード)の 見た目 */
+  private petViews = new Map<number, MobView>();
   private minionObjs = new Map<number, THREE.Object3D>();
   /** 潮の壁(SHELLZ)の 水の 柱 */
   private tideObj: THREE.Group | null = null;
@@ -2164,6 +2189,8 @@ export class DungeonView {
     this.entrant = entrant;
     for (let i = 0; i < s.mobs.length; i++) {
       const v = new MobView(this.grad, this.mobArt(s.mobs[i].mobKind), s.mobs[i].mobKind);
+      // レアモンスター: 金色(2026-12-04)
+      if (s.mobs[i].rare) v.setTint(RARE_TINT);
       this.mobs.push(v);
       this.scene.add(v.root);
       this.bossModel(s.mobs[i], v);
@@ -3935,6 +3962,15 @@ export class DungeonView {
           this.addFx(new THREE.Object3D(), 0.18, (k) => (m.position.x = x0 + Math.sin(k * 30) * 0.12 * (1 - k)));
         }
       } else if (e.kind === 'die') this.burst(e.x, e.z, 0xb070ff, 18);
+      else if (e.kind === 'tame') {
+        // 手下に なった: 緑の 光・ならなかった: 小さい けむり
+        if (e.ok) {
+          this.burst(e.x, e.z, 0x5aff8a, 24);
+          this.fxColumn(e.x, e.z, 0.7, 3.5, 0x5aff8a, 0.6);
+        } else this.burst(e.x, e.z, 0xc8c0d8, 8);
+      } else if (e.kind === 'mobFx' && e.style === 'pethit') {
+        for (const v of this.petViews.values()) (v.root.userData as { hitT?: number }).hitT = performance.now() / 1000 + 0.25;
+      }
       else if (e.kind === 'open') this.burst(e.x, e.z, 0x7affd0, 24);
       else if (e.kind === 'door') {
         const d = s.floor.doors[e.door];
@@ -4388,11 +4424,39 @@ export class DungeonView {
     while (this.mobs.length < s.mobs.length) {
       const m = s.mobs[this.mobs.length];
       const v = new MobView(this.grad, this.mobArt(m.mobKind), m.mobKind);
+      if (m.rare) v.setTint(RARE_TINT);
       this.mobs.push(v);
       this.scene.add(v.root);
       this.bossModel(m, v);
     }
     s.mobs.forEach((m, i) => this.mobs[i].update(m, dt, this.camera, now));
+    // レアモンスター: ときどき きらきら
+    for (const m of s.mobs) if (m.rare && m.act !== 'dead' && Math.random() < 0.15) this.fxBill('spark', 0xfff0a0, m.x + (Math.random() - 0.5) * 1.0, 0.3 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 1.0, 0.35, 0.5, 0.3);
+    // 投げた リンクベリー(2026-12-04。絵が 来るまで 紫の 実)
+    const liveLu = new Set<number>();
+    for (const lu of s.lures ?? []) {
+      liveLu.add(lu.id);
+      let o = this.lureObjs.get(lu.id);
+      if (!o) {
+        o = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshToonMaterial({ color: 0x8a5aff, gradientMap: this.grad, emissive: 0x2a1a6a }));
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 6), new THREE.MeshToonMaterial({ color: 0x4ad05a, gradientMap: this.grad }));
+        leaf.position.y = 0.24;
+        o.add(leaf);
+        this.scene.add(o);
+        this.lureObjs.set(lu.id, o);
+      }
+      const k = Math.min(1, lu.t / lu.fly);
+      o.position.set(lu.sx + (lu.x - lu.sx) * k, 0.25 + Math.sin(Math.PI * k) * 1.6 + (k >= 1 ? Math.abs(Math.sin(now * 4)) * 0.06 : 0), lu.sz + (lu.z - lu.sz) * k);
+      o.rotation.y = now * 2;
+      // 食べて いる 間は 小さく なる
+      o.scale.setScalar(lu.eater != null && lu.eatT > 0 ? Math.max(0.2, 1 - lu.eatT / TAME.eat) : 1);
+      if (k >= 1 && Math.random() < 0.06) this.fxBill('spark', 0xc8a0ff, lu.x, 0.4 + Math.random() * 0.5, lu.z, 0.3, 0.5, 0.3);
+    }
+    for (const [id, o] of this.lureObjs)
+      if (!liveLu.has(id)) {
+        this.scene.remove(o);
+        this.lureObjs.delete(id);
+      }
     // 3D の ボスを 動かす(自分の キャラと 同じ 体の 動き)
     for (const [id, b] of this.bossRigs) {
       const m = s.mobs.find((x) => x.id === id);
@@ -5283,6 +5347,24 @@ export class DungeonView {
     const liveMi = new Set<number>();
     for (const mi of s.minions ?? []) {
       liveMi.add(mi.id);
+      if (mi.kind === 'pet') {
+        // 手下に した 雑魚: 敵と 同じ 絵を 色を 変えて(2026-12-04 企画者「分かりやすいように 色を 変えて」)
+        let v = this.petViews.get(mi.id);
+        if (!v) {
+          v = new MobView(this.grad, this.mobArt(mi.mob), mi.mob ?? 'slime');
+          v.setTint(mi.rare ? RARE_TINT : PET_TINT, 0x5aff8a, 0x5aff8a);
+          this.scene.add(v.root);
+          this.petViews.set(mi.id, v);
+          this.fxColumn(mi.x, mi.z, 0.6, 3, 0x5aff8a, 0.5);
+          this.fxGround('ring', 0x5aff8a, mi.x, mi.z, 2.2, 0.5, 0.8);
+        }
+        const ud = v.root.userData as { px?: number; pz?: number; hitT?: number };
+        const fake = { id: mi.id, x: mi.x, z: mi.z, vx: 0, vz: 0, face: mi.face, hp: mi.hp, maxHp: mi.maxHp, atk: 0, tough: 0, speed: 0, act: (ud.hitT ?? 0) > now ? 'attack' : 'free', actT: 0.6, struck: true, coolUntil: 0, awake: true, mobKind: mi.mob } as Actor;
+        ud.px = mi.x;
+        ud.pz = mi.z;
+        v.update(fake, dt, this.camera, now);
+        continue;
+      }
       let o = this.minionObjs.get(mi.id);
       if (!o) {
         o = buildShadowMinion(mi.kind, mi.tint);
@@ -5354,6 +5436,13 @@ export class DungeonView {
       ud.hpFg.position.set(ud.hpBg.position.x, ud.hpBg.position.y, ud.hpBg.position.z);
       ud.hpFg.material.color.setHex(k < 0.3 ? 0xff5a8a : 0xb06aff);
     }
+    for (const [id, v] of this.petViews)
+      if (!liveMi.has(id)) {
+        this.fxGround('ring', 0x5aff8a, v.root.position.x, v.root.position.z, 2.0, 0.4, 0.7);
+        this.burst(v.root.position.x, v.root.position.z, 0x5aff8a, 10);
+        this.scene.remove(v.root);
+        this.petViews.delete(id);
+      }
     for (const [id, o] of this.minionObjs)
       if (!liveMi.has(id)) {
         // 消える: 紫の 影が ほどける

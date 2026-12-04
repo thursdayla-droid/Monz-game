@@ -20,7 +20,7 @@ export const SHOP = {
   /** 防具の 値段(頭・体・お守り)【仮】 */
   armorPrice: 200,
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
-  usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0 } as Record<UseKind, number>,
+  usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
   leafGem: 50,
   /** 倒れた 時の その場で 復活(ジェム)【仮】(2026-12-01 企画者「復活(有料ジェム)」) */

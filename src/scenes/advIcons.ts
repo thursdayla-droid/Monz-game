@@ -3,8 +3,8 @@ import type { UseKind } from '../core/adventure/sim';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { assetUrl } from '../assetUrl';
 
-export const USE_ICON: Record<UseKind, string> = { berry: '🍏', potion: '🧪', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿' };
-export const USE_CSS: Record<UseKind, string> = { berry: '#5ad05a', potion: '#ff6ab0', kit: '#ff4a4a', candy: '#ff8a3a', cookie: '#c8a070', drink: '#5ac8ff', gum: '#ffe24a', leaf: '#7aff9a' };
+export const USE_ICON: Record<UseKind, string> = { berry: '🍏', potion: '🧪', kit: '🩹', candy: '🍬', cookie: '🍪', drink: '🧃', gum: '💡', leaf: '🌿', link: '🫐' };
+export const USE_CSS: Record<UseKind, string> = { berry: '#5ad05a', potion: '#ff6ab0', kit: '#ff4a4a', candy: '#ff8a3a', cookie: '#c8a070', drink: '#5ac8ff', gum: '#ffe24a', leaf: '#7aff9a', link: '#7a6aff' };
 
 /** 消費アイテムの 絵(企画者の 絵が ある 物)か しるしの HTML(2026-12-02) */
 export const useArtHtml = (use: UseKind, px: number): string =>

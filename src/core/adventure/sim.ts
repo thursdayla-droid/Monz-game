@@ -341,9 +341,9 @@ export const SLOT_NAMES: Record<GearSlot, string> = { head: 'アタマ', armor: 
  * 2026-12-01 企画者 OK: 回復 3種・しばらく 少し 強く なる 4種(強く なりすぎない)・よみがえりの葉(有料ジェム だけ)。
  * buff = 強く なる 種類(30秒くらい・同じ 物は 時間が のび直す だけ・別の 種類は いっしょに 使える)。revive = 倒れた 時に 使う
  */
-export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf';
+export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf' | 'link';
 export type ItemBuff = 'atk' | 'def' | 'spd' | 'cd';
-export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; desc: string }> = {
+export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; lure?: boolean; desc: string }> = {
   // 2026-12-01 企画者「1番 良い 回復で HPの 半分 ぐらい」
   berry: { name: '木の実', heal: 0.2, desc: 'HPを 少し 回復する' },
   potion: { name: 'ポーション', heal: 0.35, desc: 'HPを まあまあ 回復する' },
@@ -353,7 +353,39 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
   drink: { name: 'はやあしドリンク', heal: 0, buff: 'spd', desc: 'しばらく 歩くのが 少し 速く なる' },
   gum: { name: 'ひらめきガム', heal: 0, buff: 'cd', desc: 'しばらく 技の 待ち時間が 少し 短く なる' },
   leaf: { name: 'よみがえりの葉', heal: 0.5, revive: true, desc: '倒れた 時に 使うと その場で 起き上がる' },
+  // 2026-12-04 企画者「リンクベリーは セットすると ドラッグして 投げる。雑魚キャラは 向かって いき 食べる。食べると 仲間に なる」
+  link: { name: 'リンクベリー', heal: 0, lure: true, desc: '投げると 敵が 食べに くる。食べると 手下に なる ことが ある（ひとりの 時だけ）' },
 };
+/**
+ * 手下に する(2026-12-04 企画者「強い 雑魚ほど ゲット しにくい。雑魚キャラに よって ちがう。残りの 体力に よっても 変わる。中ボス 大ボス 以外」)。
+ * base = 体力 満タンの 時の なりやすさ の もと。体力が 少ない ほど なりやすい(満タン ×0.4 → ほぼ 0 で ×1.6)。レアは ×0.3。数字は【仮】
+ */
+export const TAME = {
+  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22 } as Partial<Record<string, number>>,
+  full: 0.4,
+  low: 1.6,
+  rare: 0.3,
+  /** 食べに くる 広さ・食べる 秒・置いて おける 秒・投げる 遠さ(最大) */
+  reach: 7,
+  eat: 1.0,
+  life: 12,
+  far: 6,
+  /** 手下の 強さ: 体力 = 自分の 最大HP × hp × 敵の 体力の 倍・攻撃 = atk × 敵の 攻撃の 倍。レアは ×rareK */
+  hp: 0.6,
+  atk: 0.6,
+  rareK: 1.5,
+};
+/** その 敵が 手下に なる 確率(ボス・手下に できない 敵は 0) */
+export function tameChance(m: Pick<Actor, 'mobKind' | 'hp' | 'maxHp' | 'rare'>): number {
+  const b = TAME.base[m.mobKind ?? ''] ?? 0;
+  const left = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
+  return Math.min(0.95, b * (TAME.full + (TAME.low - TAME.full) * (1 - left)) * (m.rare ? TAME.rare : 1));
+}
+/**
+ * レアモンスター(2026-12-04 企画者「低確率で 出て くる レアモンスター」→ 良い 装備と 多めの コイン)。
+ * 出る 確率・体力・攻撃・コイン・装備の 出やすさ(D〜S)【仮】
+ */
+export const RARE = { p: 0.02, hp: 2.5, atk: 1.3, coins: 5, gear: [0, 10, 40, 35, 15] as readonly number[] };
 /** 強く なる アイテム: 時間と 上がる 量【仮】(1割 ちょっと) */
 export const ITEM_BUFF = { time: 30, atk: 1.12, def: 0.88, spd: 1.12, cd: 0.88 };
 /** よみがえりの葉で 起きた あと 攻撃が 当たらない 時間 */
@@ -493,10 +525,14 @@ export interface Actor {
   altNow?: boolean;
   /** ネクロマンサーの 手下を ねらって 攻撃 中(手下の id) */
   foeId?: number;
+  /** レアモンスター(2026-12-04) */
+  rare?: boolean;
+  /** リンクベリーを 食べて 手下に なった(倒した ごほうびは なし) */
+  tamed?: boolean;
 }
 
 /** ネクロマンサーの 影の 手下: 狼(はやい)・ゴーレム(かたい 盾)・ドラゴン(遠くから 炎の 玉)・ぷにキング */
-export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'knight';
+export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'knight' | 'pet';
 export interface Minion {
   id: number;
   x: number;
@@ -516,6 +552,13 @@ export interface Minion {
   reachK?: number;
   onHit?: 'burn' | 'curse';
   tint?: number;
+  /** 手下に した 雑魚(kind = pet・2026-12-04 ソウルシード): 敵の 種類・レア・届く 長さ・遠くから 撃つ・かたさ・攻撃の 間 */
+  mob?: MobKind;
+  rare?: boolean;
+  reach?: number;
+  ranged?: boolean;
+  toughK?: number;
+  every?: number;
 }
 /** 手下の 中身【仮】: 使う 体力(最大HP の 割合)・いる 時間・大きさ・速さ・届く 長さ・攻撃の 間・強さ・かたさ(自分の 守りの 何倍) */
 export const MINION: Record<MinionKind, { cost: number; life: number; r: number; speed: number; reach: number; every: number; mul: number; tough: number; tech: string }> = {
@@ -525,6 +568,8 @@ export const MINION: Record<MinionKind, { cost: number; life: number; r: number;
   // 影の 剣士(クラウニー): ドラゴンと 同じ ぐらいの 強さ。近くで 影の 剣を ふるい、まわりの 敵も まとめて 切る【仮】
   knight: { cost: 0.3, life: 60, r: 0.6, speed: 4.5, reach: 1.5, every: 1.2, mul: 0.75, tough: 0.9, tech: 'サモン・シャドウナイト' },
   king: { cost: 0.2, life: 60, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
+  // ソウルシードで 出す 手下に した 雑魚(速さ・届く 長さ・かたさ などは 敵の 種類で 決める)
+  pet: { cost: 0, life: 1e9, r: 0.5, speed: 1, reach: 1.4, every: 1, mul: 1, tough: 1, tech: 'ソウルシード' },
 };
 
 /** 飛ぶ 弾(自分の 技) */
@@ -620,7 +665,13 @@ export type AdvEvent =
   | { kind: 'house'; state: 'wait' | 'locked' | 'done'; x: number; z: number }
   | { kind: 'chest'; x: number; z: number }
   | { kind: 'crate'; x: number; z: number; prop: number; broken: boolean }
-  | { kind: 'lose' };
+  | { kind: 'lose' }
+  /** 2026-12-04 リンクベリー・ソウルシード: 投げた・食べて 手下に なった(ok)/ ならなかった・オンラインでは できない・手下が 倒れた・出した/もどした/出せない */
+  | { kind: 'lure'; x: number; z: number; tx: number; tz: number }
+  | { kind: 'tame'; ok: boolean; mob: MobKind; rare: boolean; x: number; z: number }
+  | { kind: 'tameNo' }
+  | { kind: 'petDown'; x: number; z: number }
+  | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number };
 
 /**
  * しかけ(2026-11-24 企画者「ギミックと 敵を どんどん 倒して いく」)。部屋 i の しかけを 解くと 扉 i(部屋 i → i+1)が ひらく。
@@ -760,6 +811,13 @@ export interface AdvState {
   /** ネクロマンサー: 呼び出した 手下(ちびぷに・王さま ぷに) */
   /** ネクロマンサーの 影の 手下(2026-11-30 企画者「体力を 使って 召喚」): 種類・体力(呼ぶ 時に 使った 自分の 体力) */
   minions?: Minion[];
+  /** 2026-12-04 投げた リンクベリー(t = 投げてからの 秒・fly 秒で 着く・eater = 食べに 来た 敵・eatT = 食べた 秒) */
+  lures?: { id: number; sx: number; sz: number; x: number; z: number; t: number; fly: number; eater?: number; eatT: number; done?: boolean }[];
+  /** 手下に した 雑魚(ソウルシードで 出す。保存は 街の 記録)・レアか・今の 体力(この ステージ だけ)・倒れた(次の ステージまで 出せない) */
+  petKind?: MobKind;
+  petRare?: boolean;
+  petHp?: number;
+  petDead?: boolean;
   /** 僧侶: まわりを 回る 光の 玉(上位の 杖の 3段め) */
   orbits?: { until: number; n: number; r: number; mul: number; hit: Record<number, number>; color?: number } | null;
   /** 僧侶: 花嵐のゆりかごの 間(通常攻撃 強化) */
@@ -1093,6 +1151,8 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   // 2026-12-02 企画者「ワールド1 も 少しだけ 長く」→ 部屋 7 → 8
   const floor = field ? generateField(seed, 10) : generateFloor(seed, { level, rooms: 8 });
   const rng = mulberry32(seed ^ 0x9e3779b9);
+  // レアモンスターは 別の 乱数(今までの 部屋や 敵の ならびを 変えない)
+  const rareRng = mulberry32(seed ^ 0x5bd1e995);
   const P = ADV.player;
   const p = actor(0, floor.start.x, floor.start.z);
   p.maxHp = p.hp = Math.round(P.hp + stats.hp * P.hpPer);
@@ -1126,6 +1186,12 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     m.speed = K.speed;
     // 何人かで 遊ぶ 時は かたく(ボスは 多めに)
     if (party > 1) m.maxHp = m.hp = Math.round(m.maxHp * (K.style === 'boss' ? PARTY_BOSS_HP[party] ?? 1 : pm));
+    // 2026-12-04 企画者「低確率で 出て くる レアモンスター」【仮】
+    if (K.style !== 'boss' && rareRng() < RARE.p) {
+      m.rare = true;
+      m.maxHp = m.hp = Math.round(m.maxHp * RARE.hp);
+      m.atk *= RARE.atk;
+    }
     if (K.style === 'boss') {
       // ボスは 部屋の まん中
       const cc = cellToWorld(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
@@ -1366,6 +1432,7 @@ export function aimPreview(s: AdvState, slot: number, dir: number | null): AimSh
       case 'revive': return circle(1.6);
       case 'cradle': return { ...circle(1.4), self: true };
       case 'flowerfield': return circle(3.6 * area);
+      case 'soulseed': return circle(0.9, { cx: p.x + Math.cos(d) * Math.min(1.6, wallDist(s, p.x, p.z, d, 1.6)), cz: p.z + Math.sin(d) * Math.min(1.6, wallDist(s, p.x, p.z, d, 1.6)) });
       case 'summon': return circle(1.2, { cx: p.x + Math.cos(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)), cz: p.z + Math.sin(d) * Math.min(1.8, wallDist(s, p.x, p.z, d, 1.8)) });
       case 'curse': return circle(4 * area);
       case 'sleeporb': return band(8, 2);
@@ -1878,6 +1945,26 @@ function swordMove(s: AdvState, mv: string, mul: number, tc: AdvTech, ev: (fx: s
       ev('summon', K.r * 2.4, 0, p.x + Math.cos(f) * d0, p.z + Math.sin(f) * d0);
       break;
     }
+    // ===== ソウルシード(2026-12-04 企画者「リンクベリーを ゲットすると 特別な スキル。もう一度 使うと 仲間を 回収。ステージが 変わるまで 体力は 継続」) =====
+    case 'soulseed': {
+      s.techCd[s.techSlot] = s.t + 1.5;
+      const out = s.minions?.find((m) => m.kind === 'pet');
+      if (out) {
+        // もどす(体力を おぼえる)
+        s.petHp = out.hp;
+        s.minions = s.minions!.filter((m) => m !== out);
+        s.events.push({ kind: 'soul', fx: 'back', x: out.x, z: out.z });
+        break;
+      }
+      if (!s.petKind || s.petDead) {
+        s.events.push({ kind: 'soul', fx: s.petDead ? 'down' : 'none', x: p.x, z: p.z });
+        break;
+      }
+      const d0 = Math.min(1.6, wallDist(s, p.x, p.z, f, 1.6));
+      (s.minions ??= []).push(makePet(s, p.x + Math.cos(f) * d0, p.z + Math.sin(f) * d0));
+      s.events.push({ kind: 'soul', fx: 'out', x: p.x + Math.cos(f) * d0, z: p.z + Math.sin(f) * d0 });
+      break;
+    }
     case 'sleeporb': {
       // 万象ねむりぷに玉: 大きな ゆっくりの 玉。はじけた まわりの 雑魚を 眠らせる
       shootOrb(s, f, mul * 1.2, tc, { len: 8, speed: 7, big: true, splash: 2.6 });
@@ -2123,24 +2210,26 @@ function stepTechs(s: AdvState, dt: number): void {
       const K = MINION[mi.kind];
       const t = nearestMobFrom(s, mi.x, mi.z, mi.kind === 'dragon' ? 9 : 8);
       // ふだんの 場所: ゴーレム = 自分の 前・狼 = 前の 左・キング = 前の 右・ドラゴン = うしろ
-      const side = mi.kind === 'wolf' ? 0.9 : mi.kind === 'king' || mi.kind === 'knight' ? -0.9 : 0;
-      const fw = mi.kind === 'dragon' ? -1.4 : 1.5;
+      // 手下に した 雑魚(ソウルシード): 自分の うしろ 少し 横
+      const side = mi.kind === 'wolf' ? 0.9 : mi.kind === 'king' || mi.kind === 'knight' ? -0.9 : mi.kind === 'pet' ? 0.8 : 0;
+      const fw = mi.kind === 'dragon' ? -1.4 : mi.kind === 'pet' ? -1.2 : 1.5;
+      const far = mi.kind === 'dragon' || !!mi.ranged;
       let tx = p.x + Math.cos(p.face) * fw + Math.cos(p.face + Math.PI / 2) * side;
       let tz = p.z + Math.sin(p.face) * fw + Math.sin(p.face + Math.PI / 2) * side;
       let stop = 0.6;
       if (t) {
         mi.face = Math.atan2(t.z - mi.z, t.x - mi.x);
-        if (mi.kind === 'dragon') {
-          // ドラゴン: 少し はなれて 炎の 玉
+        if (far) {
+          // ドラゴン: 少し はなれて 炎の 玉(遠くから 撃つ 雑魚も)
           const dd = Math.hypot(t.x - mi.x, t.z - mi.z);
-          const keep = 4.5;
+          const keep = mi.ranged ? Math.max(2.5, (mi.reach ?? 6) - 1.5) : 4.5;
           tx = t.x - Math.cos(mi.face) * keep;
           tz = t.z - Math.sin(mi.face) * keep;
           stop = dd > 3 && dd < 6 ? 99 : 0.4;
         } else {
           tx = t.x;
           tz = t.z;
-          stop = K.reach * 0.8;
+          stop = (mi.reach ?? K.reach) * 0.8;
         }
       }
       const d = Math.hypot(tx - mi.x, tz - mi.z);
@@ -2156,17 +2245,23 @@ function stepTechs(s: AdvState, dt: number): void {
       } else if (!t) mi.face = p.face;
       if (!t || s.t < mi.next) continue;
       const td = Math.hypot(t.x - mi.x, t.z - mi.z);
-      if (mi.kind === 'dragon') {
-        const reachD = K.reach * (mi.reachK ?? 1);
+      if (far) {
+        const reachD = mi.ranged ? mi.reach ?? 6 : K.reach * (mi.reachK ?? 1);
         if (td < reachD + mobR(t) && lineOfSight(s.floor, mi.x, mi.z, t.x, t.z)) {
-          mi.next = s.t + K.every;
+          mi.next = s.t + (mi.every ?? K.every);
           const a = mi.face;
           const sp = 10;
-          s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true, onHit: mi.onHit === 'burn' ? 'burn' : undefined });
-          s.events.push({ kind: 'mobFx', style: 'dragonbreath', x: mi.x, z: mi.z, dir: a, r: 1, arc: 0 });
+          if (mi.ranged) {
+            // 手下に した 雑魚の 弾
+            s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.6, z: mi.z + Math.sin(a) * 0.6, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.35, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'small' });
+            s.events.push({ kind: 'mobFx', style: 'pethit', x: mi.x, z: mi.z, dir: a, r: 0.6, arc: 0 });
+          } else {
+            s.shots.push({ id: ++s.seq, x: mi.x + Math.cos(a) * 0.7, z: mi.z + Math.sin(a) * 0.7, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.45, life: (reachD + 1) / sp, mul: mi.mul * buff, tech: mi.tech, art: 'dragonfire', splash: 1.3, boom: true, onHit: mi.onHit === 'burn' ? 'burn' : undefined });
+            s.events.push({ kind: 'mobFx', style: 'dragonbreath', x: mi.x, z: mi.z, dir: a, r: 1, arc: 0 });
+          }
         }
-      } else if (td < K.reach + mobR(t)) {
-        mi.next = s.t + K.every;
+      } else if (td < (mi.reach ?? K.reach) + mobR(t)) {
+        mi.next = s.t + (mi.every ?? K.every);
         t.awake = true;
         damage(s, p, t, mi.mul * buff, mi.tech);
         minionExtra(s, mi, t);
@@ -2181,6 +2276,15 @@ function stepTechs(s: AdvState, dt: number): void {
         s.events.push({ kind: 'mobFx', style: 'minionhit', x: t.x, z: t.z, dir: mi.face, r: mi.kind === 'golem' || mi.kind === 'king' ? 1.6 : mi.kind === 'knight' ? 1.5 : 0.9, arc: mi.kind === 'golem' ? 1 : mi.kind === 'knight' ? 2 : 0 });
       }
     }
+    // 手下に した 雑魚: 倒れたら 次の ステージまで 出せない・自分が 倒れたら 体力を おぼえて もどる
+    for (const mi of s.minions)
+      if (mi.kind === 'pet') {
+        if (mi.hp <= 0) {
+          s.petDead = true;
+          s.petHp = 0;
+          s.events.push({ kind: 'petDown', x: mi.x, z: mi.z });
+        } else if (p.act === 'dead') s.petHp = mi.hp;
+      }
     s.minions = s.minions.filter((mi) => mi.until > s.t && mi.hp > 0 && p.act !== 'dead');
   }
   // 僧侶: まわりを 回る 光の 玉(ふれた 敵に 0.4秒 ごと)
@@ -2583,7 +2687,13 @@ function dropFrom0(s: AdvState, m: Actor): void {
   const rank = rollGearRank(s, want != null ? base.map((v) => (v * want) / sum) : base);
   if (rank) putDrop(s, m.x, m.z, gearItem(s, rank));
   if (s.rng() < ADV.drop.herb) putDrop(s, m.x + (rank ? 0.6 : 0), m.z, { kind: 'herb', use: rollUse(s) });
+  // レアモンスター: 良い 装備を もう 1つ(かならず)
+  if (m.rare) putDrop(s, m.x - 0.6, m.z, gearItem(s, rollGearRank(s, RARE.gear) ?? 'B'));
+  // ワールド3(ステージ 21〜): リンクベリーを 落とす(2026-12-04 企画者)
+  if (s.floorNo > ALLEY_TOP * 2 && !isBoss(m) && s.rng() < LINK_DROP) putDrop(s, m.x, m.z + 0.6, { kind: 'herb', use: 'link' });
 }
+/** ワールド3 の 敵が リンクベリーを 落とす 確率【仮】 */
+export const LINK_DROP = 0.15;
 
 export type DropTier = 'mob' | 'mid' | 'boss';
 
@@ -3152,6 +3262,8 @@ export function useBagItem(s: AdvState, index: number): boolean {
     const U = USE_ITEMS[it.use ?? 'berry'];
     // よみがえりの葉は 倒れた 時だけ(reviveLeaf)
     if (U.revive) return false;
+    // リンクベリー: 前へ 投げる(すぐ 使う 枠から なら ドラッグで ねらえる)
+    if (U.lure) return throwLink(s, s.player.face, TAME.far * 0.7);
     if (U.buff) {
       if (s.t < (s.useCdUntil ?? 0)) return false;
       s.useCdUntil = s.t + ADV.useCd;
@@ -3176,6 +3288,103 @@ export function useBagItem(s: AdvState, index: number): boolean {
   if (old) s.bag.splice(index, 0, old);
   applyGear(s);
   return true;
+}
+
+/**
+ * リンクベリーを 投げる(2026-12-04 企画者「セットすると ドラッグして 投げる」)。dir = 向き・dist = 遠さ(最大 TAME.far・壁の 手前まで)。
+ * 2026-12-04 企画者「仲間に するのは ソロのみ。オンラインでは 仲間に できない」→ みんなで 遊ぶ 時は 投げない
+ */
+export function throwLink(s: AdvState, dir: number, dist: number): boolean {
+  const p = s.player;
+  if (s.result !== 'play' || p.act === 'dead') return false;
+  if ((s.party ?? 1) > 1) {
+    s.events.push({ kind: 'tameNo' });
+    return false;
+  }
+  if (s.t < (s.useCdUntil ?? 0)) return false;
+  let i = -1;
+  s.bag.forEach((b, j) => {
+    if (useKindOf(b) === 'link' && (i < 0 || itemCount(b) < itemCount(s.bag[i]))) i = j;
+  });
+  if (i < 0) return false;
+  s.useCdUntil = s.t + ADV.useCd;
+  takeFromBag(s.bag, i, 1);
+  const d = Math.max(0.8, Math.min(TAME.far, dist, wallDist(s, p.x, p.z, dir, TAME.far)));
+  const tx = p.x + Math.cos(dir) * d;
+  const tz = p.z + Math.sin(dir) * d;
+  p.face = dir;
+  (s.lures ??= []).push({ id: ++s.seq, sx: p.x, sz: p.z, x: tx, z: tz, t: 0, fly: 0.25 + d * 0.06, eatT: 0 });
+  s.events.push({ kind: 'lure', x: p.x, z: p.z, tx, tz });
+  return true;
+}
+/** リンクベリーの ねらい: 向き null = いちばん 近い 敵(手下に できる 敵)の 前へ・いなければ 前へ */
+export function linkAimAt(s: AdvState, dir: number | null, dist: number): { dir: number; dist: number } {
+  const p = s.player;
+  if (dir != null) return { dir, dist: Math.max(0.8, Math.min(dist, wallDist(s, p.x, p.z, dir, TAME.far))) };
+  let best: Actor | null = null;
+  let bd = TAME.far + 2;
+  for (const m of s.mobs) {
+    if (m.act === 'dead' || !TAME.base[m.mobKind ?? '']) continue;
+    const d = Math.hypot(m.x - p.x, m.z - p.z);
+    if (d < bd && lineOfSight(s.floor, p.x, p.z, m.x, m.z)) (bd = d), (best = m);
+  }
+  if (!best) return { dir: p.face, dist: Math.min(dist, wallDist(s, p.x, p.z, p.face, TAME.far)) };
+  // 敵と 自分の 間(敵の 少し 手前)
+  return { dir: Math.atan2(best.z - p.z, best.x - p.x), dist: Math.max(0.8, Math.min(TAME.far, bd - 1.2)) };
+}
+/** 投げた リンクベリーを 食べに くる 敵か(その ベリー)。食べに 来て いない ベリーが 近くに あれば その 敵が 向かう */
+function lureFor(s: AdvState, m: Actor): NonNullable<AdvState['lures']>[number] | null {
+  if (!s.lures?.length || isBoss(m) || !TAME.base[m.mobKind ?? ''] || m.act === 'attack') return null;
+  for (const lu of s.lures) {
+    if (lu.done || lu.t < lu.fly) continue;
+    if (lu.eater === m.id) return lu;
+    const e = lu.eater != null ? s.mobs.find((o) => o.id === lu.eater) : undefined;
+    if (e && e.act !== 'dead') continue;
+    if (Math.hypot(lu.x - m.x, lu.z - m.z) < TAME.reach && lineOfSight(s.floor, m.x, m.z, lu.x, lu.z)) {
+      lu.eater = m.id;
+      lu.eatT = 0;
+      m.awake = true;
+      return lu;
+    }
+  }
+  return null;
+}
+/** 食べ おわった: 手下に なるか(なると その 敵は いなく なる。ごほうびは なし) */
+function eatLure(s: AdvState, m: Actor, lu: NonNullable<AdvState['lures']>[number]): void {
+  lu.done = true;
+  const ok = s.rng() < tameChance(m);
+  s.events.push({ kind: 'tame', ok, mob: m.mobKind ?? 'slime', rare: !!m.rare, x: m.x, z: m.z });
+  if (!ok) {
+    m.coolUntil = s.t + 0.6;
+    return;
+  }
+  m.tamed = true;
+  m.hp = 0;
+  m.act = 'dead';
+  m.actT = 0;
+  // 新しく 手下に した: 前の 手下は 入れかわる(体力は 満タンで)
+  s.petKind = m.mobKind;
+  s.petRare = !!m.rare;
+  s.petHp = undefined;
+  s.petDead = false;
+  if (s.minions?.some((x) => x.kind === 'pet')) {
+    s.minions = s.minions.filter((x) => x.kind !== 'pet');
+    s.minions.push(makePet(s, m.x, m.z));
+  }
+}
+/** 手下に した 雑魚を 出す(体力は この ステージで 前に もどした 時の まま) */
+function makePet(s: AdvState, x: number, z: number): Minion {
+  const p = s.player;
+  const K = MOB_KINDS[s.petKind ?? 'slime'];
+  const rk = s.petRare ? TAME.rareK : 1;
+  const maxHp = Math.max(1, Math.round(p.maxHp * TAME.hp * K.hp * rk));
+  const ranged = K.keep !== undefined;
+  const tc: AdvTech = { id: 'ソウルシード', kind: 'jab', power: 7, cooldown: 0, element: '無', effect: 'なし', strength: '中' };
+  return {
+    id: ++s.seq, x, z, until: s.t + MINION.pet.life, kind: 'pet', big: false, next: s.t + 0.6, mul: TAME.atk * K.atk * rk, tech: tc,
+    hp: Math.min(maxHp, s.petHp ?? maxHp), maxHp, face: p.face,
+    spd: Math.max(3, K.speed * 1.2), mob: s.petKind, rare: s.petRare, ranged, reach: ranged ? Math.min(6.5, K.range) : Math.max(1.2, Math.min(2.2, K.range)), toughK: 0.5 + K.tough * 0.5, every: Math.max(0.8, K.cool),
+  };
 }
 
 /** 装備を はずして 持ち物へ(いっぱいなら できない) */
@@ -3574,6 +3783,10 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     }
   }
   stepTechs(s, dt);
+  if (s.lures?.length) {
+    for (const lu of s.lures) lu.t += dt;
+    s.lures = s.lures.filter((lu) => !lu.done && lu.t < lu.fly + TAME.life);
+  }
   // RIOT の 怒り: HP が 半分を 切った 時に 頭の 上に RAGE
   if (s.rage) {
     const on = p.act !== 'dead' && p.hp <= p.maxHp * ADV.rage.hp;
@@ -3607,6 +3820,15 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       continue;
     }
     const slow = (m.slowUntil ?? 0) > s.t ? ADV.status.slowMul : 1;
+    // 投げた リンクベリーへ 向かって 食べる(2026-12-04 企画者)
+    const lu = lureFor(s, m);
+    if (lu) {
+      const ld = Math.hypot(lu.x - m.x, lu.z - m.z);
+      m.face = Math.atan2(lu.z - m.z, lu.x - m.x);
+      if (ld > mobR(m) + 0.15) moveBy(s, m, Math.cos(m.face) * m.speed * slow * dt, Math.sin(m.face) * m.speed * slow * dt, mobR(m));
+      else if ((lu.eatT += dt) >= TAME.eat) eatLure(s, m, lu);
+      continue;
+    }
     const d = Math.hypot(p.x - m.x, p.z - m.z);
     // ミミックは ゴミ箱に 化けて 近くに 来るまで 動かない(奇襲)
     const aggro = mobSpec(m).style === 'ambush' ? 2.4 : M.aggro;
@@ -4245,7 +4467,7 @@ function healMinion(s: AdvState, mi: Minion, amt: number): void {
 function hurtMinion(s: AdvState, mi: Minion, from: Actor, mul = 1): void {
   const K = MINION[mi.kind];
   const m = (from.atkDownUntil ?? 0) > s.t ? mul * ADV.status.atkDownMul : mul;
-  const tough = s.player.tough * K.tough;
+  const tough = s.player.tough * (mi.toughK ?? K.tough);
   const dmg = Math.max(1, Math.round(from.atk * m * (ADV.defK / (ADV.defK + tough)) * (0.9 + s.rng() * 0.2)));
   mi.hp = Math.max(0, mi.hp - dmg);
   s.events.push({ kind: 'mobFx', style: 'minionhurt', x: mi.x, z: mi.z, dir: 0, r: dmg, arc: 0 });
@@ -4276,7 +4498,7 @@ function killReward(s: AdvState, m: Actor): void {
   const n = s.party ?? 1;
   const split = (v: number) => (n > 1 ? Math.max(1, Math.floor(v / n)) : v);
   const exp = split(killExp(s.floorNo, m.mobKind, isBoss(m)));
-  const coins = split(R.coins);
+  const coins = split(R.coins * (m.rare ? RARE.coins : 1));
   s.earnExp = (s.earnExp ?? 0) + exp;
   s.earnCoins = (s.earnCoins ?? 0) + coins;
   s.events.push({ kind: 'mobFx', style: 'reward', x: m.x, z: m.z, dir: 0, r: exp, arc: coins });

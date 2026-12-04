@@ -90,6 +90,8 @@ const RPG_ROWS: TechRow[] = [
   { species: 'charm_rpg', name: '王者のいやし', type: '回復', element: '光', strength: '中', level: 1, condition: 'なし', effect: 'なし', memo: 'いやしのしずくと 同じ。緑の 光の 玉を 3つ 出して 回復（王者の首飾りを つけて いる 間だけ）' },
   { species: 'charm_rpg', name: '紅蓮の火球', type: '弾', element: '炎', strength: '中', level: 1, condition: 'なし', effect: 'やけど', memo: '火の玉を 飛ばす。壁か 敵に 当たると、そこが 少しの 間 燃える（紅蓮の宝珠を つけて いる 間だけ）' },
   { species: 'charm_rpg', name: '黒影の気', type: '強化', element: '闇', strength: '中', level: 1, condition: 'なし', effect: 'なし', memo: '10秒 ほど 攻撃力と 攻撃の 速さが 上がる（黒影の数珠を つけて いる 間だけ）' },
+  // 2026-12-04 企画者「リンクベリーを ゲットすると プレイヤーは 特別な スキルを ゲット。ソウルシード。ずっと スキル セット 可能」
+  { species: 'skill_rpg', name: 'ソウルシード', type: '強化', element: '無', strength: '中', level: 1, condition: 'なし', effect: 'なし', memo: '手下に した 雑魚を 呼び出す。もう一度 使うと もどす（体力は ステージが 変わるまで そのまま。倒れたら 次の ステージまで 出せない）' },
   { species: 'puni_rpg', name: 'ぷにぷに再生', type: '回復', element: '闇', strength: '中', level: 60, condition: 'なし', effect: 'なし', memo: '回復の 玉を 出して 自分を 回復' },
 ];
 addTechRows(RPG_ROWS);
@@ -355,7 +357,7 @@ export const rpgLearned = (species: string, level: number): string[] => (RPG_LEA
 /** 技ごとの 特別な 動き【仮】: combo = 連打の 回数・finale = 最後の 一発の 倍・counter = 構えて 反撃・haste = 速さの 倍 */
 /** 剣士の 技の 動き方(拳闘士と ちがう 中身): arc 広く 斬る・through 走りぬけ・thrust 突き・flurry ねらった 敵に 連続・xcut はなれた 所に X・iai ため斬り・wave つらぬく 斬撃・storm まわり 全部に 落雷 */
 /** 弓矢の 動き方: arrow1 矢 1本・volley 何本も 扇に・backstep 下がり ながら 撃つ・rain 矢の 雨・charged 引きしぼって 大きな 矢 */
-export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'tidewall' | 'frostorb' | 'icefield' | 'blizzard' | 'abszero' | 'summon' | 'curse' | 'sleeporb';
+export type SwordMove = 'tackle' | 'stomp' | 'upper' | 'hopcombo' | 'spinhook' | 'heavy' | 'jabs' | 'arc' | 'dashcut' | 'through' | 'thrust' | 'flurry' | 'xcut' | 'iai' | 'wave' | 'storm' | 'arrow1' | 'volley' | 'backstep' | 'rain' | 'charged' | 'trap' | 'snake' | 'orb' | 'missile' | 'meteor' | 'burst' | 'bomb' | 'lockon' | 'shadowstep' | 'firefield' | 'triple' | 'wire' | 'holy' | 'magnus' | 'flowerfield' | 'healorb' | 'sanctuary' | 'revive' | 'sleepcloud' | 'cradle' | 'poisonfield' | 'waterfield' | 'fireball' | 'kingclaw' | 'lariat' | 'fist3' | 'slideshot' | 'chainbolt' | 'thunderrain' | 'lightwolf' | 'tidewall' | 'frostorb' | 'icefield' | 'blizzard' | 'abszero' | 'summon' | 'curse' | 'sleeporb' | 'soulseed';
 export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; counter?: boolean; haste?: number; shots?: number; move?: SwordMove; windup?: number; swordWave?: boolean; fistShock?: boolean; charge?: boolean; hawk?: boolean; cd?: number; mana?: boolean; bless?: boolean; healK?: number; minion?: 'wolf' | 'golem' | 'dragon' | 'king' | 'knight'; selfOnly?: boolean; guard?: { time: number; cut: number }; rooted?: boolean; noAtk?: boolean; aspd?: number; time?: number; ignite?: boolean }> = {
   // 拳闘士(BUNK)の 技(2026-11-28 企画者「まずは 拳闘士 直して いこう」→ 剣士と 同じく 技ごとに ちがう 中身・動き・見た目)【案】
   ジャブジャブ: { move: 'jabs', windup: 0.08 },
@@ -392,6 +394,8 @@ export const RPG_SPECIAL: Record<string, { combo?: number; finale?: number; coun
   ぷにトラップ: { move: 'waterfield', windup: 0.3 },
   // ネクロマンサー(PUNI)【案】
   ぽよん玉: { move: 'orb', windup: 0.15 },
+  // 2026-12-04 企画者「リンクベリーを ゲットすると 特別な スキル ソウルシード。もう一度 使うと 仲間を 回収」(待ち時間は 技の 中で 決める)
+  ソウルシード: { move: 'soulseed', windup: 0.2, cd: 1.5 },
   ぷに分裂弾: { move: 'summon', minion: 'wolf', windup: 0.3, cd: 12 },
   ぽよぽよ連弾: { move: 'missile', shots: 3, windup: 0.15 },
   カース: { move: 'summon', minion: 'golem', windup: 0.4, cd: 25 },

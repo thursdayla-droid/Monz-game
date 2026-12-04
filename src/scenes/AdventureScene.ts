@@ -6,7 +6,7 @@ import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, TAME, throwLink, linkAimAt, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -39,6 +39,8 @@ const rpgSp = (): string => {
 };
 
 /** 技の 名前 → 冒険で 使う 技 */
+/** 2026-12-04 リンクベリーで おぼえる スキル */
+const SOUL_SEED = 'ソウルシード';
 function advTech(id: string | undefined): AdvTech | null {
   if (!id) return null;
   const t = getTech(id);
@@ -122,6 +124,7 @@ const CSS = `
 .adv .bag .tk small{display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3}
 .adv .bag .ts i,.adv .bag .tk i{font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;margin-right:4px;color:#16101c}
 .adv .bag .close{align-self:center;font:900 16px ${UI_FONT};padding:7px 26px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c}
+.adv .smsg{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 64px);text-align:center;font:900 14px ${UI_FONT};color:#fff;text-shadow:0 2px 0 #16101c,0 0 4px #16101c;pointer-events:none;opacity:0;transition:opacity .3s;z-index:5}
 .adv .msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 min(30px,7vh) ${UI_FONT};color:#ffe680;text-shadow:0 3px 0 #16101c,0 0 4px #16101c,0 0 8px #16101c;pointer-events:none;opacity:0;transition:opacity .3s}
 .adv .result{position:absolute;inset:0;background:#0b0712d0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 .adv .result h1{margin:0;font-size:min(64px,13vh);letter-spacing:.06em;color:#ffd23a;-webkit-text-stroke:3px #16101c;text-shadow:0 6px 0 #16101c}
@@ -183,6 +186,8 @@ export class AdventureScene extends Phaser.Scene {
   /** 長押しで ねらっている 技と 向き */
   private aim: { slot: number; dir: number | null } | null = null;
   private techDir: number | null = null;
+  /** リンクベリーを ねらって いる(向き null = 近くの 敵へ・遠さ) */
+  private linkAim: { dir: number | null; dist: number } | null = null;
   private done = false;
   /** この 階の ごほうびを もう 受け取ったか */
   private granted = false;
@@ -242,6 +247,8 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化RPG の 試作: ロールの 専用技 ＋ しぼった BUNK の 技(2026-11-27 企画者 OK)。保存は しない(お世話の 技は 変えない)
     if (rpgTest()) {
       this.learned = rpgLearned(rpgSp(), this.level);
+      // 2026-12-04 リンクベリーを 手に 入れた ことが あれば ソウルシード
+      if (loadLife().adv?.soul) this.learned = [...this.learned, SOUL_SEED];
       // 2026-12-01 企画者「基本的に セッティング したら 勝手に 変更 しないで」→ 自分で セットした 技が あれば その まま(はじめて だけ 新しい 技を 入れる)
       const mine = loadLife().adv?.inv?.[rpgSp()]?.techs;
       // 2026-12-02 お守りの スキルも セットの まま 残す(つけて いない 間は 使えない)
@@ -254,6 +261,12 @@ export class AdventureScene extends Phaser.Scene {
     this.techNames = techs.map((t) => (t ? getTech(t.id).name : ''));
     this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1);
     if (advRun.net && !curRoom()?.isHost) this.state.netGuest = true;
+    // 手下に した 雑魚(2026-12-04 企画者「ずっと 残る」)
+    const pet = loadLife().adv?.pet;
+    if (pet && pet.kind in MOB_KINDS && !isBoss({ mobKind: pet.kind } as Actor)) {
+      this.state.petKind = pet.kind as MobKind;
+      this.state.petRare = !!pet.rare;
+    }
     this.baseMobs = this.state.mobs.length;
     // 持ち物の 枠(課金で 増やした ぶん。古い データは 20)
     this.state.bagMax = life.advBag;
@@ -488,12 +501,43 @@ export class AdventureScene extends Phaser.Scene {
       const k = Number(ib.dataset.q);
       ib.style.right = `calc(env(safe-area-inset-right) + ${222 + (1 - k) * 58}px)`;
       ib.style.bottom = 'calc(env(safe-area-inset-bottom) + 12px)';
+      // 2026-12-04 企画者「リンクベリーは アイテムで セットすると ドラッグして 投げる」→ 押して ずらすと ねらう(床に 丸)・はなすと 投げる。ずらさずに はなすと 近くの 敵へ
+      let lp: number | null = null;
+      let lx = 0;
+      let ly = 0;
       ib.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         audio.unlock();
+        if (quickOf(this.state)[k] === 'link') {
+          lp = e.pointerId;
+          ib.setPointerCapture(e.pointerId);
+          lx = e.clientX;
+          ly = e.clientY;
+          this.linkAim = { dir: null, dist: TAME.far * 0.6 };
+          return;
+        }
         if (useQuick(this.state, k)) audio.se('mcHeal');
         else audio.se('back');
       });
+      ib.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== lp || !this.linkAim) return;
+        const dx = e.clientX - lx;
+        const dy = e.clientY - ly;
+        const far = Math.hypot(dx, dy);
+        this.linkAim = far > 14 ? { dir: Math.atan2(dy, dx), dist: Math.min(TAME.far, 1 + far / 22) } : { dir: null, dist: TAME.far * 0.6 };
+      });
+      const lup = (e: PointerEvent, go: boolean) => {
+        if (e.pointerId !== lp) return;
+        lp = null;
+        const a = this.linkAim;
+        this.linkAim = null;
+        if (!go || !a) return;
+        const t = linkAimAt(this.state, a.dir, a.dist);
+        if (throwLink(this.state, t.dir, t.dist)) audio.se('whoosh');
+        else audio.se('back');
+      };
+      ib.addEventListener('pointerup', (e) => lup(e, true));
+      ib.addEventListener('pointercancel', (e) => lup(e, false));
     });
     $('.bagBtn').addEventListener('click', () => this.openBag());
     if (isPreview()) {
@@ -662,7 +706,11 @@ export class AdventureScene extends Phaser.Scene {
       this.techDir = null;
     }
     const shape = this.aim ? aimPreview(s, this.aim.slot, this.aim.dir) : null;
-    this.view.setAim(shape && this.aim ? { ...shape, dir: this.aim.dir ?? s.player.face, auto: this.aim.dir === null } : null);
+    if (this.linkAim) {
+      // リンクベリーの 落ちる 所
+      const t = linkAimAt(s, this.linkAim.dir, this.linkAim.dist);
+      this.view.setAim({ shape: 'circle', len: 0, w: 0, arc: 0, r: 0.8, cx: s.player.x + Math.cos(t.dir) * t.dist, cz: s.player.z + Math.sin(t.dir) * t.dist, self: false, dir: t.dir, auto: this.linkAim.dir === null });
+    } else this.view.setAim(shape && this.aim ? { ...shape, dir: this.aim.dir ?? s.player.face, auto: this.aim.dir === null } : null);
     // 2026-12-03 企画者「敵に 攻撃 当たると カクカク 止まるの やめて」→ 当てた 時に 止めない(11-26 の 止める 手ごたえは やめ)
     if (this.bagOpen && s.events.some((e) => e.kind === 'pick')) this.bagRedraw?.();
     // 2026-12-02 企画者「敵を 倒して ゲット したら そのまま 入って ほしい」→ 倒した その場で 経験値と コインを 受け取る
@@ -695,13 +743,36 @@ export class AdventureScene extends Phaser.Scene {
       }
       else if (e.kind === 'tech') {
         audio.se(e.fx === 'heal' || e.fx === 'barrier' || e.fx === 'buff' ? 'mcHeal' : e.fx === 'shot' ? 'whoosh' : 'punchHeavy');
-      } else if (e.kind === 'pick') audio.se('select');
+      } else if (e.kind === 'pick') {
+        audio.se('select');
+        if (useKindOf(e.drop.item) === 'link') this.learnSoul();
+      }
       // 2026-12-01 企画者「いやしの 綿毛の 回復 とった 時とか 回復っぽい 音」(技の 音と 重ならない ように・つづけて 鳴らしすぎない)
       else if (e.kind === 'heal' && e.amount > 0 && !s.events.some((x) => x.kind === 'tech') && performance.now() - this.healSeAt > 250) {
         this.healSeAt = performance.now();
         audio.se('mcHeal');
       }
       else if (e.kind === 'full') this.message('BAG FULL!');
+      // 2026-12-04 リンクベリー・手下(企画者「雑魚キャラ名が 手下に なった！と 小さく 表示」)
+      else if (e.kind === 'tame') {
+        const nm = MOB_KINDS[e.mob]?.name ?? '';
+        if (e.ok) {
+          audio.se('cheer');
+          this.smallMsg(`${nm} が 手下に なった！`);
+          new LifeRecord(loadLife()).setAdv({ pet: { kind: e.mob, ...(e.rare ? { rare: true } : {}) } });
+        } else {
+          audio.se('back');
+          this.smallMsg(`${nm} は 食べて 行って しまった…`);
+        }
+      } else if (e.kind === 'tameNo') this.smallMsg('みんなで 遊ぶ 時は 手下に できない');
+      else if (e.kind === 'petDown') {
+        audio.se('back');
+        this.smallMsg('手下が 倒れた… 次の ステージまで 出せない');
+      } else if (e.kind === 'soul') {
+        if (e.fx === 'none') this.smallMsg('手下が いない（リンクベリーを 食べさせよう）');
+        else if (e.fx === 'down') this.smallMsg('手下は 次の ステージまで 休んで いる');
+        else audio.se(e.fx === 'out' ? 'select' : 'tap');
+      }
       else if (e.kind === 'chest') {
         audio.se('cheer');
         this.message('TREASURE!');
@@ -1330,6 +1401,32 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private msgT = 0;
+  /** 小さい 知らせ(手下に なった など。画面の 上の ほう) */
+  private smallMsg(text: string): void {
+    let el = this.root?.querySelector('.smsg') as HTMLElement | null;
+    if (!el && this.root) {
+      el = document.createElement('div');
+      el.className = 'smsg';
+      this.root.querySelector('.adv')?.appendChild(el) ?? this.root.appendChild(el);
+    }
+    if (!el) return;
+    el.textContent = text;
+    el.style.opacity = '1';
+    window.clearTimeout(this.smsgT);
+    this.smsgT = window.setTimeout(() => (el!.style.opacity = '0'), 2200);
+  }
+  private smsgT = 0;
+  /** リンクベリーを はじめて 手に 入れた: スキル ソウルシードを おぼえる(ずっと セット できる。2026-12-04 企画者) */
+  private learnSoul(): void {
+    const rec = new LifeRecord(loadLife());
+    if (!this.learned.includes(SOUL_SEED)) this.learned = [...this.learned, SOUL_SEED];
+    if (rec.adv.soul) return;
+    rec.setAdv({ soul: true });
+    audio.se('cheer');
+    this.message('NEW SKILL!');
+    this.smallMsg('スキル「ソウルシード」を おぼえた！ 技の セットで つけられる');
+  }
+
   private message(text: string): void {
     const el = this.root?.querySelector('.msg') as HTMLElement | null;
     if (!el) return;
