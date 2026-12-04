@@ -484,7 +484,8 @@ export function tameChance(m: Pick<Actor, 'mobKind' | 'hp' | 'maxHp' | 'rare'>):
  * レアモンスター(2026-12-04 企画者「低確率で 出て くる レアモンスター」→ 良い 装備と 多めの コイン)。
  * 出る 確率・体力・攻撃・コイン・装備の 出やすさ(D〜S)【仮】
  */
-export const RARE = { p: 0.02, hp: 2.5, atk: 1.3, coins: 5, gear: [0, 10, 40, 35, 15] as readonly number[] };
+// 2026-12-04 企画者「レア もっと 出にくく。ステージ 10個 回って 1体 出るか 出ないか」→ 1ステージ 敵 約25体 × 0.3% ≒ 10ステージで 0.75体【仮】
+export const RARE = { p: 0.003, hp: 2.5, atk: 1.3, coins: 5, gear: [0, 10, 40, 35, 15] as readonly number[] };
 /** 2026-12-04 ワールド3 の レアは 決まった 2種(企画者の 絵)。黄金のフグ 6割・真珠姫 4割【仮】。黄金のフグは コイン 10倍・逃げ足が 速い ので 体力は ふつう */
 /** 真珠姫(手下)の 回復の 間(秒)【仮】 */
 export const PET_HEAL_EVERY = 6;
