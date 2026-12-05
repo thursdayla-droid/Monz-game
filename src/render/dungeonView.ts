@@ -6028,6 +6028,69 @@ export class DungeonView {
     this.camera.lookAt(cx, 0.6, cz);
     this.pixelPass(p.x, p.z);
     this.renderer.render(this.scene, this.camera);
+    if (this.preview) this.previewPass(p.x, p.z, p.face);
+  }
+
+  // ---------------- 2026-12-05 企画者「持ち物 開いてる とき 今 どういう 見た目か キャラ 表示」 ----------------
+  /** 持ち物の 横に 自分の 体を 前から 写す 場所(画面の 中の 位置・CSS ピクセル)。null = 出さない */
+  private preview: { x: number; y: number; w: number; h: number } | null = null;
+  private pvCam: THREE.PerspectiveCamera | null = null;
+  private pvLit = false;
+  setPreview(r: { x: number; y: number; w: number; h: number } | null): void {
+    this.preview = r && r.w > 20 && r.h > 20 ? r : null;
+  }
+  private previewPass(x: number, z: number, face: number): void {
+    const r = this.preview!;
+    const root = this.rig.root;
+    if (!root.visible) return;
+    // 体(装備も)だけを 写す: 層 2 に 入れる(ほかの 物・壁は うつらない)
+    root.traverse((o) => o.layers.enable(2));
+    if (!this.pvLit) {
+      this.pvLit = true;
+      this.scene.traverse((o) => {
+        if ((o as THREE.Light).isLight) o.layers.enable(2);
+      });
+    }
+    if (!this.pvCam) {
+      this.pvCam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+      this.pvCam.layers.set(2);
+    }
+    // 体の 大きさに 合わせて はなれる
+    const box = new THREE.Box3().setFromObject(root);
+    const hgt = Math.max(0.6, Math.min(4, box.max.y - Math.max(0, box.min.y)));
+    const cam = this.pvCam;
+    cam.aspect = r.w / r.h;
+    const fit = (hgt * 0.62) / Math.tan((cam.fov * Math.PI) / 360);
+    const fitW = fit / Math.min(1, cam.aspect * 1.4);
+    const d = Math.max(fit, fitW);
+    // 少し ななめ 前から(前 = 向いて いる 方)
+    const a = face + 0.45;
+    cam.position.set(x + Math.cos(a) * d, hgt * 0.62, z + Math.sin(a) * d);
+    cam.lookAt(x, hgt * 0.5, z);
+    cam.updateProjectionMatrix();
+    const gl = this.renderer;
+    const size = gl.getSize(new THREE.Vector2());
+    const y = size.y - r.y - r.h;
+    const bg = this.scene.background;
+    const fog = this.scene.fog;
+    const quad = this.pixQuad?.visible;
+    if (this.pixQuad) this.pixQuad.visible = false;
+    this.scene.background = null;
+    this.scene.fog = null;
+    const cc = gl.getClearColor(new THREE.Color());
+    const ca = gl.getClearAlpha();
+    gl.setScissorTest(true);
+    gl.setViewport(r.x, y, r.w, r.h);
+    gl.setScissor(r.x, y, r.w, r.h);
+    gl.setClearColor(0x2a1f40, 1);
+    gl.clear();
+    gl.render(this.scene, cam);
+    gl.setScissorTest(false);
+    gl.setViewport(0, 0, size.x, size.y);
+    gl.setClearColor(cc, ca);
+    this.scene.background = bg;
+    this.scene.fog = fog;
+    if (this.pixQuad && quad !== undefined) this.pixQuad.visible = quad;
   }
 
   // ===== 擬人化RPG の 試作: ラグナロクのような 技の 演出(2026-11-26 企画者の 絵 design/rpg/fx) =====
