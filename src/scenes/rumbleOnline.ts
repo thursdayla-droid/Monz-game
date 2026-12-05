@@ -4,6 +4,7 @@ import { curRoom, newCode, NET_ERROR_TEXT, OnlineRoom, setRoom, type NetError } 
 import { partnerEntrant } from './AutoBattleScene';
 import { UI_FONT } from '../ui/paint';
 import type { RumbleParams } from './Battle3DScene';
+import { mountInvite } from '../ui/friendUi';
 
 /**
  * MONZ RUMBLE の オンライン対戦(2026-12-03 企画者「モンズランブルの オンライン対戦も 入れたい」)。
@@ -38,7 +39,8 @@ const myInfo = (): RumbleFoe => {
 };
 
 /** 右上の「オンライン対戦」ボタンから 開く */
-export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
+/** autoCode = フレンドの 招待で 来た(その 部屋に すぐ 入る。2026-12-05) */
+export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement, autoCode?: string): void {
   const pn = document.createElement('div');
   pn.className = 'panel';
   // 2026-12-03 企画者「ボタン 押した あとも 残っちゃってる」→ 丸い ボタン・ホームより 上に 出す
@@ -51,8 +53,10 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
   let off: (() => void) | undefined;
   let offCh: (() => void) | undefined;
   let gone = false;
+  let stopInv: (() => void) | undefined;
   const close = (leave: boolean) => {
     gone = true;
+    stopInv?.();
     off?.();
     offCh?.();
     if (leave) setRoom(null);
@@ -106,7 +110,13 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
       <p style="text-align:center;font-size:13px">${r.isHost ? 'この 番号を 友だちに 教えてね' : '部屋に 入ったよ'}</p>
       <div class="vs">${two ? `あいて：${esc(foe!.nm)}` : 'あいてを 待って いる…'}</div>
       ${r.isHost ? `<button class="bt go3" ${two ? '' : 'disabled'}>たいせん スタート<small>${two ? '2人とも 技を えらんで から バトル' : '友だちが 入るのを 待って いる'}</small></button>` : `<p style="text-align:center;font-size:13px">${two ? 'ホストが スタートするのを 待って いる' : ''}</p>`}
+      ${r.isHost && !two ? '<div class="fi"></div>' : ''}
       <button class="bt sub out">部屋を ぬける</button>`;
+    // 2026-12-05 企画者「部屋を 作ったら フレンドを 招待 できる ように」
+    stopInv?.();
+    stopInv = undefined;
+    const fi = card.querySelector('.fi') as HTMLElement | null;
+    if (fi) stopInv = mountInvite(fi, 'rumble', r.code);
     card.querySelector('.out')!.addEventListener('click', () => {
       audio.se('back');
       off?.();
@@ -148,6 +158,13 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
       join();
     });
   };
+  const joinCode = async (code: string) => {
+    card.innerHTML = `<h3>部屋に 入る</h3><p>つないで いる…</p>`;
+    const r = await OnlineRoom.open(code, false, myInfo().nm);
+    if (gone) return typeof r !== 'string' && r.leave();
+    if (typeof r === 'string') return fail(r);
+    return enter(r);
+  };
   const join = () => {
     let code = '';
     const draw = () => {
@@ -162,11 +179,7 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
           if (k === 'けす') code = code.slice(0, -1);
           else if (k === '入る') {
             audio.se('tap');
-            card.innerHTML = `<h3>部屋に 入る</h3><p>つないで いる…</p>`;
-            const r = await OnlineRoom.open(code, false, myInfo().nm);
-            if (gone) return typeof r !== 'string' && r.leave();
-            if (typeof r === 'string') return fail(r);
-            return enter(r);
+            return joinCode(code);
           } else if (code.length < 4) code += k;
           audio.se('tap');
           draw();
@@ -177,7 +190,8 @@ export function openRumbleOnline(scene: Phaser.Scene, root: HTMLElement): void {
   };
   // 冒険の 部屋に いた ときは ぬけて から(オンラインは 1つずつ)
   if (curRoom()) setRoom(null);
-  first();
+  if (autoCode) void joinCode(autoCode);
+  else first();
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

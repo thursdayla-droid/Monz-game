@@ -4,6 +4,8 @@ import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace, RANCH_MAX } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
+import { takePendingJoin } from '../ui/friendUi';
+import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
 import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showStall, showRanch, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
@@ -104,6 +106,11 @@ const CSS = `
 .adv .cancel.over{background:#e0303a;transform:scale(1.12)}
 .adv .tb:active,.adv .ib:active{transform:translateY(2px);box-shadow:0 1px 0 #16101c}
 .adv .bagBtn{background:#16101ccc;border:2px solid #ffffff60;color:#fff;font:900 14px ${UI_FONT};padding:7px 12px;border-radius:12px}
+/* 2026-12-05 スタンプ(オンラインで 仲間が いる 時 だけ) */
+.adv .stampBtn{display:none;pointer-events:auto;background:#16101ccc;border:2px solid #ffd23a;color:#ffd23a;font:900 14px ${UI_FONT};padding:7px 10px;border-radius:12px}
+.adv .stampPal{position:absolute;z-index:15;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 52px);display:none;grid-template-columns:repeat(4,auto);gap:6px;background:#16101ce0;border:2px solid #ffd23a;border-radius:14px;padding:8px}
+.adv .stampPal button{font:900 14px ${UI_FONT};background:#fffdf4;color:#16101c;border:3px solid #16101c;border-radius:12px;padding:8px 6px;min-width:84px}
+.adv .stampPal button:active{transform:scale(.94)}
 .adv .bag{position:absolute;inset:0;z-index:20;background:#0b071299;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
 .adv .bag .box{width:min(100%,720px);max-height:100%;overflow:auto;background:#1e1430;border:3px solid #ffd23a;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
 .adv .bag h3{margin:0;font-size:16px;color:#ffd23a;display:flex;justify-content:space-between;align-items:center}
@@ -360,6 +367,9 @@ export class AdventureScene extends Phaser.Scene {
       advPlace.openMap = false;
       this.openHideout(true);
     }
+    // フレンドの 招待で 来た(2026-12-05): アジトの 人の 画面で その 部屋に 入る
+    const inv = advPlace.kind !== 'dungeon' ? takePendingJoin('adv') : null;
+    if (inv) this.openHideout(false, inv);
     // 2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」(街・アジト・お店も)。ステージ 11〜 は 今までの 戦闘BGM【仮】
     // 2026-12-04 企画者: 街〜ステージ10 は adventure・11〜20 は adventure2・21〜30(ワールド3)は adventure3
     audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : 'adventure3');
@@ -379,7 +389,7 @@ export class AdventureScene extends Phaser.Scene {
     root.appendChild(canvas);
     root.insertAdjacentHTML(
       'beforeend',
-      `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="bagBtn">持ち物&amp;技</button></div>
+      `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
@@ -577,6 +587,25 @@ export class AdventureScene extends Phaser.Scene {
       ib.addEventListener('pointercancel', (e) => lup(e, false));
     });
     $('.bagBtn').addEventListener('click', () => this.openBag());
+    // 2026-12-05 企画者「冒険中の スタンプ」: 押すと えらぶ → 自分の 頭の 上 と 仲間の 画面に
+    const pal = $('.stampPal');
+    $('.stampBtn').addEventListener('click', () => {
+      audio.se('tap');
+      pal.style.display = pal.style.display === 'grid' ? 'none' : 'grid';
+    });
+    pal.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+      b.addEventListener('click', () => {
+        pal.style.display = 'none';
+        const now = performance.now() / 1000;
+        const room = curRoom();
+        if (!room || now < this.stampAt) return audio.se('beep');
+        this.stampAt = now + STAMP_COOL;
+        const i = Number(b.dataset.i);
+        audio.se('select');
+        this.view?.showStamp(0, i);
+        room.send({ t: 'stamp', i });
+      }),
+    );
     if (isPreview()) {
       $('.devLv').addEventListener('click', () => {
         advDev.level = DEV_LEVELS[(DEV_LEVELS.indexOf(advDev.level) + 1) % DEV_LEVELS.length];
@@ -1011,7 +1040,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   /** アジトの 人(ワールドの 地図 → 階)。startMap = すぐ 地図 */
-  private openHideout(startMap: boolean): void {
+  private openHideout(startMap: boolean, autoCode = ''): void {
     showHideout(
       this.root!,
       loadLife().adv?.reach ?? 0,
@@ -1032,6 +1061,7 @@ export class AdventureScene extends Phaser.Scene {
       },
       startMap,
       rpgSp().toUpperCase(),
+      autoCode,
     );
   }
 
@@ -1039,9 +1069,18 @@ export class AdventureScene extends Phaser.Scene {
   private friends = new Map<number, FriendPose & { nm?: string; lv?: number; hp?: number; mhp?: number; tg?: number; dead?: number; ex?: number }>();
   private matesKey = '';
   /** 2026-12-03 企画者「仲間の 体力ゲージを 左に」: 名前・レベル・体力(2〜4人) */
+  /** 次に スタンプを 出せる 時刻(秒) */
+  private stampAt = 0;
   private matesUi(list: { id: number; nm?: string; n?: string; lv?: number; hp?: number; mhp?: number; dead?: number }[]): void {
     const box = this.root?.querySelector('.mates') as HTMLElement | null;
     if (!box) return;
+    // スタンプは 同じ 場所に 仲間が いる 時 だけ
+    const sb = this.root?.querySelector('.stampBtn') as HTMLElement | null;
+    if (sb) {
+      const on = list.length > 0;
+      sb.style.display = on ? 'inline-block' : 'none';
+      if (!on) (this.root?.querySelector('.stampPal') as HTMLElement | null)?.style.setProperty('display', 'none');
+    }
     const rows = [...list].sort((a, b) => a.id - b.id);
     const k = rows.map((f) => `${f.id},${f.nm ?? f.n},${f.lv},${f.hp},${f.mhp},${f.dead}`).join('|');
     if (k === this.matesKey) return;
@@ -1113,6 +1152,12 @@ export class AdventureScene extends Phaser.Scene {
         }
       }
       this.friends.set(from, np);
+      return;
+    }
+    if (d.t === 'stamp') {
+      // 仲間の スタンプ(2026-12-05)
+      const i = Number(d.i);
+      if (Number.isInteger(i) && i >= 0 && i < STAMPS.length) this.view?.showStamp(from, i);
       return;
     }
     if (d.t === 'heal' && this.netRun) {

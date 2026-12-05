@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { STAMPS, STAMP_LIFE, type Stamp } from '../core/adventure/stamps';
 import { assetUrl } from '../assetUrl';
 import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
@@ -1460,6 +1461,46 @@ function wallTexture(): THREE.CanvasTexture {
 }
 
 /** 数字の 絵(ダメージ) */
+/** スタンプの ふきだし(絵が ある 時は 絵)【仮】 */
+const stampTexCache = new Map<string, THREE.Texture>();
+function stampTexture(st: Stamp): THREE.Texture {
+  const key = st.file ?? st.text;
+  const hit = stampTexCache.get(key);
+  if (hit) return hit;
+  let t: THREE.Texture;
+  if (st.file) {
+    t = new THREE.TextureLoader().load(assetUrl(st.file));
+    t.colorSpace = THREE.SRGBColorSpace;
+  } else {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#fffdf4';
+    g.strokeStyle = '#16101c';
+    g.lineWidth = 8;
+    g.beginPath();
+    g.roundRect(8, 8, 240, 88, 30);
+    g.moveTo(112, 96);
+    g.lineTo(128, 120);
+    g.lineTo(146, 96);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#fffdf4';
+    g.fillRect(114, 88, 30, 12);
+    g.font = `900 ${st.text.length > 5 ? 34 : 40}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 7;
+    g.strokeStyle = '#16101c';
+    g.strokeText(st.text, 128, 54);
+    g.fillStyle = st.color;
+    g.fillText(st.text, 128, 54);
+    t = new THREE.CanvasTexture(c);
+  }
+  stampTexCache.set(key, t);
+  return t;
+}
 function numberTexture(s: string, color: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -4179,6 +4220,35 @@ export class DungeonView {
     this.camera.updateProjectionMatrix();
   }
 
+  // ---------------- 2026-12-05 スタンプ(頭の 上の ふきだし) ----------------
+  private stampObjs: { obj: THREE.Sprite; who: number; t: number }[] = [];
+  /** who: 0 = 自分・それ 以外 = 仲間(部屋の 番号) */
+  showStamp(who: number, idx: number): void {
+    const st = STAMPS[idx];
+    if (!st) return;
+    for (const o of this.stampObjs.filter((x) => x.who === who)) this.scene.remove(o.obj);
+    this.stampObjs = this.stampObjs.filter((x) => x.who !== who);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stampTexture(st), transparent: true, depthTest: false }));
+    sp.renderOrder = 22;
+    this.scene.add(sp);
+    this.stampObjs.push({ obj: sp, who, t: 0 });
+  }
+  private stampStep(s: AdvState, dt: number): void {
+    for (const o of this.stampObjs) {
+      o.t += dt;
+      const f = o.who ? this.friendViews.get(o.who) : null;
+      if (o.who && !f) o.t = STAMP_LIFE;
+      const x = f ? f.x : s.player.x;
+      const z = f ? f.z : s.player.z;
+      const k = Math.min(1, o.t / 0.15);
+      const pop = k < 1 ? 0.6 + k * 0.5 : 1.1 - Math.min(0.1, (o.t - 0.15) * 0.8);
+      o.obj.position.set(x, 3.3 + Math.sin(o.t * 6) * 0.04, z);
+      o.obj.scale.set(3.0 * pop, 1.5 * pop, 1);
+      (o.obj.material as THREE.SpriteMaterial).opacity = o.t > STAMP_LIFE - 0.4 ? Math.max(0, (STAMP_LIFE - o.t) / 0.4) : 1;
+      if (o.t >= STAMP_LIFE) this.scene.remove(o.obj);
+    }
+    this.stampObjs = this.stampObjs.filter((o) => o.t < STAMP_LIFE);
+  }
   private pop(text: string, color: string, x: number, y: number, z: number, size = 0.9): void {
     const mat = new THREE.SpriteMaterial({ map: numberTexture(text, color), transparent: true, depthTest: false });
     const sp = new THREE.Sprite(mat);
@@ -4203,6 +4273,7 @@ export class DungeonView {
   render(s: AdvState, events: AdvEvent[], dt: number): void {
     const now = performance.now() / 1000;
     const p = s.player;
+    if (this.stampObjs.length) this.stampStep(s, dt);
     // 2026-12-01 持ち物から 落とした 物(ボタンで 落とすと 知らせが 次の 歩みで 消える)→ 床の 物と 絵を 毎回 あわせる
     for (const d of s.drops)
       if (!this.drops.has(d.id)) {

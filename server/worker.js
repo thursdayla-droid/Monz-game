@@ -9,6 +9,11 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/ping') return new Response('ok', { headers: CORS });
+    // 2026-12-05 フレンド: オンラインか どうか・申請・招待を とどける(1つの 受付)
+    if (url.pathname === '/hub') {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426, headers: CORS });
+      return env.HUB.get(env.HUB.idFromName('hub')).fetch(req);
+    }
     const m = url.pathname.match(/^\/room\/(\d{4})$/);
     if (!m) return new Response('MONZ', { status: 404, headers: CORS });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426, headers: CORS });
@@ -76,4 +81,61 @@ export class Room extends DurableObject {
 
   async webSocketClose(ws) { this.leave(ws); }
   async webSocketError(ws) { this.leave(ws); }
+}
+
+// ---------------- 2026-12-05 フレンド ----------------
+// 1人 1つの 番号(8けた)。つないで いる 間 = オンライン。とどける だけ(とどかない 申請は 少し おぼえて おく)
+const FID = /^\d{8}$/;
+const KEEP = new Set(['req', 'ok', 'no', 'del']);
+export class Hub extends DurableObject {
+  async fetch(req) {
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id') || '';
+    const name = (url.searchParams.get('name') || '').slice(0, 24);
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    if (!FID.test(id)) {
+      server.close(4000, 'id');
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    // 同じ 番号の 古い つなぎは 切る
+    for (const w of this.ctx.getWebSockets()) if (w !== server && w.deserializeAttachment()?.id === id) { w.serializeAttachment(null); try { w.close(4001, 'again'); } catch {} }
+    server.serializeAttachment({ id, name });
+    server.send(JSON.stringify({ t: 'hello', id }));
+    // おぼえて いた 申請
+    const key = 'p:' + id;
+    const box = (await this.ctx.storage.get(key)) || [];
+    if (box.length) {
+      for (const m of box) server.send(JSON.stringify(m));
+      await this.ctx.storage.delete(key);
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  find(id) {
+    return this.ctx.getWebSockets().find((w) => w.deserializeAttachment()?.id === id);
+  }
+  async webSocketMessage(ws, data) {
+    if (typeof data !== 'string' || data.length > 4000) return;
+    const me = ws.deserializeAttachment();
+    if (!me) return;
+    let m;
+    try { m = JSON.parse(data); } catch { return; }
+    if (m.t === 'ask' && Array.isArray(m.ids)) {
+      const on = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.id).filter(Boolean));
+      ws.send(JSON.stringify({ t: 'on', ids: m.ids.slice(0, 100).filter((x) => on.has(String(x))) }));
+    } else if (m.t === 'to' && FID.test(String(m.to)) && m.d && typeof m.d === 'object') {
+      const out = { t: 'from', from: me.id, name: me.name, d: m.d };
+      const w = this.find(String(m.to));
+      if (w) { try { w.send(JSON.stringify(out)); } catch {} }
+      else if (KEEP.has(m.d.k)) {
+        const key = 'p:' + m.to;
+        const box = (await this.ctx.storage.get(key)) || [];
+        box.push(out);
+        await this.ctx.storage.put(key, box.slice(-20));
+      } else ws.send(JSON.stringify({ t: 'off', to: String(m.to), k: m.d.k }));
+    }
+  }
+  async webSocketClose(ws) { ws.serializeAttachment(null); }
+  async webSocketError(ws) { ws.serializeAttachment(null); }
 }

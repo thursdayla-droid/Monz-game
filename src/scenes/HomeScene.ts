@@ -23,6 +23,7 @@ import { careArtId, evoName, evolvedAt } from '../core/evolution';
 import { drawCoin, drawHeart, drawIcon, drawMeat, drawMeatImage, drawMenuButton, drawPanel } from '../ui/homeArt';
 import { canvasTexture, canvasTextureOnce, drawPaper, UI_FONT } from '../ui/paint';
 import { openSoundSettings } from '../ui/soundButton';
+import { openFriendPanel } from '../ui/friendUi';
 import { preloadPacks } from '../render/packs';
 import { HomeFurniture, preloadFurniture, type RoomView } from './HomeFurniture';
 
@@ -422,6 +423,25 @@ export class HomeScene extends Phaser.Scene {
       .setDepth(DEPTH.ui)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.openBinder());
+    // フレンドボタン(2026-12-05 企画者「バインダーと 設定の 間に フレンド」)
+    canvasTexture(this, 'home:friendButton', 150, 60, (ctx) => {
+      drawPanel(ctx, 150, 60, 99);
+      ctx.fillStyle = ink;
+      ctx.font = `900 24px ${UI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('フレンド', 75, 31);
+      ctx.textAlign = 'left';
+    });
+    this.add
+      .image(W - 16 - 75, 14 + 84 + 10 + 30 + 68 * 3, 'home:friendButton')
+      .setDepth(DEPTH.ui)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        audio.unlock();
+        audio.se('tap');
+        openFriendPanel();
+      });
     // 設定ボタン(2026-11-07 企画者: 下の 設定を 冒険に したので、じゃまに ならない 右上の 小さい ボタンへ)
     canvasTexture(this, 'home:settingsButton', 150, 60, (ctx) => {
       drawPanel(ctx, 150, 60, 98);
@@ -433,7 +453,7 @@ export class HomeScene extends Phaser.Scene {
       ctx.textAlign = 'left';
     });
     this.add
-      .image(W - 16 - 75, 14 + 84 + 10 + 30 + 68 * 3, 'home:settingsButton')
+      .image(W - 16 - 75, 14 + 84 + 10 + 30 + 68 * 4, 'home:settingsButton')
       .setDepth(DEPTH.ui)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => {
@@ -695,7 +715,7 @@ export class HomeScene extends Phaser.Scene {
     // 設定ボタンの ぶん 下へ(2026-11-07)
     const button = (y: number, label: string, onTap: () => void) =>
       this.add
-        .text(W - 16, y + 60, label, { fontFamily: UI_FONT, fontSize: '20px', color: '#ffffff', backgroundColor: '#16101caa', padding: { x: 10, y: 6 } })
+        .text(W - 16, y + 128, label, { fontFamily: UI_FONT, fontSize: '20px', color: '#ffffff', backgroundColor: '#16101caa', padding: { x: 10, y: 6 } })
         .setOrigin(1, 0)
         .setDepth(DEPTH.ui)
         .setInteractive({ useHandCursor: true })

@@ -40,6 +40,8 @@ import { settlePendingOnBoot } from './core/cardPending';
 import { fillTall, watchViewport } from './ui/viewport';
 import { installTextureBudget, trimTextures } from './render/texBudget';
 import { addHomeButton, HOME_BUTTON_SCENES } from './ui/homeButton';
+import { startFriends } from './net/friends';
+import { installInvitePopup } from './ui/friendUi';
 
 // 2026-11-09 企画者「公開してる ゲーム 友達たち やってるんだけど 100,000 コイン 追加できる？」→ 遊んでいる 人に 1回だけ
 applyCoinGifts();
@@ -198,6 +200,12 @@ game.events.once(Phaser.Core.Events.READY, () => {
     glLostTimer = setTimeout(() => location.reload(), 2500);
   });
   game.canvas?.addEventListener('webglcontextrestored', () => clearTimeout(glLostTimer));
+});
+
+// 2026-12-05 企画者「フレンド機能」: アプリを 開いて いる 間は フレンドの 受付に つなぐ(オンライン 表示・申請・招待)
+game.events.once(Phaser.Core.Events.READY, () => {
+  installInvitePopup(game);
+  window.setTimeout(() => startFriends(), 1500);
 });
 
 // 開発中だけ、確認用にゲームを外から触れるようにする

@@ -7,6 +7,7 @@ import { loadLife } from '../core/lifeSave';
 import { UI_FONT } from '../ui/paint';
 import type { RumbleParams } from './Battle3DScene';
 import { openRumbleOnline, RUMBLE_ONLINE_CSS } from './rumbleOnline';
+import { takePendingJoin } from '../ui/friendUi';
 
 /**
  * MONZ RUMBLE のモードえらび と ストーリー(2026-11-03 企画者。2026-11-05 すごろくを やめて 一枚絵で 進める)。
@@ -187,6 +188,9 @@ export class RumbleModeScene extends Phaser.Scene {
       audio.se('select');
       openRumbleOnline(this, root);
     });
+    // フレンドの 招待で 来た(2026-12-05)
+    const inv = takePendingJoin('rumble');
+    if (inv) openRumbleOnline(this, root, inv);
     onPick([$('.story'), $('.free')], (b) => {
       audio.unlock();
       audio.se('select');

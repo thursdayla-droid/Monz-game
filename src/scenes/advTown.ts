@@ -12,6 +12,7 @@ import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, weaponRole, HEAD_LIST, W
 import { UI_FONT } from '../ui/paint';
 import { useArtHtml } from './advIcons';
 import { curRoom, newCode, NET_ERROR_TEXT, OnlineRoom, ROOM_MAX, setRoom } from '../net/online';
+import { mountInvite } from '../ui/friendUi';
 
 export const TOWN_CSS = `
 .adv .ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0b0712c8;font-family:${UI_FONT}}
@@ -862,7 +863,8 @@ const WORLDS = [
 ];
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */
-export function showHideout(root: HTMLElement, reach: number, go: (floor: number, together: boolean) => void, startMap = false, netName = ''): void {
+/** autoCode = フレンドの 招待で 来た(その 部屋に すぐ 入る。2026-12-05) */
+export function showHideout(root: HTMLElement, reach: number, go: (floor: number, together: boolean) => void, startMap = false, netName = '', autoCode = ''): void {
   let together = false;
   let watching = false;
   const ov = panel(root, '');
@@ -876,6 +878,7 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     // 2026-12-03 オンライン(1つめ: 部屋。いっしょに ダンジョンは 次)
     pn.innerHTML = room
       ? `<button class="close">とじる</button><h2>アジト</h2><div class="say">部屋 <b style="font-size:26px;letter-spacing:3px;color:#ffd23a">${room.code}</b>（${room.members.size}/${ROOM_MAX}人）<small style="display:block;font-size:13px;color:#c8bcd8">${room.isHost ? 'この 番号を 友だちに 教えてね。そろったら みんなで 出発' : 'ホストが 出発 すると いっしょに 行くよ'}</small></div>
+      ${room.isHost && room.members.size < ROOM_MAX ? '<div class="fi"></div>' : ''}
       ${room.isHost ? `<button class="bt party" ${room.members.size < 2 ? 'disabled' : ''}>みんなで 出発<small>${room.members.size < 2 ? '友だちが 入るのを 待って いる' : `${room.members.size}人で ダンジョンへ`}</small></button>` : ''}
       <button class="bt solo">ひとりで 行く<small>部屋から 出ずに ソロで</small></button>
       <button class="bt leave">部屋を ぬける</button>`
@@ -884,6 +887,9 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
       <button class="bt make">みんなで 行く<small>オンラインの 部屋を 作る</small></button>
       <button class="bt join">部屋に 入る<small>オンラインの 部屋に 参加</small></button>`;
     pn.querySelector('.close')!.addEventListener('click', close);
+    // 2026-12-05 企画者「部屋を 作ったら フレンドを 招待 できる ように」
+    const fi = pn.querySelector('.fi') as HTMLElement | null;
+    if (fi && room) mountInvite(fi, 'adv', room.code);
     pn.querySelector('.solo')!.addEventListener('click', () => {
       audio.se('tap');
       together = false;
@@ -930,6 +936,14 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
     pn.querySelector('.close')!.addEventListener('click', close);
     pn.querySelector('.again')!.addEventListener('click', () => step1());
   };
+  const joinCode = async (code: string) => {
+    pn.innerHTML = `<h2>部屋に 入る</h2><div class="say">つないで いる…</div>`;
+    const r = await OnlineRoom.open(code, false, netName);
+    if (typeof r === 'string') return netFail(r);
+    setRoom(r);
+    audio.se('select');
+    return step1();
+  };
   /** 部屋の 番号を 入れる(数字の ボタン) */
   const stepJoin = () => {
     let code = '';
@@ -944,12 +958,7 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
           if (k === 'けす') code = code.slice(0, -1);
           else if (k === '入る') {
             audio.se('tap');
-            pn.innerHTML = `<h2>部屋に 入る</h2><div class="say">つないで いる…</div>`;
-            const r = await OnlineRoom.open(code, false, netName);
-            if (typeof r === 'string') return netFail(r);
-            setRoom(r);
-            audio.se('select');
-            return step1();
+            return joinCode(code);
           } else if (code.length < 4) code += k;
           audio.se('tap');
           draw();
@@ -1013,7 +1022,11 @@ export function showHideout(root: HTMLElement, reach: number, go: (floor: number
       }),
     );
   };
-  step1();
+  // フレンドの 招待で 来た: ほかの 部屋から ぬけて その 部屋へ
+  if (autoCode) {
+    if (curRoom()) setRoom(null);
+    void joinCode(autoCode);
+  } else step1();
   // 倒れて もどって きた 時は すぐ ワールドの 地図
   if (startMap) stepMap();
 }
