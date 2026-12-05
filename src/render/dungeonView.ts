@@ -2274,6 +2274,19 @@ export class DungeonView {
         for (const m of Array.isArray(mats) ? mats : mats ? [mats] : [])
           if (m.blending === THREE.AdditiveBlending) {
             m.blending = THREE.NormalBlending;
+            // 2026-12-05 企画者「魔法の エフェクト、下に 黒い 四角が 出てる」→ 黒い 地の 絵は 暗い ところを すけさせる(明るさ = こさ)
+            m.onBeforeCompile = (sh) => {
+              sh.fragmentShader = sh.fragmentShader.replace(
+                '#include <map_fragment>',
+                `#include <map_fragment>
+#ifdef USE_MAP
+  float seaLum = max(max(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b);
+  diffuseColor.a *= seaLum;
+  diffuseColor.rgb /= max(seaLum, 0.05);
+#endif`,
+              );
+            };
+            m.customProgramCacheKey = () => 'seaLum';
             m.needsUpdate = true;
           }
       };
