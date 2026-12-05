@@ -391,9 +391,12 @@ export class MonsterRig {
   private headSaved: { mesh: THREE.SkinnedMesh; geom: THREE.BufferGeometry }[] = [];
   /** かぶとを 下げる 量(頭の 高さの 何倍。後ろが 短い かぶと 用) */
   headDrop = 0;
-  setHead(obj: THREE.Object3D | null, drop = 0): void {
+  /** 中に 黒い 裏地(目出し帽) */
+  private headLining = false;
+  setHead(obj: THREE.Object3D | null, drop = 0, lining = false): void {
     this.headSrc = obj;
     this.headDrop = drop;
+    this.headLining = lining;
     this.applyWear();
   }
   /** 体の 装備(首から 下・足と 靴まで。2026-12-01 企画者「体は 足と 靴も 含めて」) */
@@ -895,7 +898,7 @@ export class MonsterRig {
         w.applyMatrix4(m.matrixWorld);
         const p = w.clone().applyMatrix4(toBody);
         // 2026-12-05 企画者「目出し帽 首もと 補正」: 首まで おおう かぶとは 首より 下へ 出る 後ろ髪も 中へ(体の 点は さわらない)
-        if (p.y < bottom && (narrow || p.y < bottom - size.y * 1.0 || headW(m, i) < 0.3)) continue;
+        if (p.y < bottom && (!this.headLining || p.y < bottom - size.y * 1.0 || headW(m, i) < 0.3)) continue;
         const d = new THREE.Vector3((p.x - hc.x) / R.x, (p.y - hc.y) / R.y, (p.z - hc.z) / R.z);
         const len = d.length();
         // 頭の しん(かぶとより ずっと 小さい)より 外の 点を しんの 中へ。遠すぎる(腕 など)は さわらない
@@ -922,7 +925,7 @@ export class MonsterRig {
     for (const m of saved) (m.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     // 2026-12-05 企画者「穴から 中が 見えちゃうのよくない」: 首まで おおう かぶと(目出し帽 など)の 中に 黒い 裏地。
     // 目・口の 穴と 首もとの すきまから 見えるのは 黒だけ
-    if (!narrow) {
+    if (this.headLining) {
       const dark = new THREE.MeshBasicMaterial({ color: 0x0b0910 });
       const lining = new THREE.Group();
       const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dark);

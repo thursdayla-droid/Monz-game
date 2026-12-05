@@ -13,7 +13,7 @@ import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle
 import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
-import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
+import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, HEAD_LINING, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
 import { ADV, ALLEY_TOP, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
@@ -4116,7 +4116,7 @@ export class DungeonView {
       }
       if (p.h !== v.h) {
         v.h = p.h;
-        if (HEAD_MODEL[p.h]) this.loadGear(HEAD_MODEL[p.h], () => v.h === p.h, (o) => v.rig.setHead(o, HEAD_DROP[p.h] ?? 0));
+        if (HEAD_MODEL[p.h]) this.loadGear(HEAD_MODEL[p.h], () => v.h === p.h, (o) => v.rig.setHead(o, HEAD_DROP[p.h] ?? 0, HEAD_LINING.has(p.h)));
         else v.rig.setHead(null);
       }
       // 送られて くる 場所は 0.1秒 ごと: 少し 先を 見こして なめらかに 追う
@@ -4151,7 +4151,7 @@ export class DungeonView {
     }
   }
   private loadHead(file: string, name: string): void {
-    this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o, HEAD_DROP[name] ?? 0));
+    this.loadGear(file, () => this.headName === name, (o) => this.rig.setHead(o, HEAD_DROP[name] ?? 0, HEAD_LINING.has(name)));
   }
   private loadGear(file: string, still: () => boolean, use: (o: THREE.Object3D | null) => void): void {
     const end = this.waitGear();

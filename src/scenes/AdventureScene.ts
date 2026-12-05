@@ -117,12 +117,11 @@ const CSS = `
 .adv .stampPal button.img{padding:0;border:0;background:none;min-width:0}
 .adv .stampPal button.img img{width:96px;height:48px;display:block;pointer-events:none}
 .adv .bag{position:absolute;inset:0;z-index:20;background:#0b071299;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
-.adv .bag .pv{flex:0 0 clamp(120px,24vw,230px);height:min(100%,360px);box-sizing:border-box;border:3px solid #ffd23a;border-radius:16px;box-shadow:0 0 0 200vmax #0b071299;position:relative}
 .adv.bagOn .stickHint{visibility:hidden}
 .adv .bag .eqRow{display:flex;gap:8px;align-items:stretch}
 .adv .bag .eqRow>div:not(.pv){flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.adv .bag .pv{flex:0 0 96px;height:132px;align-self:center;border:2px solid #ffffff40;border-radius:10px;background:#2a1f40;overflow:hidden}
-.adv .bag .pv canvas{width:100%;height:100%;display:block}
+.adv .bag .pv{flex:0 0 96px;height:132px;align-self:center;border:2px solid #ffffff40;border-radius:10px;background:#2a1f40;overflow:hidden;position:relative}
+.adv .bag .pv canvas{position:static;width:100%;height:100%;display:block}
 .adv .bag .box{width:min(100%,720px);max-height:100%;overflow:auto;background:#1e1430;border:3px solid #ffd23a;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
 .adv .bag h3{margin:0;font-size:16px;color:#ffd23a;display:flex;justify-content:space-between;align-items:center}
 .adv .bag .gear{display:flex;gap:8px;flex-shrink:0}

@@ -538,6 +538,8 @@ export const WEAPON_MODEL: Record<string, string> = { ストリートソード: 
  * 頭の 装備(2026-12-01 企画者「頭と 体は 7種類ずつ。顔まで 覆う。1番 下の 頭は 強盗マスク」→ 2026-12-01「目出し帽」)。名前は【仮】・3D が ある 物だけ 頭に かぶる
  * HEAD_LIST = 弱い 順(さいごの 2つは ガチャ だけ)
  */
+/** 首まで すっぽり おおう 頭(中に 黒い 裏地を 入れる。2026-12-05 企画者「穴から 中が 見えちゃうの よくない」「他の 装備も 頭が 黒く 変」→ 目出し帽 だけ) */
+export const HEAD_LINING = new Set(['目出し帽']);
 export const HEAD_LIST = ['目出し帽', '鎖のずきん', '騎士のかぶと', '黒鉄のかぶと', '王者のかぶと', '紅蓮のかぶと', '黒影のかぶと'];
 export const HEAD_MODEL: Record<string, string> = { 目出し帽: 'assets/rpg/gear/h1_mask.glb', 鎖のずきん: 'assets/rpg/gear/h2_chain.glb', 騎士のかぶと: 'assets/rpg/gear/h3_knight.glb', 王者のかぶと: 'assets/rpg/gear/h5_king.glb', 黒鉄のかぶと: 'assets/rpg/gear/h4_kurogane.glb', 黒影のかぶと: 'assets/rpg/gear/h7_kokuei.glb', 紅蓮のかぶと: 'assets/rpg/gear/h6_guren.glb' };
 /** 背中が あいて いる 体の 装備(胸の 板を 背中へ うつして ふさぐ)。2026-12-02 企画者「騎士の 鎧 背中 出ちゃってる から 補正して」 */
