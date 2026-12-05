@@ -269,7 +269,8 @@ for p in paths:
             if p.startswith('assets/adventure/intro_wake_'):
                 im.thumbnail((1100, 1100), Image.LANCZOS)
             else:
-                im.thumbnail((1400, 1400), Image.LANCZOS)
+                # 2026-12-05 街の 絵で こえた → 1400 → 1100
+                im.thumbnail((1100, 1100), Image.LANCZOS)
             # 2026-12-02 ワールド2 の 絵で 15MB を こえた → 62 → 50
             im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 40, method=6)
             data = bb.getvalue()
@@ -300,6 +301,13 @@ for p in paths:
             # 2026-12-05 スタンプの 絵(8枚)で 15MB を こえた → 確認用ページ だけ 320×160・quality 60(頭の 上に 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
             bb = io.BytesIO()
             Image.open(pub + p).resize((320, 160), Image.LANCZOS).save(bb, 'WEBP', quality=60, method=6)
+            data = bb.getvalue()
+        elif (ADV or RPG) and p.startswith('assets/adventure/town_'):
+            # 2026-12-05 街の 装備屋の 絵で 15MB を こえた → 確認用ページ だけ 560・quality 30(画面での 大きさは 同じ。ゲーム本体は そのまま)
+            bb = io.BytesIO()
+            im = Image.open(pub + p)
+            im.thumbnail((560, 560), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=30, method=6)
             data = bb.getvalue()
         elif p.startswith('assets/mythclash/opponents/'):
             # 対戦相手の顔(33人分)は、確認用ページでは 160×160 に小さくする(画面では丸く小さく出すので見た目はほぼ同じ)
