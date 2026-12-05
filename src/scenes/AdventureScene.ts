@@ -31,6 +31,8 @@ const rec0 = () => new LifeRecord(loadLife());
 const rpgTest = () => !!(window as { __MONZ_RPG?: boolean }).__MONZ_RPG || RPG_SPECIES.includes(partnerEntrant().entrant.species);
 /** CROWNIE の 人に 1回 だけ 渡す ジェム(2026-12-02 企画者) */
 const CROWN_GIFT = 100_000;
+/** みんなへの プレゼント(1人 1回。冒険に 入った 時)。2026-12-05 企画者「みんなに 2000 ジェム あげよう」 */
+const ALL_GIFTS: { id: string; gems: number }[] = [{ id: 'gems2000_20261205', gems: 2000 }];
 /** 試作の 見た目: false = 3D(B)・true = 3D から 写した ドット(C) */
 const rpgPixel = { on: false };
 /** 試作で 動かす 擬人化の 種族 */
@@ -371,6 +373,17 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + CROWN_GIFT, crownGift: true });
         this.wallet();
         window.setTimeout(() => this.message(`ジェム ${CROWN_GIFT.toLocaleString()} プレゼント！`), 600);
+      }
+    }
+    {
+      const rec = new LifeRecord(loadLife());
+      const got = rec.adv.gifts ?? [];
+      const g = ALL_GIFTS.filter((x) => !got.includes(x.id));
+      const sum = g.reduce((a, x) => a + x.gems, 0);
+      if (g.length) {
+        rec.setAdv({ gems: (rec.adv.gems ?? 0) + sum, gifts: [...got, ...g.map((x) => x.id)] });
+        this.wallet();
+        window.setTimeout(() => this.message(`みんなに プレゼント！ ジェム ${sum.toLocaleString()}`), 1400);
       }
     }
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)

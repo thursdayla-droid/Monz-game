@@ -138,6 +138,8 @@ export interface AdvSave {
   boxMax?: number;
   /** CROWNIE の 人に ジェムを 渡したか(1回 だけ。2026-12-02 企画者) */
   crownGift?: boolean;
+  /** もう もらった みんなへの プレゼント(名前。1回 ずつ。2026-12-05〜) */
+  gifts?: string[];
   /** リンクベリーを 手に 入れた(スキル ソウルシードを ずっと セット できる。2026-12-04 企画者) */
   soul?: boolean;
   /** 手下に した 雑魚(1体 だけ。新しく 手下に すると 入れかわる・2026-12-04 企画者「ずっと 残る」)。kind = 敵の 種類 */
@@ -174,7 +176,7 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 3) } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 3) } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;
