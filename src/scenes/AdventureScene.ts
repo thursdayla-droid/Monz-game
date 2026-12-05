@@ -71,6 +71,14 @@ function advTech(id: string | undefined): AdvTech | null {
 import { DungeonView, ecoMode, type FriendPose } from '../render/dungeonView';
 import { ECO } from '../render/eco';
 const ECO_PIXEL = ECO.pixel;
+/** スマホ(指で さわる 小さい 画面。タブレット・パソコンは ちがう) */
+const IS_PHONE = (() => {
+  try {
+    return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520;
+  } catch {
+    return false;
+  }
+})();
 import { curRoom, type OnlineRoom } from '../net/online';
 import { takeLeaf, netHeal, netHealArea, type HealArea, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
@@ -883,8 +891,8 @@ export class AdventureScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (!this.root || !this.view) return;
     // 2026-12-05 企画者「オンライン 携帯 熱く なる」→ オンライン中・省エネは 1秒 30コマ に した が「カクカク。嫌だな」→ やめた。確認用の ボタンだけ 残す
-    // 2026-12-05 企画者「オンラインの 時だけ 細かさ 1 に して」(携帯が 熱く なる ため。影・動きは そのまま)
-    const pxWant = curRoom() ? 1 : isPreview() ? devPixel.r : ecoMode.on ? ECO_PIXEL : 1.5;
+    // 2026-12-05 企画者「オンラインの 時だけ 細かさ 1 に して」「スマホだけね」(携帯が 熱く なる ため。影・動きは そのまま。パソコン・タブレットは そのまま)
+    const pxWant = curRoom() && IS_PHONE ? 1 : isPreview() ? devPixel.r : ecoMode.on ? ECO_PIXEL : 1.5;
     if (pxWant !== this.pxNow) {
       this.pxNow = pxWant;
       this.view.setPixel(pxWant);
