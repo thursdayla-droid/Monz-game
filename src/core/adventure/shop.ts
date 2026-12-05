@@ -24,7 +24,8 @@ export const SHOP = {
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
   usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
-  leafGem: 50,
+  /** 2026-12-05 企画者「よみがえりの葉は ショップで ジェムで 常に 買える。100ジェム」 */
+  leafGem: 100,
   /** 倒れた 時の その場で 復活(ジェム)【仮】(2026-12-01 企画者「復活(有料ジェム)」) */
   reviveGem: 50,
   /** 持ち物・倉庫の 枠を 10 ふやす ジェム(2026-12-03 企画者「持ち物の 枠 10 増やすのに 100ジェム・倉庫も 100ジェム」) */
@@ -85,6 +86,8 @@ export function shopStock(_level: number, weapons: string[], opened = true, open
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (opened) for (const u of ['potion', 'candy'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   if (opened2) for (const u of ['cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
+  // よみがえりの葉: いつでも ジェムで(2026-12-05 企画者)
+  out.push({ kind: 'use', use: 'leaf', price: SHOP.leafGem, gem: true });
   return out;
 }
 
