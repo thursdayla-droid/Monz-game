@@ -7,7 +7,7 @@ export const STAMPS: Stamp[] = [
   { text: 'よろしく！', color: '#ffd23a' },
   { text: 'ありがとう！', color: '#7aff9a' },
   { text: 'ナイス！', color: '#ffb0d8' },
-  { text: 'こっち！', color: '#7ad8ff' },
+  { text: 'OK！', color: '#7ad8ff' },
   { text: 'たすけて！', color: '#ff7a7a' },
   { text: 'まって！', color: '#ffe08a' },
   { text: 'いくよ！', color: '#ff9a3a' },
