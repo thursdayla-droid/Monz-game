@@ -3069,7 +3069,7 @@ export class DungeonView {
     // 2026-12-05 企画者の 絵(design/adventure/town/street/shop.png)。カメラの ほうを 向く 板。看板の 字は 板の 上に 書く
     add(this.townArt('assets/adventure/town_shop.webp', 10.4, 735 / 768, 8, 11.2, { text: '装備屋', x: 0.528, y: 0.407, w: 0.34, h: 0.075, color: '#4a2410' }));
     // 2026-12-05 企画者の 絵(アジト)。看板の 字は 板の 上に 書く
-    add(this.townArt('assets/adventure/town_hideout.webp', 11.4, 736 / 768, 31, 13.2, { text: 'アジト', x: 0.503, y: 0.643, w: 0.22, h: 0.06, color: '#4a2410' }));
+    add(this.townArt('assets/adventure/town_hideout.webp', 11.4, 736 / 768, 31, 11.2, { text: 'アジト', x: 0.503, y: 0.643, w: 0.22, h: 0.06, color: '#4a2410' }));
     // ガチャの 機械 2台(建物の 間)
     const C = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL });
     // 2026-12-05 企画者の 絵(ガチャの 機械)。上に 名前の 板
