@@ -76,7 +76,32 @@ const game = new Phaser.Game({
 const HEAVY_3D = new Set(['Battle3D', 'Battle3DFight', 'Adventure']);
 const RELAYOUT_ON_ROTATE = new Set(['Title', 'Home', 'BattleMenu', 'MinigameSelect', 'CardTitle', 'RoomSelect', 'Shop', 'MythMode']);
 
+/**
+ * 冒険の 間は ゲームの 板(お世話画面などを 描く 板)を 描かない(2026-12-05 企画者「後ろで 動いてる 無駄な 画面」→「お願い」)。
+ * 冒険は 3D の 板と 画面の 部品(HTML)で 描くので、この 板は からっぽ。動き(update)は そのまま
+ */
+function installIdleRender(): (on: boolean) => void {
+  let idle = false;
+  const r = game.renderer as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const sm = game.scene as unknown as Record<string, (...a: unknown[]) => unknown>;
+  for (const [o, k] of [[r, 'preRender'], [r, 'postRender'], [sm, 'render']] as const) {
+    const f = o[k];
+    if (typeof f !== 'function') continue;
+    o[k] = function (this: unknown, ...a: unknown[]) {
+      return idle ? undefined : f.apply(this, a);
+    };
+  }
+  return (on: boolean) => {
+    idle = on;
+    game.canvas.style.visibility = on ? 'hidden' : '';
+  };
+}
+
 game.events.once(Phaser.Core.Events.READY, () => {
+  const setIdle = installIdleRender();
+  const adv = game.scene.getScene('Adventure');
+  adv.events.on(Phaser.Scenes.Events.CREATE, () => setIdle(true));
+  adv.events.on(Phaser.Scenes.Events.SHUTDOWN, () => setIdle(false));
   // 2026-11-09 企画者「長く 遊ぶと 重くなる のを 解決したい」: 画面が 変わったら 長く 使っていない 絵を メモリから 外す
   installTextureBudget(game);
   let trimT: ReturnType<typeof setTimeout> | undefined;

@@ -752,10 +752,10 @@ export class HomeScene extends Phaser.Scene {
     }
     else if (action === 'adventure') {
       // 冒険(2026-11-07 企画者)。2026-11-14〜 公開ページでは「じゅんび中」だった → 2026-12-02 企画者「公開したい」で 公開ページでも 入れる
+      // 2026-12-05 企画者「冒険 入る 時 お世話画面が 一瞬 映る」→ ゆっくり 暗く しないで すぐ 切りかえる
       this.busy = true;
       audio.se('next');
-      this.cameras.main.fadeOut(200, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Adventure'));
+      this.scene.start('Adventure');
     }
     else if (action === 'battle') {
       // バトルメニュー: アクションバトル(練習場)と MYTHCLASH を選ぶ(企画者決定 2026-10-26)
