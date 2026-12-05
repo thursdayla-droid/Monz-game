@@ -7,7 +7,7 @@ import { ANIME, type TechId } from '../core/battle3d/animeConfig';
 import { formAt, growTechs, SLOT_LEVELS, slotsAt } from '../core/battle3d/techLearn';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { addStats, autoGrowthAt, speciesStats, type StatKey } from '../core/stats';
-import { applySnap, snapOf, type NetSnap } from '../core/battle3d/netSync';
+import { actKey, guestApply, guestTrack, isHitAct, newGuestMem, snapOf, type NetSnap } from '../core/battle3d/netSync';
 import { curRoom, setRoom, type OnlineRoom } from '../net/online';
 import type { RumbleFoe } from './rumbleOnline';
 import { instinctFor } from '../core/autobattle/engine';
@@ -248,7 +248,7 @@ export class Battle3DScene extends Phaser.Scene {
     foeReady: boolean;
     /** 相手(ゲスト)の 指示(ホストが 受けとる) */
     inQ: Command[];
-    foeIn: { x: number; z: number; auto: boolean; hold: boolean; guard: boolean };
+    foeIn: { x: number; z: number; auto: boolean; hold: boolean; guard: boolean; px?: number; pz?: number; fresh?: boolean };
     sendT: number;
     evBuf: AnimeEvent[];
     gotSnap: boolean;
@@ -709,22 +709,8 @@ export class Battle3DScene extends Phaser.Scene {
         // 2026-12-05 企画者「入った 側が バグってた。ガード 押したら ずっと 出っぱなし・重くて 遅い」
         // → ホストの ようすは 少し 前の もの。自分の ボタンの 状態(ガード・ため・スティック)は 上書き しない。
         //   自分の 場所は いきなり もどさず 少しずつ 合わせる・自分で 出した 技は 届くまで 消さない
-        const me = this.battle.f[0];
-        const keep = { x: me.x, z: me.z, face: me.face, guardHold: me.guardHold, hold: me.hold, pad: me.pad, act: me.act, cooldown: { ...me.cooldown } };
-        const ev = applySnap(this.battle, d.s as NetSnap, true);
-        me.guardHold = keep.guardHold;
-        me.hold = keep.hold;
-        me.pad = keep.pad;
-        const hit = ['hurt', 'down', 'air', 'ko', 'ghost', 'victory'].includes(me.act.k);
-        if (!hit && performance.now() - this.myCmdAt < 450 && me.act.k === 'free' && keep.act.k !== 'free') {
-          me.act = keep.act;
-          me.cooldown = keep.cooldown;
-        }
-        if (!hit && Math.hypot(me.x - keep.x, me.z - keep.z) < 2.5) {
-          me.x = keep.x + (me.x - keep.x) * 0.3;
-          me.z = keep.z + (me.z - keep.z) * 0.3;
-          me.face = keep.face;
-        }
+        // 2026-12-05 企画者「招待されてる 側 重すぎて カクカク」→ 自分の 場所・技は 自分の 画面を 正しく する(netSync.guestApply)
+        const ev = guestApply(this.battle, d.s as NetSnap, this.guestMem, performance.now());
         n.last = { winner: this.battle.winner, koAt: this.battle.koAt };
         // 自分の 指示は 自分の 画面の まま
         this.netLocal();
@@ -736,7 +722,7 @@ export class Battle3DScene extends Phaser.Scene {
         }
         for (const e of ev) this.onEvent(e);
       } else if (d.t === 'ri' && n.host) {
-        n.foeIn = { x: Number(d.x) || 0, z: Number(d.z) || 0, auto: !!d.a, hold: !!d.h, guard: !!d.g };
+        n.foeIn = { x: Number(d.x) || 0, z: Number(d.z) || 0, auto: !!d.a, hold: !!d.h, guard: !!d.g, px: Number(d.px), pz: Number(d.pz), fresh: true };
       } else if (d.t === 'rc' && n.host && typeof d.c === 'string') {
         if (n.inQ.length < 8) n.inQ.push(d.c as Command);
       }
@@ -771,12 +757,12 @@ export class Battle3DScene extends Phaser.Scene {
     }
   }
 
-  /** ゲスト: さいごに 自分で 技を 出した 時刻(ホストの ようすで すぐ 消さない) */
-  private myCmdAt = -1e9;
+  /** ゲスト: さいごに 自分で 技を 出した 時刻・さいごに 終わった 動き(ホストの ようすで 巻きもどさない) */
+  private guestMem = newGuestMem();
   /** ゲスト: 技の ボタンを 押した → ホストへ */
   private netCmd(c: Command): void {
     const n = this.net;
-    this.myCmdAt = performance.now();
+    this.guestMem.cmdAt = performance.now();
     if (n && !n.host && this.setupDone) n.room.send({ t: 'rc', c });
   }
 
@@ -801,7 +787,7 @@ export class Battle3DScene extends Phaser.Scene {
     } else if (n.sendT <= 0) {
       n.sendT = 1 / 15;
       const f = b.f[0];
-      n.room.send({ t: 'ri', x: f.pad ? +f.pad.x.toFixed(2) : 0, z: f.pad ? +f.pad.z.toFixed(2) : 0, a: this.control === 'auto' ? 1 : 0, h: f.hold ? 1 : 0, g: f.guardHold ? 1 : 0 });
+      n.room.send({ t: 'ri', x: f.pad ? +f.pad.x.toFixed(2) : 0, z: f.pad ? +f.pad.z.toFixed(2) : 0, a: this.control === 'auto' ? 1 : 0, h: f.hold ? 1 : 0, g: f.guardHold ? 1 : 0, px: +f.x.toFixed(2), pz: +f.z.toFixed(2) });
     }
   }
 
@@ -813,6 +799,13 @@ export class Battle3DScene extends Phaser.Scene {
     q.pad = n.foeIn.auto ? null : { x: n.foeIn.x, z: n.foeIn.z };
     q.hold = n.foeIn.hold;
     q.guardHold = n.foeIn.guard;
+    // 2026-12-05 相手(入った 側)の 場所は 相手の 画面が 正しい → 届いたら 近づける(やられ中・大きく ずれた 時は こちらの まま)
+    const { px, pz } = n.foeIn;
+    if (n.foeIn.fresh && px !== undefined && pz !== undefined && Number.isFinite(px) && Number.isFinite(pz) && !isHitAct(q.act.k) && Math.hypot(px - q.x, pz - q.z) < 2.5) {
+      q.x += (px - q.x) * 0.6;
+      q.z += (pz - q.z) * 0.6;
+    }
+    n.foeIn.fresh = false;
     for (const c of n.inQ.splice(0)) giveCommand(this.battle, 1, c);
   }
 
@@ -897,8 +890,10 @@ export class Battle3DScene extends Phaser.Scene {
     if (net?.host) this.netFoeInput();
     if (dt > 0 && !animeFinished(b)) {
       b.events = [];
+      const prevAct = actKey(b.f[0].act);
       stepAnime(b, dt);
       if (net && !net.host) {
+        guestTrack(b, this.guestMem, prevAct, performance.now(), dt);
         // ゲスト: 先に 動かして 見せるだけ(出来事・勝ち負けは ホストから)
         b.events = [];
         b.winner = net.last.winner;
