@@ -2,6 +2,7 @@
  * 冒険の 3D 画面(2026-11-07 企画者「3D を ななめ上から」)。ダンジョン・自分の MONZ・モブ を 描く。
  * 自分の MONZ は MONZ RUMBLE の モデルと 動き(MonsterRig)を そのまま 使う。モブは【仮】の 形(企画者が 新しく 作る)。
  */
+import { UI_FONT } from '../ui/paint';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -2902,6 +2903,41 @@ export class DungeonView {
   }
 
   /** 看板(文字の 板) */
+  /**
+   * 街の 絵(企画者の 絵。カメラの ほうを 向く 板。下の はしが 地面)。sign: 絵の 中の 看板に 字を 書く(x・y は 字の まん中・w・h は 字の 大きさ。絵の はばと 高さを 1 と して)
+   */
+  private townArt(file: string, h: number, aspect: number, x: number, z: number, sign?: { text: string; x: number; y: number; w: number; h: number; color: string }): THREE.Sprite {
+    const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.05 });
+    const sp = new THREE.Sprite(mat);
+    sp.center.set(0.5, 0.02);
+    sp.scale.set(h * aspect, h, 1);
+    sp.position.set(x, 0, z);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      if (sign) {
+        let fs = Math.round(c.height * sign.h);
+        g.font = `900 ${fs}px ${UI_FONT}`;
+        const tw = g.measureText(sign.text).width;
+        if (tw > c.width * sign.w) fs = Math.floor((fs * c.width * sign.w) / tw);
+        g.font = `900 ${fs}px ${UI_FONT}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = sign.color;
+        g.fillText(sign.text, c.width * sign.x, c.height * sign.y);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      mat.map = t;
+      mat.needsUpdate = true;
+    };
+    img.src = assetUrl(file);
+    return sp;
+  }
   private signBoard(text: string, w: number, h: number, bg: string, fg: string): THREE.Mesh {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -3119,17 +3155,8 @@ export class DungeonView {
     road.position.set(W / 2, 0.015, 21 + (H - 16) / 2 - 1);
     add(road);
     // 建物: 装備屋(赤い 屋根の 木の 家)・アジト(青い 屋根の 2階建て)
-    const shop = this.house(8, 7, 11.4, 9, 4.6, 0xffffff, 1);
-    add(shop);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 1.0), new THREE.MeshStandardMaterial({ color: 0x3a9a5a, roughness: 0.6 }));
-    awning.position.set(8, 2.72, 12.0);
-    awning.rotation.x = 0.3;
-    add(awning);
-    // 2026-12-01 企画者「装備屋の 看板も 分かりにくい」→ 大きく・明るい 黄色の 板・ひさしの 上に 出す
-    const ss = this.signBoard('装備屋', 4.6, 1.35, '#ffd23a', '#6a3a1a');
-    // 2026-12-01 企画者「下すぎる。ドアと 重なってる。アジトの 看板と バランス 合わせて」→ かべに 平らに・ドアと ひさしの 上
-    ss.position.set(8, 3.75, 11.85);
-    add(ss);
+    // 2026-12-05 企画者の 絵(design/adventure/town/street/shop.png)。カメラの ほうを 向く 板。看板の 字は 板の 上に 書く
+    add(this.townArt('assets/adventure/town_shop.webp', 10.4, 735 / 768, 8, 11.2, { text: '装備屋', x: 0.528, y: 0.407, w: 0.34, h: 0.075, color: '#4a2410' }));
     const hide = this.house(31, 8, 13.4, 11, 6.6, 0x6a8aff, 2);
     add(hide);
     // 2026-12-01 企画者「アジトの 看板 見えにくい」→ 大きく・明るい 板・はりの 前に 出す
