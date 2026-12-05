@@ -530,7 +530,8 @@ export function placeFloor(kind: PlaceKind, opts: { ranch?: boolean } = {}): { f
     // 広場。北に 装備屋(左)と アジト(右)。2つの 間に ガチャの 機械 2台
     set(1, 1, W - 2, H - 2, FLOOR);
     set(1, 1, 6, 5, WALL);
-    set(12, 1, 18, 6, WALL);
+    // 2026-12-05 企画者「アジトと 装備屋は 位置 合わせて」(絵の 下の はしを そろえた)→ アジトも 装備屋と 同じ 行まで
+    set(12, 1, 18, 5, WALL);
     tiles[4 * W + 8] = PROP;
     tiles[4 * W + 10] = PROP;
     // 井戸(広場の 左)と 花だん(右)。歩けない
@@ -541,7 +542,7 @@ export function placeFloor(kind: PlaceKind, opts: { ranch?: boolean } = {}): { f
     tiles[7 * W + 1] = PROP;
     // 2026-12-01 企画者「倉庫 下からも 開けれる ように」→ 右と 下の 2か所
     spots.push({ id: 'box', ...C(2.3, 7), r: 1.2 }, { id: 'box', ...C(1, 8.3), r: 1.2 });
-    spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 7), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
+    spots.push({ id: 'shop', ...C(3.5, 6), r: 1.6 }, { id: 'hideout', ...C(15, 6), r: 1.6 }, { id: 'gachaW', ...C(8, 5.2), r: 1.2 }, { id: 'gachaG', ...C(10, 5.2), r: 1.2 });
     // 牧場(右下・さくの 中は 入れない)と その 前(左)に 農家の おじさん。2026-12-04 企画者「牧場の 前に 農家の おじさん」
     if (opts.ranch) {
       set(15, 11, 18, 14, PROP);
