@@ -303,7 +303,7 @@ for p in paths:
             bb = io.BytesIO()
             Image.open(pub + p).resize((320, 160), Image.LANCZOS).save(bb, 'WEBP', quality=60, method=6)
             data = bb.getvalue()
-        elif (ADV or RPG) and p.startswith('assets/adventure/town_'):
+        elif (ADV or RPG) and p.startswith('assets/adventure/town_') and not p.startswith('assets/adventure/town_cap'):
             # 2026-12-05 街の 装備屋の 絵で 15MB を こえた → 確認用ページ だけ 560・quality 30(画面での 大きさは 同じ。ゲーム本体は そのまま)
             # 2026-12-05 街の 絵(9枚)で また こえた → 400
             bb = io.BytesIO()

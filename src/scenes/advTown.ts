@@ -66,8 +66,7 @@ export const TOWN_CSS = `
 .adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:2.5vw;font-family:${UI_FONT};color:#fff}
 .adv .gp{position:relative;width:min(240px,52vh);height:min(340px,76vh);flex:none}
 .adv .gp .globe{position:absolute;left:6%;width:88%;top:0;height:0;padding-bottom:88%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffb0,#ffffff20 18%,#bfe8ff22 55%,#7ad0ff55);border:5px solid #e8f4ff;box-shadow:inset 0 -10px 24px #00000040;overflow:hidden}
-.adv .gp .globe i{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;box-shadow:inset -4px -6px 0 #00000030}
-.adv .gp .globe i::after{content:'';position:absolute;left:0;right:0;top:50%;height:3px;background:#00000040}
+.adv .gp .globe i{position:absolute;width:26%;aspect-ratio:1;background:center/contain no-repeat}
 .adv .gp.spin .globe i{animation:gpJig .18s linear infinite alternate}
 @keyframes gpJig{from{transform:translate(-3px,2px) rotate(-12deg)}to{transform:translate(3px,-2px) rotate(12deg)}}
 .adv .gp .body{position:absolute;left:0;right:0;top:50%;bottom:0;border-radius:18px 18px 10px 10px;border:5px solid #16101c;box-shadow:inset 0 -14px 0 #00000030}
@@ -77,12 +76,12 @@ export const TOWN_CSS = `
 .adv .gp .knob::after{transform:rotate(90deg)}
 .adv .gp .chute{position:absolute;left:30%;right:30%;bottom:8%;height:18%;background:#16101c;border-radius:10px 10px 4px 4px}
 .adv .gp .coin{position:absolute;right:10%;top:36%;width:7%;height:16%;background:#16101c;border-radius:4px}
-.adv .gcap{position:absolute;width:64px;height:64px;border-radius:50%;left:50%;margin-left:-32px;top:calc(100% - 60px);cursor:pointer;animation:gcDrop .9s cubic-bezier(.3,0,.5,1) forwards;z-index:3}
-.adv .gcap .t,.adv .gcap .b{position:absolute;left:0;right:0;height:50%;transition:transform .5s ease-out,opacity .5s}
-.adv .gcap .t{top:0;border-radius:32px 32px 0 0;border:4px solid #16101c;border-bottom:none}
-.adv .gcap .b{bottom:0;border-radius:0 0 32px 32px;background:#f4f4f8;border:4px solid #16101c;border-top:3px solid #16101c}
-.adv .gcap.open .t{transform:translate(-30px,-70px) rotate(-50deg);opacity:0}
-.adv .gcap.open .b{transform:translate(30px,60px) rotate(40deg);opacity:0}
+.adv .gcap{position:absolute;width:76px;height:76px;left:50%;margin-left:-38px;top:calc(100% - 70px);cursor:pointer;animation:gcDrop .9s cubic-bezier(.3,0,.5,1) forwards;z-index:3}
+.adv .gcap img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.adv .gcap .co{opacity:0;transform:scale(.6)}
+.adv .gcap.open .cc{opacity:0}
+.adv .gcap.open .co{animation:gcOpen .7s ease-out forwards}
+@keyframes gcOpen{0%{opacity:1;transform:scale(.8)}35%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(1.7) translateY(-20px)}}
 @keyframes gcDrop{0%{transform:translateY(-40px) scale(.5)}50%{transform:translateY(0) scale(1)}65%{transform:translateY(-18px)}80%{transform:translateY(0)}90%{transform:translateY(-6px)}100%{transform:translateY(0)}}
 .adv .gside{width:min(290px,34vw);text-align:center}
 .adv .gpick{width:min(240px,28vw);max-height:84vh;overflow:auto;background:#1e1430d0;border:3px solid #ffd23a;border-radius:14px;padding:8px 10px}
@@ -787,9 +786,11 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   const body = kind === 'weapon' ? '#d83a3a' : '#3a7ad8';
   const ov = document.createElement('div');
   ov.className = 'gpo';
+  // 2026-12-05 企画者の 絵: カプセル(とじた・開いた。灰 緑 青 紫 にじ = ランク D C B A S)
+  const capArt = (r: string, open = false) => assetUrl(`assets/adventure/town_cap${open ? 'o' : ''}_${r}.webp`);
   const caps = Array.from({ length: 14 }, (_, i) => {
-    const c = ['#ff5a5a', '#ffd23a', '#5ad0ff', '#9aff5a', '#d88aff', '#ffffff', '#ff9a3a'][i % 7];
-    return `<i style="background:${c};left:${8 + ((i * 37) % 70)}%;top:${34 + ((i * 29) % 50)}%;animation-delay:${(i % 5) * 0.03}s"></i>`;
+    const r = 'DCBADCBDACBDCS'[i];
+    return `<i style="background-image:url('${capArt(r)}');left:${6 + ((i * 37) % 68)}%;top:${32 + ((i * 29) % 50)}%;transform:rotate(${((i * 53) % 60) - 30}deg);animation-delay:${(i % 5) * 0.03}s"></i>`;
   }).join('');
   // ピックアップ(2026-12-01 企画者「何が 当たるか 欲しい。こんな 武器が あるよ みたいな」)
   // 2026-12-01 企画者「ガチャと 敵が 落とす 武器は 装備 できない ものも 出て いい。オンラインで 交換も できる」→ ぜんぶの ロールの 武器から
@@ -867,7 +868,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
       const rank = all.map(rk).reduce((a, b) => (RANKS.indexOf(b) > RANKS.indexOf(a) ? b : a), 'D' as (typeof RANKS)[number]);
       const cap = document.createElement('div');
       cap.className = 'gcap';
-      cap.innerHTML = `<div class="t" style="background:${RANK_CAP[rank]}"></div><div class="b"></div>`;
+      cap.innerHTML = `<img class="cc" src="${capArt(rank)}" alt=""><img class="co" src="${capArt(rank, true)}" alt="">`;
       gp.appendChild(cap);
       audio.se('tap');
       upd('ポン！ カプセルが 出た！<br><small>タップで あける</small>');
@@ -875,6 +876,8 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
         'click',
         () => {
           cap.classList.add('open');
+          // 開いた カプセルが ぱかっと 見えて から 中身(2026-12-05)
+          window.setTimeout(() => {
           // 中身: 装備の 絵・名前・説明(ランクの 説明は なし)。タップで とじる
           const pr = document.createElement('div');
           pr.className = `gprize ${rank}${all.length > 1 ? ' ten' : ''}`;
@@ -903,6 +906,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
           } else audio.se('select');
           busy = false;
           upd(all.length > 1 ? `${all.length}こ 出た！` : `${itemLabel(got)} が 出た！`);
+          }, 380);
         },
         { once: true },
       );
