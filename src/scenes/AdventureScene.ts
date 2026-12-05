@@ -1,3 +1,6 @@
+import { isPc, keyMove, listenKeys } from '../ui/keyInput';
+import { openKeyConfig } from '../ui/keyConfig';
+import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
@@ -376,7 +379,71 @@ export class AdventureScene extends Phaser.Scene {
     // 2026-12-04 企画者: 街〜ステージ10 は adventure・11〜20 は adventure2・21〜30(ワールド3)は adventure3
     audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : 'adventure3');
     window.addEventListener('resize', this.onResize);
+    this.bindKeys();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+  }
+
+  // 2026-12-05 企画者「パソコンでも キーボードで。技は UIJK・攻撃は M」(キーは 設定で 変えられる)
+  // 技の キーは 押して いる 間 ねらう(移動キーの 向き。押して いなければ いちばん 近い 敵)・はなすと 出す
+  private keys?: ReturnType<typeof listenKeys>;
+  private keyStick = false;
+  private keyTech: { slot: number; at: number } | null = null;
+  private bindKeys(): void {
+    const tech = (a: KeyAction) => (/^tech(\d)$/.exec(a) ? Number(a.slice(4)) - 1 : -1);
+    this.keys = listenKeys(
+      (a) => {
+        if (!this.root || this.bagOpen) return;
+        audio.unlock();
+        if (a === 'attack') {
+          this.attack = true;
+          this.press = true;
+        }
+        const i = tech(a);
+        if (i >= 0 && this.state.techs[i] && !this.aim) {
+          this.keyTech = { slot: i, at: performance.now() };
+          this.aim = { slot: i, dir: null };
+          this.holdStart = this.keyTech.at;
+        }
+        if (a === 'item1' || a === 'item2') this.keyItem(a === 'item1' ? 0 : 1);
+      },
+      (a) => {
+        if (a === 'attack') this.attack = false;
+        const i = tech(a);
+        if (i >= 0 && this.keyTech?.slot === i) {
+          if (this.aim && !this.bagOpen) {
+            this.techPress = i;
+            this.techDir = this.aim.dir;
+            this.techHold = (performance.now() - this.keyTech.at) / 1000;
+          }
+          this.aim = null;
+          this.keyTech = null;
+        }
+      },
+    );
+  }
+  /** 毎こま: 移動キー → スティック・技を ねらう 向き */
+  private keyStep(): void {
+    if (!this.keys) return;
+    const v = this.bagOpen ? null : keyMove(this.keys.held);
+    if (v) {
+      this.stick = v;
+      this.keyStick = true;
+    } else if (this.keyStick) {
+      this.stick = { x: 0, y: 0 };
+      this.keyStick = false;
+    }
+    if (this.keyTech && this.aim) this.aim.dir = v ? Math.atan2(v.y, v.x) : null;
+  }
+  /** アイテムの キー(リンクベリーは いちばん 近い 敵へ 投げる) */
+  private keyItem(k: number): void {
+    if (quickOf(this.state)[k] === 'link') {
+      const t = linkAimAt(this.state, null, TAME.far * 0.6);
+      if (throwLink(this.state, t.dir, t.dist)) audio.se('whoosh');
+      else audio.se('back');
+      return;
+    }
+    if (useQuick(this.state, k)) audio.se('mcHeal');
+    else audio.se('back');
   }
 
   private buildDom(me: AnimeEntrant): void {
@@ -778,6 +845,7 @@ export class AdventureScene extends Phaser.Scene {
       this.view.render(s, [], 0);
       return;
     }
+    this.keyStep();
     stepAdventure(s, { mx: this.stick.x, mz: this.stick.y, attack: this.attack || this.press, tech: this.techPress, techDir: this.techDir, techHold: this.techHold }, dt);
     if (rpgTest()) this.netAfter(dt);
     // ホストから 届いた 見た目の できごと(ボスの 予告など)も 見せる
@@ -1588,7 +1656,7 @@ export class AdventureScene extends Phaser.Scene {
       box.innerHTML = `<div style="font-weight:900;font-size:22px;margin-bottom:4px">設定</div>${row('bgm', 'BGM')}${row('se', '効果音')}
         <div style="display:flex;align-items:center;gap:10px;margin:12px 0 4px"><div style="text-align:left;flex:1"><b style="font-size:17px">省エネ</b><div style="font-size:11px;color:#6a5a7a">スマホが 熱く なりにくい（少し ぼやける）</div></div>
         <button class="eco" style="font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:4px 16px;color:#fff;background:${ecoMode.on ? '#2fae5a' : '#8a7a9a'}">${ecoMode.on ? 'ON' : 'OFF'}</button></div>
-        <button class="shut" style="margin-top:10px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 26px;background:#ffd23a;color:#16101c">とじる</button>`;
+        ${isPc() ? `<button class="keys" style="margin-top:10px;margin-right:8px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 18px;background:#8a35e0;color:#fff">キーの 設定</button>` : ''}<button class="shut" style="margin-top:10px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 26px;background:#ffd23a;color:#16101c">とじる</button>`;
     };
     draw();
     ov.addEventListener('pointerdown', (e) => {
@@ -1598,6 +1666,10 @@ export class AdventureScene extends Phaser.Scene {
         audio.se('tap');
         ov.remove();
         return;
+      }
+      if (t.classList.contains('keys')) {
+        audio.se('tap');
+        return openKeyConfig();
       }
       if (t.classList.contains('eco')) {
         this.view?.setEco(!ecoMode.on);
@@ -2245,6 +2317,9 @@ export class AdventureScene extends Phaser.Scene {
     this.fullT = 0;
     this.dropSeen = new Set();
     this.saveInv();
+    this.keys?.stop();
+    this.keys = undefined;
+    this.keyTech = null;
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.msgT);
     this.view?.dispose();

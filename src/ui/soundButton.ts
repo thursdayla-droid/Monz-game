@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { UI_FONT } from './paint';
+import { isPc } from './keyInput';
+import { openKeyConfig } from './keyConfig';
 
 const DEPTH = 50;
 
@@ -54,7 +56,7 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   shade.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
   layer.add(shade);
   const pw = 600;
-  const ph = 470;
+  const ph = isPc() ? 560 : 470;
   const px = (width - pw) / 2;
   const py = (height - ph) / 2;
   const panel = scene.add.graphics();
@@ -94,6 +96,16 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   row('bgm', 'BGM', py + 160);
   row('se', '効果音', py + 270);
 
+  // 2026-12-05 パソコンだけ: キーの 設定
+  if (isPc()) {
+    const kb = label(width / 2, py + 350, '  キーの 設定  ', 30, '#ffffff').setBackgroundColor('#8a35e0').setPadding(16, 8, 16, 10).setInteractive({ useHandCursor: true });
+    kb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+      ev.stopPropagation();
+      audio.se('tap');
+      openKeyConfig();
+    });
+    layer.add(kb);
+  }
   const close = label(width / 2, py + ph - 70, '  とじる  ', 38).setBackgroundColor('#ffd23a').setPadding(20, 10, 20, 12).setInteractive({ useHandCursor: true });
   close.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
     ev.stopPropagation();

@@ -1,3 +1,5 @@
+import { keyMove, listenKeys } from '../ui/keyInput';
+import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { audio } from '../audio/engine';
@@ -361,6 +363,7 @@ export class Battle3DScene extends Phaser.Scene {
     this.control = loadControl();
     this.applyControl();
     this.buildDom();
+    this.bindKeys();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     if (this.net) this.netStart();
     // 2026-11-04 企画者「これは戦闘BGMに」(前は DASH MONZ の曲)。STREET KING の 11〜20戦目は 別の 曲(2026-11-07 企画者)
@@ -538,6 +541,43 @@ export class Battle3DScene extends Phaser.Scene {
       el.addEventListener('pointercancel', up);
       el.addEventListener('pointerleave', up);
     }
+  }
+
+  // 2026-12-05 企画者「パソコンでも キーボードで。技は UIJK・ジャンプは スペース・攻撃は M・ガードは N」
+  // → 画面の ボタンを 押した ことに する(ボタンと 同じ 動き)。移動は スティックの かわり
+  private keys?: ReturnType<typeof listenKeys>;
+  private keyStick = false;
+  private bindKeys(): void {
+    const el = (a: KeyAction): HTMLElement | null => {
+      const r = this.root;
+      if (!r) return null;
+      if (a === 'attack') return r.querySelector('.pad .atk');
+      if (a === 'guard') return r.querySelector('.pad .dodge');
+      if (a === 'jump') return r.querySelector('.pad .jump');
+      const m = /^tech(\d)$/.exec(a);
+      return m ? ((r.querySelector('.pad .grid')?.children[Number(m[1]) - 1] as HTMLElement | undefined) ?? null) : null;
+    };
+    const fire = (a: KeyAction, type: 'pointerdown' | 'pointerup') => {
+      const b = el(a);
+      if (!b || (b as HTMLButtonElement).disabled) return;
+      b.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true }));
+    };
+    const move = () => {
+      if (!this.keys) return;
+      const v = keyMove(this.keys.held);
+      if (v) {
+        this.stick = v;
+        this.keyStick = true;
+      } else if (this.keyStick) {
+        this.stick = { x: 0, y: 0 };
+        this.keyStick = false;
+      }
+    };
+    const isMove = (a: KeyAction) => a === 'up' || a === 'down' || a === 'left' || a === 'right';
+    this.keys = listenKeys(
+      (a) => (isMove(a) ? move() : fire(a, 'pointerdown')),
+      (a) => (isMove(a) ? move() : fire(a, 'pointerup')),
+    );
   }
 
   /** 左の移動スティック: さわった所に出て、指の向きへ動く(はなすと止まる) */
@@ -1578,6 +1618,8 @@ export class Battle3DScene extends Phaser.Scene {
       this.net = undefined;
       this.netAutoGo = undefined;
     }
+    this.keys?.stop();
+    this.keys = undefined;
     // 先に 画面から 外す(3D の 片づけで 何か 起きても、おおいが 残って 押せなく ならない ように)
     this.root?.remove();
     this.root = undefined;
