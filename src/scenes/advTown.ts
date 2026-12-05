@@ -64,19 +64,16 @@ export const TOWN_CSS = `
 .adv .walletDev button,.adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv.inplace .atk,.adv.inplace .tb,.adv.inplace .ib,.adv.inplace .goal{display:none!important}
 .adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:2.5vw;font-family:${UI_FONT};color:#fff}
-.adv .gp{position:relative;width:min(240px,52vh);height:min(340px,76vh);flex:none}
-.adv .gp .globe{position:absolute;left:6%;width:88%;top:0;height:0;padding-bottom:88%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffb0,#ffffff20 18%,#bfe8ff22 55%,#7ad0ff55);border:5px solid #e8f4ff;box-shadow:inset 0 -10px 24px #00000040;overflow:hidden}
-.adv .gp .globe i{position:absolute;width:26%;aspect-ratio:1;background:center/contain no-repeat}
+.adv .gp{position:relative;height:min(380px,82vh);aspect-ratio:560/960;flex:none;container-type:inline-size}
+.adv .gp .mach{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.adv .gp .globe{position:absolute;left:10%;width:80%;top:15%;height:40%;border-radius:50% 50% 46% 46%/52% 52% 48% 48%;overflow:hidden}
+.adv .gp .globe::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 30% 22%,#ffffff70,#ffffff00 30%),linear-gradient(#bff6f640,#bff6f620)}
+.adv .gp .globe i{position:absolute;width:24%;aspect-ratio:1;background:center/contain no-repeat}
 .adv .gp.spin .globe i{animation:gpJig .18s linear infinite alternate}
 @keyframes gpJig{from{transform:translate(-3px,2px) rotate(-12deg)}to{transform:translate(3px,-2px) rotate(12deg)}}
-.adv .gp .body{position:absolute;left:0;right:0;top:50%;bottom:0;border-radius:18px 18px 10px 10px;border:5px solid #16101c;box-shadow:inset 0 -14px 0 #00000030}
-.adv .gp .lab{position:absolute;left:8%;right:8%;top:8%;text-align:center;font:900 17px ${UI_FONT};background:#16101c;color:#ffd23a;border-radius:8px;padding:3px}
-.adv .gp .knob{position:absolute;left:50%;top:26%;width:28%;aspect-ratio:1;margin-left:-14%;border-radius:50%;background:#f4f4f8;border:5px solid #16101c;transition:transform .9s cubic-bezier(.5,0,.3,1)}
-.adv .gp .knob::before,.adv .gp .knob::after{content:'';position:absolute;left:44%;top:6%;width:12%;height:88%;background:#16101c;border-radius:6px}
-.adv .gp .knob::after{transform:rotate(90deg)}
-.adv .gp .chute{position:absolute;left:30%;right:30%;bottom:8%;height:18%;background:#16101c;border-radius:10px 10px 4px 4px}
-.adv .gp .coin{position:absolute;right:10%;top:36%;width:7%;height:16%;background:#16101c;border-radius:4px}
-.adv .gcap{position:absolute;width:76px;height:76px;left:50%;margin-left:-38px;top:calc(100% - 70px);cursor:pointer;animation:gcDrop .9s cubic-bezier(.3,0,.5,1) forwards;z-index:3}
+.adv .gp .lab{position:absolute;left:31.6%;width:36.6%;top:62.8%;height:5.2%;display:flex;align-items:center;justify-content:center;font:900 6.4cqw ${UI_FONT};color:#3a2410;white-space:nowrap}
+.adv .gp .knob{position:absolute;left:49.8%;top:76.6%;width:27%;aspect-ratio:1;margin-left:-13.5%;margin-top:-13.5%;background:url('${assetUrl('assets/adventure/town_gacha_handle.webp')}') center/contain no-repeat;transition:transform .9s cubic-bezier(.5,0,.3,1)}
+.adv .gcap{position:absolute;width:24%;aspect-ratio:1;left:50%;margin-left:-12%;top:calc(91% - 7%);cursor:pointer;animation:gcDrop .9s cubic-bezier(.3,0,.5,1) forwards;z-index:3}
 .adv .gcap img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .adv .gcap .co{opacity:0;transform:scale(.6)}
 .adv .gcap.open .cc{opacity:0}
@@ -783,15 +780,26 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
  * ハンドルを 回す → 中の カプセルが ゆれる → カプセルが 転がり 出る → タップで ぱかっと あいて 中身 */
 export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gear', dev: boolean): void {
   const RANK_CAP: Record<string, string> = { D: '#9aa0aa', C: '#5ad05a', B: '#4a9aff', A: '#c060ff', S: 'linear-gradient(90deg,#ff5a5a,#ffd23a,#5ad05a,#4a9aff,#c060ff)' };
-  const body = kind === 'weapon' ? '#d83a3a' : '#3a7ad8';
   const ov = document.createElement('div');
   ov.className = 'gpo';
   // 2026-12-05 企画者の 絵: カプセル(とじた・開いた。灰 緑 青 紫 にじ = ランク D C B A S)
   const capArt = (r: string, open = false) => assetUrl(`assets/adventure/town_cap${open ? 'o' : ''}_${r}.webp`);
-  const caps = Array.from({ length: 14 }, (_, i) => {
-    const r = 'DCBADCBDACBDCS'[i];
-    return `<i style="background-image:url('${capArt(r)}');left:${6 + ((i * 37) % 68)}%;top:${32 + ((i * 29) % 50)}%;transform:rotate(${((i * 53) % 60) - 30}deg);animation-delay:${(i % 5) * 0.03}s"></i>`;
-  }).join('');
+  // 下に たまって いる ように 3段(下ほど 多い)
+  const rows = [
+    { y: 68, xs: [6, 21, 36, 51, 66, 80] },
+    { y: 55, xs: [12, 28, 44, 60, 74] },
+    { y: 43, xs: [22, 38, 54, 68] },
+  ];
+  let ci = 0;
+  const caps = rows
+    .flatMap((row) =>
+      row.xs.map((x) => {
+        const i = ci++;
+        const r = 'DCBADCBDACBDCSBC'[i % 16];
+        return `<i style="background-image:url('${capArt(r)}');left:${x + ((i * 7) % 5) - 2}%;top:${row.y + ((i * 11) % 6) - 3}%;transform:rotate(${((i * 53) % 70) - 35}deg);animation-delay:${(i % 5) * 0.03}s"></i>`;
+      }),
+    )
+    .join('');
   // ピックアップ(2026-12-01 企画者「何が 当たるか 欲しい。こんな 武器が あるよ みたいな」)
   // 2026-12-01 企画者「ガチャと 敵が 落とす 武器は 装備 できない ものも 出て いい。オンラインで 交換も できる」→ ぜんぶの ロールの 武器から
   const tops = Object.values(WEAPON_LIST).map((l) => l[l.length - 1]);
@@ -804,7 +812,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   const pickHtml = `<div class="gpick"><h3>ピックアップ</h3>${pick
     .map((x) => `<div class="pi">${artHtml(x.slot, x.name, 40)}<span><b>${x.name ?? SLOT_NAMES[x.slot as 'head']}${x.tag ? ` <span style="color:#ff6ab0;font-size:11px">${x.tag}</span>` : ''}</b><small>${gearDesc(x.slot, x.name)}</small></span></div>`)
     .join('')}<div style="font-size:11px;color:#c8bcd8;margin-top:6px;text-align:center">${kind === 'weapon' ? 'ほかの 武器も 出る' : 'ほかの 装備も 出る'}</div></div>`;
-  ov.innerHTML = `${pickHtml}<div class="gp"><div class="globe">${caps}</div><div class="body" style="background:${body}"><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div><div class="coin"></div><div class="chute"></div></div></div>
+  ov.innerHTML = `${pickHtml}<div class="gp"><img class="mach" src="${assetUrl(`assets/adventure/town_gacha_m_${kind === 'weapon' ? 'red' : 'blue'}.webp`)}" alt=""><div class="globe">${caps}</div><div class="lab">${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</div><div class="knob"></div></div>
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
     <button class="bt go10">10連で 回す<small>${SHOP.gachaCost * SHOP.gachaTen} ジェム</small></button>
