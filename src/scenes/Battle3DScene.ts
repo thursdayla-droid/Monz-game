@@ -521,7 +521,10 @@ export class Battle3DScene extends Phaser.Scene {
     });
     if (c === 'dodge') {
       const up = () => {
+        const was = this.battle.f[0].guardHold;
         this.battle.f[0].guardHold = false;
+        // オンライン(入った 側): はなした ことを すぐ 知らせる
+        if (was && this.net && !this.net.host) this.net.sendT = 0;
       };
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
@@ -703,7 +706,25 @@ export class Battle3DScene extends Phaser.Scene {
         n.foeReady = true;
         this.netBegin();
       } else if (d.t === 'rs' && !n.host) {
+        // 2026-12-05 企画者「入った 側が バグってた。ガード 押したら ずっと 出っぱなし・重くて 遅い」
+        // → ホストの ようすは 少し 前の もの。自分の ボタンの 状態(ガード・ため・スティック)は 上書き しない。
+        //   自分の 場所は いきなり もどさず 少しずつ 合わせる・自分で 出した 技は 届くまで 消さない
+        const me = this.battle.f[0];
+        const keep = { x: me.x, z: me.z, face: me.face, guardHold: me.guardHold, hold: me.hold, pad: me.pad, act: me.act, cooldown: { ...me.cooldown } };
         const ev = applySnap(this.battle, d.s as NetSnap, true);
+        me.guardHold = keep.guardHold;
+        me.hold = keep.hold;
+        me.pad = keep.pad;
+        const hit = ['hurt', 'down', 'air', 'ko', 'ghost', 'victory'].includes(me.act.k);
+        if (!hit && performance.now() - this.myCmdAt < 450 && me.act.k === 'free' && keep.act.k !== 'free') {
+          me.act = keep.act;
+          me.cooldown = keep.cooldown;
+        }
+        if (!hit && Math.hypot(me.x - keep.x, me.z - keep.z) < 2.5) {
+          me.x = keep.x + (me.x - keep.x) * 0.3;
+          me.z = keep.z + (me.z - keep.z) * 0.3;
+          me.face = keep.face;
+        }
         n.last = { winner: this.battle.winner, koAt: this.battle.koAt };
         // 自分の 指示は 自分の 画面の まま
         this.netLocal();
@@ -750,9 +771,12 @@ export class Battle3DScene extends Phaser.Scene {
     }
   }
 
+  /** ゲスト: さいごに 自分で 技を 出した 時刻(ホストの ようすで すぐ 消さない) */
+  private myCmdAt = -1e9;
   /** ゲスト: 技の ボタンを 押した → ホストへ */
   private netCmd(c: Command): void {
     const n = this.net;
+    this.myCmdAt = performance.now();
     if (n && !n.host && this.setupDone) n.room.send({ t: 'rc', c });
   }
 
