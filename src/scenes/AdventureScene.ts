@@ -856,8 +856,17 @@ export class AdventureScene extends Phaser.Scene {
   /** さいごに カメラを 合わせた 画面の 大きさ。2026-12-02 企画者「お世話画面から 冒険 2回目 入った 時 カメラが アップ」→ 大きさが 変わったら 毎回 合わせ直す */
   private sized = '';
 
+  /** 30コマ に する 時の たまった 時間(ms) */
+  private frameAcc = 0;
   update(_time: number, delta: number): void {
     if (!this.root || !this.view) return;
+    // 2026-12-05 企画者「オンライン 携帯 熱く なる」→ 省エネ ON の 時と オンラインで 遊んで いる 時は 1秒 30コマ(1回 おきに 動かす・描く)【仮】
+    if (ecoMode.on || curRoom()) {
+      this.frameAcc += delta;
+      if (this.frameAcc < 1000 / 30 - 6) return;
+      delta = this.frameAcc;
+      this.frameAcc = 0;
+    } else this.frameAcc = 0;
     if (this.sized !== `${this.root.clientWidth}x${this.root.clientHeight}`) this.resize();
     if (this.root.clientWidth < this.root.clientHeight) return;
     const dt = Math.min(0.05, delta / 1000);
@@ -1403,6 +1412,13 @@ export class AdventureScene extends Phaser.Scene {
     if (shots)
       s.mobShots = shots.map(([id, x, z, vx, vz, from, slow]) => {
         const fm = s.mobs.find((o) => o.id === from) ?? s.mobs[0];
+        // もう 見えて いる 弾は 自分の スマホで 進めた 場所の まま(届いた 場所は 少し 古いので もどさない)
+        const had = s.mobShots.find((o) => o.id === id);
+        if (had && Math.hypot(had.x - x / 100, had.z - z / 100) < 2.5) {
+          had.vx = vx / 100;
+          had.vz = vz / 100;
+          return had;
+        }
         return { id, kind: fm?.mobKind ?? 'slime', x: x / 100, z: z / 100, vx: vx / 100, vz: vz / 100, r: 0.35, life: 1, from: fm, slow: !!slow };
       });
   }

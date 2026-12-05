@@ -4698,7 +4698,14 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
 }
 
 function stepMobShots(s: AdvState, dt: number): void {
-  if (s.netGuest) return;
+  // オンラインの 仲間: 弾は ホストから 0.1秒 ごとに 届く。その 間も 前へ 進めて おく(2026-12-05 企画者「招待された 側で 敵の 攻撃が コマ送り みたい」)
+  if (s.netGuest) {
+    for (const sh of s.mobShots) {
+      sh.x += sh.vx * dt;
+      sh.z += sh.vz * dt;
+    }
+    return;
+  }
   const p0 = s.player;
   for (const sh of s.mobShots) {
     // オンライン: 弾は いちばん 近い 人を ねらう・当たる
