@@ -10,7 +10,7 @@ export const STAMPS: Stamp[] = [
   { text: 'OK！', color: '#7ad8ff' },
   { text: 'たすけて！', color: '#ff7a7a' },
   { text: 'まって！', color: '#ffe08a' },
-  { text: 'いくよ！', color: '#ff9a3a' },
+  { text: 'GO！', color: '#ff9a3a' },
   { text: 'おつかれ！', color: '#c8a8ff' },
 ];
 /** 同じ 人が 続けて 出せる 間(秒) */
