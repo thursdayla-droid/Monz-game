@@ -294,6 +294,11 @@ for p in paths:
             im.thumbnail((128, 128), Image.LANCZOS)
             im.save(bb, 'WEBP', quality=55, method=6)
             data = bb.getvalue()
+        elif (ADV or RPG) and p.startswith('assets/adventure/stamp_'):
+            # 2026-12-05 スタンプの 絵(8枚)で 15MB を こえた → 確認用ページ だけ 320×160・quality 60(頭の 上に 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
+            bb = io.BytesIO()
+            Image.open(pub + p).resize((320, 160), Image.LANCZOS).save(bb, 'WEBP', quality=60, method=6)
+            data = bb.getvalue()
         elif p.startswith('assets/mythclash/opponents/'):
             # 対戦相手の顔(33人分)は、確認用ページでは 160×160 に小さくする(画面では丸く小さく出すので見た目はほぼ同じ)
             bb = io.BytesIO()
