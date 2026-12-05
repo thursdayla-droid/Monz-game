@@ -8,7 +8,7 @@ import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem, type
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
 import { gearArt, gearDesc } from '../core/rpg/gearInfo';
-import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, weaponRole, HEAD_LIST, WEAPON_LIST } from '../core/rpg/roles';
+import { ALL_GACHA, ALL_WEAPONS, BODY_LIST, CHARM_LIST, weaponRole, HEAD_LIST, WEAPON_LIST, ROLE_PICKS, ROLE_OF, START_WEAPON, GEAR_ICON } from '../core/rpg/roles';
 import { UI_FONT } from '../ui/paint';
 import { useArtHtml } from './advIcons';
 import { curRoom, newCode, NET_ERROR_TEXT, OnlineRoom, ROOM_MAX, setRoom } from '../net/online';
@@ -41,6 +41,19 @@ export const TOWN_CSS = `
 .adv .story{position:absolute;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:900 min(34px,6vh) ${UI_FONT};text-align:center;gap:14px}
 .adv .story small{font-size:14px;color:#8a809a}
 .adv .story .art{font-size:min(110px,22vh)}
+.adv .jobsel{position:absolute;inset:0;z-index:31;background:#050308;color:#fff;font-family:${UI_FONT};display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 14px);gap:10px;overflow:auto}
+.adv .jobsel h2{margin:0;font-size:min(26px,5vh);color:#ffd23a;text-align:center}
+.adv .jobsel .sub{font-size:14px;color:#a89cb8;text-align:center;line-height:1.5}
+.adv .jobsel .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;width:min(800px,100%)}
+.adv .jobsel .job{display:flex;align-items:center;gap:8px;text-align:left;font:900 16px ${UI_FONT};padding:8px 10px;border-radius:12px;border:2px solid #3a2c50;background:#150e20;color:#fff}
+.adv .jobsel .job img{width:40px;height:40px;object-fit:contain;flex:0 0 40px}
+.adv .jobsel .job small{display:block;font-size:11px;font-weight:700;color:#b8acc8;line-height:1.35}
+.adv .jobsel .job.cur{border-color:#7ad8ff}
+.adv .jobsel .job.on{border-color:#ffd23a;background:#2a1c40}
+.adv .jobsel .row{display:flex;gap:10px;width:min(800px,100%)}
+.adv .jobsel .row button{flex:1;font:900 18px ${UI_FONT};padding:11px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c}
+.adv .jobsel .row button.no{background:#5a5068;color:#fff}
+.adv .jobsel .row button:disabled{opacity:.4}
 .adv .story.pic{justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 18px);background-size:cover;background-position:center}
 .adv .story.pic>div{background:#000a;padding:8px 22px;border-radius:12px}
 .adv .story.pic small{background:#000a;padding:2px 10px;border-radius:8px;color:#c8bcd8}
@@ -274,6 +287,50 @@ export function showIntro(root: HTMLElement, name: string, done: () => void, spe
       el.remove();
       done();
     } else show();
+  });
+}
+
+/**
+ * ロール(職業)を えらぶ 暗い 画面(2026-12-05 企画者「一番 最初に 冒険 入った 時、3枚絵が おわった 後、暗い 画面で 職業を 選ぶ」)。
+ * cur = 今の ロール(手形で 変える 時)。onCancel が ない 時は とじられない(はじめの 1回)
+ */
+export function showRoleSelect(root: HTMLElement, pick: (sp: string) => void, opt: { cur?: string; onCancel?: () => void } = {}): void {
+  const el = document.createElement('div');
+  el.className = 'jobsel';
+  root.appendChild(el);
+  let sel = '';
+  const draw = () => {
+    const r = ROLE_PICKS.find((x) => x.sp === sel);
+    el.innerHTML = `<h2>${opt.cur ? '職業を 変える' : '職業を えらぼう'}</h2>
+      <div class="sub">${opt.cur ? '今の 職業の 武器は 使えなく なるよ' : 'えらんだ 職業の 武器と 技を 覚えるよ'}</div>
+      <div class="grid">${ROLE_PICKS.map((x) => {
+        const w = START_WEAPON[ROLE_OF[x.sp] ?? '拳闘士'];
+        const ic = GEAR_ICON[w];
+        return `<button class="job${x.sp === sel ? ' on' : ''}${x.sp === opt.cur ? ' cur' : ''}" data-sp="${x.sp}">${ic ? `<img src="${assetUrl(ic)}" alt="">` : ''}<span>${x.name}${x.sp === opt.cur ? '（今）' : ''}<small>${x.desc}</small></span></button>`;
+      }).join('')}</div>
+      <div class="row">${opt.onCancel ? '<button class="no">やめる</button>' : ''}<button class="go"${!r || sel === opt.cur ? ' disabled' : ''}>${r ? `${r.name}に する` : 'えらんでね'}</button></div>`;
+  };
+  draw();
+  el.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const job = t.closest('.job') as HTMLElement | null;
+    if (job) {
+      audio.se('tap');
+      sel = job.dataset.sp ?? '';
+      draw();
+      return;
+    }
+    if (t.closest('.no')) {
+      audio.se('tap');
+      el.remove();
+      opt.onCancel?.();
+      return;
+    }
+    if (t.closest('.go') && sel && sel !== opt.cur) {
+      audio.se('tap');
+      el.remove();
+      pick(sel);
+    }
   });
 }
 
@@ -696,6 +753,12 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
         const to = toBox ? ctx.box().map((x) => ({ ...x })) : ctx.bag();
         const it = from[i];
         if (!it) return;
+        // 職業変更手形は 倉庫に 入れられない(2026-12-05)
+        if (toBox && it.kind === 'herb' && it.use === 'job') {
+          audio.se('back');
+          draw('職業変更手形は 倉庫に 入れられない。');
+          return;
+        }
         const want = itemCount(it);
         const test = to.map((x) => ({ ...x }));
         const fit = addToBag(test, { ...it }, toBox ? ctx.boxCap() : ctx.bagCap());

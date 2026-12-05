@@ -402,9 +402,9 @@ export const SLOT_NAMES: Record<GearSlot, string> = { head: 'アタマ', armor: 
  * 2026-12-01 企画者 OK: 回復 3種・しばらく 少し 強く なる 4種(強く なりすぎない)・よみがえりの葉(有料ジェム だけ)。
  * buff = 強く なる 種類(30秒くらい・同じ 物は 時間が のび直す だけ・別の 種類は いっしょに 使える)。revive = 倒れた 時に 使う
  */
-export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf' | 'link';
+export type UseKind = 'berry' | 'potion' | 'kit' | 'candy' | 'cookie' | 'drink' | 'gum' | 'leaf' | 'link' | 'job';
 export type ItemBuff = 'atk' | 'def' | 'spd' | 'cd';
-export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; lure?: boolean; desc: string }> = {
+export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: ItemBuff; revive?: boolean; lure?: boolean; job?: boolean; desc: string }> = {
   // 2026-12-01 企画者「1番 良い 回復で HPの 半分 ぐらい」
   berry: { name: '木の実', heal: 0.2, desc: 'HPを 少し 回復する' },
   potion: { name: 'ポーション', heal: 0.35, desc: 'HPを まあまあ 回復する' },
@@ -415,6 +415,8 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
   gum: { name: 'ひらめきガム', heal: 0, buff: 'cd', desc: 'しばらく 技の 待ち時間が 少し 短く なる' },
   leaf: { name: 'よみがえりの葉', heal: 0.5, revive: true, desc: '倒れた 時に 使うと その場で 起き上がる' },
   // 2026-12-04 企画者「リンクベリーは セットすると ドラッグして 投げる。雑魚キャラは 向かって いき 食べる。食べると 仲間に なる」
+  // 2026-12-05 企画者「装備屋で 職業変更手形を 1000 ジェムで ずっと 売る。捨てられず、使用したら ロール 変更 可能」
+  job: { name: '職業変更手形', heal: 0, job: true, desc: '使うと 職業を 変えられる（捨てる・売る・倉庫は できない）' },
   link: { name: 'リンクベリー', heal: 0, lure: true, desc: '投げると 敵が 食べに くる。食べると 手下に なる ことが ある（ソロ限定）' },
 };
 /**
@@ -3425,9 +3427,12 @@ export function equipStartWeapon(s: AdvState, name: string, list?: string[]): vo
   applyGear(s);
 }
 
+/** 捨てられない 物(職業変更手形。2026-12-05 企画者「捨てられず」) */
+export const noDrop = (it: AdvItem | undefined): boolean => !!it && it.kind === 'herb' && it.use === 'job';
+
 /** 持ち物を すてる(2026-11-28 企画者「持ち物から アイテムを 捨てる 事が できる ように」)。床には 落とさず 消える。できたら true */
 export function discardBagItem(s: AdvState, index: number): boolean {
-  if (!s.bag[index]) return false;
+  if (!s.bag[index] || noDrop(s.bag[index])) return false;
   s.bag.splice(index, 1);
   return true;
 }
@@ -3487,7 +3492,7 @@ export function giveUp(s: AdvState): void {
 
 /** 持ち物を 足もとに 落とす(2026-12-01 企画者「アイテムは 落とせる ように。数が ある 物は 何個 落とすか 決められる」)。いちど 離れる までは 拾わない */
 export function dropBagItem(s: AdvState, index: number, count = 1): boolean {
-  if (s.player.act === 'dead') return false;
+  if (s.player.act === 'dead' || noDrop(s.bag[index])) return false;
   const it = takeFromBag(s.bag, index, count);
   if (!it) return false;
   putDrop(s, s.player.x, s.player.z, it);
@@ -3503,6 +3508,8 @@ export function useBagItem(s: AdvState, index: number): boolean {
     const U = USE_ITEMS[it.use ?? 'berry'];
     // よみがえりの葉は 倒れた 時だけ(reviveLeaf)
     if (U.revive) return false;
+    // 職業変更手形は 画面の ほうで(ロールを えらぶ 画面)
+    if (U.job) return false;
     // リンクベリー: 前へ 投げる(すぐ 使う 枠から なら ドラッグで ねらえる)
     if (U.lure) return throwLink(s, s.player.face, TAME.far * 0.7);
     if (U.buff) {
@@ -3666,7 +3673,7 @@ export const quickOf = (s: AdvState): (UseKind | null)[] => (s.quick && s.quick.
 /** 枠 k に 消費アイテムの 種類を セット(同じ 種類が もう 一方に あれば 入れかえ・同じ 枠に 同じ 物なら はずす) */
 export function setQuick(s: AdvState, k: number, kind: UseKind | null): void {
   // よみがえりの葉は 倒れた 時に 聞く ので 入れない
-  if (kind && USE_ITEMS[kind].revive) return;
+  if (kind && (USE_ITEMS[kind].revive || USE_ITEMS[kind].job)) return;
   const q = [...quickOf(s)];
   if (q[k] === kind) q[k] = null;
   else {

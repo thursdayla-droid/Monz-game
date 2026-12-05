@@ -22,6 +22,25 @@ export const ROLE_OF: Record<string, Role> = {
   puni: 'ネクロマンサー',
 };
 
+/**
+ * えらべる ロール(2026-12-05 企画者「冒険は 最初に 好きな ロールに 決められる。各キャラの ロールに 名前。選んだ ロールの 武器・スキルを 覚える」
+ * 「ロールの 名前 OK」「ゲームマスターは クラウニーのみで 出さなくて 良い」)。
+ * ロール = 各キャラの 戦い方(sp = もとの キャラ。武器・技・強みは その キャラと 同じ)。強みの 文は【仮】
+ */
+export const ROLE_PICKS: { sp: string; name: string; desc: string }[] = [
+  { sp: 'zipp', name: '雷光剣士', desc: '雷を まとった 剣で すばやく 斬る' },
+  { sp: 'riot', name: '炎牙剣士', desc: '炎の 重い 一撃。ピンチで 強く なる' },
+  { sp: 'bunk', name: '拳闘士', desc: '拳の 連打と 気弾で 戦う' },
+  { sp: 'grit', name: '鉄拳闘士', desc: '大きい 拳。固く なって 自分を 回復' },
+  { sp: 'snek', name: '毒影の狩人', desc: '毒の 矢・罠・影で ねらう' },
+  { sp: 'vybe', name: '雷鳴の射手', desc: '動き ながら 撃つ 雷の 弓' },
+  { sp: 'klak', name: '魔導士', desc: 'まとめて 当てる 魔法と 大きな 一撃' },
+  { sp: 'mofu', name: '花の僧侶', desc: '回復と 守り。眠らせて 安全に' },
+  { sp: 'shellz', name: '氷水の僧侶', desc: '氷の 魔法と 回復' },
+  { sp: 'puni', name: 'ネクロマンサー', desc: '手下を 呼んで 呪いで 戦う' },
+];
+export const rolePickName = (sp: string): string => ROLE_PICKS.find((r) => r.sp === sp)?.name ?? (ROLE_OF[sp] ?? '');
+
 /** 擬人化RPG だけの 技(企画者 OK 2026-11-27)。数字は 型と 強さから 計算【仮】 */
 const RPG_ROWS: TechRow[] = [
   // BUNK(拳闘士)の 専用技

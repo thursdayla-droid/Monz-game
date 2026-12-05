@@ -22,10 +22,12 @@ export const SHOP = {
   /** 下から 3番目の 頭・体(騎士の かぶと・騎士の 鎧)。2026-12-04 企画者「騎士セットは 2,000 ずつ」 */
   armorPrice3: 2000,
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
-  usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100 } as Record<UseKind, number>,
+  usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100, job: 0 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
   /** 2026-12-05 企画者「よみがえりの葉は ショップで ジェムで 常に 買える。100ジェム」 */
   leafGem: 100,
+  /** 職業変更手形(2026-12-05 企画者「1000 ジェム」) */
+  jobGem: 1000,
   /** 倒れた 時の その場で 復活(ジェム)【仮】(2026-12-01 企画者「復活(有料ジェム)」) */
   reviveGem: 50,
   /** 持ち物・倉庫の 枠を 10 ふやす ジェム(2026-12-03 企画者「持ち物の 枠 10 増やすのに 100ジェム・倉庫も 100ジェム」) */
@@ -53,7 +55,7 @@ export const SHOP = {
 export function sellPrice(it: AdvItem): number {
   if (it.kind === 'gear') return SHOP.sellGear[it.rank];
   // ジェムで 買う 物は 売れない
-  if (it.use === 'leaf') return 0;
+  if (it.use === 'leaf' || it.use === 'job') return 0;
   return Math.floor(SHOP.usePrice[it.use ?? 'berry'] * SHOP.sellUseRate);
 }
 
@@ -88,6 +90,8 @@ export function shopStock(_level: number, weapons: string[], opened = true, open
   if (opened2) for (const u of ['cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   // よみがえりの葉: いつでも ジェムで(2026-12-05 企画者)
   out.push({ kind: 'use', use: 'leaf', price: SHOP.leafGem, gem: true });
+  // 職業変更手形: いつでも 1000 ジェム(2026-12-05 企画者)
+  out.push({ kind: 'use', use: 'job', price: SHOP.jobGem, gem: true });
   return out;
 }
 

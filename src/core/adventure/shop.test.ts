@@ -89,18 +89,36 @@ describe('10階の ボスを 倒す まで(2026-12-02)', () => {
     const st = shopStock(50, WEAPON_LIST.剣士, false);
     expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual([WEAPON_LIST.剣士[0]]);
     expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', 'セットアップ']);
-    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'leaf']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'leaf', 'job']);
   });
   it('倒したら 下位 2種目の 武器・目出し帽 鎖のずきん・セットアップ 鎖かたびら・ポーション と ちからのアメ が 増える', () => {
     const st = shopStock(1, WEAPON_LIST.剣士, true);
     expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 2));
     expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', 'セットアップ', '鎖かたびら']);
-    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'leaf']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'leaf', 'job']);
   });  it('20 の ボスを 倒したら 下位 3種目と クッキー・ドリンク・ガム(救急箱は なし)', () => {
     const st = shopStock(1, WEAPON_LIST.剣士, true, true);
     expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 3));
     expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', '騎士のかぶと', 'セットアップ', '鎖かたびら', '騎士の鎧']);
-    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'cookie', 'drink', 'gum', 'leaf']);
+    expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'cookie', 'drink', 'gum', 'leaf', 'job']);
     expect(st.find((x) => x.kind === 'use' && x.use === 'leaf')).toMatchObject({ price: 100, gem: true });
+  });
+});
+
+describe('職業変更手形 (2026-12-05)', () => {
+  it('装備屋に いつも 1000 ジェムで ある・売れない・捨てられない', async () => {
+    const { sellPrice } = await import('./shop');
+    const { noDrop, setQuick } = await import('./sim');
+    const { ROLE_PICKS } = await import('../rpg/roles');
+    const it0 = shopStock(1, ['ストリートソード']).find((x) => x.kind === 'use' && x.use === 'job');
+    expect(it0).toMatchObject({ price: 1000, gem: true });
+    const t = { kind: 'herb' as const, use: 'job' as const, rank: 'D' as const };
+    expect(sellPrice(t as never)).toBe(0);
+    expect(noDrop(t as never)).toBe(true);
+    const s = { quick: [null, null, null, null] } as never;
+    setQuick(s, 0, 'job');
+    expect((s as { quick: unknown[] }).quick[0]).toBeNull();
+    expect(ROLE_PICKS.length).toBe(10);
+    expect(ROLE_PICKS.some((r) => r.sp === 'crownie')).toBe(false);
   });
 });

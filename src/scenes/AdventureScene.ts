@@ -9,7 +9,7 @@ import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
 import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
-import { holdToInfo, showBox, showGacha, showHideout, showIntro, showShop, showStall, showRanch, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
@@ -23,7 +23,7 @@ import { addStats, autoGrowthAt, speciesStats, STAT_LABELS, type StatBlock, type
 import type { SpeciesId } from '../core/species';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { modelFor } from '../core/roster';
-import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc, CHARM_SKILL, isCharmSkill } from '../core/rpg/roles';
+import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc, ROLE_PICKS, rolePickName, CHARM_SKILL, isCharmSkill } from '../core/rpg/roles';
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
@@ -37,11 +37,21 @@ const rpgPixel = { on: false };
 const rpgPick = { i: -1 };
 /** ロールの 名前(画面用)。クラウニーは 全部の 武器【仮】 */
 // 2026-12-02 企画者「クラウニーの ロールは オールラウンダー じゃなくて ゲームマスター」
-const roleLabel = (sp: string): string => (ANY_WEAPON.has(sp) ? 'ゲームマスター' : ROLE_OF[sp] ?? '');
+const roleLabel = (sp: string): string => (ANY_WEAPON.has(sp) ? 'ゲームマスター' : rolePickName(sp));
 const rpgSp = (): string => {
   // はじめは 自分の MONZ の 種族(擬人化の モデルが あれば)
   if (rpgPick.i < 0) rpgPick.i = Math.max(0, RPG_SPECIES.indexOf(partnerEntrant().entrant.species));
   return RPG_SPECIES[rpgPick.i] ?? 'bunk';
+};
+/**
+ * ロール(2026-12-05 企画者「好きな ロールに 決められる」)。もとの キャラの 名前(武器・技・強みは その キャラの もの)。
+ * えらんで いない(前から 冒険して いる キャラ)・クラウニーは その キャラ 自身
+ */
+const roleSp = (): string => {
+  const sp = rpgSp();
+  if (ANY_WEAPON.has(sp)) return sp;
+  const r = loadLife().adv?.inv?.[sp]?.role;
+  return r && ROLE_PICKS.some((x) => x.sp === r) ? r : sp;
 };
 
 /** 技の 名前 → 冒険で 使う 技 */
@@ -204,6 +214,8 @@ export class AdventureScene extends Phaser.Scene {
   private bagOpen = false;
   /** 持ち物を とじる・描きなおす(開いて いる 時だけ) */
   private bagClose: (() => void) | null = null;
+  /** はじめての キャラ: ロール(職業)を えらぶ まで 保存 しない(2026-12-05) */
+  private rolePending = false;
   private bagRedraw: (() => void) | null = null;
   /** 長押しで ねらっている 技と 向き */
   private aim: { slot: number; dir: number | null } | null = null;
@@ -270,7 +282,7 @@ export class AdventureScene extends Phaser.Scene {
     this.slotCount = Math.min(4, slotsAt(this.level));
     // 擬人化RPG の 試作: ロールの 専用技 ＋ しぼった BUNK の 技(2026-11-27 企画者 OK)。保存は しない(お世話の 技は 変えない)
     if (rpgTest()) {
-      this.learned = rpgLearned(rpgSp(), this.level);
+      this.learned = rpgLearned(roleSp(), this.level);
       // 2026-12-04 リンクベリーを 手に 入れた ことが あれば ソウルシード
       if (loadLife().adv?.soul) this.learned = [...this.learned, SOUL_SEED];
       // 2026-12-01 企画者「基本的に セッティング したら 勝手に 変更 しないで」→ 自分で セットした 技が あれば その まま(はじめて だけ 新しい 技を 入れる)
@@ -306,20 +318,20 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化は 武器で 打つ(MONZ の 電撃ダッシュ・ムチ などは 使わない)
     // 弓矢は 矢を 飛ばす(2026-11-28 SNEK)
     // 魔法使いは 魔法の 玉(2026-11-29 KLAK)
-    if (rpgTest()) this.state.jab = ROLE_OF[rpgSp()] === '弓矢' ? 'arrow' : ROLE_OF[rpgSp()] === '魔法使い' ? 'magic' : ROLE_OF[rpgSp()] === '僧侶' ? 'holy' : ROLE_OF[rpgSp()] === 'ネクロマンサー' ? 'necro' : 'punch';
-    if (rpgTest()) this.state.brawler = ROLE_OF[rpgSp()] === '拳闘士' && !ANY_WEAPON.has(rpgSp());
+    if (rpgTest()) this.state.jab = ROLE_OF[roleSp()] === '弓矢' ? 'arrow' : ROLE_OF[roleSp()] === '魔法使い' ? 'magic' : ROLE_OF[roleSp()] === '僧侶' ? 'holy' : ROLE_OF[roleSp()] === 'ネクロマンサー' ? 'necro' : 'punch';
+    if (rpgTest()) this.state.brawler = ROLE_OF[roleSp()] === '拳闘士' && !ANY_WEAPON.has(roleSp());
     // クラウニー: 全部の 武器を 持てる。持った 武器で 通常攻撃が 変わる(2026-11-30 企画者)
     // RIOT: HP 半分 以下で 怒り(攻撃 アップ)【案】
-    if (rpgTest() && rpgSp() === 'riot') this.state.rage = true;
+    if (rpgTest() && roleSp() === 'riot') this.state.rage = true;
     // SHELLZ: 魔法と 僧侶の ハーフ。通常攻撃は 魔法使いと 同じ(2026-11-30 企画者)
-    if (rpgTest() && rpgSp() === 'shellz') this.state.jab = 'magic';
+    if (rpgTest() && roleSp() === 'shellz') this.state.jab = 'magic';
     // GRIT: パンチ系の 技は 遅いけど 大きい 拳で 強い(2026-11-30 企画者)
-    if (rpgTest() && rpgSp() === 'grit') this.state.heavyFist = true;
-    if (rpgTest() && ANY_WEAPON.has(rpgSp())) {
+    if (rpgTest() && roleSp() === 'grit') this.state.heavyFist = true;
+    if (rpgTest() && ANY_WEAPON.has(roleSp())) {
       this.state.anyWeapon = true;
       this.state.jabForm = formAt(this.level);
     }
-    if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(rpgSp() === 'shellz' ? '魔法使い' : ROLE_OF[rpgSp()] ?? '拳闘士', formAt(this.level));
+    if (rpgTest()) this.state.jabBase = this.state.jabReach = rpgJabReach(roleSp() === 'shellz' ? '魔法使い' : ROLE_OF[roleSp()] ?? '拳闘士', formAt(this.level));
     if (advRun.carry) {
       this.state.bag = advRun.carry.bag;
       this.state.gear = advRun.carry.gear;
@@ -336,8 +348,10 @@ export class AdventureScene extends Phaser.Scene {
         this.state.quick = inv.quick as AdvState['quick'];
       }
     }
-    if (rpgTest()) this.state.gachaOk = GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'] ?? [];
-    if (rpgTest()) equipStartWeapon(this.state, this.state.gear.weapon?.name ?? START_WEAPON[ROLE_OF[rpgSp()] ?? '拳闘士'], ANY_WEAPON.has(rpgSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[rpgSp()] ?? '拳闘士']);
+    // ロールを まだ えらんで いない キャラ(はじめての 冒険)。クラウニーは ゲームマスター の まま(2026-12-05 企画者)
+    this.rolePending = rpgTest() && !ANY_WEAPON.has(rpgSp()) && !loadLife().adv?.inv?.[rpgSp()];
+    if (rpgTest()) this.state.gachaOk = GACHA_WEAPONS[ROLE_OF[roleSp()] ?? '拳闘士'] ?? [];
+    if (rpgTest()) equipStartWeapon(this.state, this.state.gear.weapon?.name ?? START_WEAPON[ROLE_OF[roleSp()] ?? '拳闘士'], ANY_WEAPON.has(roleSp()) ? ALL_WEAPONS : WEAPON_LIST[ROLE_OF[roleSp()] ?? '拳闘士']);
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
       // 牧場は ワールド3 に 行って から(確認用: W3 ためし ON でも)
@@ -367,11 +381,14 @@ export class AdventureScene extends Phaser.Scene {
         rpgSp() !== me.species ? rpgSp().toUpperCase() : me.name,
         () => {
           new LifeRecord(loadLife()).setAdv({ intro: true });
-          this.townTour();
+          // 2026-12-05 企画者「3枚絵が おわった 後、暗い 画面で 職業を 選ぶ。その あと、街の 説明」
+          if (this.rolePending) this.chooseRole();
+          else this.townTour();
         },
         rpgSp(),
       );
-    } else if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.tour) this.townTour();
+    } else if (this.rolePending) this.chooseRole();
+    else if (rpgTest() && advPlace.kind === 'town' && !loadLife().adv?.tour) this.townTour();
     // 倒れて ワールドに もどった(2026-12-01 企画者「60秒後に 自動的に ワールドに 戻す」)→ アジトで 地図を 開く
     if (rpgTest() && advPlace.kind === 'hideout' && advPlace.openMap) {
       advPlace.openMap = false;
@@ -465,7 +482,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(rpgSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -737,7 +754,7 @@ export class AdventureScene extends Phaser.Scene {
         $('.devWn').addEventListener('click', () => {
           const w = this.state.gear.weapon;
           // ガチャの 武器も ためせる(確認用だけ。落ちは しない)
-          const list = [...(this.state.weapons ?? []), ...(ANY_WEAPON.has(rpgSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'])];
+          const list = [...(this.state.weapons ?? []), ...(ANY_WEAPON.has(roleSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[roleSp()] ?? '拳闘士'])];
           if (!w || !list.length) return;
           w.name = list[(list.indexOf(w.name ?? '') + 1) % list.length];
           equipStartWeapon(this.state, w.name);
@@ -772,7 +789,7 @@ export class AdventureScene extends Phaser.Scene {
     }
     // 擬人化RPG の 試作(2026-11-26。確認用ページ --rpg だけ): 企画者の BUNK 擬人化 モデルで 路地裏を 動く
     const pick = rpgTest() ? { file: RPG_MODEL[rpgSp()], form: 1, height: 1.75, bones: true, amp: 1, rig: 'auto' as const } : modelFor(me.species, this.level);
-    this.view = new DungeonView(canvas, this.state, me, pick, rpgTest() ? { ...rpgPixel, get on() { return rpgPixel.on; }, role: ROLE_OF[rpgSp()] } : null);
+    this.view = new DungeonView(canvas, this.state, me, pick, rpgTest() ? { ...rpgPixel, get on() { return rpgPixel.on; }, role: ROLE_OF[roleSp()] } : null);
     this.resize();
   }
 
@@ -1001,12 +1018,65 @@ export class AdventureScene extends Phaser.Scene {
     if (!pt || pt.kind !== s.petKind || (s.petLv ?? 1) < (pt.lv ?? 1)) return;
     rec.setAdv({ pet: { ...pt, lv: s.petLv ?? 1, exp: s.petExp ?? 0 } });
   }
+  /** はじめての ロール えらび(とじられない)。えらんだら 保存して 入り なおす(→ 街の 説明) */
+  private chooseRole(): void {
+    if (!this.root) return;
+    showRoleSelect(this.root, (sp) => {
+      const rec = new LifeRecord(loadLife());
+      // 持ち物は そのまま。武器は えらんだ ロールの 初めの 武器に(入り なおした 時に つく)
+      this.state.gear.weapon = undefined;
+      rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { role: sp, bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
+      this.rolePending = false;
+      this.scene.restart();
+    });
+  }
+
+  /**
+   * 職業変更手形を 使う(2026-12-05 企画者「使用したら ロール 変更 可能。現在の ロールの 武器は 使えなく なり、新しい ロールの スキルを 使える」)。
+   * えらんだ 時だけ 手形が へる(やめたら そのまま)。今の 武器は 持ち物へ・新しい ロールの 初めの 武器(D)を 装備・技は 新しい ロールの もの
+   */
+  private useJobTicket(): void {
+    if (!this.root || !this.state) return;
+    if (ANY_WEAPON.has(rpgSp())) {
+      this.message('ゲームマスターは 職業を 変えられない');
+      return;
+    }
+    // 冒険の 中では 使えない(街・アジト・お店で)
+    if (!this.state.place) {
+      this.message('街で 使ってね');
+      return;
+    }
+    showRoleSelect(
+      this.root,
+      (sp) => {
+        const s = this.state;
+        const ti = s.bag.findIndex((b) => b.kind === 'herb' && b.use === 'job');
+        if (ti < 0) return;
+        const bag = s.bag.map((x) => ({ ...x }));
+        takeFromBag(bag, ti, 1);
+        const w = s.gear.weapon;
+        if (w && addToBag(bag, w, bagCap(s)) === 0) {
+          audio.se('back');
+          this.message('持ち物が いっぱい。武器を しまう 場所を あけてね');
+          return;
+        }
+        s.bag = bag;
+        s.gear.weapon = undefined;
+        const rec = new LifeRecord(loadLife());
+        rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { role: sp, bag: s.bag, gear: s.gear as Record<string, unknown>, quick: s.quick ?? [] } } });
+        audio.se('select');
+        this.scene.restart();
+      },
+      { cur: roleSp(), onCancel: () => undefined },
+    );
+  }
+
   private saveInv(): void {
     this.savePet();
-    if (!rpgTest() || !this.state) return;
+    if (!rpgTest() || !this.state || this.rolePending) return;
     const rec = new LifeRecord(loadLife());
     const old = rec.adv.inv?.[rpgSp()];
-    rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...(old?.techs ? { techs: old.techs } : {}), bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
+    rec.setAdv({ inv: { ...(rec.adv.inv ?? {}), [rpgSp()]: { ...(old?.techs ? { techs: old.techs } : {}), ...(old?.role ? { role: old.role } : {}), bag: this.state.bag, gear: this.state.gear as Record<string, unknown>, quick: this.state.quick ?? [] } } });
   }
 
   /** 店・ガチャ・倉庫・露店で 使う 中身 */
@@ -1016,7 +1086,7 @@ export class AdventureScene extends Phaser.Scene {
       opened: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP,
       opened2: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 2,
       weapons: this.state.weapons ?? [],
-      special: ANY_WEAPON.has(rpgSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[rpgSp()] ?? '拳闘士'],
+      special: ANY_WEAPON.has(roleSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[roleSp()] ?? '拳闘士'],
       coins: () => loadLife().coins,
       gems: () => loadLife().adv?.gems ?? 0,
       spendCoins: (n) => {
@@ -1990,6 +2060,13 @@ export class AdventureScene extends Phaser.Scene {
     const doUse = (): void => {
       {
         const it0 = pick !== null ? this.state.bag[pick] : undefined;
+        // 職業変更手形: ロールを えらぶ 画面(2026-12-05)
+        if (it0?.kind === 'herb' && it0.use === 'job') {
+          audio.se('tap');
+          close();
+          this.useJobTicket();
+          return;
+        }
         const ok = pick !== null && useBagItem(this.state, pick);
         // 回復・強く なる 物は 回復の 音
         audio.se(ok ? (it0?.kind === 'herb' ? 'mcHeal' : 'select') : 'back');
@@ -2098,7 +2175,7 @@ export class AdventureScene extends Phaser.Scene {
       // 持てない 武器(ほかの ロールの 武器)は 装備 できない
       const cant = it.kind === 'gear' && it.slot === 'weapon' && !canEquip(this.state, it.name);
       const useBtn = cant ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">このキャラは 使えない</button>` : U?.revive ? `<button disabled style="${B};background:#5a5068;color:#c8bcd8">倒れた 時に 使う</button>` : `<button class="mUse" style="${B};background:#ffd23a;color:#16101c">${it.kind === 'herb' ? '使う' : '装備する'}</button>`;
-      return `<span style="color:#fff;font-size:13px">${nm}${U ? `<small style="display:block;font-size:10px;color:#c8bcd8">${U.desc}</small>` : ''}</span>${useBtn}<button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button><button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
+      return `<span style="color:#fff;font-size:13px">${nm}${U ? `<small style="display:block;font-size:10px;color:#c8bcd8">${U.desc}</small>` : ''}</span>${useBtn}${U?.job ? '' : `<button class="mDrop" style="${B};background:#ff4a5a;color:#fff">落とす</button>`}<button class="mCancel" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">やめる</button>`;
     };
     this.bagClose = close;
     this.bagRedraw = () => {

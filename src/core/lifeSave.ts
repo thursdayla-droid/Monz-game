@@ -131,7 +131,7 @@ export interface AdvSave {
   reach?: number;
   gems?: number;
   /** キャラごとの 持ち物・装備・すぐ 使う 枠(形は 冒険の まま。冒険の 中で たしかめる) */
-  inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[]; techs?: string[] }>;
+  inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[]; techs?: string[]; /** えらんだ ロール(もとの キャラ。2026-12-05。ない = その キャラの ロール) */ role?: string }>;
   /** 街の 倉庫(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。みんなで 1つ【仮】 */
   box?: unknown[];
   /** 倉庫の 枠(30〜100。課金で 10ずつ) */
@@ -170,9 +170,9 @@ function fixAdv(raw: unknown): AdvSave {
   const inv: AdvSave['inv'] = {};
   if (d.inv && typeof d.inv === 'object')
     for (const [k, v] of Object.entries(d.inv as Record<string, unknown>)) {
-      const o = v as { bag?: unknown; gear?: unknown; quick?: unknown; techs?: unknown };
+      const o = v as { bag?: unknown; gear?: unknown; quick?: unknown; techs?: unknown; role?: unknown };
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
-      if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}) };
+      if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
   return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 3) } : {}) };
 }
