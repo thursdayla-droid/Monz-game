@@ -69,6 +69,8 @@ function advTech(id: string | undefined): AdvTech | null {
   return { id, kind: t.kind, power: t.power ?? 0, cooldown: Math.max(2, t.cooldown), element: t.element, effect: t.effect ?? 'なし', strength: t.strength };
 }
 import { DungeonView, ecoMode, type FriendPose } from '../render/dungeonView';
+import { ECO } from '../render/eco';
+const ECO_PIXEL = ECO.pixel;
 import { curRoom, type OnlineRoom } from '../net/online';
 import { takeLeaf, netHeal, netHealArea, type HealArea, dropAlly, netAddMob, netHurt, netKill, netMobHit, netSolve, netBox, netPress, netCrate, netDrop, netPick, netHouse, netMobFires, netChest, setAlly, type Field, type Shot, type Actor, type AdvEvent, type MobKind } from '../core/adventure/sim';
 import { UI_FONT } from '../ui/paint';
@@ -801,6 +803,7 @@ export class AdventureScene extends Phaser.Scene {
       if (rpgTest())
         $('.devEco').addEventListener('click', () => {
           this.view?.setEco(!ecoMode.on);
+        this.pxNow = 0;
           $('.devEco').textContent = `省エネ：${ecoMode.on ? 'ON' : 'OFF'}`;
         });
       if (rpgTest())
@@ -817,7 +820,7 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化RPG の 試作(2026-11-26。確認用ページ --rpg だけ): 企画者の BUNK 擬人化 モデルで 路地裏を 動く
     const pick = rpgTest() ? { file: RPG_MODEL[rpgSp()], form: 1, height: 1.75, bones: true, amp: 1, rig: 'auto' as const } : modelFor(me.species, this.level);
     this.view = new DungeonView(canvas, this.state, me, pick, rpgTest() ? { ...rpgPixel, get on() { return rpgPixel.on; }, role: ROLE_OF[roleSp()] } : null);
-    if (isPreview() && devPixel.r !== 1.5) this.view.setPixel(devPixel.r);
+    this.pxNow = 0;
     this.resize();
   }
 
@@ -874,10 +877,18 @@ export class AdventureScene extends Phaser.Scene {
   /** 30コマ に する 時の たまった 時間(ms) */
   private frameAcc = 0;
   private fpsN = 0;
+  /** 今の 画面の 細かさ */
+  private pxNow = 0;
   private fpsAt = 0;
   update(_time: number, delta: number): void {
     if (!this.root || !this.view) return;
     // 2026-12-05 企画者「オンライン 携帯 熱く なる」→ オンライン中・省エネは 1秒 30コマ に した が「カクカク。嫌だな」→ やめた。確認用の ボタンだけ 残す
+    // 2026-12-05 企画者「オンラインの 時だけ 細かさ 1 に して」(携帯が 熱く なる ため。影・動きは そのまま)
+    const pxWant = curRoom() ? 1 : isPreview() ? devPixel.r : ecoMode.on ? ECO_PIXEL : 1.5;
+    if (pxWant !== this.pxNow) {
+      this.pxNow = pxWant;
+      this.view.setPixel(pxWant);
+    }
     if (fps30.on) {
       this.frameAcc += delta;
       if (this.frameAcc < 1000 / 30 - 6) return;
@@ -1806,6 +1817,7 @@ export class AdventureScene extends Phaser.Scene {
       }
       if (t.classList.contains('eco')) {
         this.view?.setEco(!ecoMode.on);
+        this.pxNow = 0;
         audio.se('select');
         const dv = root.querySelector('.devEco');
         if (dv) dv.textContent = `省エネ：${ecoMode.on ? 'ON' : 'OFF'}`;
