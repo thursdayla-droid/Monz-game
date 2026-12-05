@@ -169,7 +169,8 @@ for p in paths:
                         bb = io.BytesIO()
                         # 2026-11-24 STREET KING の ページが 冒険の しかけで 15MB を こえた → 74
                         # 2026-12-02 黒鉄の鎧で 冒険の ページが 15MB を こえた → 装備の 色の 絵は 70
-                        pim.save(bb, 'WEBP', quality=70 if B3D2 or ((ADV or RPG) and p.startswith(('assets/rpg/gear/', 'assets/rpg/boss_'))) else 74 if STORY else 82, method=6)
+                        # 2026-12-05 街の 絵(9枚)で 15MB を こえた → 冒険の ページの キャラの 色の 絵は 74
+                        pim.save(bb, 'WEBP', quality=70 if B3D2 or ((ADV or RPG) and p.startswith(('assets/rpg/gear/', 'assets/rpg/boss_'))) else 74 if STORY or ADV or RPG else 82, method=6)
                         data = bb.getvalue()
                         im['mimeType'] = 'image/webp'
                 except Exception:
@@ -304,9 +305,10 @@ for p in paths:
             data = bb.getvalue()
         elif (ADV or RPG) and p.startswith('assets/adventure/town_'):
             # 2026-12-05 街の 装備屋の 絵で 15MB を こえた → 確認用ページ だけ 560・quality 30(画面での 大きさは 同じ。ゲーム本体は そのまま)
+            # 2026-12-05 街の 絵(9枚)で また こえた → 400
             bb = io.BytesIO()
             im = Image.open(pub + p)
-            im.thumbnail((560, 560), Image.LANCZOS)
+            im.thumbnail((400, 400), Image.LANCZOS)
             im.save(bb, 'WEBP', quality=30, method=6)
             data = bb.getvalue()
         elif p.startswith('assets/mythclash/opponents/'):
