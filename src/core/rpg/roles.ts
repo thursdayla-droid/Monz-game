@@ -39,6 +39,12 @@ export const ROLE_PICKS: { sp: string; name: string; desc: string }[] = [
   { sp: 'shellz', name: '氷水の僧侶', desc: '氷の 魔法と 回復' },
   { sp: 'puni', name: 'ネクロマンサー', desc: '手下を 呼んで 呪いで 戦う' },
 ];
+/**
+ * 冒険で 見せる 技の 名前(2026-12-05 企画者「技の 名前 変えようか」「技の 名前 変更 OK」)。キャラの 名前が 入った 技だけ。
+ * 中身・お世話・MONZ RUMBLE の 名前は そのまま(見せる 時だけ)
+ */
+export const ADV_TECH_NAME: Record<string, string> = { バンクバッシュ: '鉄拳バッシュ', グリットプレス: '岩盤プレス', グリットタイタン: '鋼の巨人', ヴァイガルドライブ: '雷鳴ドライブ', ライオファング: '獅子の牙' };
+export const advTechName = (n: string): string => ADV_TECH_NAME[n] ?? n;
 export const rolePickName = (sp: string): string => ROLE_PICKS.find((r) => r.sp === sp)?.name ?? (ROLE_OF[sp] ?? '');
 
 /** 擬人化RPG だけの 技(企画者 OK 2026-11-27)。数字は 型と 強さから 計算【仮】 */

@@ -226,3 +226,4 @@
 - 2026-12-05 パソコンの キーボード：冒険・MONZ RUMBLE。はじめは 移動 WASD（矢印キーでも）・こうげき M・ガード N・ジャンプ スペース・技 U I J K・冒険の アイテム 1 2【仮】。設定の「キーの 設定」で 変えられる（パソコンの 時だけ）。`src/core/keyBinds.ts`・`src/ui/keyInput.ts`・`src/ui/keyConfig.ts`
 - 2026-12-05 冒険の 職業：はじめての キャラは 3枚絵の 後に 暗い 画面で 職業（10こ・キャラの 戦い方）を 選ぶ → 街の 説明。クラウニーは ゲームマスターの まま。前から 遊んで いる キャラは 今の まま。職業変更手形（装備屋・💎1000・落とせない/売れない/倉庫 不可）で 変えられる。`ROLE_PICKS`（`src/core/rpg/roles.ts`）・画面は `showRoleSelect`（`src/scenes/advTown.ts`）・保存は `adv.inv[種族].role`
 - 2026-12-05 みんなへの プレゼント：冒険に 入った 時に 1回 ジェム 2,000（`ALL_GIFTS`・保存 `adv.gifts`）
+- 2026-12-05 冒険の 技の 名前：キャラの 名前が 入った 5つは 冒険だけ 別の 名前（`ADV_TECH_NAME`・`src/core/rpg/roles.ts`）

@@ -23,7 +23,7 @@ import { addStats, autoGrowthAt, speciesStats, STAT_LABELS, type StatBlock, type
 import type { SpeciesId } from '../core/species';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { modelFor } from '../core/roster';
-import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc, ROLE_PICKS, rolePickName, CHARM_SKILL, isCharmSkill } from '../core/rpg/roles';
+import { isChargeTech, RPG_SPECIAL, GEAR_ICON, HEAD_MODEL, BODY_MODEL, ROLE_OF, ANY_WEAPON, ALL_WEAPONS, ALL_GACHA, RPG_MODEL, RPG_SPECIES, START_WEAPON, WEAPON_LIST, GACHA_WEAPONS, rpgLearned, rpgTechDesc, ROLE_PICKS, rolePickName, advTechName, CHARM_SKILL, isCharmSkill } from '../core/rpg/roles';
 
 /** 擬人化RPG の 試作(確認用ページ --rpg)。冒険の 画面を 借りて 試す */
 // 2026-11-28 企画者「冒険は、モンズは 全部 擬人化して やる」→ 擬人化の モデルが ある 種族は 冒険でも 擬人化(確認用ページは いつも)
@@ -575,7 +575,7 @@ export class AdventureScene extends Phaser.Scene {
       if (t && SELF_KINDS.has(t.kind)) b.classList.add('sup');
       // 2026-11-30 企画者「手下を 出す 技の ボタンは 緑 じゃなくて 紫」
       if (t && RPG_SPECIAL[getTech(t.id).name]?.minion) b.classList.add('summon');
-      b.title = this.techNames[i];
+      b.title = advTechName(this.techNames[i]);
       // 2026-11-07 企画者「技は 長押し しながら 打つ 方向 決めたい。離すと 発動」:
       // ボタンを おさえて 指を ずらすと その向きを ねらう(床に 矢印)。はなすと 発動。ずらさずに はなすと いちばん 近い 敵へ
       let pid: number | null = null;
@@ -1942,7 +1942,7 @@ export class AdventureScene extends Phaser.Scene {
             const lock = i >= this.slotCount;
             const off = !!id && isCharmSkill(getTech(id).name) && getTech(id).name !== this.charmSkill();
             const ds = off ? 'お守りを つけて いない ので 使えない' : id ? rpgTechDesc(getTech(id).name) ?? techDesc(getTech(id).name) : '';
-            return `<button class="ts ${sel === i ? 'on' : ''} ${lock ? 'lock' : ''}" data-s="${i}" style="position:relative">${'ABCD'[i]}<br>${lock ? 'まだ 使えない' : id ? `${chip(id)}${getTech(id).name}${pow(id)}<small style="display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3">${ds}</small>` : '― なし'}</button>`;
+            return `<button class="ts ${sel === i ? 'on' : ''} ${lock ? 'lock' : ''}" data-s="${i}" style="position:relative">${'ABCD'[i]}<br>${lock ? 'まだ 使えない' : id ? `${chip(id)}${advTechName(getTech(id).name)}${pow(id)}<small style="display:block;font-size:10px;font-weight:700;color:#c8bcd8;margin-top:3px;line-height:1.3">${ds}</small>` : '― なし'}</button>`;
           })
           .join('')}</div>
         <h3>おぼえている わざ<span style="font-size:12px;color:#fff">${this.learned.length}こ</span></h3>
@@ -1953,7 +1953,7 @@ export class AdventureScene extends Phaser.Scene {
             const ds = rpgTechDesc(nmv) ?? techDesc(nmv);
             // 2026-12-02 お守りの スキル: しるしを つける
             const tag = isCharmSkill(nmv) ? '<b style="display:inline-block;margin-right:4px;padding:0 5px;border-radius:5px;font-size:10px;background:#c89a2a;color:#fff">お守り</b>' : '';
-            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}" style="position:relative;padding-right:62px">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${tag}${nmv}${pow(id)}<small>${ds}</small></button>`;
+            return `<button class="tk ${u >= 0 ? 'used' : ''}" data-t="${id}" style="position:relative;padding-right:62px">${chip(id)}${u >= 0 ? `${'ABCD'[u]}:` : ''}${tag}${advTechName(nmv)}${pow(id)}<small>${ds}</small></button>`;
           })
           .join('')}</div>
         <div class="note">枠を さわってから わざを さわると 入れかわる（同じ わざを もう一度 さわると はずす）</div>
@@ -2331,7 +2331,7 @@ export class AdventureScene extends Phaser.Scene {
       b.disabled = !t;
       b.classList.toggle('sup', !!t && SELF_KINDS.has(t.kind));
       b.classList.toggle('summon', !!t && !!RPG_SPECIAL[getTech(t.id).name]?.minion);
-      b.title = this.techNames[Number(b.dataset.i)];
+      b.title = advTechName(this.techNames[Number(b.dataset.i)]);
     });
   }
 
