@@ -453,6 +453,7 @@ export class MonsterRig {
   }
   /** 頭と 体の 装備を 付けなおす(元の 形に もどして から) */
   private applyWear(): void {
+    (this.headObj?.userData.lining as THREE.Object3D | undefined)?.removeFromParent();
     this.headObj?.removeFromParent();
     this.headObj = null;
     this.bodyObj?.removeFromParent();
@@ -854,6 +855,7 @@ export class MonsterRig {
     holder.add(fit);
     // かぶとの てっぺんを 頭の てっぺんより 少し 上に(マスクの 首の 部分は 下に 出る)
     holder.position.set(c.x, hi.y + size.y * (0.1 - this.headDrop) - (ms.y * clampS(sy)) / 2, c.z);
+    const maskBottom = holder.position.y - (ms.y * clampS(sy)) / 2;
     this.body.add(holder);
     holder.updateMatrixWorld(true);
     head.attach(holder);
@@ -872,6 +874,13 @@ export class MonsterRig {
     // 頭の しん: 頭の 大きさの 半分くらい(かぶとの 中に かならず 入る)
     // てっぺんは マスクが へこんで いる ので 上下は 低く・少し 下に
     const Rc = new THREE.Vector3(size.x * 0.27, size.y * 0.14, size.z * 0.27);
+    const headW = (m: THREE.SkinnedMesh, i: number) => {
+      const si = m.geometry.attributes.skinIndex;
+      const sw = m.geometry.attributes.skinWeight;
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (hb.has(m.skeleton.bones[si.getComponent(i, k)])) w += sw.getComponent(i, k);
+      return w;
+    };
     this.model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh || m === this.bodyObj) return;
@@ -885,7 +894,8 @@ export class MonsterRig {
         m.applyBoneTransform(i, w);
         w.applyMatrix4(m.matrixWorld);
         const p = w.clone().applyMatrix4(toBody);
-        if (p.y < bottom) continue;
+        // 2026-12-05 企画者「目出し帽 首もと 補正」: 首まで おおう かぶとは 首より 下へ 出る 後ろ髪も 中へ(体の 点は さわらない)
+        if (p.y < bottom && (narrow || p.y < bottom - size.y * 1.0 || headW(m, i) < 0.3)) continue;
         const d = new THREE.Vector3((p.x - hc.x) / R.x, (p.y - hc.y) / R.y, (p.z - hc.z) / R.z);
         const len = d.length();
         // 頭の しん(かぶとより ずっと 小さい)より 外の 点を しんの 中へ。遠すぎる(腕 など)は さわらない
@@ -910,6 +920,28 @@ export class MonsterRig {
       }
     });
     for (const m of saved) (m.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    // 2026-12-05 企画者「穴から 中が 見えちゃうのよくない」: 首まで おおう かぶと(目出し帽 など)の 中に 黒い 裏地。
+    // 目・口の 穴と 首もとの すきまから 見えるのは 黒だけ
+    if (!narrow) {
+      const dark = new THREE.MeshBasicMaterial({ color: 0x0b0910 });
+      const lining = new THREE.Group();
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dark);
+      ball.scale.copy(R).multiplyScalar(0.84);
+      ball.position.copy(hc);
+      lining.add(ball);
+      // 首もと: かぶとの 下の はしから 頭の まん中まで
+      const nh = hc.y - maskBottom;
+      if (nh > 0) {
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 18, 1, true), dark);
+        neck.scale.set(R.x * 0.72, nh, R.z * 0.72);
+        neck.position.set(hc.x, maskBottom + nh / 2 + size.y * 0.04, hc.z);
+        lining.add(neck);
+      }
+      this.body.add(lining);
+      lining.updateMatrixWorld(true);
+      head.attach(lining);
+      holder.userData.lining = lining;
+    }
   }
 
   setWeapon(obj: THREE.Object3D | null, len = 1.1, thin = 1, bow = false, staff = false): void {
