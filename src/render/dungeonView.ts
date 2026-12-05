@@ -4080,6 +4080,12 @@ export class DungeonView {
       for (const mm of Array.isArray(m) ? m : m ? [m] : []) mm.needsUpdate = true;
     });
   }
+  /** 画面の 細かさ だけ かえる(確認用。影は そのまま) */
+  setPixel(r: number): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r));
+    const c = this.renderer.domElement;
+    this.renderer.setSize(c.clientWidth, c.clientHeight, false);
+  }
   resize(w: number, h: number): void {
     this.renderer.setSize(w, h, false);
     const a = w / Math.max(1, h);

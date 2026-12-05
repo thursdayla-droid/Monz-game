@@ -33,6 +33,8 @@ const rpgTest = () => !!(window as { __MONZ_RPG?: boolean }).__MONZ_RPG || RPG_S
 const CROWN_GIFT = 100_000;
 /** 確認用: 画質は そのまま 1秒 30コマ だけ ためす(2026-12-05 企画者) */
 const fps30 = { on: false };
+/** 確認用: 画面の 細かさ だけ 下げて ためす(影は そのまま。2026-12-05 企画者「他に 方法 ない？」) */
+const devPixel = { r: 1.5 };
 /** みんなへの プレゼント(1人 1回。冒険に 入った 時)。2026-12-05 企画者「みんなに 2000 ジェム あげよう」 */
 const ALL_GIFTS: { id: string; gems: number }[] = [{ id: 'gems2000_20261205', gems: 2000 }];
 /** 試作の 見た目: false = 3D(B)・true = 3D から 写した ドット(C) */
@@ -497,7 +499,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -787,6 +789,11 @@ export class AdventureScene extends Phaser.Scene {
             $(cls).textContent = `${label}：${next || 'なし'}`;
           });
       // 2026-12-05 企画者「画質は 変わらず 30コマ だけ 見たい」→ 確認用: 30コマ だけ ON/OFF(今の コマ数も 出す)
+      $('.devPr')?.addEventListener('click', () => {
+        devPixel.r = devPixel.r === 1.5 ? 1.25 : devPixel.r === 1.25 ? 1 : 1.5;
+        this.view?.setPixel(devPixel.r);
+        $('.devPr').textContent = `細かさ：${devPixel.r}`;
+      });
       $('.devFps')?.addEventListener('click', () => {
         fps30.on = !fps30.on;
         this.fpsN = 0;
@@ -810,6 +817,7 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化RPG の 試作(2026-11-26。確認用ページ --rpg だけ): 企画者の BUNK 擬人化 モデルで 路地裏を 動く
     const pick = rpgTest() ? { file: RPG_MODEL[rpgSp()], form: 1, height: 1.75, bones: true, amp: 1, rig: 'auto' as const } : modelFor(me.species, this.level);
     this.view = new DungeonView(canvas, this.state, me, pick, rpgTest() ? { ...rpgPixel, get on() { return rpgPixel.on; }, role: ROLE_OF[roleSp()] } : null);
+    if (isPreview() && devPixel.r !== 1.5) this.view.setPixel(devPixel.r);
     this.resize();
   }
 
@@ -869,8 +877,8 @@ export class AdventureScene extends Phaser.Scene {
   private fpsAt = 0;
   update(_time: number, delta: number): void {
     if (!this.root || !this.view) return;
-    // 2026-12-05 企画者「オンライン 携帯 熱く なる」→ 省エネ ON の 時と オンラインで 遊んで いる 時は 1秒 30コマ(1回 おきに 動かす・描く)【仮】
-    if (ecoMode.on || curRoom() || fps30.on) {
+    // 2026-12-05 企画者「オンライン 携帯 熱く なる」→ オンライン中・省エネは 1秒 30コマ に した が「カクカク。嫌だな」→ やめた。確認用の ボタンだけ 残す
+    if (fps30.on) {
       this.frameAcc += delta;
       if (this.frameAcc < 1000 / 30 - 6) return;
       delta = this.frameAcc;
