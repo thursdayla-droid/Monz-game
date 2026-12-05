@@ -3084,12 +3084,12 @@ export class DungeonView {
     for (const [file, label, cx] of [['town_gacha_red', '武器ガチャ', 8], ['town_gacha_blue', '装備ガチャ', 10]] as const) {
       add(this.townArt(`assets/adventure/${file}.webp`, 2.5, 322 / 512, C(cx, 4).x, C(cx, 4).z));
       // 2026-12-05 企画者「文字が 小さくて 見えない」→ 大きく・カメラの ほうを 向く 板
-      add(this.signSprite(label, 3.2, 0.95, '#1a1030', '#ffd23a', C(cx, 4).x, 3.1, C(cx, 4).z + 0.3));
+      add(this.signSprite(label, 3.2, 0.95, '#1a1030', '#ffd23a', C(cx, 4).x, 3.7, C(cx, 4).z));
     }
     // 倉庫(2026-12-01 企画者「倉庫は 木の 箱」→ 2026-12-05 企画者の 絵「宝箱っぽい 木箱」)。上に 名前の 板
     add(this.townArt('assets/adventure/town_storage.webp', 1.6, 384 / 339, C(1, 7).x, C(1, 7).z));
     {
-      add(this.signSprite('倉庫', 2.6, 0.95, '#7ad8ff', '#16101c', C(1, 7).x, 2.3, C(1, 7).z + 0.3));
+      add(this.signSprite('倉庫', 2.6, 0.95, '#7ad8ff', '#16101c', C(1, 7).x, 2.75, C(1, 7).z));
     }
     // 井戸・花だん・たると 木箱・街灯(2026-12-05 企画者の 絵)
     add(this.townArt('assets/adventure/town_well.webp', 3.0, 385 / 448, C(4, 10).x, C(4, 10).z));
