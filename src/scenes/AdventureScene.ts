@@ -116,11 +116,14 @@ const CSS = `
 .adv .stampPal button:active{transform:scale(.94)}
 .adv .stampPal button.img{padding:0;border:0;background:none;min-width:0}
 .adv .stampPal button.img img{width:96px;height:48px;display:block;pointer-events:none}
-.adv .bag{position:absolute;inset:0;z-index:20;background:transparent;overflow:hidden;gap:12px;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
+.adv .bag{position:absolute;inset:0;z-index:20;background:#0b071299;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 14px)}
 .adv .bag .pv{flex:0 0 clamp(120px,24vw,230px);height:min(100%,360px);box-sizing:border-box;border:3px solid #ffd23a;border-radius:16px;box-shadow:0 0 0 200vmax #0b071299;position:relative}
-.adv.bagOn .top,.adv.bagOn .advSet,.adv.bagOn .stickHint,.adv.bagOn .stickZone,.adv.bagOn .mates,.adv.bagOn .dev{visibility:hidden}
-.adv .bag .pv span{position:absolute;left:0;right:0;top:6px;text-align:center;font:900 12px ${UI_FONT};color:#ffd23a;text-shadow:0 0 3px #000}
-.adv .bag .box{flex:0 1 720px;min-width:0;width:auto;max-height:100%;overflow:auto;background:#1e1430;border:3px solid #ffd23a;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.adv.bagOn .stickHint{visibility:hidden}
+.adv .bag .eqRow{display:flex;gap:8px;align-items:stretch}
+.adv .bag .eqRow>div:not(.pv){flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.adv .bag .pv{flex:0 0 96px;height:132px;align-self:center;border:2px solid #ffffff40;border-radius:10px;background:#2a1f40;overflow:hidden}
+.adv .bag .pv canvas{width:100%;height:100%;display:block}
+.adv .bag .box{width:min(100%,720px);max-height:100%;overflow:auto;background:#1e1430;border:3px solid #ffd23a;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
 .adv .bag h3{margin:0;font-size:16px;color:#ffd23a;display:flex;justify-content:space-between;align-items:center}
 .adv .bag .gear{display:flex;gap:8px;flex-shrink:0}
 .adv .bag .gs{flex:1;border:2px dashed #ffffff60;border-radius:10px;padding:3px 6px;line-height:1.15;text-align:center;font-size:12px;font-weight:900;background:#ffffff10;color:#fff}
@@ -471,7 +474,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="cancel">キャンセル</div>
        <button class="ib" data-q="0"><span class="ic" style="position:absolute;left:6px;top:4px;width:34px;height:34px;display:block;pointer-events:none"></span><span class="lb" style="position:absolute;right:2px;bottom:0;text-shadow:0 0 3px #000,0 0 3px #000"><b>0</b></span></button>
        <button class="ib" data-q="1"><span class="ic" style="position:absolute;left:6px;top:4px;width:34px;height:34px;display:block;pointer-events:none"></span><span class="lb" style="position:absolute;right:2px;bottom:0;text-shadow:0 0 3px #000,0 0 3px #000"><b>0</b></span></button>
-       <div class="bag"><div class="pv"><span>今の 見た目</span></div><div class="box"></div></div>
+       <div class="bag"><div class="box"></div></div>
        <div class="msg"></div>
        <button class="act"></button>
        <button class="stallBtn">海底の商人</button>
@@ -1918,7 +1921,7 @@ export class AdventureScene extends Phaser.Scene {
       const s = this.state;
       const slots: GearSlot[] = rpgTest() ? ['weapon', 'head', 'armor', 'charm'] : ['head', 'armor', 'charm'];
       const p = s.player;
-      box.innerHTML = `<h3>そうび<span style="font-size:12px;color:#fff">こうげき ${Math.round(p.atk)}・まもり ${Math.round(p.tough)}・HP ${p.hp}/${p.maxHp}</span></h3>
+      box.innerHTML = `<div class="eqRow"><div class="pv"><canvas></canvas></div><div><h3>そうび<span style="font-size:12px;color:#fff">こうげき ${Math.round(p.atk)}・まもり ${Math.round(p.tough)}・HP ${p.hp}/${p.maxHp}</span></h3>
         <div class="gear">${slots
           .map((k) => {
             const g = s.gear[k];
@@ -1934,7 +1937,7 @@ export class AdventureScene extends Phaser.Scene {
             const n = kind ? useCount(s.bag, kind) : 0;
             return `<button class="gs qs ${kind ? 'on' : ''}" data-q="${k}" style="${qSel === k ? 'border-color:#ffd23a;background:#ffd23a33' : kind ? `border-color:${USE_CSS[kind]}` : ''}"><span style="display:flex;justify-content:center;opacity:${kind ? 1 : 0.35}">${kind ? this.itemImg({ kind: 'herb', use: kind }, 24) : ''}</span>${k + 1}・${kind ? `${USE_ITEMS[kind].name} ×${n}` : 'なし'}</button>`;
           })
-          .join('')}</div>
+          .join('')}</div></div></div>
         <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
         <div class="grid" style="${bagCap(s) > 20 ? '--bagH:34vh' : ''}">${Array.from({ length: bagCap(s) }, (_, i) => {
           const it = s.bag[i];
@@ -2116,15 +2119,16 @@ export class AdventureScene extends Phaser.Scene {
     };
   }
 
-  /** 持ち物を 開いて いる 間: 左の 枠に 今の 見た目(装備も)を 写す */
+  /** 持ち物を 開いて いる 間: 装備の 横の 枠に 今の 見た目(装備も)を 写す(2026-12-05 企画者「持ち物欄と 一緒で いい・小さく」) */
   private previewRect(): void {
     const pv = this.bagOpen ? (this.root?.querySelector('.bag .pv') as HTMLElement | null) : null;
-    const cv = this.root?.querySelector('canvas');
-    if (!pv || !cv || !pv.offsetWidth) return this.view?.setPreview(null);
+    const cv = this.root?.querySelector(':scope > canvas');
+    const out = pv?.querySelector('canvas') as HTMLCanvasElement | null;
+    if (!pv || !cv || !out || !pv.offsetWidth) return this.view?.setPreview(null);
     const a = pv.getBoundingClientRect();
     const c = cv.getBoundingClientRect();
-    const b = 3;
-    this.view?.setPreview({ x: a.left - c.left + b, y: a.top - c.top + b, w: a.width - b * 2, h: a.height - b * 2 });
+    const b = 2;
+    this.view?.setPreview({ x: a.left - c.left + b, y: a.top - c.top + b, w: a.width - b * 2, h: a.height - b * 2 }, out);
   }
 
   /**

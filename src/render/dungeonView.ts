@@ -6034,10 +6034,32 @@ export class DungeonView {
   // ---------------- 2026-12-05 企画者「持ち物 開いてる とき 今 どういう 見た目か キャラ 表示」 ----------------
   /** 持ち物の 横に 自分の 体を 前から 写す 場所(画面の 中の 位置・CSS ピクセル)。null = 出さない */
   private preview: { x: number; y: number; w: number; h: number } | null = null;
+  private pvOut: HTMLCanvasElement | null = null;
   private pvCam: THREE.PerspectiveCamera | null = null;
   private pvLit = false;
-  setPreview(r: { x: number; y: number; w: number; h: number } | null): void {
+  private pvDark = new WeakSet<THREE.Material>();
+  /** r: 写す 場所(キャンバスの 中・CSS ピクセル)。out: 写した 絵を 出す 先(持ち物の 欄の 中) */
+  setPreview(r: { x: number; y: number; w: number; h: number } | null, out?: HTMLCanvasElement): void {
     this.preview = r && r.w > 20 && r.h > 20 ? r : null;
+    this.pvOut = this.preview ? out ?? null : null;
+  }
+  /** 2026-12-05 企画者「目出し帽の 中とか 変な ところは 暗く」→ 裏側(内がわ)の 面は 暗く ぬる */
+  private darkenInside(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const mats = (o as THREE.Mesh).material;
+      for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+        if (this.pvDark.has(m) || m.side !== THREE.DoubleSide) continue;
+        this.pvDark.add(m);
+        const prev = m.onBeforeCompile.bind(m);
+        const key = m.customProgramCacheKey.bind(m);
+        m.onBeforeCompile = (sh, r) => {
+          prev(sh, r);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (!gl_FrontFacing) gl_FragColor.rgb *= 0.12;');
+        };
+        m.customProgramCacheKey = () => `${key()}|inDark`;
+        m.needsUpdate = true;
+      }
+    });
   }
   private previewPass(x: number, z: number, face: number): void {
     const r = this.preview!;
@@ -6045,6 +6067,7 @@ export class DungeonView {
     if (!root.visible) return;
     // 体(装備も)だけを 写す: 層 2 に 入れる(ほかの 物・壁は うつらない)
     root.traverse((o) => o.layers.enable(2));
+    this.darkenInside(root);
     if (!this.pvLit) {
       this.pvLit = true;
       this.scene.traverse((o) => {
@@ -6085,6 +6108,18 @@ export class DungeonView {
     gl.setClearColor(0x2a1f40, 1);
     gl.clear();
     gl.render(this.scene, cam);
+    // 持ち物の 欄の 中の 小さい 絵へ うつす(写した 所は 欄の 下で 見えない)
+    const out = this.pvOut;
+    if (out) {
+      const pr = gl.getPixelRatio();
+      const ow = Math.round(r.w * pr);
+      const oh = Math.round(r.h * pr);
+      if (out.width !== ow || out.height !== oh) {
+        out.width = ow;
+        out.height = oh;
+      }
+      out.getContext('2d')?.drawImage(gl.domElement, r.x * pr, r.y * pr, r.w * pr, r.h * pr, 0, 0, ow, oh);
+    }
     gl.setScissorTest(false);
     gl.setViewport(0, 0, size.x, size.y);
     gl.setClearColor(cc, ca);
