@@ -4,7 +4,7 @@ import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
-import { nearSpot, toPlace, RANCH_MAX } from '../core/adventure/sim';
+import { nearSpot, toPlace, RANCH_MAX, sortItems } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
@@ -2096,6 +2096,8 @@ export class AdventureScene extends Phaser.Scene {
       const s = this.state;
       const slots: GearSlot[] = rpgTest() ? ['weapon', 'head', 'armor', 'charm'] : ['head', 'armor', 'charm'];
       const p = s.player;
+      // 2026-12-06 企画者「持ち物 下の方 押すと 一番 上に 戻るの やめて」→ 描き直しても スクロールの 場所を 残す
+      const keepY = [box.scrollTop, (box.querySelector('.grid') as HTMLElement | null)?.scrollTop ?? 0];
       box.innerHTML = `<div class="eqRow"><div class="pv"><canvas></canvas></div><div><h3>そうび<span style="font-size:12px;color:#fff">こうげき ${Math.round(p.atk)}・まもり ${Math.round(p.tough)}・HP ${p.hp}/${p.maxHp}</span></h3>
         <div class="gear">${slots
           .map((k) => {
@@ -2113,7 +2115,7 @@ export class AdventureScene extends Phaser.Scene {
             return `<button class="gs qs ${kind ? 'on' : ''}" data-q="${k}" style="${qSel === k ? 'border-color:#ffd23a;background:#ffd23a33' : kind ? `border-color:${USE_CSS[kind]}` : ''}"><span style="display:flex;justify-content:center;opacity:${kind ? 1 : 0.35}">${kind ? this.itemImg({ kind: 'herb', use: kind }, 24) : ''}</span>${k + 1}・${kind ? `${USE_ITEMS[kind].name} ×${n}` : 'なし'}</button>`;
           })
           .join('')}</div></div></div>
-        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
+        <h3><span>もちもの <span style="font-size:12px;color:#fff">${s.bag.length} / ${bagCap(s)}</span></span><span style="display:flex;gap:6px"><button class="sortBtn" style="padding:4px 14px;background:#7ad8ff;color:#16101c">整理</button><button class="techBtn" style="padding:4px 18px">技</button></span></h3>
         <div class="grid" style="${bagCap(s) > 20 ? '--bagH:34vh' : ''}">${Array.from({ length: bagCap(s) }, (_, i) => {
           const it = s.bag[i];
           if (!it) return `<div class="it"></div>`;
@@ -2125,6 +2127,18 @@ export class AdventureScene extends Phaser.Scene {
         }).join('')}</div>
         <div class="note">${menu()}</div>
         <div style="align-self:stretch;display:grid;grid-template-columns:1fr auto 1fr;align-items:center"><span></span><button class="close">とじる</button>${bagCap(s) < BAG_LIMIT ? `<button class="capBtn" style="justify-self:end;padding:7px 14px;${capSure ? 'background:#ffd23a;color:#16101c' : ''}">${capSure ? `もう一度で 💎${SHOP.bagGem}` : `＋10 枠 💎${SHOP.bagGem}`}</button>` : ''}</div>`;
+      box.scrollTop = keepY[0];
+      (box.querySelector('.grid') as HTMLElement).scrollTop = keepY[1];
+      // 2026-12-06 企画者「持ち物 整理 ボタン 欲しい」
+      box.querySelector('.sortBtn')?.addEventListener('click', () => {
+        const next = sortItems(this.state.bag);
+        this.state.bag.splice(0, this.state.bag.length, ...next);
+        pick = null;
+        dropMode = false;
+        audio.se('select');
+        draw();
+        (box.querySelector('.grid') as HTMLElement).scrollTop = 0;
+      });
       (box.querySelector('.close') as HTMLElement).addEventListener('click', close);
       // 2026-12-03 企画者「持ち物の 枠 増やせる ボタンは どこ？ 10 増やすのに 100ジェム」→ 2回 さわって 買う
       box.querySelector('.capBtn')?.addEventListener('click', () => {

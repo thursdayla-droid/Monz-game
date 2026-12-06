@@ -3,7 +3,7 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
-import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, type AdvItem } from '../core/adventure/sim';
+import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, sortItems, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem, type StallItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
 import { assetUrl } from '../assetUrl';
@@ -114,6 +114,7 @@ export const TOWN_CSS = `
 .adv .gstar{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;z-index:3;animation:gsFly .9s ease-out forwards}
 @keyframes gsFly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 .adv .bxw{display:flex;gap:12px}
+.adv .ov .srt{font:900 13px ${UI_FONT};padding:3px 12px;border-radius:9px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv .bxw>div{flex:1;min-width:0}
 .adv .bxw h3{margin:0 0 6px;font-size:15px;color:#ffd23a}
 .adv .bxg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:42vh;overflow-y:auto}
@@ -791,14 +792,35 @@ export function showBox(root: HTMLElement, ctx: TownCtx, dev: boolean): void {
     const box = ctx.box();
     const bc = ctx.bagCap();
     const xc = ctx.boxCap();
+    // 2026-12-06 企画者「持ち物も 倉庫も 下の方 押すと 一番 上に 戻るの やめて」→ 描き直しても スクロールの 場所を 残す
+    const keep = [pn.scrollTop, ...[...pn.querySelectorAll<HTMLElement>('.bxg')].map((g) => g.scrollTop)];
     pn.innerHTML = `<button class="close">とじる</button><h2>倉庫</h2><div class="say" style="font-size:15px">${msg}</div>
-      <div class="bxw"><div><h3>もちもの ${bag.length}/${bc}</h3><div class="bxg">${Array.from({ length: bc }, (_, i) => cell(bag[i], i, 'bag')).join('')}</div></div>
-      <div><h3>倉庫 ${box.length}/${xc}</h3><div class="bxg">${Array.from({ length: xc }, (_, i) => cell(box[i], i, 'box')).join('')}</div></div></div>
+      <div class="bxw"><div><h3 style="display:flex;align-items:center;gap:8px">もちもの ${bag.length}/${bc}<button class="srt" data-k="bag">整理</button></h3><div class="bxg">${Array.from({ length: bc }, (_, i) => cell(bag[i], i, 'bag')).join('')}</div></div>
+      <div><h3 style="display:flex;align-items:center;gap:8px">倉庫 ${box.length}/${xc}<button class="srt" data-k="box">整理</button></h3><div class="bxg">${Array.from({ length: xc }, (_, i) => cell(box[i], i, 'box')).join('')}</div></div></div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">${capBtn('bag', bc)}${capBtn('box', xc)}${dev ? `<button class="bt devx" style="width:auto;margin:0;font-size:14px;padding:7px 12px;background:#7ad8ff" ${xc >= BAG_LIMIT ? 'disabled' : ''}>倉庫 ＋10 枠<small>確認用</small></button>` : ''}</div>`;
+    pn.scrollTop = keep[0] ?? 0;
+    pn.querySelectorAll<HTMLElement>('.bxg').forEach((g, i) => (g.scrollTop = keep[i + 1] ?? 0));
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
     });
+    // 2026-12-06 企画者「持ち物と 倉庫 整理 ボタン 欲しい」
+    pn.querySelectorAll<HTMLButtonElement>('.srt').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (b.dataset.k === 'bag') {
+          const bag = ctx.bag();
+          const next = sortItems(bag);
+          bag.splice(0, bag.length, ...next);
+        } else ctx.setBox(sortItems(ctx.box()));
+        ctx.saveBag();
+        ctx.refresh();
+        audio.se('select');
+        draw(`${b.dataset.k === 'bag' ? '持ち物' : '倉庫'}を 整理した。`);
+        // 整理した 方は 頭から 見せる
+        const g = pn.querySelectorAll<HTMLElement>('.bxg')[b.dataset.k === 'bag' ? 0 : 1];
+        if (g) g.scrollTop = 0;
+      }),
+    );
     // 2026-12-03 企画者「持ち物の 枠 10 増やすのに 100ジェム・倉庫も 100ジェム」。まちがえない ように 2回 さわって 買う
     pn.querySelectorAll<HTMLButtonElement>('.capx').forEach((b) =>
       b.addEventListener('click', () => {

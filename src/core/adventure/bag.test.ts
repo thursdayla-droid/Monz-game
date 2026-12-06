@@ -129,3 +129,25 @@ describe('持ち物(2026-12-01 企画者)', () => {
     expect(quickOf(s)[1]).toBe(null);
   });
 });
+
+import { sortItems } from './sim';
+describe('整理', () => {
+  it('装備(ブキ→アタマ→ヨロイ→オマモリ・ランク 高い 順) → 道具(まとめる)', () => {
+    const out = sortItems([
+      { kind: 'herb', use: 'potion', n: 3 },
+      { kind: 'gear', slot: 'armor', rank: 'C' },
+      { kind: 'herb', use: 'berry', n: 7 },
+      { kind: 'gear', slot: 'weapon', rank: 'B', name: 'x' },
+      { kind: 'herb', use: 'berry', n: 6 },
+      { kind: 'gear', slot: 'armor', rank: 'S' },
+    ]);
+    expect(out).toEqual([
+      { kind: 'gear', slot: 'weapon', rank: 'B', name: 'x' },
+      { kind: 'gear', slot: 'armor', rank: 'S' },
+      { kind: 'gear', slot: 'armor', rank: 'C' },
+      { kind: 'herb', use: 'berry', n: 10 },
+      { kind: 'herb', use: 'berry', n: 3 },
+      { kind: 'herb', use: 'potion', n: 3 },
+    ]);
+  });
+});

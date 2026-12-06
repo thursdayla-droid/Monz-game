@@ -3441,6 +3441,27 @@ export function discardBagItem(s: AdvState, index: number): boolean {
 }
 
 /** 持ち物から count 個 取り出す(消費アイテムは 枠の 数を へらす)。取り出した 物 */
+/**
+ * 整理(2026-12-06 企画者「持ち物と 倉庫 整理 ボタン 欲しい」)。
+ * 装備は ブキ→アタマ→ヨロイ→オマモリ・ランクの 高い 順・名前 順。そのあと 道具(同じ 物は 10こずつ まとめる)
+ */
+export function sortItems(items: readonly AdvItem[]): AdvItem[] {
+  const SLOT: GearSlot[] = ['weapon', 'head', 'armor', 'charm'];
+  const gear = items.filter((x): x is Extract<AdvItem, { kind: 'gear' }> => x.kind === 'gear').slice();
+  gear.sort((a, b) => SLOT.indexOf(a.slot) - SLOT.indexOf(b.slot) || RANKS.indexOf(b.rank) - RANKS.indexOf(a.rank) || (a.name ?? '').localeCompare(b.name ?? ''));
+  const cnt = new Map<UseKind, number>();
+  for (const x of items) if (x.kind === 'herb') cnt.set(x.use ?? 'berry', (cnt.get(x.use ?? 'berry') ?? 0) + itemCount(x));
+  const herbs: AdvItem[] = [];
+  for (const k of Object.keys(USE_ITEMS) as UseKind[]) {
+    let n = cnt.get(k) ?? 0;
+    while (n > 0) {
+      const m = Math.min(STACK_MAX, n);
+      herbs.push({ kind: 'herb', use: k, n: m });
+      n -= m;
+    }
+  }
+  return [...gear, ...herbs];
+}
 export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem | null {
   const it = bag[index];
   if (!it) return null;
