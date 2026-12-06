@@ -261,7 +261,8 @@ for p in paths:
             # 2026-12-04 RIOTER の 姿で また こえた → 30・高さ 200
             # 2026-12-05 GRITTER の 姿で また こえた → 28・高さ 176
             # 2026-12-05 GRITBULL の 姿で また こえた → 26・高さ 160
-            im.resize((round(im.width * 160 / im.height), 160), Image.LANCZOS).save(bb, 'WEBP', quality=26, method=6)
+            # 2026-12-06 VYGA・VYGARD の 姿で また こえた → 24・高さ 150
+            im.resize((round(im.width * 150 / im.height), 150), Image.LANCZOS).save(bb, 'WEBP', quality=24, method=6)
             data = bb.getvalue()
         elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
             # 2026-12-02 ワールドマップ・はじめの 話の 一枚絵(画面 いっぱい)は あまり 圧縮 しない。起きる 絵(キャラごと)は 枚数が 多いので 少し 軽く
