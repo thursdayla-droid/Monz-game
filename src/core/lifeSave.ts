@@ -144,8 +144,10 @@ export interface AdvSave {
   soul?: boolean;
   /** 手下に した 雑魚(1体 だけ。新しく 手下に すると 入れかわる・2026-12-04 企画者「ずっと 残る」)。kind = 敵の 種類 */
   pet?: PetSave;
-  /** 牧場に あずけた 手下(3体まで。2026-12-04 企画者「3匹まで 捕まえられる。すでに いる 場合は 農家に 送られる」) */
+  /** 牧場に あずけた 手下(2026-12-06 企画者「100体まで 保管」。前は 3体) */
   ranch?: PetSave[];
+  /** モンスター図鑑: 捕まえた ことの ある 雑魚の 種類(2026-12-06 企画者「捕まえた やつが 分かる ように」) */
+  dex?: string[];
 }
 /** 手下 1体(lv・exp = 手下の レベルと 経験値。2026-12-04 企画者「モンスターも レベル 上がる ように」。古い データは Lv1) */
 export interface PetSave {
@@ -176,7 +178,7 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 3) } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;

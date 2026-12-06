@@ -244,15 +244,17 @@ describe('牧場・手下の レベル(2026-12-04)', () => {
     expect(s.ranch).toEqual([{ kind: 'ratz' }]);
   });
 
-  it('手下が いて 牧場に 3体 → 牧場が いっぱい(投げない)', () => {
+  it('手下が いて 牧場に 100体 → 牧場が いっぱい(投げない)', () => {
     const { s } = oneSlime();
     s.petKind = 'golem';
-    s.ranch = [{ kind: 'slime' }, { kind: 'ratz' }, { kind: 'pige' }];
+    s.ranch = Array.from({ length: 99 }, () => ({ kind: 'slime' as const }));
+    expect(ranchFull(s)).toBe(false);
+    s.ranch.push({ kind: 'ratz' });
     expect(ranchFull(s)).toBe(true);
     expect(throwLink(s, 0, 2)).toBe(false);
     expect(s.bag[0]).toMatchObject({ n: 5 });
     expect(s.events.some((e) => e.kind === 'ranchFull')).toBe(true);
-    // 手下が いなければ 牧場が 3体でも 捕まえられる
+    // 手下が いなければ 牧場が いっぱいでも 捕まえられる
     s.petKind = undefined;
     s.useCdUntil = 0;
     expect(ranchFull(s)).toBe(false);
@@ -285,7 +287,12 @@ describe('牧場・手下の レベル(2026-12-04)', () => {
     expect(life!.adv?.ranch).toBeUndefined();
     const l2 = migrateLife({ ...newLife(), adv: { inv: {}, pet: { kind: 'slime', lv: 5, exp: 3 }, ranch: [{ kind: 'ratz', lv: 2 }, { bad: 1 }, { kind: 'a' }, { kind: 'b' }, { kind: 'c' }] } } as never);
     expect(l2!.adv?.pet).toEqual({ kind: 'slime', lv: 5, exp: 3 });
-    expect(l2!.adv?.ranch).toHaveLength(3);
+    expect(l2!.adv?.ranch).toHaveLength(4);
+    // 100体まで 残る・図鑑も 残る
+    const many = Array.from({ length: 120 }, () => ({ kind: 'slime' }));
+    const l3 = migrateLife({ ...newLife(), adv: { inv: {}, ranch: many, dex: ['slime', 3, 'ratz'] } } as never);
+    expect(l3!.adv?.ranch).toHaveLength(100);
+    expect(l3!.adv?.dex).toEqual(['slime', 'ratz']);
   });
 });
 
@@ -380,5 +387,19 @@ describe('回復の スキルで 手下も 回復(2026-12-04)', () => {
     }
     expect(pet.hp).toBeGreaterThan(1);
     expect(got).toBeGreaterThan(0);
+  });
+});
+import { DEX, dexCaught } from './dex';
+describe('モンスター図鑑', () => {
+  it('雑魚だけ・重なり なし・説明 あり', () => {
+    const ks = DEX.map((d) => d.kind);
+    expect(new Set(ks).size).toBe(ks.length);
+    for (const d of DEX) {
+      expect(MOB_KINDS[d.kind].style).not.toBe('boss');
+      expect(d.desc.length).toBeGreaterThan(10);
+    }
+  });
+  it('捕まえた 種類 = 図鑑 + 手下 + 牧場', () => {
+    expect([...dexCaught(['slime'], { kind: 'ratz' }, [{ kind: 'pige' }])].sort()).toEqual(['pige', 'ratz', 'slime']);
   });
 });

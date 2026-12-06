@@ -15,7 +15,7 @@ import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, HEAD_LINING, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, ALLEY_TOP, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, ALLEY_TOP, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -3187,7 +3187,7 @@ export class DungeonView {
   private ranchStep(s: AdvState, dt: number): void {
     const A = this.ranchArea;
     if (!A || s.place !== 'town') return;
-    const list = s.ranch ?? [];
+    const list = (s.ranch ?? []).slice(0, RANCH_SHOW);
     const key = (r: { kind: string; rare?: boolean }, i: number) => `${i}:${r.kind}:${r.rare ? 1 : 0}`;
     if (this.ranchViews.length !== list.length || this.ranchViews.some((o, i) => o.key !== key(list[i], i))) {
       for (const o of this.ranchViews) this.scene.remove(o.v.root);

@@ -435,30 +435,51 @@ export interface RanchPet {
 }
 /**
  * 牧場の 農家の おじさん(2026-12-04 企画者「話しかけると 今 スキルで 出せる モンスターを 入れ替えたり 逃したり できる」)。
- * pet = ソウルシードで 出す 手下・ranch = 牧場(3体まで)。逃がす 時は 2回 さわる
+ * pet = ソウルシードで 出す 手下・ranch = 牧場。逃がす 時は 2回 さわる。
+ * 2026-12-06 企画者「100体まで 保管。ポケモンの ボックス みたいに」→ 牧場は 絵の ならび。さわると 下に くわしく
  */
 export function showRanch(root: HTMLElement, io: { get: () => { pet: RanchPet | null; ranch: RanchPet[] }; set: (pet: RanchPet | null, ranch: RanchPet[]) => void; name: (kind: string) => string; art: (kind: string) => string | undefined; max: number }): void {
   const ov = panel(root, '');
   const pn = ov.querySelector('.pn') as HTMLElement;
   let sure = '';
+  /** えらんで いる 牧場の 手下(番号) */
+  let pick = -1;
+  const img = (k: string, px: number) => {
+    const a = io.art(k);
+    return a ? `<img src="${assetUrl(a)}" style="width:${px}px;height:${px}px;object-fit:contain;pointer-events:none">` : '';
+  };
   const card = (p: RanchPet | null, btns: string) => {
     if (!p) return `<div class="row" style="opacity:.6"><span>（いない）</span><span>${btns}</span></div>`;
-    const a = io.art(p.kind);
-    const img = a ? `<img src="${assetUrl(a)}" style="width:44px;height:44px;object-fit:contain">` : '';
-    return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${img}<span>${io.name(p.kind)}${p.rare ? ' <b style="color:#ffd23a">★</b>' : ''}<small style="display:block;color:#c8bcd8;font-size:12px;font-weight:700">Lv.${p.lv ?? 1}</small></span></span><span style="white-space:nowrap">${btns}</span></div>`;
+    return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${img(p.kind, 44)}<span>${io.name(p.kind)}${p.rare ? ' <b style="color:#ffd23a">★</b>' : ''}<small style="display:block;color:#c8bcd8;font-size:12px;font-weight:700">Lv.${p.lv ?? 1}</small></span></span><span style="white-space:nowrap">${btns}</span></div>`;
   };
   const bt = (cls: string, key: string, t: string, on = true) => `<button class="by ${cls}" data-k="${key}" ${on ? '' : 'disabled'} style="${sure === key && cls === 'rel' ? 'background:#ff6a6a;color:#fff' : ''}">${sure === key && cls === 'rel' ? 'もう一度 さわると 逃がす' : t}</button>`;
   const draw = (msg = 'おう、牧場の 手下を 入れかえるかい？') => {
     const { pet, ranch } = io.get();
+    if (pick >= ranch.length) pick = -1;
+    const sel = pick >= 0 ? ranch[pick] : null;
+    const box = ranch
+      .map((r, i) => `<button class="rc" data-i="${i}" style="position:relative;aspect-ratio:1;padding:2px;border-radius:10px;border:2px solid ${i === pick ? '#ffd23a' : '#ffffff30'};background:${i === pick ? '#ffd23a33' : '#2a2040'};display:flex;align-items:center;justify-content:center">${img(r.kind, 44)}<small style="position:absolute;left:3px;bottom:1px;font-size:10px;font-weight:900;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">${r.lv ?? 1}</small>${r.rare ? '<b style="position:absolute;right:3px;top:0;color:#ffd23a;font-size:12px">★</b>' : ''}</button>`)
+      .join('');
     pn.innerHTML = `<button class="close">とじる</button><h2>牧場</h2><div class="say">${msg}</div>
       <h3 style="margin:8px 0 2px">手下（ソウルシードで 出す）</h3>
       ${card(pet, pet ? `${bt('put', 'pet', '牧場へ', ranch.length < io.max)} ${bt('rel', 'pet', '逃がす')}` : '')}
-      <h3 style="margin:10px 0 2px">牧場 ${ranch.length}/${io.max}</h3>
-      ${ranch.length ? ranch.map((r, i) => card(r, `${bt('swap', `r${i}`, pet ? '入れかえ' : '手下に する')} ${bt('rel', `r${i}`, '逃がす')}`)).join('') : '<div class="row" style="opacity:.6"><span>（だれも いない）</span></div>'}`;
+      <h3 style="margin:10px 0 4px">牧場 ${ranch.length}/${io.max}</h3>
+      ${sel ? card(sel, `${bt('swap', `r${pick}`, pet ? '入れかえ' : '手下に する')} ${bt('rel', `r${pick}`, '逃がす')}`) : ranch.length ? '<div style="font-size:13px;color:#c8bcd8;margin-bottom:4px">さわると えらべるよ</div>' : ''}
+      ${ranch.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin-top:6px">${box}</div>` : '<div class="row" style="opacity:.6"><span>（だれも いない）</span></div>'}`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
     });
+    pn.querySelectorAll<HTMLButtonElement>('.rc').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        pick = pick === i ? -1 : i;
+        sure = '';
+        audio.se('tap');
+        const r = io.get().ranch[i];
+        draw(pick >= 0 && r ? `${io.name(r.kind)} だな。どう する？` : undefined);
+      }),
+    );
     pn.querySelectorAll<HTMLButtonElement>('.by').forEach((b) =>
       b.addEventListener('click', () => {
         const k = b.dataset.k ?? '';
@@ -477,6 +498,7 @@ export function showRanch(root: HTMLElement, io: { get: () => { pet: RanchPet | 
           sure = '';
           if (ri >= 0) io.set(pet, ranch.filter((_, i) => i !== ri));
           else io.set(null, ranch);
+          pick = -1;
           audio.se('back');
           draw(`${nm} は 元気に 帰って いったよ。`);
           return;
@@ -491,9 +513,55 @@ export function showRanch(root: HTMLElement, io: { get: () => { pet: RanchPet | 
           if (pet) next[ri] = pet;
           else next.splice(ri, 1);
           io.set(ranch[ri], next);
+          if (!pet) pick = -1;
           audio.se('select');
           draw(`${nm} が 手下に なった。ソウルシードで 出せるよ。`);
         }
+      }),
+    );
+  };
+  draw();
+}
+
+/**
+ * モンスター図鑑(2026-12-06 企画者「雑魚キャラの 図鑑。捕まえた やつが 分かる ように。説明は 意味 分からない 面白さ」)。
+ * 捕まえて いない 種類は 黒い かげ と ？？？【仮】
+ */
+export function showDex(root: HTMLElement, io: { list: readonly { kind: string; world: number; desc: string }[]; caught: Set<string>; name: (kind: string) => string; art: (kind: string) => string | undefined }): void {
+  const ov = panel(root, '');
+  const pn = ov.querySelector('.pn') as HTMLElement;
+  let pick = -1;
+  const img = (k: string, px: number, got: boolean) => {
+    const a = io.art(k);
+    return a ? `<img src="${assetUrl(a)}" style="width:${px}px;height:${px}px;object-fit:contain;pointer-events:none;${got ? '' : 'filter:brightness(0);opacity:.55'}">` : '';
+  };
+  const draw = () => {
+    const n = io.list.filter((d) => io.caught.has(d.kind)).length;
+    const sel = pick >= 0 ? io.list[pick] : null;
+    const got = !!sel && io.caught.has(sel.kind);
+    const info = sel
+      ? `<div class="row" style="align-items:flex-start;gap:10px"><span style="flex:none">${img(sel.kind, 72, got)}</span><span style="flex:1;text-align:left"><b style="font-size:17px">No.${String(pick + 1).padStart(3, '0')} ${got ? io.name(sel.kind) : '？？？'}</b><small style="display:block;color:#c8bcd8;font-size:13px;font-weight:700;line-height:1.5;margin-top:3px">${got ? sel.desc : 'まだ 捕まえて いない。'}</small></span></div>`
+      : '<div style="font-size:13px;color:#c8bcd8;margin-bottom:4px">さわると 説明が 見られるよ</div>';
+    let w = 0;
+    const grid = io.list
+      .map((d, i) => {
+        const g = io.caught.has(d.kind);
+        const head = d.world !== w ? `<div style="grid-column:1/-1;font-weight:900;color:#ffd23a;margin-top:4px">ワールド ${(w = d.world)}</div>` : '';
+        return `${head}<button class="dc" data-i="${i}" style="position:relative;aspect-ratio:1;padding:2px;border-radius:10px;border:2px solid ${i === pick ? '#ffd23a' : '#ffffff30'};background:${i === pick ? '#ffd23a33' : '#2a2040'};display:flex;align-items:center;justify-content:center">${img(d.kind, 44, g)}<small style="position:absolute;left:3px;top:1px;font-size:9px;font-weight:900;color:#c8bcd8">${String(i + 1).padStart(3, '0')}</small>${g ? '<b style="position:absolute;right:3px;bottom:0;font-size:11px;color:#7dff8a;text-shadow:0 0 3px #000">✓</b>' : ''}</button>`;
+      })
+      .join('');
+    pn.innerHTML = `<button class="close">とじる</button><h2>モンスター図鑑</h2><div style="font-weight:900;margin:2px 0 8px">捕まえた ${n}/${io.list.length}</div>${info}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin-top:6px">${grid}</div>`;
+    pn.querySelector('.close')!.addEventListener('click', () => {
+      audio.se('back');
+      ov.remove();
+    });
+    pn.querySelectorAll<HTMLButtonElement>('.dc').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        pick = pick === i ? -1 : i;
+        audio.se('tap');
+        draw();
+        pn.scrollTop = 0;
       }),
     );
   };

@@ -9,12 +9,13 @@ import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
 import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
-import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showDex, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX, mobArtFile } from '../render/dungeonView';
+import { DEX, dexCaught } from '../core/adventure/dex';
 import { assetUrl } from '../assetUrl';
 import type { Proficiency } from '../core/battle3d/config';
 import type { AnimeEntrant } from '../core/battle3d/anime';
@@ -371,7 +372,7 @@ export class AdventureScene extends Phaser.Scene {
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
       // 牧場は ワールド3 に 行って から(確認用: W3 ためし ON でも)
-      toPlace(this.state, advPlace.kind, { ranch: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 2 || (isPreview() && advDev.w3) });
+      toPlace(this.state, advPlace.kind, { ranch: this.ranchOn() });
       const sp = this.state.spots?.find((x) => x.id === advPlace.from);
       if (sp) {
         this.state.player.x = sp.x;
@@ -509,6 +510,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
+       ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
@@ -546,6 +548,11 @@ export class AdventureScene extends Phaser.Scene {
       e.stopPropagation();
       audio.se('tap');
       this.openSettings();
+    });
+    root.querySelector('.advDex')?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      audio.se('tap');
+      this.openDex();
     });
     // 2026-11-09 企画者「横から 縦に すると 戻る 押せない」→「横にしてね」の 上にも もどる
     $('.rback').addEventListener('click', () => this.leave());
@@ -1005,6 +1012,9 @@ export class AdventureScene extends Phaser.Scene {
         if (e.ok) {
           audio.se('cheer');
           const one = { kind: e.mob, ...(e.rare ? { rare: true } : {}) };
+          // モンスター図鑑に 記録(2026-12-06)
+          const dx = new LifeRecord(loadLife());
+          if (!(dx.adv.dex ?? []).includes(e.mob)) dx.setAdv({ dex: [...(dx.adv.dex ?? []), e.mob] });
           if (e.ranch) {
             // すでに 手下が いる → 牧場へ
             this.smallMsg(`${nm} が 仲間に なった！ 牧場に 送ったよ`);
@@ -1035,7 +1045,8 @@ export class AdventureScene extends Phaser.Scene {
         this.smallMsg('手下が 倒れた… 次の ステージまで 出せない');
       } else if (e.kind === 'soul') {
         if (e.fx === 'none') this.smallMsg('手下が いない（リンクベリーを 食べさせよう）');
-        else if (e.fx === 'down') this.smallMsg('手下は 次の ステージまで 休んで いる');
+        // 2026-12-06 企画者「〇〇は 休んで いる だけで いい」
+        else if (e.fx === 'down') this.smallMsg(`${MOB_KINDS[this.state.petKind ?? 'slime']?.name ?? '手下'} は 休んで いる`);
         else audio.se(e.fx === 'out' ? 'select' : 'tap');
       }
       else if (e.kind === 'chest') {
@@ -1226,6 +1237,24 @@ export class AdventureScene extends Phaser.Scene {
     else if (sp.id === 'box') showBox(this.root, ctx, isPreview());
     else if (sp.id === 'npc') this.openHideout(false);
     else if (sp.id === 'farmer') this.openRanch();
+  }
+
+  /** 牧場が ある(ワールド3 に 行った・確認用は W3 ためし ON) */
+  private ranchOn(): boolean {
+    return (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 2 || (isPreview() && !!advDev.w3);
+  }
+  /** モンスター図鑑の ボタン(2026-12-06 企画者「街の 時だけ 右上の 邪魔に ならない ところ。牧場が 出る タイミングで」) */
+  private dexOn(): boolean {
+    return rpgTest() && this.state.place === 'town' && this.ranchOn();
+  }
+  private openDex(): void {
+    const a = loadLife().adv;
+    showDex(this.root!, {
+      list: DEX,
+      caught: dexCaught(a?.dex, a?.pet, a?.ranch),
+      name: (k) => MOB_KINDS[k as MobKind]?.name ?? k,
+      art: (k) => mobArtFile(k),
+    });
   }
 
   /** 農家の おじさん(牧場の 手下を 入れかえ・逃がす) */
