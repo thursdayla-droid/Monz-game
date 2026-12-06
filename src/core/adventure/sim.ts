@@ -3443,7 +3443,7 @@ export function discardBagItem(s: AdvState, index: number): boolean {
 /** 持ち物から count 個 取り出す(消費アイテムは 枠の 数を へらす)。取り出した 物 */
 /**
  * 整理(2026-12-06 企画者「持ち物と 倉庫 整理 ボタン 欲しい」)。
- * 装備は ブキ→アタマ→ヨロイ→オマモリ・ランクの 高い 順・名前 順。そのあと 道具(同じ 物は 10こずつ まとめる)
+ * 2026-12-06 企画者「並ぶ 順番は 先に 消費アイテム」→ 道具(同じ 物は 10こずつ まとめる)が 先。そのあと 装備(ブキ→アタマ→ヨロイ→オマモリ・ランクの 高い 順・名前 順)
  */
 export function sortItems(items: readonly AdvItem[]): AdvItem[] {
   const SLOT: GearSlot[] = ['weapon', 'head', 'armor', 'charm'];
@@ -3460,7 +3460,7 @@ export function sortItems(items: readonly AdvItem[]): AdvItem[] {
       n -= m;
     }
   }
-  return [...gear, ...herbs];
+  return [...herbs, ...gear];
 }
 export function takeFromBag(bag: AdvItem[], index: number, count = 1): AdvItem | null {
   const it = bag[index];
