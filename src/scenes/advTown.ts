@@ -34,6 +34,14 @@ export const TOWN_CSS = `
 .adv .ov .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #ffffff22;font-weight:900}
 .adv .ov .row button,.adv .ov .sellbar button{font:900 15px ${UI_FONT};padding:6px 14px;border-radius:10px;border:2px solid #16101c;background:#ffd23a;color:#16101c}
 .adv .ov .row button[disabled],.adv .ov .sellbar button[disabled]{background:#5a5068;color:#c8bcd8}
+/* 買う 欄(2026-12-06 企画者「数字の とことか 個数 買っても ずれない ように。全部 バランス よく」→ 数・値段・買う の はばを 決める) */
+.adv .ov .buy{display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap}
+.adv .ov .buy .qg{display:inline-flex;align-items:center;gap:4px}
+.adv .ov .buy .qg button{width:2.5em;padding:4px 0;background:#3a2a6a;color:#fff}
+.adv .ov .buy .qg button.q10{width:3.2em}
+.adv .ov .buy .qg b{display:inline-block;width:2.2em;text-align:center;font-variant-numeric:tabular-nums}
+.adv .ov .buy .pr{display:inline-block;width:6.6em;text-align:right;font-variant-numeric:tabular-nums}
+.adv .ov .buy .by{width:4.6em;padding-left:0;padding-right:0}
 .adv .ov .close{float:right;font:900 15px ${UI_FONT};padding:5px 12px;border-radius:10px;border:2px solid #ffffff80;background:#2a2040;color:#fff}
 .adv .tour{position:absolute;inset:0;z-index:29}
 .adv .tour .cap{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);width:min(620px,86vw);background:#16101cee;border:3px solid #ffd23a;border-radius:14px;padding:12px 18px;color:#fff;font:900 min(22px,5vh) ${UI_FONT};text-align:center;line-height:1.5}
@@ -384,9 +392,9 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
           const total = x.price * n;
           const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 34) : useArtHtml(it.use ?? 'link', 28);
           const desc = it.kind === 'herb' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[it.use ?? 'link'].desc}</small>` : '';
-          const qBtn = (d: string, t: string) => `<button class="qn" data-i="${i}" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
-          const qUi = link ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${qs[i]}</b>${qBtn('1', '＋')} ` : '';
-          return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span style="white-space:nowrap">${qUi}${total} コイン <button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>${n > 1 ? `${n}こ 買う` : '買う'}</button></span></div>`;
+          const qBtn = (d: string, t: string) => `<button class="qn" data-i="${i}" data-d="${d}">${t}</button>`;
+          const qUi = link ? `<span class="qg">${qBtn('-1', '－')}<b>${qs[i]}</b>${qBtn('1', '＋')}</span>` : '';
+          return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${total} コイン</span><button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>買う</button></span></div>`;
         })
         .join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
@@ -596,7 +604,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
             const on = sel.has(i);
             const pick = p > 0 ? `<button class="pk" data-i="${i}" style="min-width:34px;padding:4px 8px;${on ? 'background:#ffd23a;color:#16101c' : 'background:#2a2040;color:#fff;border-color:#ffffff60'}">${on ? '✓' : '□'}</button> ` : '';
             const art = it.kind === 'gear' ? artHtml(it.slot, it.name, 30) : useArtHtml(it.use ?? 'berry', 26);
-            return `<div class="row" style="${on ? 'background:#ffd23a22' : ''}"><span style="display:flex;align-items:center;gap:6px">${pick}${art}<span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span></span><span>${p} コイン${n > 1 ? '（1こ）' : ''} ${btn}</span></div>`;
+            return `<div class="row" style="${on ? 'background:#ffd23a22' : ''}"><span style="display:flex;align-items:center;gap:6px">${pick}${art}<span>${itemLabel(it)}${n > 1 ? ` ×${n}` : ''}</span></span><span class="buy"><span class="pr">${p > 0 ? `${p} コイン` : ''}</span><span style="display:inline-flex;gap:4px;width:9.4em">${btn}</span></span></div>`;
           })
           .join('')
       : '<div class="say" style="font-size:15px;color:#c8bcd8">売れる 物が ない。（そうびして いる 物は はずして から）</div>';
@@ -611,13 +619,13 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const desc = x.kind === 'use' ? `<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${USE_ITEMS[x.use].desc}</small>` : ' <small style="color:#c8bcd8">ランク D</small>';
         // 道具は 数を えらんで まとめて 買う
         const q = qty.get(i) ?? 1;
-        const qBtn = (d: string, t: string) => `<button class="qn" data-i="${i}" data-d="${d}" style="padding:3px 9px;background:#3a2a6a;color:#fff">${t}</button>`;
-        const qUi = x.kind === 'use' ? `${qBtn('-1', '－')}<b style="display:inline-block;min-width:26px;text-align:center">${q}</b>${qBtn('1', '＋')}${qBtn('10', '+10')} ` : '';
+        const qBtn = (d: string, t: string) => `<button class="qn${d === '10' ? ' q10' : ''}" data-i="${i}" data-d="${d}">${t}</button>`;
+        const qUi = x.kind === 'use' ? `<span class="qg">${qBtn('-1', '－')}<b>${q}</b>${qBtn('1', '＋')}${qBtn('10', '+10')}</span>` : '';
         const total = x.price * (x.kind === 'use' ? q : 1);
         const can2 = gem ? ctx.gems() >= total : ctx.coins() >= total;
         // 2026-12-02 企画者「ショップ 武器・装備 イメージ 画像 出して」
         const art = x.kind === 'use' ? useArtHtml(x.use, 28) : artHtml(x.kind === 'weapon' ? 'weapon' : x.slot, x.name, 34);
-        return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${name(x)}${desc}</span></span><span style="white-space:nowrap">${qUi}${gem ? `💎 ${total}` : `${total} コイン`} <button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>${x.kind === 'use' && q > 1 ? `${q}こ 買う` : '買う'}</button></span></div>`;
+        return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${name(x)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${gem ? `💎 ${total}` : `${total} コイン`}</span><button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
       <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
