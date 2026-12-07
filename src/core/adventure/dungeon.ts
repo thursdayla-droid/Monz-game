@@ -110,6 +110,11 @@ export interface FloorOptions {
   rooms?: number;
   /** 階(わき道・広い 部屋・モンスター部屋は 階が 進むほど ふえる) */
   level?: number;
+  /** 2026-12-07 天空の城: ます目の 大きさ・通路の 列・部屋の 大きさ(最小・最大)・わき道 なし */
+  slot?: number;
+  lane?: number;
+  size?: [number, number];
+  noSides?: boolean;
 }
 
 const center = (r: Room) => ({ cx: Math.floor(r.x + r.w / 2), cy: Math.floor(r.y + r.h / 2) });
@@ -119,15 +124,18 @@ export const cellToWorld = (cx: number, cy: number) => ({ x: (cx + 0.5) * CELL, 
 /** 部屋を 置く ます目(4×4)・1つの 大きさ(マス) */
 const GRID = 4;
 // 2026-11-24 企画者「もっと 部屋 広い 感じ」→ ます目 12 → 16・部屋 6〜9 → 9〜13 マス
-const SLOT = 16;
+const SLOT0 = 16;
 /** 通路の 位置(ます目の 中の 列・行。はば 2) */
-const LANE = 7;
+const LANE0 = 7;
 
 /**
  * 1階を 作る(2026-11-24 作り直し)。4×4 の ます目に 部屋を 一本道で ならべ、となりどうしを まっすぐの 通路で つなぐ。
  * 部屋 i → i+1 の 通路の 入り口に 扉(しかけを 解くと ひらく)。輪に しない(扉を 通らないと 先へ 行けない)
  */
 export function generateFloor(seed: number, opt: FloorOptions = {}): Floor {
+  const SLOT = opt.slot ?? SLOT0;
+  const LANE = opt.lane ?? LANE0;
+  const [szMin, szMax] = opt.size ?? [9, 13];
   const rng = mulberry32(seed);
   const want = Math.max(3, Math.min(10, opt.rooms ?? 7));
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
@@ -152,8 +160,8 @@ export function generateFloor(seed: number, opt: FloorOptions = {}): Floor {
   };
   // 部屋: 通路の 線(LANE, LANE+1)を かならず ふくむ
   const rooms: Room[] = path.map(([gx, gy]) => {
-    const rw = ri(9, 13);
-    const rh = ri(9, 13);
+    const rw = ri(szMin, szMax);
+    const rh = ri(szMin, szMax);
     const ox = gx * SLOT;
     const oy = gy * SLOT;
     const x = ri(Math.max(ox + 1, ox + LANE + 2 - rw), Math.min(ox + LANE, ox + SLOT - 1 - rw));
@@ -193,7 +201,7 @@ export function generateFloor(seed: number, opt: FloorOptions = {}): Floor {
       doors.push({ cells, x: c.x + CELL / 2, z: c.z, horiz: false });
     }
   }
-  const sides = addSides(tiles, w, path, rooms, seed, opt.level ?? 1);
+  const sides = opt.noSides ? [] : addSides(tiles, w, path, rooms, seed, opt.level ?? 1);
   const s = center(rooms[0]);
   const e = center(rooms[rooms.length - 1]);
   const f: Floor = { w, h, tiles, rooms, doors, start: cellToWorld(s.cx, s.cy), exit: cellToWorld(e.cx, e.cy), props: [], decals: [], signs: [], sides };
@@ -244,25 +252,25 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
     const slotRect = (sx: number, sy: number): Room => {
       const rw = ri(8, 11);
       const rh = ri(8, 11);
-      const ox = sx * SLOT;
-      const oy = sy * SLOT;
-      const x = ri(Math.max(ox + 1, ox + LANE + 2 - rw), Math.min(ox + LANE, ox + SLOT - 1 - rw));
-      const y = ri(Math.max(oy + 1, oy + LANE + 2 - rh), Math.min(oy + LANE, oy + SLOT - 1 - rh));
+      const ox = sx * SLOT0;
+      const oy = sy * SLOT0;
+      const x = ri(Math.max(ox + 1, ox + LANE0 + 2 - rw), Math.min(ox + LANE0, ox + SLOT0 - 1 - rw));
+      const y = ri(Math.max(oy + 1, oy + LANE0 + 2 - rh), Math.min(oy + LANE0, oy + SLOT0 - 1 - rh));
       return { x, y, w: rw, h: rh };
     };
     let room: Room;
     if (g2) {
       // 2ます ぶんの 広い 部屋(両方の 通路の 線を ふくむ)
-      const x0 = Math.min(gx, g2[0]) * SLOT;
-      const y0 = Math.min(gy, g2[1]) * SLOT;
-      const x1 = (Math.max(gx, g2[0]) + 1) * SLOT;
-      const y1 = (Math.max(gy, g2[1]) + 1) * SLOT;
+      const x0 = Math.min(gx, g2[0]) * SLOT0;
+      const y0 = Math.min(gy, g2[1]) * SLOT0;
+      const x1 = (Math.max(gx, g2[0]) + 1) * SLOT0;
+      const y1 = (Math.max(gy, g2[1]) + 1) * SLOT0;
       const m = () => ri(2, 3);
       const wide = gx !== g2[0];
       const rx = wide ? x0 + m() : x0 + ri(1, 3);
       const ry = wide ? y0 + ri(1, 3) : y0 + m();
-      const rx1 = wide ? x1 - m() : x0 + SLOT - ri(1, 3);
-      const ry1 = wide ? y0 + SLOT - ri(1, 3) : y1 - m();
+      const rx1 = wide ? x1 - m() : x0 + SLOT0 - ri(1, 3);
+      const ry1 = wide ? y0 + SLOT0 - ri(1, 3) : y1 - m();
       room = { x: rx, y: ry, w: rx1 - rx, h: ry1 - ry };
     } else room = slotRect(gx, gy);
     for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) dig(x, y);
@@ -270,7 +278,7 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
     const a = rooms[pi];
     const door: number[] = [];
     if (dy === 0) {
-      const y0 = py * SLOT + LANE;
+      const y0 = py * SLOT0 + LANE0;
       const goR = dx > 0;
       const xa = goR ? a.x + a.w : room.x + room.w;
       const xb = goR ? room.x - 1 : a.x - 1;
@@ -278,7 +286,7 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
       const ex = goR ? xb : xa;
       door.push(y0 * w + ex, (y0 + 1) * w + ex);
     } else {
-      const x0 = px * SLOT + LANE;
+      const x0 = px * SLOT0 + LANE0;
       const goD = dy > 0;
       const ya = goD ? a.y + a.h : room.y + room.h;
       const yb = goD ? room.y - 1 : a.y - 1;
@@ -569,7 +577,7 @@ export function generateCastle(stage: number, boss = false): Floor {
 }
 
 function castleTry(seed: number, boss: boolean): Floor {
-  const f = generateFloor(seed, { level: 6, rooms: 8 });
+  const f = generateFloor(seed, { level: 1, rooms: 8, slot: 26, lane: 12, size: [14, 18], noSides: true });
   const rng = mulberry32((seed ^ 0x1f2e3d4c) >>> 0);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const { w, h, tiles } = f;
@@ -659,31 +667,140 @@ function castleTry(seed: number, boss: boolean): Floor {
     const r = reach();
     return mustReach.every((c) => r[c]);
   };
-  // 部屋の 中の 穴(はじまり・ボス・ワープの 部屋 以外)。扉・部屋の まん中の そばは あける
+  // 2026-12-07 企画者「迷路みたいなのやめて一本道でいいよ！もう少し広く複雑に」
+  // → 部屋の 中を 型で 作る(はじまり・ボス・ワープの 部屋 以外)【仮】
+  //   浮島(穴の 上の 足場を 細い 橋で つなぐ)・回廊(まわりの 通路と まん中の 大穴、十字の 橋)・柱と 溝・穴の 格子
   const bossRoom = boss ? f.rooms.length - 2 : -1;
+  const roomCrumbs: number[] = [];
+  const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+  let lastKind = '';
   allRooms.forEach((r, k) => {
     if (k === 0 || k === f.rooms.length - 1 || k === bossRoom) return;
-    let n = ri(2, 4);
-    for (let t = 0; t < 40 && n > 0; t++) {
-      const pw = ri(2, 4);
-      const ph = ri(2, 4);
-      const x0 = ri(r.x, r.x + r.w - pw);
-      const y0 = ri(r.y, r.y + r.h - ph);
-      const cells: number[] = [];
-      let bad = false;
-      for (let y = y0; y < y0 + ph && !bad; y++)
-        for (let x = x0; x < x0 + pw; x++) {
-          const c = idx(x, y);
-          // 扉・入り口の 2マス 以内は あける
-          for (const d of doorCells) if (Math.abs((d % w) - x) <= 2 && Math.abs(Math.floor(d / w) - y) <= 2) bad = true;
-          if (tiles[c] !== FLOOR) bad = true;
-          cells.push(c);
-        }
-      if (bad) continue;
-      for (const c of cells) tiles[c] = PIT;
-      if (!ok()) for (const c of cells) tiles[c] = FLOOR;
-      else n--;
+    const inR = (x: number, y: number) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+    // 入り口(通路と となりの 部屋の ふちの マス)
+    const ports: [number, number][] = [];
+    for (let y = r.y; y < r.y + r.h; y++)
+      for (let x = r.x; x < r.x + r.w; x++) {
+        if (x > r.x && y > r.y && x < r.x + r.w - 1 && y < r.y + r.h - 1) continue;
+        if (D4.some(([dx, dy]) => !inR(x + dx, y + dy) && inside(x + dx, y + dy) && tiles[idx(x + dx, y + dy)] !== WALL && tiles[idx(x + dx, y + dy)] !== PIT)) ports.push([x, y]);
+      }
+    if (ports.length < 2) return;
+    const safe = (x: number, y: number) => ports.some(([px, py]) => Math.abs(px - x) <= 2 && Math.abs(py - y) <= 2);
+    const save = tiles.slice();
+    const restore = () => tiles.set(save);
+    const setR = (x: number, y: number, v: number) => {
+      if (inR(x, y)) tiles[idx(x, y)] = v;
+    };
+    const myCrumbs: number[] = [];
+    // L字の 道(はば wd)
+    const lane = (ax: number, ay: number, bx: number, by: number, wd: number, xFirst: boolean, v = FLOOR) => {
+      const out: number[] = [];
+      const put = (x: number, y: number) => {
+        for (let oy = 0; oy < wd; oy++) for (let ox = 0; ox < wd; ox++) if (inR(x + ox, y + oy) && tiles[idx(x + ox, y + oy)] === PIT) (setR(x + ox, y + oy, v), out.push(idx(x + ox, y + oy)));
+      };
+      const mx = xFirst ? bx : ax;
+      for (let x = Math.min(ax, mx); x <= Math.max(ax, mx); x++) put(x, ay);
+      for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) put(mx, y);
+      for (let x = Math.min(mx, bx); x <= Math.max(mx, bx); x++) put(x, by);
+      return out;
+    };
+    // 型は 浮島・回廊・柱 から(となりの 部屋と 同じに ならない ように)。だめなら 穴の 格子
+    const kinds = ['islands', 'ring', 'pillars'];
+    for (let t = kinds.length - 1; t > 0; t--) {
+      const j = Math.floor(rng() * (t + 1));
+      [kinds[t], kinds[j]] = [kinds[j], kinds[t]];
     }
+    if (kinds[0] === lastKind) kinds.push(kinds.shift()!);
+    kinds.push('grid');
+    let done = false;
+    for (const kind of kinds) {
+      myCrumbs.length = 0;
+      if (kind === 'islands') {
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!safe(x, y)) setR(x, y, PIT);
+        // 浮島 2〜3こ(3〜5マス 四方)
+        const isl: [number, number][] = [];
+        const n = ri(2, 3);
+        for (let t = 0; t < 30 && isl.length < n; t++) {
+          const s = ri(3, 5);
+          const x0 = ri(r.x + 2, r.x + r.w - 2 - s);
+          const y0 = ri(r.y + 2, r.y + r.h - 2 - s);
+          const c: [number, number] = [x0 + (s >> 1), y0 + (s >> 1)];
+          if (isl.some(([ix, iy]) => Math.abs(ix - c[0]) + Math.abs(iy - c[1]) < 6)) continue;
+          for (let y = y0; y < y0 + s; y++) for (let x = x0; x < x0 + s; x++) setR(x, y, FLOOR);
+          isl.push(c);
+        }
+        // 入り口 → 浮島(近い 順) → つぎの 入り口
+        const order: [number, number][] = [ports[0]];
+        const left = [...isl];
+        while (left.length) {
+          const [lx, ly] = order[order.length - 1];
+          left.sort((p, q) => Math.abs(p[0] - lx) + Math.abs(p[1] - ly) - (Math.abs(q[0] - lx) + Math.abs(q[1] - ly)));
+          order.push(left.shift()!);
+        }
+        const far = ports.reduce((b, p) => (Math.abs(p[0] - ports[0][0]) + Math.abs(p[1] - ports[0][1]) > Math.abs(b[0] - ports[0][0]) + Math.abs(b[1] - ports[0][1]) ? p : b));
+        order.push(far);
+        for (let i = 1; i < order.length; i++) {
+          const cells = lane(order[i - 1][0], order[i - 1][1], order[i][0], order[i][1], rng() < 0.5 ? 1 : 2, rng() < 0.5);
+          // 1本は 崩れる 橋(まん中 2〜3マス)
+          if (!myCrumbs.length && cells.length >= 4 && rng() < 0.6) myCrumbs.push(...cells.slice(Math.floor(cells.length / 2) - 1, Math.floor(cells.length / 2) + 1));
+        }
+        // まわりの 壁も なくして 空に 浮かせる
+        for (let y = r.y - 1; y <= r.y + r.h; y++)
+          for (let x = r.x - 1; x <= r.x + r.w; x++) if (!inR(x, y) && inside(x, y) && tiles[idx(x, y)] === WALL) tiles[idx(x, y)] = PIT;
+      } else if (kind === 'ring') {
+        const m = 2;
+        if (r.w < 9 || r.h < 9) continue;
+        for (let y = r.y + m; y < r.y + r.h - m; y++) for (let x = r.x + m; x < r.x + r.w - m; x++) if (!safe(x, y)) setR(x, y, PIT);
+        const cx = r.x + (r.w >> 1);
+        const cy = r.y + (r.h >> 1);
+        const a = lane(r.x + m, cy, r.x + r.w - m - 1, cy, 1, true);
+        const b2 = lane(cx, r.y + m, cx, r.y + r.h - m - 1, 1, false);
+        const mid = [...a, ...b2].filter((c) => Math.abs((c % w) - cx) + Math.abs(Math.floor(c / w) - cy) === 2);
+        myCrumbs.push(...mid.slice(0, 2));
+        // まん中の 足場
+        for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) setR(x, y, FLOOR);
+      } else if (kind === 'pillars') {
+        const ox = ri(0, 1);
+        const oy = ri(0, 1);
+        for (let y = r.y + 2 + oy; y + 1 < r.y + r.h - 2; y += 4)
+          for (let x = r.x + 2 + ox; x + 1 < r.x + r.w - 2; x += 4)
+            if (![0, 1].some((a) => [0, 1].some((b) => safe(x + a, y + b)))) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) setR(x + dx, y + dy, WALL);
+        // 溝(はば 2)を 1〜2本。とちゅうに すき間
+        const nn = ri(1, 2);
+        for (let q = 0; q < nn; q++) {
+          const hz = rng() < 0.5;
+          const at = hz ? ri(r.y + 3, r.y + r.h - 5) : ri(r.x + 3, r.x + r.w - 5);
+          const len = hz ? r.w : r.h;
+          const gap = ri(2, len - 4);
+          for (let i = 0; i < len; i++) {
+            if (i === gap || i === gap + 1) continue;
+            for (let d = 0; d < 2; d++) {
+              const x = hz ? r.x + i : at + d;
+              const y = hz ? at + d : r.y + i;
+              if (!safe(x, y) && tiles[idx(x, y)] === FLOOR) setR(x, y, PIT);
+            }
+          }
+        }
+      } else {
+        const ox = ri(1, 3);
+        const oy = ri(1, 3);
+        for (let y = r.y + oy; y + 1 < r.y + r.h - 1; y += 4)
+          for (let x = r.x + ox; x + 1 < r.x + r.w - 1; x += 4) {
+            if ([0, 1].some((a) => [0, 1].some((b) => safe(x + a, y + b)))) continue;
+            for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) setR(x + dx, y + dy, PIT);
+          }
+      }
+      for (const c of myCrumbs) tiles[c] = CRUMB;
+      if (ok()) {
+        lastKind = kind;
+        for (const c of myCrumbs) tiles[c] = FLOOR;
+        roomCrumbs.push(...myCrumbs);
+        done = true;
+        break;
+      }
+      restore();
+    }
+    if (!done) restore();
   });
   // 行けなく なった 床(穴に かこまれた 島)は 空に
   {
@@ -716,6 +833,7 @@ function castleTry(seed: number, boss: boolean): Floor {
       break;
     }
   });
+  for (const c of roomCrumbs) if (tiles[c] === FLOOR && !crumbs.includes(c)) crumbs.push(c);
   for (const c of crumbs) tiles[c] = CRUMB;
   // 転がる 岩: 長い 橋(8マス 以上)の 1〜2本。はじまりの 部屋の となりの 橋は なし【仮】
   const rocks: RockLane[] = [];
@@ -737,8 +855,17 @@ function castleTry(seed: number, boss: boolean): Floor {
     const live = b.part.filter((c) => tiles[c] !== PIT);
     const lx = live.map((c) => c % w);
     const ly = live.map((c) => Math.floor(c / w));
-    const cx = (Math.min(...lx) + Math.max(...lx) + 1) / 2;
-    const cy = (Math.min(...ly) + Math.max(...ly) + 1) / 2;
+    // 細い 橋は のこった 列の まん中(はば 2 なら 2列の さかい)
+    const line = (vs: number[]) => {
+      const lo = Math.min(...vs);
+      const hi = Math.max(...vs);
+      if (hi === lo) return lo + 0.5;
+      const nLo = vs.filter((v) => v === lo).length;
+      const nHi = vs.filter((v) => v === hi).length;
+      return nLo > nHi * 1.5 ? lo + 0.5 : nHi > nLo * 1.5 ? hi + 0.5 : (lo + hi + 1) / 2;
+    };
+    const cx = line(lx);
+    const cy = line(ly);
     const flip = rng() < 0.5;
     const a = b.horiz ? { x: Math.min(...lx) * CELL, z: cy * CELL } : { x: cx * CELL, z: Math.min(...ly) * CELL };
     const e = b.horiz ? { x: (Math.max(...lx) + 1) * CELL, z: cy * CELL } : { x: cx * CELL, z: (Math.max(...ly) + 1) * CELL };

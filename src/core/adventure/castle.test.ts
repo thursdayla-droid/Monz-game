@@ -117,9 +117,14 @@ describe('天空の城(ワールド4)', () => {
     const l = s.floor.castle!.rocks[0];
     s.rockNext = s.floor.castle!.rocks.map(() => 999);
     s.rockNext[0] = 0;
-    // 岩の 通り道の まん中に 立つ
-    s.player.x = (l.ax + l.bx) / 2;
-    s.player.z = (l.az + l.bz) / 2;
+    // 岩の 通り道の ふつうの 床に 立つ(崩れる 床は さける)
+    for (let k = 0.5; k < 0.95; k += 0.05) {
+      const x = l.ax + (l.bx - l.ax) * k;
+      const z = l.az + (l.bz - l.az) * k;
+      s.player.x = x;
+      s.player.z = z;
+      if (s.floor.tiles[Math.floor(z / CELL) * s.floor.w + Math.floor(x / CELL)] === FLOOR) break;
+    }
     const hp = s.player.hp;
     let hit = false;
     for (let t = 0; t < 4 && !hit; t += 1 / 30) {

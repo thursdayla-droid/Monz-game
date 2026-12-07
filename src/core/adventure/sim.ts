@@ -1094,7 +1094,14 @@ function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number 
     const cy = r.y + pad + Math.floor(rng() * Math.max(1, r.h - pad * 2));
     if (f.tiles[cy * f.w + cx] === FLOOR) return cellToWorld(cx, cy);
   }
-  return cellToWorld(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
+  // 見つからない 時は まん中に 近い 床(天空の 城は 部屋の まん中が 穴の ことが ある)
+  const mx = r.x + Math.floor(r.w / 2);
+  const my = r.y + Math.floor(r.h / 2);
+  let best: [number, number] | null = null;
+  for (let y = r.y; y < r.y + r.h; y++)
+    for (let x = r.x; x < r.x + r.w; x++)
+      if (f.tiles[y * f.w + x] === FLOOR && (!best || Math.abs(x - mx) + Math.abs(y - my) < Math.abs(best[0] - mx) + Math.abs(best[1] - my))) best = [x, y];
+  return best ? cellToWorld(best[0], best[1]) : cellToWorld(mx, my);
 }
 
 /**
