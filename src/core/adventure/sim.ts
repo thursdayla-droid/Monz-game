@@ -3018,10 +3018,13 @@ function floorPick(s: AdvState, rank: Rank): { rank: Rank; idx: number | null } 
   }
   // 2026-12-04 企画者「21-30 まで 敵が ドロップする 武器、装備は 下位 3種類の D〜A」→ 3種類 同じ くらい(各 1/3)・D〜A【仮】
   if (s.floorNo <= WEAPON_LOW.w3Floor) return { rank: clamp(0, 3), idx: Math.floor(s.rng() * 3) };
+  // 2026-12-07 企画者「ワールド4 の 落とす 武器装備は 下位 4種が C〜A」→ 4種類 同じ くらい(各 1/4)・D は C に【仮】
+  if (s.floorNo <= WEAPON_LOW.w4Floor) return { rank: clamp(1, 3), idx: Math.floor(s.rng() * 4) };
   return { rank, idx: null };
 }
 
-function gearItem(s: AdvState, rank0: Rank): AdvItem {
+/** その ステージで 落とす 装備 1つ(テストでも 使う) */
+export function gearItem(s: AdvState, rank0: Rank): AdvItem {
   const { rank, idx } = floorPick(s, rank0);
   const slots: GearSlot[] = s.weapons?.length ? ['weapon', 'head', 'armor', 'charm'] : ['head', 'armor', 'charm'];
   const slot = slots[Math.floor(s.rng() * slots.length)];

@@ -103,6 +103,13 @@ describe('10階の ボスを 倒す まで(2026-12-02)', () => {
     expect(st.filter((x) => x.kind === 'use').map((x) => (x as { use: string }).use)).toEqual(['berry', 'potion', 'candy', 'cookie', 'drink', 'gum', 'leaf', 'job']);
     expect(st.find((x) => x.kind === 'use' && x.use === 'leaf')).toMatchObject({ price: 100, gem: true });
   });
+  it('30 の ボスを 倒したら 下位 4種目(黒鉄・D)', () => {
+    const st = shopStock(1, WEAPON_LIST.剣士, true, true, true);
+    expect(st.filter((x) => x.kind === 'weapon').map((x) => (x as { name: string }).name)).toEqual(WEAPON_LIST.剣士.slice(0, 4));
+    expect(st.filter((x) => x.kind === 'armor').map((x) => (x as { name?: string }).name)).toEqual(['目出し帽', '鎖のずきん', '騎士のかぶと', '黒鉄のかぶと', 'セットアップ', '鎖かたびら', '騎士の鎧', '黒鉄の鎧']);
+    expect(st.find((x) => x.kind === 'weapon' && x.name === WEAPON_LIST.剣士[3])).toMatchObject({ price: 1200 });
+    expect(st.find((x) => x.kind === 'armor' && x.name === '黒鉄の鎧')).toMatchObject({ price: 4000 });
+  });
 });
 
 describe('職業変更手形 (2026-12-05)', () => {

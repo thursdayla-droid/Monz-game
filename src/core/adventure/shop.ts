@@ -21,6 +21,8 @@ export const SHOP = {
   armorPrice: 200,
   /** 下から 3番目の 頭・体(騎士の かぶと・騎士の 鎧)。2026-12-04 企画者「騎士セットは 2,000 ずつ」 */
   armorPrice3: 2000,
+  /** 下から 4番目の 頭・体(黒鉄の かぶと・黒鉄の 鎧)【仮】(2026-12-07 ワールド3 クリアで 店に 出る) */
+  armorPrice4: 4000,
   /** 2026-12-01 強く なる アイテム 4種【仮】。よみがえりの葉は ジェム(leafGem) */
   usePrice: { berry: 20, potion: 60, kit: 150, candy: 80, cookie: 80, drink: 80, gum: 80, leaf: 0, link: 100, job: 0 } as Record<UseKind, number>,
   /** よみがえりの葉 1こ の ジェム【仮】(2026-12-01 企画者「有料ジェムで」) */
@@ -72,8 +74,10 @@ const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
  * opened = 10 の ボスを 倒した・opened2 = 20 の ボスを 倒した(2026-12-04 企画者「ステージ 20 クリアしたら 街の アイテムショップも 更新。
  * 武器、装備は 下位 3種類の ランク D、ドリンク とかも 出して。救急箱は まだ 出さないで」)
  */
-export function shopStock(_level: number, weapons: string[], opened = true, opened2 = false): ShopItem[] {
-  const n = opened2 ? 3 : opened ? 2 : 1;
+/** opened3 = 30 の ボスを 倒した(2026-12-07 企画者「ワールド3 クリアしたら ショップも 更新。下位 4個めまで。ランク D」) */
+export function shopStock(_level: number, weapons: string[], opened = true, opened2 = false, opened3 = false): ShopItem[] {
+  const n = opened3 ? 4 : opened2 ? 3 : opened ? 2 : 1;
+  const armorPrice = (i: number) => (i >= 3 ? SHOP.armorPrice4 : i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice);
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
   const seen = new Set<string>();
   const out: ShopItem[] = [];
@@ -83,8 +87,8 @@ export function shopStock(_level: number, weapons: string[], opened = true, open
         seen.add(w);
         out.push({ kind: 'weapon', name: w, price: SHOP.weaponPrice[i] });
       }
-  for (const [i, h] of HEAD_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'head', price: i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice, name: h });
-  for (const [i, h] of BODY_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'armor', price: i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice, name: h });
+  for (const [i, h] of HEAD_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'head', price: armorPrice(i), name: h });
+  for (const [i, h] of BODY_LIST.slice(0, n).entries()) out.push({ kind: 'armor', slot: 'armor', price: armorPrice(i), name: h });
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (opened) for (const u of ['potion', 'candy'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   if (opened2) for (const u of ['cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });

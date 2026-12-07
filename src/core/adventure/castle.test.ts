@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL, CRUMB, DOOR, FLOOR, PIT, cellToWorld, generateCastle } from './dungeon';
-import { CASTLE, isCastle, newAdventure, stepAdventure, type AdvState } from './sim';
+import { CASTLE, gearItem, isCastle, newAdventure, stepAdventure, type AdvState } from './sim';
+import { BODY_LIST, HEAD_LIST, WEAPON_LIST } from '../rpg/roles';
 
 const ST = { hp: 50, power: 50, tough: 50, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -127,5 +128,20 @@ describe('天空の城(ワールド4)', () => {
     }
     expect(hit).toBe(true);
     expect(s.shove).toBeTruthy();
+  });
+  it('落とす 装備は 下位 4種・C〜A', () => {
+    const s = newAdventure(7, ST, 33);
+    const low4 = new Set([...Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 4)), ...HEAD_LIST.slice(0, 4), ...BODY_LIST.slice(0, 4)]);
+    const ranks = new Set<string>();
+    const names = new Set<string>();
+    for (let k = 0; k < 600; k++) {
+      const it = gearItem(s, (['D', 'C', 'B', 'A', 'S'] as const)[k % 5]);
+      if (it.kind !== 'gear') continue;
+      ranks.add(it.rank);
+      if (it.slot !== 'charm' && it.name) names.add(it.name);
+    }
+    expect([...ranks].sort()).toEqual(['A', 'B', 'C']);
+    for (const n of names) expect(low4.has(n)).toBe(true);
+    expect([...names].some((n) => n === '黒鉄の鎧' || n === '黒鉄のかぶと' || Object.values(WEAPON_LIST).some((l) => l[3] === n))).toBe(true);
   });
 });

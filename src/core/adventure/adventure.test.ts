@@ -264,7 +264,9 @@ describe('冒険の 動き', () => {
     // 2026-12-02 11〜20階は 下から 3種類まで・2026-12-04 21〜30階も 下から 3種類(D〜A)・31階から ぜんぶ
     expect(names(15)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
     expect(names(25)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
-    expect(names(31).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+    // 2026-12-07 ワールド4(31〜40)は 下位 4種。41〜 は ぜんぶ
+    expect(names(31)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 4)))].sort());
+    expect(names(41).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
   });
   it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 下から 3種類(3種目は D〜C で 出にくい)', () => {
     const look = (floor: number) => {

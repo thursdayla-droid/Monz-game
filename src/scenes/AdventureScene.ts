@@ -1184,6 +1184,7 @@ export class AdventureScene extends Phaser.Scene {
       level: this.level,
       opened: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP,
       opened2: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 2,
+      opened3: (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 3,
       weapons: this.state.weapons ?? [],
       special: ANY_WEAPON.has(roleSp()) ? ALL_GACHA : GACHA_WEAPONS[ROLE_OF[roleSp()] ?? '拳闘士'],
       coins: () => loadLife().coins,
