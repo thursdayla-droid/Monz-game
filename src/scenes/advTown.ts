@@ -633,7 +633,9 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
     // えらんだ 物の 合計
     const selSum = [...sel].reduce((a, i) => (bag[i] ? a + sellPrice(bag[i]) * itemCount(bag[i]) : a), 0);
     const sellAll = tab === 'sell' && bag.length ? `<div class="sellbar" style="display:flex;gap:8px;align-items:center;margin:4px 0 6px;flex-wrap:wrap"><button class="pkAll" style="background:#2a2040;color:#fff;border-color:#ffffff60">${sel.size ? 'えらぶのを やめる' : 'ぜんぶ えらぶ'}</button><button class="slAll" ${sel.size ? '' : 'disabled'} style="${askAll ? 'background:#ff4a5a;color:#fff' : ''}">${askAll ? '本当に 売る' : 'えらんだ 物を 売る'}（${sel.size}こ・${selSum} コイン）</button></div>` : '';
-    pn.innerHTML = `<button class="close">とじる</button><h2>装備屋</h2><div class="say">${msg}</div>
+    // 2026-12-07 企画者「武器屋の ボタン じゃま。とじるの 左に じゃまに ならない ように」
+    const adBtn = ctx.adLeft && ctx.adLeft() > 0 ? `<button class="close adw" style="margin-right:6px;background:#7ad8ff;color:#16101c;border-color:#16101c">📺 💎${AD_GEMS}</button>` : '';
+    pn.innerHTML = `<button class="close">とじる</button>${adBtn}<h2>装備屋</h2><div class="say">${msg}</div>
       <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}" style="${tab === 'sell' ? '' : 'border-color:#7ad8ff;color:#7ad8ff'}">売る</button></div>
       ${tab === 'sell' ? sellAll + sellRows : items.map((x, i) => {
         const gem = x.kind === 'use' && x.gem;
@@ -649,8 +651,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const art = x.kind === 'use' ? useArtHtml(x.use, 28) : artHtml(x.kind === 'weapon' ? 'weapon' : x.slot, x.name, 34);
         return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${name(x)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${gem ? `💎 ${total}` : `${total} コイン`}</span><button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
-      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
-      ${ctx.adLeft ? `<div class="row" style="margin-top:8px"><span>📺 広告を 見て 💎 ${AD_GEMS}<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${ctx.adLeft() > 0 ? `今日 あと ${ctx.adLeft()} 回` : 'また 明日'}　もっている ジェム ${ctx.gems()}</small></span><span class="buy"><button class="adw" ${ctx.adLeft() > 0 ? '' : 'disabled'}>見る</button></span></div>` : ''}`;
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
