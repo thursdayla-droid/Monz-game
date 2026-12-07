@@ -110,7 +110,7 @@ export interface FloorOptions {
   rooms?: number;
   /** 階(わき道・広い 部屋・モンスター部屋は 階が 進むほど ふえる) */
   level?: number;
-  /** 2026-12-07 天空の城: ます目の 大きさ・通路の 列・部屋の 大きさ(最小・最大)・わき道 なし */
+  /** 2026-12-07 天空の城: ます目の 大きさ・通路の 列・部屋の 大きさ(最小・最大)・わき道 なし(今は 使って いない) */
   slot?: number;
   lane?: number;
   size?: [number, number];
@@ -201,7 +201,7 @@ export function generateFloor(seed: number, opt: FloorOptions = {}): Floor {
       doors.push({ cells, x: c.x + CELL / 2, z: c.z, horiz: false });
     }
   }
-  const sides = opt.noSides ? [] : addSides(tiles, w, path, rooms, seed, opt.level ?? 1);
+  const sides = opt.noSides ? [] : addSides(tiles, w, path, rooms, seed, opt.level ?? 1, SLOT, LANE);
   const s = center(rooms[0]);
   const e = center(rooms[rooms.length - 1]);
   const f: Floor = { w, h, tiles, rooms, doors, start: cellToWorld(s.cx, s.cy), exit: cellToWorld(e.cx, e.cy), props: [], decals: [], signs: [], sides };
@@ -214,7 +214,7 @@ export function generateFloor(seed: number, opt: FloorOptions = {}): Floor {
  * 数: 1階 1つ・2階ごとに 1つ ふえる(4つまで)。広い 部屋(となり 2ます ぶん): 2階から 半分・5階から かならず。
  * モンスター部屋: 3階から 半分・6階から 7割【仮】
  */
-function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms: Room[], seed: number, level: number): SideRoom[] {
+function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms: Room[], seed: number, level: number, SLOT = SLOT0, LANE = LANE0): SideRoom[] {
   const rng = mulberry32((seed ^ 0x2c1b3c6d) >>> 0);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const used = new Set(path.map(([x, y]) => `${x},${y}`));
@@ -252,25 +252,25 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
     const slotRect = (sx: number, sy: number): Room => {
       const rw = ri(8, 11);
       const rh = ri(8, 11);
-      const ox = sx * SLOT0;
-      const oy = sy * SLOT0;
-      const x = ri(Math.max(ox + 1, ox + LANE0 + 2 - rw), Math.min(ox + LANE0, ox + SLOT0 - 1 - rw));
-      const y = ri(Math.max(oy + 1, oy + LANE0 + 2 - rh), Math.min(oy + LANE0, oy + SLOT0 - 1 - rh));
+      const ox = sx * SLOT;
+      const oy = sy * SLOT;
+      const x = ri(Math.max(ox + 1, ox + LANE + 2 - rw), Math.min(ox + LANE, ox + SLOT - 1 - rw));
+      const y = ri(Math.max(oy + 1, oy + LANE + 2 - rh), Math.min(oy + LANE, oy + SLOT - 1 - rh));
       return { x, y, w: rw, h: rh };
     };
     let room: Room;
     if (g2) {
       // 2ます ぶんの 広い 部屋(両方の 通路の 線を ふくむ)
-      const x0 = Math.min(gx, g2[0]) * SLOT0;
-      const y0 = Math.min(gy, g2[1]) * SLOT0;
-      const x1 = (Math.max(gx, g2[0]) + 1) * SLOT0;
-      const y1 = (Math.max(gy, g2[1]) + 1) * SLOT0;
+      const x0 = Math.min(gx, g2[0]) * SLOT;
+      const y0 = Math.min(gy, g2[1]) * SLOT;
+      const x1 = (Math.max(gx, g2[0]) + 1) * SLOT;
+      const y1 = (Math.max(gy, g2[1]) + 1) * SLOT;
       const m = () => ri(2, 3);
       const wide = gx !== g2[0];
       const rx = wide ? x0 + m() : x0 + ri(1, 3);
       const ry = wide ? y0 + ri(1, 3) : y0 + m();
-      const rx1 = wide ? x1 - m() : x0 + SLOT0 - ri(1, 3);
-      const ry1 = wide ? y0 + SLOT0 - ri(1, 3) : y1 - m();
+      const rx1 = wide ? x1 - m() : x0 + SLOT - ri(1, 3);
+      const ry1 = wide ? y0 + SLOT - ri(1, 3) : y1 - m();
       room = { x: rx, y: ry, w: rx1 - rx, h: ry1 - ry };
     } else room = slotRect(gx, gy);
     for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) dig(x, y);
@@ -278,7 +278,7 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
     const a = rooms[pi];
     const door: number[] = [];
     if (dy === 0) {
-      const y0 = py * SLOT0 + LANE0;
+      const y0 = py * SLOT + LANE;
       const goR = dx > 0;
       const xa = goR ? a.x + a.w : room.x + room.w;
       const xb = goR ? room.x - 1 : a.x - 1;
@@ -286,7 +286,7 @@ function addSides(tiles: Uint8Array, w: number, path: [number, number][], rooms:
       const ex = goR ? xb : xa;
       door.push(y0 * w + ex, (y0 + 1) * w + ex);
     } else {
-      const x0 = px * SLOT0 + LANE0;
+      const x0 = px * SLOT + LANE;
       const goD = dy > 0;
       const ya = goD ? a.y + a.h : room.y + room.h;
       const yb = goD ? room.y - 1 : a.y - 1;
@@ -577,7 +577,8 @@ export function generateCastle(stage: number, boss = false): Floor {
 }
 
 function castleTry(seed: number, boss: boolean): Floor {
-  const f = generateFloor(seed, { level: 1, rooms: 8, slot: 26, lane: 12, size: [14, 18], noSides: true });
+  // 2026-12-07 企画者「一本道じゃ なくても いい！基本 一本道」→ わき道 2つ(階 3 あつかい)【仮】
+  const f = generateFloor(seed, { level: 3, rooms: 8, slot: 26, lane: 12, size: [14, 18] });
   const rng = mulberry32((seed ^ 0x1f2e3d4c) >>> 0);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const { w, h, tiles } = f;
