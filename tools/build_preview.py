@@ -109,6 +109,8 @@ else:
         # 2026-12-04 RIOTER の 姿で 15MB を こえた → スクラッチ・スロットの 絵も 外す(お世話の 確認には いらない)
         paths = [p for p in paths if not p.startswith(('assets/minigame/', 'assets/scratch/', 'assets/slot/'))]
         paths += sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/poses/*/*.webp'))
+# 2026-12-07 ゲームの ページが 15MB を こえた → 今は 使って いない 古い ミニゲームの 絵(_v2・_v3 に 入れかわった 物)は 入れない(ファイルは 残す)
+paths = [p for p in paths if p not in ('assets/minigame/card_title.webp', 'assets/minigame/card_bg.webp', 'assets/minigame/slugger_bg.webp', 'assets/minigame/select.webp')]
 assets = {}
 def lighter_glb(raw: bytes, ratio: float = 0.5) -> bytes:
     """形(三角)を 半分に へらした GLB(一度 作った 物は とっておく)。できない 時は 元の まま"""
@@ -358,6 +360,9 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
         continue
     # 2026-11-15 ゲームの ページは 15MB に 入れるため、べつの 確認用ページが ある 遊び(麻雀・スロット・MYTHCLASH)の 曲は 入れない
     if not (MJ or SLOT or MYTH or B3D) and p.startswith('assets/bgm/') and any(k in p for k in ('mahjong', 'slot', 'mythclash') + (('dash', 'slugger', 'card', 'battle') if CARE else ())):
+        continue
+    # 2026-12-07 ゲームの ページは 15MB に 入れるため 冒険の 曲を 入れない(冒険は 冒険の ページで 見る)
+    if not (B3D or MJ or SLOT or MYTH) and p.startswith('assets/bgm/adventure'):
         continue
     # 2026-12-04 冒険の ページは 15MB に 入れるため、冒険で 使わない 曲は 入れない
     # 2026-12-04 冒険の 曲が 2つに なり 15MB を こえるので、冒険で まだ 使わない 戦いの 曲(ステージ21〜)も 外す。ワールド3 の ボス 3D で タイトルの 曲(main。冒険から 始まる ページでは 流れない)も 外す
