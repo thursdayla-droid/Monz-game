@@ -5,7 +5,7 @@ import { audio } from '../audio/engine';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { newSeed, type Rng } from '../core/rng';
 import { applyResult, ballAt, canSwing, isHit, judge, markerLead, newSlugger, nextPitch, passed, rngOf, SLUG, sluggerReward, type Pitch, type SluggerState, type SwingResult } from '../core/slugger';
-import { preloadPacks } from '../render/packs';
+import { preloadPacks, queuePacks } from '../render/packs';
 import { drawPanel } from '../ui/homeArt';
 import { canvasTextureOnce, INK, UI_FONT } from '../ui/paint';
 import { BATTER_SIZE, drawBall, drawBatter, drawCursor, drawGlow, drawPitcher, drawStadium, GROUND_Y, PITCHER_SIZE, project, VIEW, type BatterPose, type PitcherPose } from '../ui/sluggerArt';
@@ -94,6 +94,8 @@ export class SluggerScene extends Phaser.Scene {
 
   private batter!: Phaser.GameObjects.Image;
   private pitcher!: Phaser.GameObjects.Image;
+  private batPose: BatterPose = 'idle';
+  private pitPose: PitcherPose = 'ready';
   private ball!: Phaser.GameObjects.Image;
   private ballGlow!: Phaser.GameObjects.Image;
   private shadow!: Phaser.GameObjects.Ellipse;
@@ -179,9 +181,22 @@ export class SluggerScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', this.onHide);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.onHide && document.removeEventListener('visibilitychange', this.onHide));
 
+    this.retryArt();
     this.showTitle();
     this.cameras.main.fadeIn(250, 0, 0, 0);
     audio.playBgm('slugger');
+  }
+
+  /** 2026-12-07 友だちの 画面で バッターが 仮の 絵に なった(絵の 読み込みが 失敗した)。足りない 絵が あれば 遊んで いる 間に 読み直して、届いたら 入れかえる(2回まで) */
+  private retryArt(n = 0): void {
+    if (n >= 2 || queuePacks(this, ['slugger']) === 0) return;
+    this.load.once('complete', () => {
+      if (!this.sys.isActive()) return;
+      this.setBatter(this.batPose);
+      this.setPitcher(this.pitPose);
+      this.time.delayedCall(1500, () => this.retryArt(n + 1));
+    });
+    this.load.start();
   }
 
   private makeTextures(): void {
@@ -379,6 +394,7 @@ export class SluggerScene extends Phaser.Scene {
 
   /** ピッチャーのポーズ。企画者の絵があればそれ(足元をそろえる)、なければプログラムで描いた仮の絵 */
   private setPitcher(p: PitcherPose): void {
+    this.pitPose = p;
     const key = slugPitcherKey(p);
     if (this.textures.exists(key)) {
       const a = SLUG_PITCHER_ART[p];
@@ -388,6 +404,7 @@ export class SluggerScene extends Phaser.Scene {
 
   /** バッターのポーズ。企画者の絵があればそれ(足元をそろえる)、なければプログラムで描いた仮の絵 */
   private setBatter(p: BatterPose): void {
+    this.batPose = p;
     const key = slugBatterKey(p);
     if (this.textures.exists(key)) {
       const a = SLUG_BATTER_ART[p];
