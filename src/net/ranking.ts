@@ -6,7 +6,7 @@ import { loadProgress } from '../core/mahjong/progress';
 import { STAGE_COUNT } from '../core/mahjong/stages';
 import { mahjongCleared, type RankEntry, type RankScores } from '../core/ranking';
 import { SlotWallet } from '../core/slot/wallet';
-import { friends, hubSend, onHubMessage, onHubOpen } from './friends';
+import { friends, hubSend, onHubMessage, onHubOpen, updateFriendNames } from './friends';
 
 /** 今の 自分の 記録 */
 export function myScores(): RankScores {
@@ -46,11 +46,11 @@ export function askRanks(cb: (list: RankEntry[]) => void): (() => void) | null {
   const off = onHubMessage((m) => {
     if (m.t !== 'ranks' || !Array.isArray(m.list)) return;
     off();
-    cb(
-      (m.list as RankEntry[])
-        .filter((e) => e && typeof e.id === 'string')
-        .map((e) => ({ id: e.id, name: String(e.name ?? '').slice(0, 24) || '???', s: (e.s ?? {}) as RankScores })),
-    );
+    const list = (m.list as RankEntry[])
+      .filter((e) => e && typeof e.id === 'string')
+      .map((e) => ({ id: e.id, name: String(e.name ?? '').slice(0, 24) || '???', s: (e.s ?? {}) as RankScores }));
+    updateFriendNames(list);
+    cb(list);
   });
   pushScores();
   if (!hubSend({ t: 'rank', ids: friends().list.map((f) => f.id) })) {

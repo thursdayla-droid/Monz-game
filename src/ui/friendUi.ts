@@ -14,6 +14,9 @@ import {
   FRIEND_MAX,
   friends,
   hubReady,
+  myName,
+  NAME_MAX,
+  setMyName,
   inviteFriend,
   isOnline,
   onFriendNote,
@@ -32,6 +35,10 @@ const CSS = `
 .frd .me{background:#16101c;color:#fff;border-radius:14px;padding:8px;text-align:center;margin-bottom:10px}
 .frd .me b{display:block;font:900 28px ${UI_FONT};letter-spacing:4px;color:#ffd23a}
 .frd .me small{font-size:12px;color:#c8bcd8}
+.frd .me .nmRow{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;font:900 17px ${UI_FONT}}
+.frd .me .nmRow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frd .me .nmRow button{font-size:12px;padding:3px 8px;flex:none}
+.frd input.nmIn{width:100%;box-sizing:border-box;font:900 20px ${UI_FONT};border:3px solid #16101c;border-radius:12px;padding:8px 10px;margin:6px 0;text-align:center;background:#fff;color:#16101c}
 .frd button{font:900 15px ${UI_FONT};border:3px solid #16101c;border-radius:12px;background:#ffd23a;color:#16101c;padding:6px 10px}
 .frd button:disabled{opacity:.4}
 .frd button.sub{background:#fff}
@@ -85,11 +92,12 @@ export function openFriendPanel(): void {
   pn.className = 'pn';
   ov.appendChild(pn);
   document.body.appendChild(ov);
-  let page: 'list' | 'add' = 'list';
+  let page: 'list' | 'add' | 'name' = 'list';
   let msg = '';
   let code = '';
   let askDel = '';
-  const off = onFriends(() => ov.isConnected && draw());
+  // 名前を 打って いる 間は 書きなおさない(打った 字が 消えない ように)
+  const off = onFriends(() => ov.isConnected && page !== 'name' && draw());
   const close = () => {
     audio.se('back');
     off();
@@ -98,6 +106,41 @@ export function openFriendPanel(): void {
   ov.addEventListener('pointerdown', (e) => e.stopPropagation());
   const draw = () => {
     const d = friends();
+    // 自分の 名前を かえる(2026-12-07 企画者)
+    if (page === 'name') {
+      pn.innerHTML = `<button class="x sub">もどる</button><h2>名前を かえる</h2><div class="say">フレンドや ランキングに 出る 名前（${NAME_MAX}文字まで）</div>
+        <input class="nmIn" type="text" maxlength="${NAME_MAX}" autocomplete="off" enterkeyhint="done">
+        <button class="go" style="width:100%">決める</button>
+        <button class="back sub" style="width:100%;margin-top:6px">MONZ の 名前に もどす</button>
+        <div class="say">${esc(msg)}</div>`;
+      const inp = pn.querySelector<HTMLInputElement>('.nmIn')!;
+      inp.value = d.name ?? '';
+      inp.placeholder = myName();
+      const done = (v: string) => {
+        setMyName(v);
+        page = 'list';
+        msg = `名前を「${myName()}」に したよ`;
+        draw();
+      };
+      pn.querySelector('.x')!.addEventListener('click', () => {
+        audio.se('back');
+        page = 'list';
+        msg = '';
+        draw();
+      });
+      pn.querySelector('.go')!.addEventListener('click', () => {
+        audio.se('select');
+        done(inp.value);
+      });
+      pn.querySelector('.back')!.addEventListener('click', () => {
+        audio.se('tap');
+        done('');
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') done(inp.value);
+      });
+      return;
+    }
     if (page === 'add') {
       pn.innerHTML = `<button class="x sub">もどる</button><h2>フレンド申請</h2><div class="say">相手の 番号（8けた）を 入れてね</div>
         <div class="ncode">${(code + '________').slice(0, 8).replace(/(.{4})/, '$1 ').split('').join('')}</div>
@@ -134,13 +177,19 @@ export function openFriendPanel(): void {
       )
       .join('');
     pn.innerHTML = `<button class="x sub">とじる</button><h2>フレンド</h2>
-      <div class="me">あなたの 番号<b>${fmt(d.id)}</b><small>${hubReady() ? 'この 番号を 友だちに 教えてね' : 'つないで いる…（オフラインの 時は 申請や 招待が できない）'}</small></div>
+      <div class="me"><div class="nmRow"><span>${esc(myName())}</span><button class="nm sub">名前を かえる</button></div>あなたの 番号<b>${fmt(d.id)}</b><small>${hubReady() ? 'この 番号を 友だちに 教えてね' : 'つないで いる…（オフラインの 時は 申請や 招待が できない）'}</small></div>
       <button class="add" style="width:100%">＋ 番号を 入れて 申請する</button>
       <div class="say">${esc(msg)}</div>
       ${reqs ? `<div class="sec">とどいた 申請</div>${reqs}` : ''}
       <div class="sec">フレンド（${d.list.length}/${FRIEND_MAX}）</div>
       ${list || '<div class="empty">まだ いない。番号を 教えあって 申請してね</div>'}`;
     pn.querySelector('.x')!.addEventListener('click', close);
+    pn.querySelector('.me .nm')!.addEventListener('click', () => {
+      audio.se('tap');
+      page = 'name';
+      msg = '';
+      draw();
+    });
     pn.querySelector('.add')!.addEventListener('click', () => {
       audio.se('tap');
       page = 'add';

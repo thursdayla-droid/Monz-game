@@ -9,7 +9,10 @@ import { ONLINE_URL } from './online';
 import { loadLife } from '../core/lifeSave';
 
 export type Friend = { id: string; name: string };
-export type FriendData = { id: string; list: Friend[]; reqs: Friend[]; sent: string[] };
+/** name = 自分で 決めた 名前(2026-12-07 企画者「フレンドの 画面で 自分の 名前 変えられる ように。モンスターの 名前だと みんな 分かりにくい」)。なければ 相棒の MONZ の 名前 */
+export type FriendData = { id: string; list: Friend[]; reqs: Friend[]; sent: string[]; name?: string };
+/** 名前の 長さ(文字) */
+export const NAME_MAX = 12;
 /** 招待の 種類: adv = 冒険・rumble = MONZ RUMBLE */
 export type InviteMode = 'adv' | 'rumble';
 export type Invite = { from: string; name: string; mode: InviteMode; code: string };
@@ -37,6 +40,7 @@ export function fixFriends(raw: unknown): FriendData {
     list: arr(d.list).slice(0, FRIEND_MAX),
     reqs: arr(d.reqs).slice(0, 20),
     sent: Array.isArray(d.sent) ? d.sent.filter(isId).slice(-20) : [],
+    ...(cleanName(d.name) ? { name: cleanName(d.name) } : {}),
   };
 }
 
@@ -61,8 +65,44 @@ function save(): void {
   }
 }
 
-/** 自分の 名前(相棒の MONZ の 名前) */
-function myName(): string {
+/** 名前を ととのえる(前後の 空白・改行を とる。長すぎる 分は 切る) */
+export function cleanName(x: unknown): string {
+  return typeof x === 'string' ? [...x.replace(/[\u0000-\u001f]/g, '').trim()].slice(0, NAME_MAX).join('') : '';
+}
+
+/** 自分の 名前を 決める(空 = 相棒の MONZ の 名前に もどす)。つなぎ直して フレンド・ランキングにも 新しい 名前を 出す */
+export function setMyName(n: string): void {
+  const d = friends();
+  const v = cleanName(n);
+  if (v) d.name = v;
+  else delete d.name;
+  save();
+  if (ws) {
+    const old = ws;
+    ws = null;
+    ready = false;
+    old.close();
+    connect();
+  }
+  changed();
+}
+
+/** フレンドの 名前を 新しく する(ランキングで 届いた 名前。相手が 名前を かえた 時) */
+export function updateFriendNames(list: Friend[]): void {
+  const d = friends();
+  let ch = false;
+  for (const e of list) {
+    const f = d.list.find((x) => x.id === e.id);
+    const n = String(e.name ?? '').slice(0, 24);
+    if (f && n && n !== '???' && f.name !== n) (f.name = n), (ch = true);
+  }
+  if (ch) (save(), changed());
+}
+
+/** 自分の 名前(決めた 名前。なければ 相棒の MONZ の 名前) */
+export function myName(): string {
+  const own = friends().name;
+  if (own) return own;
   try {
     const life = loadLife();
     const m = life.monz.find((x) => x.uid === life.activeMonz) ?? life.monz[0];

@@ -1,3 +1,4 @@
+import { friends as friendData } from '../net/friends';
 import { isPc, keyMove, listenKeys } from '../ui/keyInput';
 import { openKeyConfig } from '../ui/keyConfig';
 import type { KeyAction } from '../core/keyBinds';
@@ -37,7 +38,11 @@ const fps30 = { on: false };
 /** 確認用: 画面の 細かさ だけ 下げて ためす(影は そのまま。2026-12-05 企画者「他に 方法 ない？」) */
 const devPixel = { r: 1.5 };
 /** みんなへの プレゼント(1人 1回。冒険に 入った 時)。2026-12-05 企画者「みんなに 2000 ジェム あげよう」 */
-const ALL_GIFTS: { id: string; gems: number }[] = [{ id: 'gems2000_20261205', gems: 2000 }];
+const ALL_GIFTS: { id: string; gems: number; to?: string }[] = [
+  { id: 'gems2000_20261205', gems: 2000 },
+  // 2026-12-07 企画者「3261 5970 に 1000 ジェム 一回だけ プレゼント」(フレンドの 番号で 1人 だけ)
+  { id: 'gems1000_32615970_20261207', gems: 1000, to: '32615970' },
+];
 /** 試作の 見た目: false = 3D(B)・true = 3D から 写した ドット(C) */
 const rpgPixel = { on: false };
 /** 試作で 動かす 擬人化の 種族 */
@@ -393,12 +398,12 @@ export class AdventureScene extends Phaser.Scene {
     {
       const rec = new LifeRecord(loadLife());
       const got = rec.adv.gifts ?? [];
-      const g = ALL_GIFTS.filter((x) => !got.includes(x.id));
+      const g = ALL_GIFTS.filter((x) => !got.includes(x.id) && (!x.to || x.to === friendData().id));
       const sum = g.reduce((a, x) => a + x.gems, 0);
       if (g.length) {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + sum, gifts: [...got, ...g.map((x) => x.id)] });
         this.wallet();
-        window.setTimeout(() => this.message(`みんなに プレゼント！ ジェム ${sum.toLocaleString()}`), 1400);
+        window.setTimeout(() => this.message(`${g.every((x) => x.to) ? '' : 'みんなに '}プレゼント！ ジェム ${sum.toLocaleString()}`), 1400);
       }
     }
     // はじめての 冒険: 一枚絵 3枚(2026-11-30 企画者)
