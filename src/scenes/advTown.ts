@@ -3,6 +3,7 @@
  * Phaser では なく HTML で 冒険の 画面の 上に 重ねる。中身(品ぞろえ・ガチャ)は core/adventure/shop
  */
 import { audio } from '../audio/engine';
+import { AD_GEMS } from '../core/adReward';
 import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, sortItems, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem, type StallItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
@@ -372,6 +373,10 @@ export interface TownCtx {
   saveBag: () => void;
   rng: () => number;
   refresh: () => void;
+  /** 今日 あと 何回 広告で ジェムを もらえるか(2026-12-07) */
+  adLeft?: () => number;
+  /** 広告を 見て ジェム。もらえたら true */
+  watchAd?: () => Promise<boolean>;
 }
 
 /**
@@ -399,7 +404,8 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
           return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${total} コイン</span><button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>買う</button></span></div>`;
         })
         .join('')}
-      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
+      ${ctx.adLeft ? `<div class="row" style="margin-top:8px"><span>📺 広告を 見て 💎 ${AD_GEMS}<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${ctx.adLeft() > 0 ? `今日 あと ${ctx.adLeft()} 回` : 'また 明日'}　もっている ジェム ${ctx.gems()}</small></span><span class="buy"><button class="adw" ${ctx.adLeft() > 0 ? '' : 'disabled'}>見る</button></span></div>` : ''}`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
@@ -644,6 +650,11 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
+    });
+    pn.querySelector('.adw')?.addEventListener('click', async () => {
+      const got = await ctx.watchAd?.();
+      if (!ov.isConnected) return;
+      draw(got ? `💎 ${AD_GEMS} もらった！` : undefined);
     });
     pn.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
       b.addEventListener('click', () => {

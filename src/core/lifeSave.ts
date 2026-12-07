@@ -7,6 +7,7 @@
  */
 import { ALL_PLACES, SECRET_PLACE, type HomePlace } from './home';
 import { DIAMOND_CAT, DIAMOND_CAT_EXP, drawPrize, furniture, isFurniture, itemPrice, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, YUKIROBO, YUKIROBO_EXP } from './furniture';
+import { AD_GEMS, adLeft } from './adReward';
 import { catchUp, dayKey, expToNext, levelUpCoins, newNeeds, NEEDS_RULES, stepNeeds, isNight, type Needs } from './needs';
 import type { KeyValueStore } from './save';
 import { isSpecies, RENAMED_SPECIES, type SpeciesId } from './species';
@@ -138,6 +139,9 @@ export interface AdvSave {
   tour?: boolean;
   reach?: number;
   gems?: number;
+  /** 広告で ジェムを もらった 日(dayKey)と その日の 回数(2026-12-07)。古い データには 無い */
+  adDay?: string;
+  adN?: number;
   /** キャラごとの 持ち物・装備・すぐ 使う 枠(形は 冒険の まま。冒険の 中で たしかめる) */
   inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[]; techs?: string[]; /** えらんだ ロール(もとの キャラ。2026-12-05。ない = その キャラの ロール) */ role?: string }>;
   /** 街の 倉庫(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。みんなで 1つ【仮】 */
@@ -186,7 +190,7 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), ...(typeof d.adDay === 'string' ? { adDay: d.adDay } : {}), ...(n(d.adN) ? { adN: n(d.adN) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;
@@ -557,6 +561,20 @@ export class LifeRecord {
   setAdv(patch: Partial<AdvSave>): void {
     this.update({ adv: { ...(this.data.adv ?? {}), ...patch } });
   }
+  /** 今日 あと 何回 広告で ジェムを もらえるか */
+  adLeft(now = Date.now()): number {
+    return adLeft(dayKey(new Date(now)), this.data.adv?.adDay, this.data.adv?.adN);
+  }
+
+  /** 広告を 見終わった → ジェムを 足す(今日の 回数が 残って いなければ 足さずに false) */
+  claimAdGems(now = Date.now()): boolean {
+    if (this.adLeft(now) <= 0) return false;
+    const day = dayKey(new Date(now));
+    const a = this.data.adv;
+    this.setAdv({ gems: (a?.gems ?? 0) + AD_GEMS, adDay: day, adN: (a?.adDay === day ? a?.adN ?? 0 : 0) + 1 });
+    return true;
+  }
+
   /** ジェム(課金)を 使う。足りなければ 使わずに false */
   spendGems(n: number): boolean {
     const g = this.data.adv?.gems ?? 0;

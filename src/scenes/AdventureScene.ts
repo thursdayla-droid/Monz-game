@@ -3,6 +3,8 @@ import { isPc, keyMove, listenKeys } from '../ui/keyInput';
 import { openKeyConfig } from '../ui/keyConfig';
 import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
+import { showRewardedAd } from '../net/ads';
+import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut } from '../core/adventure/sim';
@@ -529,7 +531,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="msg"></div>
        <button class="act"></button>
        <button class="stallBtn">海底の商人</button>
-       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span><button class="adGem" style="pointer-events:auto;display:none">📺 +${AD_GEMS}</button></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
@@ -545,6 +547,8 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ gems: (rec.adv.gems ?? 0) + 1000 });
         this.wallet();
       });
+      // 2026-12-07 企画者「広告を 見て ジェム」(ジェムの 数の よこ)
+      root.querySelector('.adGem')?.addEventListener('click', () => void this.watchAdGems());
       root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, rpgSp() !== me.species ? rpgSp().toUpperCase() : me.name, () => this.townTour(true), rpgSp()));
       this.wallet();
     }
@@ -1110,6 +1114,22 @@ export class AdventureScene extends Phaser.Scene {
     if (!w) return;
     (w.querySelector('.wc') as HTMLElement).textContent = `コイン ${life.coins}`;
     (w.querySelector('.wg') as HTMLElement).textContent = `💎 ${life.adv?.gems ?? 0}`;
+    const ad = w.querySelector('.adGem') as HTMLElement | null;
+    if (ad) ad.style.display = new LifeRecord(life).adLeft() > 0 ? '' : 'none';
+  }
+
+  /** 広告を 見て ジェム(1日 1回)。もらえたら true */
+  private adBusy = false;
+  private async watchAdGems(): Promise<boolean> {
+    if (!this.root || this.adBusy || new LifeRecord(loadLife()).adLeft() <= 0) return false;
+    this.adBusy = true;
+    audio.se('tap');
+    const ok = await showRewardedAd(this.root);
+    this.adBusy = false;
+    const got = ok && new LifeRecord(loadLife()).claimAdGems();
+    if (got) audio.se('cheer');
+    this.wallet();
+    return got;
   }
 
   /** 持ち物・装備を 保存(擬人化の 冒険・キャラごと) */
@@ -1230,6 +1250,8 @@ export class AdventureScene extends Phaser.Scene {
       saveBag: () => this.saveInv(),
       rng: mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0),
       refresh: () => this.wallet(),
+      adLeft: () => new LifeRecord(loadLife()).adLeft(),
+      watchAd: () => this.watchAdGems(),
     };
   }
 
