@@ -20,6 +20,10 @@ export interface Room {
 export const DOOR = 2;
 /** 置き物(ゴミ箱など)の マス。歩けない(2026-11-25 企画者の 絵) */
 export const PROP = 3;
+/** 2026-12-07 ワールド4(天空の城): 空の 穴。敵は 入れない・自分は 落ちる。弾は 上を 飛ぶ */
+export const PIT = 4;
+/** 2026-12-07 崩れる 床(乗ると 少しして 穴に なり、少しすると もどる) */
+export const CRUMB = 5;
 
 /** 路地裏の 置き物(2026-11-25 企画者の 絵 ④〜⑩)。lamp は 街灯 */
 export type PropKind = 'trash' | 'dumpster' | 'boxes' | 'bags' | 'drum' | 'crate' | 'lamp' | 'tree' | 'flower' | 'bench';
@@ -71,6 +75,25 @@ export interface Floor {
   signs: FloorSign[];
   /** わき道の 部屋(行き止まり。2026-11-27 企画者「一本道は やめよう。行き止まり・すごい 広い 部屋・モンスター部屋」) */
   sides: SideRoom[];
+  /** 2026-12-07 ワールド4(天空の城)の しかけ */
+  castle?: CastleInfo;
+}
+
+/** 転がる 岩の 通り道(a → b。世界の 座標) */
+export interface RockLane {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  /** 何秒ごとに 転がるか・最初の ずれ */
+  every: number;
+  phase: number;
+}
+/** 天空の城の しかけ。shortcut = 近道の 扉(room の 中から 開ける。cells は しまって いる 扉の マス)・crumbs = 崩れる 床の マス */
+export interface CastleInfo {
+  shortcut: { cells: number[]; room: number; x: number; z: number } | null;
+  rocks: RockLane[];
+  crumbs: number[];
 }
 
 /** わき道の 部屋。from = つながる 一本道の 部屋・door = 部屋の 入り口の マス(モンスター部屋で しめる)・big = 広い 部屋・house = モンスター部屋 */
@@ -484,25 +507,315 @@ export function roomAt(f: Floor, x: number, z: number): number {
   return f.rooms.findIndex((r) => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h);
 }
 
-/** その 世界の 場所が 歩ける 床か */
-export function walkable(f: Floor, x: number, z: number): boolean {
+const tileAt = (f: Floor, x: number, z: number): number => {
   const cx = Math.floor(x / CELL);
   const cy = Math.floor(z / CELL);
-  if (cx < 0 || cy < 0 || cx >= f.w || cy >= f.h) return false;
-  return f.tiles[cy * f.w + cx] === FLOOR;
+  if (cx < 0 || cy < 0 || cx >= f.w || cy >= f.h) return WALL;
+  return f.tiles[cy * f.w + cx];
+};
+
+/** その 世界の 場所が 歩ける 床か(崩れる 床も。空の 穴は ちがう) */
+export function walkable(f: Floor, x: number, z: number): boolean {
+  const t = tileAt(f, x, z);
+  return t === FLOOR || t === CRUMB;
 }
+
+/** 壁・扉・置き物で ない(空の 穴も 通る。弾・見通し・自分の 動き) */
+export function passable(f: Floor, x: number, z: number): boolean {
+  const t = tileAt(f, x, z);
+  return t === FLOOR || t === CRUMB || t === PIT;
+}
+
+/** その 場所が 空の 穴か */
+export const isPit = (f: Floor, x: number, z: number): boolean => tileAt(f, x, z) === PIT;
 
 /** 丸い 体(半径 r)が 壁に 重ならないか */
 export function fits(f: Floor, x: number, z: number, r: number): boolean {
   return walkable(f, x - r, z - r) && walkable(f, x + r, z - r) && walkable(f, x - r, z + r) && walkable(f, x + r, z + r);
 }
 
-/** 2点の 間が 壁で さえぎられていないか(見えるか) */
+/** 自分の 体: 壁には 重ならない(空の 穴の 上へは 出られる → 落ちる) */
+export function fitsOpen(f: Floor, x: number, z: number, r: number): boolean {
+  return passable(f, x - r, z - r) && passable(f, x + r, z - r) && passable(f, x - r, z + r) && passable(f, x + r, z + r);
+}
+
+/** 2点の 間が 壁で さえぎられていないか(見えるか。空の 穴の 向こうは 見える) */
 export function lineOfSight(f: Floor, ax: number, az: number, bx: number, bz: number): boolean {
   const d = Math.hypot(bx - ax, bz - az);
   const n = Math.ceil(d / (CELL * 0.4));
-  for (let i = 1; i < n; i++) if (!walkable(f, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
+  for (let i = 1; i < n; i++) if (!passable(f, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
   return true;
+}
+
+/** ワールド4 の 城の 形を 決める 種(ステージごとに いつも 同じ。2026-12-07 企画者「ステージごとに 決まった 形」) */
+export const castleSeed = (stage: number): number => (0x5ca71e00 + stage * 7919) >>> 0;
+
+/**
+ * 2026-12-07 ワールド4「天空の城」(企画者「迷路の 感じは 飽きて きた。城を 攻略。天空 なので 落ちる 穴を 結構 作る」)。
+ * 部屋と つなぎ方は ふつうの 階と 同じ 作り方(同じ 種なら 同じ 形)で、
+ * - 部屋の まわり 以外は ぜんぶ 空(通路は 空に かかる 橋。半分は はば 1 の 細い 橋)
+ * - 部屋の 中に 空の 穴(はじまり・ボス・ワープの 部屋 以外)。扉・出口へ かならず 歩いて 行ける
+ * - 崩れる 床(橋の 上と 穴の そば)・転がる 岩の 通り道(長い 橋)・近道の 扉(奥の 部屋 → はじまりの 部屋。奥から 開ける)
+ * 置き物・床の 模様は なし(絵が 来るまで 仮の 石の 城)【仮】数・大きさ
+ */
+export function generateCastle(stage: number, boss = false): Floor {
+  // 近道が かけられる 形に なるまで 種を ずらす(いつも 同じ 結果)
+  let f: Floor | null = null;
+  for (let v = 0; v < 8; v++) {
+    f = castleTry((castleSeed(stage) + v * 104729) >>> 0, boss);
+    if (f.castle?.shortcut) break;
+  }
+  return f!;
+}
+
+function castleTry(seed: number, boss: boolean): Floor {
+  const f = generateFloor(seed, { level: 6, rooms: 8 });
+  const rng = mulberry32((seed ^ 0x1f2e3d4c) >>> 0);
+  const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
+  const { w, h, tiles } = f;
+  const idx = (x: number, y: number) => y * w + x;
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h;
+  // 置き物・模様は 外す(路地裏の 物なので)
+  for (const p of f.props) tiles[idx(p.cx, p.cy)] = FLOOR;
+  f.props = [];
+  f.decals = [];
+  f.signs = [];
+  // 部屋の マス(一本道・わき道)
+  const allRooms = [...f.rooms, ...f.sides.map((sd) => sd.room)];
+  const roomOf = new Int16Array(w * h).fill(-1);
+  allRooms.forEach((r, k) => {
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) roomOf[idx(x, y)] = k;
+  });
+  const nearRoom = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(x + dx, y + dy) && roomOf[idx(x + dx, y + dy)] >= 0) return true;
+    return false;
+  };
+  // 部屋の まわりの 壁 だけ のこして、ほかは 空
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tiles[idx(x, y)] === WALL && !nearRoom(x, y)) tiles[idx(x, y)] = PIT;
+  // 半分の 部屋は 手前(南)の 壁を なくす(空が 見える 見晴らし)
+  allRooms.forEach((r, k) => {
+    if (k === 0 || rng() < 0.5) return;
+    const y = r.y + r.h;
+    for (let x = r.x - 1; x <= r.x + r.w; x++) if (inside(x, y) && tiles[idx(x, y)] === WALL) tiles[idx(x, y)] = PIT;
+  });
+  // 扉の マス(しかけの 扉・わき道の 入り口)と 通路
+  const doorCells = new Set<number>([...f.doors.flatMap((d) => d.cells), ...f.sides.flatMap((sd) => sd.door)]);
+  const corridor = (i: number) => tiles[i] === FLOOR && roomOf[i] < 0;
+  // 細い 橋: 通路を 一つずつ たどって、半分は 片がわの 列を 空に(扉の マスと 部屋の 入り口 そばは のこす)
+  const seen = new Set<number>();
+  const bridges: number[][] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!corridor(i) || seen.has(i)) continue;
+    const part: number[] = [];
+    const q = [i];
+    seen.add(i);
+    while (q.length) {
+      const c = q.pop()!;
+      part.push(c);
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = idx(cx + dx, cy + dy);
+        if (inside(cx + dx, cy + dy) && corridor(n) && !seen.has(n)) (seen.add(n), q.push(n));
+      }
+    }
+    bridges.push(part);
+  }
+  for (const part of bridges) {
+    if (part.length < 6 || rng() < 0.5) continue;
+    const xs = part.map((c) => c % w);
+    const ys = part.map((c) => Math.floor(c / w));
+    const horiz = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
+    const drop = horiz ? (rng() < 0.5 ? Math.min(...ys) : Math.max(...ys)) : rng() < 0.5 ? Math.min(...xs) : Math.max(...xs);
+    for (const c of part) {
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      if ((horiz ? cy : cx) !== drop || doorCells.has(c) || nearRoom(cx, cy)) continue;
+      tiles[c] = PIT;
+    }
+  }
+  // 歩いて 行けるか(扉は 開いて いる と みなす)
+  const reach = (): Uint8Array => {
+    const r = new Uint8Array(w * h);
+    const s0 = idx(Math.floor(f.start.x / CELL), Math.floor(f.start.z / CELL));
+    const q = [s0];
+    r[s0] = 1;
+    while (q.length) {
+      const c = q.pop()!;
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!inside(cx + dx, cy + dy)) continue;
+        const n = idx(cx + dx, cy + dy);
+        const t = tiles[n];
+        if (!r[n] && (t === FLOOR || t === DOOR || t === CRUMB)) (r[n] = 1), q.push(n);
+      }
+    }
+    return r;
+  };
+  const exitC = idx(Math.floor(f.exit.x / CELL), Math.floor(f.exit.z / CELL));
+  const mustReach = [exitC, ...doorCells];
+  const ok = () => {
+    const r = reach();
+    return mustReach.every((c) => r[c]);
+  };
+  // 部屋の 中の 穴(はじまり・ボス・ワープの 部屋 以外)。扉・部屋の まん中の そばは あける
+  const bossRoom = boss ? f.rooms.length - 2 : -1;
+  allRooms.forEach((r, k) => {
+    if (k === 0 || k === f.rooms.length - 1 || k === bossRoom) return;
+    let n = ri(2, 4);
+    for (let t = 0; t < 40 && n > 0; t++) {
+      const pw = ri(2, 4);
+      const ph = ri(2, 4);
+      const x0 = ri(r.x, r.x + r.w - pw);
+      const y0 = ri(r.y, r.y + r.h - ph);
+      const cells: number[] = [];
+      let bad = false;
+      for (let y = y0; y < y0 + ph && !bad; y++)
+        for (let x = x0; x < x0 + pw; x++) {
+          const c = idx(x, y);
+          // 扉・入り口の 2マス 以内は あける
+          for (const d of doorCells) if (Math.abs((d % w) - x) <= 2 && Math.abs(Math.floor(d / w) - y) <= 2) bad = true;
+          if (tiles[c] !== FLOOR) bad = true;
+          cells.push(c);
+        }
+      if (bad) continue;
+      for (const c of cells) tiles[c] = PIT;
+      if (!ok()) for (const c of cells) tiles[c] = FLOOR;
+      else n--;
+    }
+  });
+  // 行けなく なった 床(穴に かこまれた 島)は 空に
+  {
+    const r = reach();
+    for (let i = 0; i < w * h; i++) if (tiles[i] === FLOOR && !r[i]) tiles[i] = PIT;
+  }
+  // 崩れる 床: 太い 橋の 上(2〜3マス)と 部屋の 穴の ふち【仮】
+  const crumbs: number[] = [];
+  for (const part of bridges) {
+    if (rng() < 0.45) continue;
+    const cand = part.filter((c) => tiles[c] === FLOOR && !doorCells.has(c) && !nearRoom(c % w, Math.floor(c / w)));
+    if (cand.length < 4) continue;
+    const mid = cand[Math.floor(cand.length / 2)];
+    const mx = mid % w;
+    const my = Math.floor(mid / w);
+    for (const c of cand) if (Math.abs((c % w) - mx) + Math.abs(Math.floor(c / w) - my) <= 1) crumbs.push(c);
+  }
+  allRooms.forEach((r, k) => {
+    if (k === 0 || k === f.rooms.length - 1 || k === bossRoom || rng() < 0.5) return;
+    for (let t = 0; t < 20; t++) {
+      const x = ri(r.x + 1, r.x + r.w - 2);
+      const y = ri(r.y + 1, r.y + r.h - 2);
+      const c = idx(x, y);
+      const pitNear = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tiles[idx(x + dx, y + dy)] === PIT);
+      if (tiles[c] !== FLOOR || !pitNear || [...doorCells].some((d) => Math.abs((d % w) - x) <= 2 && Math.abs(Math.floor(d / w) - y) <= 2)) continue;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const e = idx(x + dx, y + dy);
+        if (tiles[e] === FLOOR && !crumbs.includes(e)) crumbs.push(e);
+      }
+      break;
+    }
+  });
+  for (const c of crumbs) tiles[c] = CRUMB;
+  // 転がる 岩: 長い 橋(8マス 以上)の 1〜2本。はじまりの 部屋の となりの 橋は なし【仮】
+  const rocks: RockLane[] = [];
+  const longB = bridges
+    .map((part) => {
+      const xs = part.map((c) => c % w);
+      const ys = part.map((c) => Math.floor(c / w));
+      const horiz = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
+      const len = horiz ? Math.max(...xs) - Math.min(...xs) + 1 : Math.max(...ys) - Math.min(...ys) + 1;
+      return { part, xs, ys, horiz, len };
+    })
+    .filter((b) => b.len >= 7 && !b.part.some((c) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => roomOf[idx((c % w) + dx, Math.floor(c / w) + dy)] === 0)));
+  for (let k = longB.length - 1; k > 0; k--) {
+    const j = Math.floor(rng() * (k + 1));
+    [longB[k], longB[j]] = [longB[j], longB[k]];
+  }
+  for (const b of longB.slice(0, ri(1, 2))) {
+    // 岩は 橋の まん中の 線を 転がる(細い 橋は のこった 列)
+    const live = b.part.filter((c) => tiles[c] !== PIT);
+    const lx = live.map((c) => c % w);
+    const ly = live.map((c) => Math.floor(c / w));
+    const cx = (Math.min(...lx) + Math.max(...lx) + 1) / 2;
+    const cy = (Math.min(...ly) + Math.max(...ly) + 1) / 2;
+    const flip = rng() < 0.5;
+    const a = b.horiz ? { x: Math.min(...lx) * CELL, z: cy * CELL } : { x: cx * CELL, z: Math.min(...ly) * CELL };
+    const e = b.horiz ? { x: (Math.max(...lx) + 1) * CELL, z: cy * CELL } : { x: cx * CELL, z: (Math.max(...ly) + 1) * CELL };
+    const [p, q] = flip ? [e, a] : [a, e];
+    rocks.push({ ax: p.x, az: p.z, bx: q.x, bz: q.z, every: 3 + rng() * 1.5, phase: rng() * 3 });
+  }
+  // 近道の 扉: 奥の 部屋(ワープ・ボスの 部屋の 前まで)から はじまりの 部屋(だめなら 2つめの 部屋)へ、空に かかる 細い 橋を かける。扉は 奥の 部屋の がわ
+  const shortcut = makeShortcut(f, roomOf, boss);
+  f.castle = { shortcut, rocks, crumbs };
+  return f;
+}
+
+/** 近道の 橋を さがして かける(見つからなければ null) */
+function makeShortcut(f: Floor, roomOf: Int16Array, boss: boolean): CastleInfo['shortcut'] {
+  const { w, h, tiles } = f;
+  const idx = (x: number, y: number) => y * w + x;
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h;
+  const last = f.rooms.length - (boss ? 3 : 2);
+  for (const t of [0, 1])
+  for (let k = last; k >= t + 3; k--) {
+    // 通って よい マス: 空(となりに ほかの 床が ない)・部屋 k か はじまりの 部屋の まわりの 壁
+    const ringOf = (x: number, y: number): number => {
+      let who = -2;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!inside(x + dx, y + dy)) continue;
+          const tt = tiles[idx(x + dx, y + dy)];
+          const r = roomOf[idx(x + dx, y + dy)];
+          if (tt === WALL || tt === PIT) continue;
+          const o = r === t || r === k ? r : -1;
+          if (who === -2) who = o;
+          else if (who !== o) return -1;
+        }
+      return who;
+    };
+    const okCell = (x: number, y: number) => {
+      const tt = tiles[idx(x, y)];
+      if (tt !== PIT && tt !== WALL) return false;
+      const r = ringOf(x, y);
+      return r === -2 || ((r === t || r === k) && tt === WALL);
+    };
+    const touches = (x: number, y: number, room: number) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) && roomOf[idx(x + dx, y + dy)] === room && tiles[idx(x + dx, y + dy)] === FLOOR);
+    const prev = new Int32Array(w * h).fill(-1);
+    const q: number[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tiles[idx(x, y)] === WALL && okCell(x, y) && touches(x, y, k)) (prev[idx(x, y)] = idx(x, y)), q.push(idx(x, y));
+    let goal = -1;
+    for (let qi = 0; qi < q.length && goal < 0; qi++) {
+      const c = q[qi];
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (!inside(nx, ny) || prev[idx(nx, ny)] >= 0 || !okCell(nx, ny)) continue;
+        prev[idx(nx, ny)] = c;
+        if (tiles[idx(nx, ny)] === WALL && touches(nx, ny, t)) {
+          goal = idx(nx, ny);
+          break;
+        }
+        q.push(idx(nx, ny));
+      }
+    }
+    if (goal < 0) continue;
+    const path: number[] = [];
+    for (let c = goal; ; c = prev[c]) {
+      path.push(c);
+      if (prev[c] === c) break;
+    }
+    if (path.length > 26) continue;
+    for (const c of path) tiles[c] = FLOOR;
+    // 扉 = 部屋 k の 壁の マス(path の さいご)
+    const d = path[path.length - 1];
+    tiles[d] = DOOR;
+    const c = cellToWorld(d % w, Math.floor(d / w));
+    return { cells: [d], room: k, x: c.x, z: c.z };
+  }
+  return null;
 }
 
 /** 街・アジト・装備屋(2026-11-30 企画者「ドラクエの 街 みたいな 感じ」)。歩ける 場所 */

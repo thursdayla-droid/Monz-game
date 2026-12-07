@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, DOOR, FIELD_PROPS, FLOOR, PROP, WALL, fits, generateField, generateFloor, lineOfSight, cellToWorld, placeFloor, roomAt, setDoor, walkable, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
+import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fits, fitsOpen, generateCastle, generateField, generateFloor, isPit, lineOfSight, passable, cellToWorld, placeFloor, roomAt, setDoor, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -775,6 +775,11 @@ export type AdvEvent =
   | { kind: 'heal'; amount: number; x: number; z: number }
   | { kind: 'itemBuff'; buff: ItemBuff; x: number; z: number }
   | { kind: 'down' }
+  /** 2026-12-07 天空の城: 穴に 落ち はじめた・崩れる 床が ゆれた/落ちた/もどった・近道の 扉が 開いた・岩が 当たった */
+  | { kind: 'fall'; x: number; z: number }
+  | { kind: 'crumb'; cell: number; st: 'shake' | 'drop' | 'back' }
+  | { kind: 'shortcut' }
+  | { kind: 'rockHit'; x: number; z: number }
   | { kind: 'drop'; drop: Drop }
   | { kind: 'pick'; drop: Drop }
   | { kind: 'full' }
@@ -838,7 +843,30 @@ export interface Crate {
 // 2026-12-02 企画者「ベンチも 壊せる ように」→ 2回【仮】
 export const FIELD_HITS: Partial<Record<string, number>> = { tree: 3, flower: 2, bench: 2 };
 
+/** 2026-12-07 天空の城: 転がる 岩 */
+export interface Rock {
+  id: number;
+  lane: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  /** 転がった 長さ */
+  d: number;
+}
 export interface AdvState {
+  /** 2026-12-07 天空の城: 穴に 落ちて いる(t = 落ち はじめた 時刻) */
+  fall?: { t: number; x: number; z: number } | null;
+  /** 崩れる 床: ゆれ はじめた 時刻・落ちた 時刻(マスの 番号 → 時刻) */
+  crumbAt?: Record<number, number>;
+  crumbDown?: Record<number, number>;
+  /** 転がる 岩・次に 転がる 時刻(通り道ごと) */
+  rocks?: Rock[];
+  rockNext?: number[];
+  /** 近道の 扉を 開けた */
+  shortcutOpen?: boolean;
+  /** ふっとび(天空の城: 敵の 攻撃・岩。穴へ 落ちる ことが ある) */
+  shove?: { vx: number; vz: number; until: number } | null;
   /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */
   mobFires?: { id: number; x: number; z: number; r: number; at: number; until: number; next: number; from: Actor; lit?: boolean }[];
   floor: Floor;
@@ -1056,6 +1084,8 @@ const WATER_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, el
 /** 部屋ごとの しかけを 決める(はじまりの 部屋は none・さいごの 部屋は ワープ)。kill・switch・box・key を 1つずつは 入れる */
 /** ワールド2 か(ステージ 11〜20。2026-12-02 企画者「ワールド2 は 開放的な マップ・ギミックも 全く ちがう」) */
 export const isField = (stage: number): boolean => stage > ALLEY_TOP && stage <= ALLEY_TOP * 2;
+/** 2026-12-07 ワールド4「天空の城」(ステージ 31〜40) */
+export const isCastle = (stage: number): boolean => stage > ALLEY_TOP * 3 && stage <= ALLEY_TOP * 4;
 
 /** 部屋の 中の 歩ける マス(置き物の 上は さける) */
 function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number } {
@@ -1114,12 +1144,14 @@ function makeFieldPuzzles(f: Floor, rng: Rng, boss = false): Puzzle[] {
   });
 }
 
-function makePuzzles(f: Floor, rng: Rng, boss: boolean): Puzzle[] {
+function makePuzzles(f: Floor, rng: Rng, boss: boolean, castle = false): Puzzle[] {
   const n = f.doors.length;
   // 2026-11-24 企画者「部屋の ギミックは そんな いらない」→ しかけ(スイッチ・箱・鍵)は 1階に 1つ。ほかは 敵を 倒す 部屋と ひらいた 部屋【仮】
   // ボスの 階は ワープの 前の 部屋が ボスの 部屋(倒すまで 扉が ひらかない)
   const m = boss ? n - 2 : n - 1;
   const kinds: PuzzleKind[] = [(['switch', 'box', 'key'] as PuzzleKind[])[Math.floor(rng() * 3)]];
+  // 2026-12-07 天空の城: スイッチ・箱・鍵は なし(しかけは 穴・橋・崩れる 床・岩・近道)。敵を 倒す 扉【仮】
+  if (castle) kinds[0] = 'kill';
   // 2026-12-03 企画者「ギミックの ドアが ある 方 進んで いれば ワープに 行けちゃう。ドアが ある 方が 正解とは かぎらない 方が いい」→ 正解の 道の 扉を へらす:
   // 敵を 倒す 扉は 1つ だけ(前は 3つ)。のこりの 敵の 多い 部屋は 扉なし(many)【仮】
   while (kinds.length < m) kinds.push(kinds.length === 1 ? 'kill' : kinds.length % 2 ? 'many' as PuzzleKind : 'none');
@@ -1283,10 +1315,12 @@ export const PARTY_BOSS_HP: Record<number, number> = { 1: 1, 2: 1.5, 3: 2, 4: 2.
 export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk', party = 1): AdvState {
   const pm = PARTY_MOB[party] ?? 1;
   const field = isField(level);
+  const castle = isCastle(level);
   // 2026-12-02 企画者「ボスまで 早すぎた。その ステージ すぐ クリア できちゃう から、クリアまで 倍 ぐらいの 長さ」→ ワールド2 の 原っぱを 倍(5 → 10 ゾーン)
   // 2026-12-02 企画者「ワールド1 も 少しだけ 長く」→ 部屋 7 → 8
-  const floor = field ? generateField(seed, 10) : generateFloor(seed, { level, rooms: 8 });
-  const rng = mulberry32(seed ^ 0x9e3779b9);
+  const floor = field ? generateField(seed, 10) : castle ? generateCastle(level, !!BOSS_AT[level]) : generateFloor(seed, { level, rooms: 8 });
+  // 天空の城は 敵の 場所も いつも 同じ(2026-12-07 企画者「ステージごとに 決まった 形」)。遊ぶ 間の 運は ふつうの 種
+  const rng = mulberry32((castle ? castleSeed(level) : seed) ^ 0x9e3779b9);
   // レアモンスターは 別の 乱数(今までの 部屋や 敵の ならびを 変えない)
   const rareRng = mulberry32(seed ^ 0x5bd1e995);
   const P = ADV.player;
@@ -1300,10 +1334,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const mobRoom: number[] = [];
   const boss = BOSS_AT[level];
   const bossRoom = floor.rooms.length - 2;
-  const puzzles = field ? makeFieldPuzzles(floor, rng, !!boss) : makePuzzles(floor, rng, !!boss);
+  const puzzles = field ? makeFieldPuzzles(floor, rng, !!boss) : makePuzzles(floor, rng, !!boss, castle);
   let forceKind: MobKind | null = null;
   const addMob = (r: Room, room: number) => {
-    const c = field ? freeSpot(floor, r, rng, 2) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
+    const c = field || castle ? freeSpot(floor, r, rng, field ? 2 : 1) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
     const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 3, Math.max(1, level))] ?? ALLEY_MOBS;
@@ -1396,13 +1430,14 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   sideDoors(floor, puzzles, seed, boss ? bossRoom : -1);
   const chest = placeChest(floor, seed);
   // 2026-12-04 企画者「海底の 商人も。露店を 出して リンクベリーと 装備を 買える」→ ワールド3 の ステージの 途中に たまに【仮】
-  const stall = level > ALLEY_TOP * 2 && rareRng() < STALL.p ? stallSpot(floor, rareRng) : null;
+  const stall = level > ALLEY_TOP * 2 && !castle && rareRng() < STALL.p ? stallSpot(floor, rareRng) : null;
   return {
     ...(stall ? { stall } : {}),
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
-    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
+    ...(castle ? { rocks: [], rockNext: (floor.castle?.rocks ?? []).map((l) => l.phase), crumbAt: {}, crumbDown: {} } : {}),
+    floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng: castle ? mulberry32(seed ^ 0x9e3779b9) : rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
     shots: [], mobShots: [], fields: [], shieldUntil: 0, atkUpUntil: 0, dash: null, combo: null, jumpTo: null, aimed: false, growType, jab: jabStyleOf(species), chain: 0, lastAtk: -9,
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
@@ -1436,6 +1471,12 @@ const techName = (id: string): string => {
 };
 
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+/** 天空の城の 自分: 壁には ぶつかる・空の 穴の 上へは 出られる */
+function moveOpen(s: AdvState, a: Actor, dx: number, dz: number, r: number): void {
+  if (fitsOpen(s.floor, a.x + dx, a.z, r)) a.x += dx;
+  if (fitsOpen(s.floor, a.x, a.z + dz, r)) a.z += dz;
+}
 
 /** 壁に ぶつからないように 動かす(x と z を べつべつに) */
 function moveBy(s: AdvState, a: Actor, dx: number, dz: number, r: number): void {
@@ -1498,7 +1539,7 @@ const inCircle = (s: AdvState, x: number, z: number, r: number) => s.mobs.filter
 export function wallDist(s: AdvState, x: number, z: number, dir: number, max: number): number {
   const c = Math.cos(dir);
   const n = Math.sin(dir);
-  for (let d = 0; d < max; d += 0.2) if (!walkable(s.floor, x + c * d, z + n * d)) return Math.max(0, d - 0.1);
+  for (let d = 0; d < max; d += 0.2) if (!passable(s.floor, x + c * d, z + n * d)) return Math.max(0, d - 0.1);
   return max;
 }
 /** 長い 帯(ビーム)の 中 */
@@ -2829,7 +2870,7 @@ function stepTechs(s: AdvState, dt: number): void {
     sh.x += sh.vx * dt;
     sh.z += sh.vz * dt;
     sh.life -= dt;
-    if (!fits(s.floor, sh.x, sh.z, 0.05)) {
+    if (!passable(s.floor, sh.x, sh.z)) {
       sh.life = 0;
       hitCrates(s, (x, z) => Math.abs(x - sh.x) < CELL * 0.6 && Math.abs(z - sh.z) < CELL * 0.6, sh.mul);
     }
@@ -3821,6 +3862,8 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
   const kk = to.id !== 0 && isBoss(to) ? k * 0.1 : k;
   to.vx = Math.cos(g) * kk;
   to.vz = Math.sin(g) * kk;
+  // 2026-12-07 天空の城(企画者「敵の 攻撃が ノックバック」): 自分は 大きく ふっとぶ(穴へ 落ちる ことが ある)
+  if (to.id === 0 && from.id !== 0 && s.floor.castle && to.hp > 0) shove(s, g, kk * CASTLE.knock);
   if (to.hp <= 0) {
     to.act = 'dead';
     to.actT = 0;
@@ -3846,6 +3889,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   s.events = [];
   if (s.result !== 'play') return;
   s.t += dt;
+  // 天空の城: 落ちて いる 間は 動かせない
+  if (s.fall) inp = { mx: 0, mz: 0, attack: false, tech: null };
   const p = s.player;
   const P = ADV.player;
   // ---- 自分 ----
@@ -3870,7 +3915,9 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const mdir = len > 0.1 ? Math.atan2(inp.mz, inp.mx) : p.face;
     p.vx += (Math.cos(mdir) * sp * (len > 0.1 ? 1 : 0) - p.vx) * Math.min(1, dt * 12);
     p.vz += (Math.sin(mdir) * sp * (len > 0.1 ? 1 : 0) - p.vz) * Math.min(1, dt * 12);
-    moveBy(s, p, p.vx * dt, p.vz * dt, P.r);
+    // 天空の城: 穴の 上へも 出られる(→ 落ちる)
+    if (s.floor.castle) moveOpen(s, p, p.vx * dt, p.vz * dt, P.r);
+    else moveBy(s, p, p.vx * dt, p.vz * dt, P.r);
     pushBoxes(s);
     // 攻撃: いちばん 近い モブの ほうを 向く(近ければ)
     if (inp.attack && p.act !== 'attack' && p.act !== 'tech' && s.t >= p.coolUntil) {
@@ -4371,6 +4418,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   if (p.act !== 'dead') pickUp(s);
   stepHouse(s, dt);
   stepPuzzles(s, dt);
+  if (s.floor.castle) stepCastle(s, dt);
   // ワープ(さいごの 部屋。2026-11-24 企画者「次の 階に 行ける ワープ」)。扉を ぜんぶ ひらかないと 来られない
   s.atExit = s.exitOpen && p.act !== 'dead' && Math.hypot(p.x - s.floor.exit.x, p.z - s.floor.exit.z) < ADV.puzzle.warp;
   // オンライン: みんなが ワープの 上に そろうまで 待つ(仲間は ホストの 合図で 次へ)
@@ -4748,7 +4796,7 @@ function stepMobShots(s: AdvState, dt: number): void {
     sh.life -= dt;
     const mi = s.minions?.find((x) => x.hp > 0 && Math.hypot(x.x - sh.x, x.z - sh.z) < sh.r + MINION[x.kind].r);
     const tw = s.tideWall;
-    if (!walkable(s.floor, sh.x, sh.z)) {
+    if (!passable(s.floor, sh.x, sh.z)) {
       sh.life = 0;
       // 弾が 木・花だんに 当たると たたく(ボスの 弾は 1発で)
       const cx = Math.floor(sh.x / CELL);
@@ -5056,4 +5104,130 @@ export function netMobFires(s: AdvState, list: number[][]): void {
     const m = s.mobs.find((k) => k.id === from) ?? s.mobs[0];
     return { id, x: x / 100, z: z / 100, r: r / 100, at: s.t + at / 100, until: s.t + until / 100, next: 0, from: m };
   });
+}
+
+
+/**
+ * 2026-12-07 ワールド4「天空の城」の しかけ(企画者「落ちて しまう 穴を 結構 作る。落ちたら 死んで、最初の 部屋で 倒れて いる」
+ * 「近道の 扉・細い 橋・崩れる 床・岩が 転がって くる・敵の 攻撃が ノックバック」)【仮】数字
+ * fall = 落ちて 見えなく なるまでの 秒・knock = 敵の 攻撃で ふっとぶ 強さ(倍)・shove = ふっとぶ 秒
+ * crumb = 乗ってから 崩れる までの 秒・back = 崩れて から もどる までの 秒
+ * rock = 岩の 速さ・大きさ・ダメージ(最大 HP の 割合)・ふっとぶ 強さ
+ */
+export const CASTLE = { fall: 0.9, knock: 2.2, shove: 0.2, crumb: 0.8, back: 5, rock: { speed: 6, r: 0.85, dmg: 0.2, knock: 11 }, door: 2.4 };
+
+/** ふっとぶ(向き g・強さ k) */
+function shove(s: AdvState, g: number, k: number): void {
+  s.shove = { vx: Math.cos(g) * k, vz: Math.sin(g) * k, until: s.t + CASTLE.shove };
+}
+
+/** 穴に 落ちて 最初の 部屋で 倒れる(いつもの 倒れた 時と 同じ。復活すると 最初の 部屋から) */
+function fallDown(s: AdvState): void {
+  const p = s.player;
+  s.fall = null;
+  s.shove = null;
+  p.hp = 0;
+  p.act = 'dead';
+  p.actT = 0;
+  p.vx = p.vz = 0;
+  p.x = s.floor.start.x;
+  p.z = s.floor.start.z;
+  p.face = -Math.PI / 2;
+}
+
+function stepCastle(s: AdvState, dt: number): void {
+  const f = s.floor;
+  const C = f.castle!;
+  const p = s.player;
+  const alive = p.act !== 'dead';
+  // ふっとび
+  if (s.shove) {
+    if (s.t >= s.shove.until || !alive) s.shove = null;
+    else moveOpen(s, p, s.shove.vx * dt, s.shove.vz * dt, ADV.player.r);
+  }
+  // 穴に 落ちる(体の まん中が 穴の 上)
+  if (s.fall) {
+    if (s.t - s.fall.t >= CASTLE.fall) fallDown(s);
+  } else if (alive && isPit(f, p.x, p.z)) {
+    s.fall = { t: s.t, x: p.x, z: p.z };
+    s.shove = null;
+    s.dodgeUntil = s.t + CASTLE.fall + 0.1;
+    p.vx = p.vz = 0;
+    s.events.push({ kind: 'fall', x: p.x, z: p.z });
+  }
+  // 崩れる 床
+  const at = s.crumbAt ?? (s.crumbAt = {});
+  const down = s.crumbDown ?? (s.crumbDown = {});
+  const pc = Math.floor(p.z / CELL) * f.w + Math.floor(p.x / CELL);
+  for (const c of C.crumbs) {
+    if (f.tiles[c] === CRUMB) {
+      if (at[c] == null && alive && !s.fall && c === pc) {
+        at[c] = s.t;
+        s.events.push({ kind: 'crumb', cell: c, st: 'shake' });
+      }
+      if (at[c] != null && s.t - at[c] >= CASTLE.crumb) {
+        f.tiles[c] = PIT;
+        delete at[c];
+        down[c] = s.t;
+        s.events.push({ kind: 'crumb', cell: c, st: 'drop' });
+      }
+    } else if (f.tiles[c] === PIT && down[c] != null && s.t - down[c] >= CASTLE.back) {
+      f.tiles[c] = CRUMB;
+      delete down[c];
+      s.events.push({ kind: 'crumb', cell: c, st: 'back' });
+    }
+  }
+  // 近道の 扉: 奥の 部屋の 中から 近づくと 開く
+  const sc = C.shortcut;
+  if (sc && !s.shortcutOpen && alive && roomAt(f, p.x, p.z) === sc.room && Math.hypot(p.x - sc.x, p.z - sc.z) < CASTLE.door) openShortcut(s);
+  // 転がる 岩
+  const R = CASTLE.rock;
+  const rocks = s.rocks ?? (s.rocks = []);
+  const next = s.rockNext ?? (s.rockNext = C.rocks.map((l) => l.phase));
+  C.rocks.forEach((l, k) => {
+    if (s.t < next[k]) return;
+    next[k] = s.t + l.every;
+    const len = Math.hypot(l.bx - l.ax, l.bz - l.az) || 1;
+    rocks.push({ id: ++s.seq, lane: k, x: l.ax, z: l.az, vx: ((l.bx - l.ax) / len) * R.speed, vz: ((l.bz - l.az) / len) * R.speed, d: 0 });
+  });
+  for (let i = rocks.length - 1; i >= 0; i--) {
+    const r = rocks[i];
+    const l = C.rocks[r.lane];
+    r.x += r.vx * dt;
+    r.z += r.vz * dt;
+    r.d += R.speed * dt;
+    if (r.d > Math.hypot(l.bx - l.ax, l.bz - l.az) + 1.5) {
+      rocks.splice(i, 1);
+      continue;
+    }
+    if (!alive || s.fall || (s.dodgeUntil ?? 0) > s.t) continue;
+    if (Math.hypot(p.x - r.x, p.z - r.z) < R.r + ADV.player.r && !(r as Rock & { hit?: boolean }).hit) {
+      (r as Rock & { hit?: boolean }).hit = true;
+      const dmg = Math.max(1, Math.round(p.maxHp * R.dmg));
+      p.hp = Math.max(0, p.hp - dmg);
+      s.events.push({ kind: 'hit', target: 0, x: p.x, z: p.z, dmg, crit: false });
+      s.events.push({ kind: 'rockHit', x: r.x, z: r.z });
+      if (p.hp <= 0) {
+        p.act = 'dead';
+        p.actT = 0;
+        continue;
+      }
+      p.act = 'hurt';
+      p.actT = 0;
+      // 横へ はじかれる(転がる 向きに 少し + 岩の 線から はなれる 向き)
+      const nx = -r.vz;
+      const nz = r.vx;
+      const side = (p.x - r.x) * nx + (p.z - r.z) * nz >= 0 ? 1 : -1;
+      shove(s, Math.atan2(nz * side * 2 + r.vz * 0.15, nx * side * 2 + r.vx * 0.15), R.knock);
+    }
+  }
+}
+
+/** 近道の 扉を 開ける(自分・オンラインの 仲間から) */
+export function openShortcut(s: AdvState): void {
+  const sc = s.floor.castle?.shortcut;
+  if (!sc || s.shortcutOpen) return;
+  s.shortcutOpen = true;
+  for (const c of sc.cells) s.floor.tiles[c] = FLOOR;
+  s.events.push({ kind: 'shortcut' });
 }

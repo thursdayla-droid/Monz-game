@@ -4,7 +4,7 @@ import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
-import { nearSpot, toPlace, RANCH_MAX, sortItems } from '../core/adventure/sim';
+import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut } from '../core/adventure/sim';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
@@ -191,7 +191,7 @@ const CSS = `
 /** 確認用ページかどうか(MONZ RUMBLE から 入った) */
 const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window as { __MONZ_START?: string }).__MONZ_START ?? '');
 /** 確認用: ためす レベルと 型 */
-const advDev: { level: number; type: string; species: string | null; w3?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
+const advDev: { level: number; type: string; species: string | null; w3?: boolean; w4?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
 const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70];
 /**
@@ -427,6 +427,7 @@ export class AdventureScene extends Phaser.Scene {
     if (inv) this.openHideout(false, inv);
     // 2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」(街・アジト・お店も)。ステージ 11〜 は 今までの 戦闘BGM【仮】
     // 2026-12-04 企画者: 街〜ステージ10 は adventure・11〜20 は adventure2・21〜30(ワールド3)は adventure3
+    // ワールド4(天空の城)は 曲が 来るまで adventure3【仮】
     audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : 'adventure3');
     window.addEventListener('resize', this.onResize);
     this.bindKeys();
@@ -511,7 +512,7 @@ export class AdventureScene extends Phaser.Scene {
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
        ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 54px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -754,10 +755,21 @@ export class AdventureScene extends Phaser.Scene {
         }
         this.scene.restart();
       });
+      // 2026-12-07 確認用: ワールド4(天空の城・ステージ 31〜40)へ
+      root.querySelector('.devW4')?.addEventListener('click', () => {
+        advDev.w4 = !advDev.w4;
+        if (advDev.w4) {
+          advRun.floor = ALLEY_TOP * 3 + 1;
+          advRun.carry = null;
+          advPlace.kind = 'dungeon';
+          advPlace.from = '';
+        }
+        this.scene.restart();
+      });
       $('.devFl').addEventListener('click', () => {
         // 2026-12-02 確認用: ワールド2(ステージ 11〜20)も
         // 街に いる 時は 1つめを 押すと その ステージへ(街の 外へ)
-        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (advDev.w3 ? ALLEY_TOP * 3 : OPEN_TOP)) + 1; // W3 ためし の 時は 30 まで
+        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (advDev.w4 ? ALLEY_TOP * 4 : advDev.w3 ? ALLEY_TOP * 3 : OPEN_TOP)) + 1; // W3 ためし の 時は 30 まで・W4 ためし の 時は 40 まで
         advRun.carry = null;
         advPlace.kind = 'dungeon';
         advPlace.from = '';
@@ -1053,6 +1065,13 @@ export class AdventureScene extends Phaser.Scene {
         audio.se('cheer');
         this.message('TREASURE!');
       }
+      // 2026-12-07 天空の城
+      else if (e.kind === 'fall') audio.se('whoosh');
+      else if (e.kind === 'crumb' && e.st === 'drop') audio.se('crack');
+      else if (e.kind === 'shortcut') {
+        audio.se('select');
+        this.smallMsg('近道の 扉が 開いた！');
+      } else if (e.kind === 'rockHit') audio.se('slam');
     }
     // お守りを 付けかえた: スキルを 使える／使えない に
     if (rpgTest() && (s.gear.charm?.name ?? '') !== this.charmSeen) {
@@ -1437,6 +1456,7 @@ export class AdventureScene extends Phaser.Scene {
       this.dropSeen.delete(String(d.k));
     }
     else if (d.t === 'chest') netChest(s);
+    else if (d.t === 'short') openShortcut(s);
     else if (d.t === 'house' && s.netGuest) netHouse(s, d.st as 'wait' | 'locked' | 'done');
     else if (d.t === 'v') this.netVis.set(from, { ...(d as unknown as NetVis), at: performance.now() });
     else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
@@ -1686,6 +1706,7 @@ export class AdventureScene extends Phaser.Scene {
         room.send({ t: 'crate', p: e.prop, h: c?.hits ?? 0, b: e.broken ? 1 : 0 });
       } else if (e.kind === 'house' && room.isHost) room.send({ t: 'house', st: e.state });
       else if (e.kind === 'chest') room.send({ t: 'chest' });
+      else if (e.kind === 'shortcut') room.send({ t: 'short' });
       else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
         room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
         this.hitAt.set(e.target, performance.now());

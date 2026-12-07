@@ -11,11 +11,11 @@ import { STAMPS, STAMP_LIFE, type Stamp } from '../core/adventure/stamps';
 import { assetUrl } from '../assetUrl';
 import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
-import { CELL, FIELD_PROPS, WALL } from '../core/adventure/dungeon';
+import { CELL, CRUMB, FIELD_PROPS, PIT, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, HEAD_LINING, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, ALLEY_TOP, TAME, isBoss, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, ALLEY_TOP, CASTLE, TAME, isBoss, isCastle, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -1195,6 +1195,42 @@ function lightTexture(name: string): THREE.CanvasTexture {
 }
 
 /** 床の タイル(はっきりした ふちの 石だたみ。2D の 地図のように) */
+/** 2026-12-07 天空の城の 仮の 石(企画者の 絵が 来るまで)。floor = 床の 石だたみ・wall = 白い 石の 壁・top = 壁の 上 */
+function skyTexture(kind: 'floor' | 'wall' | 'top'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const base = kind === 'floor' ? '#cfd3e0' : kind === 'wall' ? '#eef0f6' : '#b8c2dc';
+  g.fillStyle = base;
+  g.fillRect(0, 0, 128, 128);
+  // 石の ブロック(段ごとに ずらす)
+  const rows = kind === 'floor' ? 4 : 5;
+  const bh = 128 / rows;
+  let seed = kind.length * 977;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let r = 0; r < rows; r++) {
+    const bw = kind === 'floor' ? 32 : 42;
+    for (let x = -((r % 2) * bw) / 2; x < 128; x += bw) {
+      const l = 0.9 + rnd() * 0.16;
+      g.fillStyle = `rgba(${Math.round(120 * l)},${Math.round(128 * l)},${Math.round(150 * l)},0.13)`;
+      g.fillRect(x + 2, r * bh + 2, bw - 4, bh - 4);
+      g.strokeStyle = kind === 'top' ? '#8a94b4' : '#9aa0b8';
+      g.lineWidth = 2;
+      g.strokeRect(x + 1, r * bh + 1, bw - 2, bh - 2);
+    }
+  }
+  if (kind === 'wall') {
+    // 上の ふちに 金色の 線
+    g.fillStyle = '#e8c45a';
+    g.fillRect(0, 0, 128, 6);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
 function tileTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -2113,6 +2149,14 @@ export class DungeonView {
   private field = false;
   /** 2026-12-04 ワールド3(竜宮城・ステージ21〜)。部屋の 形は 路地裏と 同じ・床と 壁と 置き物の 絵が ちがう */
   private sea = false;
+  /** 2026-12-07 ワールド4(天空の城) */
+  private sky = false;
+  /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
+  private crumbObjs = new Map<number, THREE.Mesh>();
+  private crumbShake = new Map<number, number>();
+  private rockObjs = new Map<number, THREE.Mesh>();
+  private shortcutObj: THREE.Object3D | null = null;
+  private clouds: THREE.Sprite[] = [];
   private bellObjs: { g: THREE.Group; mat: THREE.MeshLambertMaterial; b: { rung: boolean } }[] = [];
   private valveObjs: { g: THREE.Group; wheel: THREE.Object3D; mat: THREE.MeshLambertMaterial; v: { on: boolean } }[] = [];
   private houseDoor: THREE.Mesh | null = null;
@@ -2250,15 +2294,16 @@ export class DungeonView {
     // 2026-12-02 ワールド2(明るい 広場)も 昼の 空
     const town = s.place === 'town' || (!s.place && isField(s.floorNo));
     this.field = !s.place && isField(s.floorNo);
-    this.sea = !s.place && s.floorNo > ALLEY_TOP * 2;
-    // ワールド2 は 地図の 外を 森の 色に
-    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : this.sea ? 0x0a2a4a : 0x0b0712);
+    this.sky = !s.place && isCastle(s.floorNo);
+    this.sea = !s.place && s.floorNo > ALLEY_TOP * 2 && !this.sky;
+    // ワールド2 は 地図の 外を 森の 色に。ワールド4 は 空
+    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : this.sky ? 0x7ec4f4 : this.sea ? 0x0a2a4a : 0x0b0712);
     
     // 2026-11-07 企画者「もっと 2D 感」→ 光は 平らに(明るさの むらを なくす)。床は 光の 当たらない 絵の タイル
     // 2026-11-26 企画者「暗すぎて あんまり 見えない」→ あかりを 強く・床と 壁の 絵を 明るく
     // ワールド3(海の 底): 少し 青い あかり
-    this.scene.add(town ? new THREE.HemisphereLight(0xffffff, 0x9ac87a, 2.4) : this.sea ? new THREE.HemisphereLight(0xe0f4ff, 0x5a7aa0, 2.3) : new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
-    const moon = new THREE.DirectionalLight(town ? 0xfff0d0 : 0xffffff, town ? 1.7 : 1.2);
+    this.scene.add(town ? new THREE.HemisphereLight(0xffffff, 0x9ac87a, 2.4) : this.sky ? new THREE.HemisphereLight(0xffffff, 0x9ab4d8, 2.5) : this.sea ? new THREE.HemisphereLight(0xe0f4ff, 0x5a7aa0, 2.3) : new THREE.HemisphereLight(0xe8e0ff, 0x6a5a7a, 2.1));
+    const moon = new THREE.DirectionalLight(town || this.sky ? 0xfff0d0 : 0xffffff, town || this.sky ? 1.7 : 1.2);
     moon.position.set(-4, 20, 8);
     moon.castShadow = true;
     moon.shadow.mapSize.set(ecoMode.on ? ECO.shadow : 1024, ecoMode.on ? ECO.shadow : 1024);
@@ -3533,6 +3578,8 @@ export class DungeonView {
     for (let y = 0; y < f.h; y++)
       for (let x = 0; x < f.w; x++) {
         const i = y * f.w + x;
+        if (f.tiles[i] === PIT) continue;
+        if (f.tiles[i] === CRUMB) continue;
         if (f.tiles[i] !== WALL) floors.push(i);
         else {
           // 床の となりの 壁だけ 立てる
@@ -3541,7 +3588,7 @@ export class DungeonView {
             for (let dx = -1; dx <= 1; dx++) {
               const xx = x + dx;
               const yy = y + dy;
-              if (xx >= 0 && yy >= 0 && xx < f.w && yy < f.h && f.tiles[yy * f.w + xx] !== WALL) near = true;
+              if (xx >= 0 && yy >= 0 && xx < f.w && yy < f.h && f.tiles[yy * f.w + xx] !== WALL && f.tiles[yy * f.w + xx] !== PIT) near = true;
             }
           if (near) walls.push(i);
         }
@@ -3570,7 +3617,7 @@ export class DungeonView {
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
     fg.computeVertexNormals();
     // ワールド2: 草の 原っぱ・生けがき【仮】(企画者の 絵が とどくまで)
-    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field || this.sea ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? this.tileTex('w2_floor', grassTexture) : this.sea ? this.tileTex('w3_floor', tileTexture) : this.tileTex('tile_floor', tileTexture) }));
+    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field || this.sea || this.sky ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.sky ? skyTexture('floor') : this.field ? this.tileTex('w2_floor', grassTexture) : this.sea ? this.tileTex('w3_floor', tileTexture) : this.tileTex('tile_floor', tileTexture) }));
     fl.receiveShadow = true;
     this.scene.add(fl);
     // 壁: 上の 面(コンクリート)と、床に 向いた 横の 面(レンガ)
@@ -3612,7 +3659,12 @@ export class DungeonView {
       m.receiveShadow = true;
       this.scene.add(m);
     };
-    if (this.field) {
+    if (this.sky) {
+      // ワールド4(天空の城): 仮の 白い 石【仮】(企画者の 絵が 来るまで)
+      mk(tp, tu, skyTexture('top'), 0.72);
+      mk(sp, su, skyTexture('wall'), 1);
+      this.buildSky(s, floors);
+    } else if (this.field) {
       mk(tp, tu, this.tileTex('w2_walltop', () => hedgeTexture(true)), 1);
       mk(sp, su, this.tileTex('w2_wall', () => hedgeTexture(false)), 1);
     } else if (this.sea) {
@@ -3624,6 +3676,154 @@ export class DungeonView {
       mk(sp, su, this.tileTex('tile_wall', wallTexture), 1.7);
     }
     this.buildProps(s);
+  }
+
+  /**
+   * 2026-12-07 天空の城: 床の ふちの 石の 厚み(穴の がわ)・崩れる 床・近道の 扉・下の 雲
+   */
+  private buildSky(s: AdvState, floors: number[]): void {
+    const f = s.floor;
+    const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < f.w && y < f.h && f.tiles[y * f.w + x] !== PIT;
+    // 穴に 面した ふちに 石の 厚み(下へ)
+    const P: number[] = [];
+    const UV: number[] = [];
+    const D = 2.2;
+    const quad = (a: number[], b: number[], c: number[], d: number[], u0: number, u1: number) => {
+      for (const [v, u] of [[a, [u0, 0]], [b, [u1, 0]], [c, [u1, 1]], [a, [u0, 0]], [c, [u1, 1]], [d, [u0, 1]]] as [number[], number[]][]) {
+        P.push(...v);
+        UV.push(...u);
+      }
+    };
+    const cells = [...floors, ...(f.castle?.crumbs ?? [])];
+    for (const i of cells) {
+      if (f.tiles[i] === WALL) continue;
+      const cx = i % f.w;
+      const cy = Math.floor(i / f.w);
+      const x0 = cx * CELL;
+      const z0 = cy * CELL;
+      const x1 = x0 + CELL;
+      const z1 = z0 + CELL;
+      const u = (a: number) => a / 4;
+      if (!solid(cx, cy + 1)) quad([x0, -D, z1], [x1, -D, z1], [x1, 0, z1], [x0, 0, z1], u(x0), u(x1));
+      if (!solid(cx, cy - 1)) quad([x1, -D, z0], [x0, -D, z0], [x0, 0, z0], [x1, 0, z0], u(x1), u(x0));
+      if (!solid(cx + 1, cy)) quad([x1, -D, z1], [x1, -D, z0], [x1, 0, z0], [x1, 0, z1], u(z1), u(z0));
+      if (!solid(cx - 1, cy)) quad([x0, -D, z0], [x0, -D, z1], [x0, 0, z1], [x0, 0, z0], u(z0), u(z1));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+    g.computeVertexNormals();
+    const edge = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9aa4c4, map: skyTexture('wall'), side: THREE.DoubleSide }));
+    this.scene.add(edge);
+    // 崩れる 床: 1マスずつ(ひびの 入った 少し 暗い 石)
+    const crackTex = skyTexture('floor');
+    const crackMat = new THREE.MeshLambertMaterial({ color: 0xc8a888, map: crackTex });
+    for (const c of f.castle?.crumbs ?? []) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(CELL * 0.96, 0.5, CELL * 0.96), crackMat);
+      m.position.set(((c % f.w) + 0.5) * CELL, -0.25, (Math.floor(c / f.w) + 0.5) * CELL);
+      m.receiveShadow = true;
+      m.visible = f.tiles[c] === CRUMB;
+      this.scene.add(m);
+      this.crumbObjs.set(c, m);
+    }
+    // 近道の 扉(奥の 部屋の がわ。開くと 消える)
+    const sc = f.castle?.shortcut;
+    if (sc && !s.shortcutOpen) {
+      const door = new THREE.Group();
+      const wood = new THREE.Mesh(new THREE.BoxGeometry(CELL, 2.4, CELL), new THREE.MeshLambertMaterial({ color: 0x7a4a2a }));
+      wood.position.y = 1.2;
+      wood.castShadow = true;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.02, 0.25, CELL * 1.02), new THREE.MeshLambertMaterial({ color: 0x3a3a48 }));
+      bar.position.y = 1.7;
+      const bar2 = bar.clone();
+      bar2.position.y = 0.7;
+      door.add(wood, bar, bar2);
+      door.position.set(sc.x, 0, sc.z);
+      this.scene.add(door);
+      this.shortcutObj = door;
+    }
+    // 下の 雲(ゆっくり 流れる)
+    const cloudTex = glowTexture();
+    let seed = s.floorNo * 131;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 26; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xffffff, transparent: true, opacity: 0.55 + rnd() * 0.3, depthWrite: false }));
+      sp.scale.set(14 + rnd() * 16, 8 + rnd() * 8, 1);
+      sp.position.set(rnd() * f.w * CELL, -10 - rnd() * 14, rnd() * f.h * CELL);
+      sp.renderOrder = -1;
+      this.scene.add(sp);
+      this.clouds.push(sp);
+    }
+  }
+
+  /** 天空の城: 崩れる 床・岩・近道・雲・落ちる(毎フレーム) */
+  private skyStep(s: AdvState, events: AdvEvent[], dt: number, now: number): void {
+    const f = s.floor;
+    for (const e of events) {
+      if (e.kind === 'crumb') {
+        const m = this.crumbObjs.get(e.cell);
+        if (!m) continue;
+        if (e.st === 'shake') this.crumbShake.set(e.cell, now);
+        if (e.st === 'drop') {
+          this.crumbShake.delete(e.cell);
+          this.burst(m.position.x, m.position.z, 0xc8a888, 8);
+        }
+        if (e.st === 'back') (m.visible = true), (m.position.y = -0.25);
+      }
+      if (e.kind === 'shortcut' && this.shortcutObj) {
+        this.burst(this.shortcutObj.position.x, this.shortcutObj.position.z, 0xffe080, 14);
+        this.scene.remove(this.shortcutObj);
+        this.shortcutObj = null;
+      }
+      if (e.kind === 'rockHit') this.shake = Math.max(this.shake, 0.4);
+    }
+    // オンライン: 仲間が 近道を 開けた
+    if (s.shortcutOpen && this.shortcutObj) {
+      this.scene.remove(this.shortcutObj);
+      this.shortcutObj = null;
+    }
+    for (const [c, m] of this.crumbObjs) {
+      if (f.tiles[c] === CRUMB) {
+        const t0 = this.crumbShake.get(c);
+        const k = t0 == null ? 0 : Math.min(1, (now - t0) / CASTLE.crumb);
+        m.visible = true;
+        m.position.y = -0.25;
+        m.position.x = ((c % f.w) + 0.5) * CELL + (t0 == null ? 0 : Math.sin(now * 60) * 0.06 * k);
+      } else if (m.visible) {
+        // 落ちて いく
+        m.position.y -= dt * 12;
+        if (m.position.y < -14) m.visible = false;
+      }
+    }
+    // 岩
+    const live = new Set<number>();
+    for (const r of s.rocks ?? []) {
+      live.add(r.id);
+      let o = this.rockObjs.get(r.id);
+      if (!o) {
+        o = new THREE.Mesh(new THREE.IcosahedronGeometry(CASTLE.rock.r, 1), new THREE.MeshLambertMaterial({ color: 0x8a8478, flatShading: true }));
+        o.castShadow = true;
+        this.scene.add(o);
+        this.rockObjs.set(r.id, o);
+      }
+      const l = f.castle!.rocks[r.lane];
+      const len = Math.hypot(l.bx - l.ax, l.bz - l.az);
+      // 橋の 先から 出たら 落ちる
+      const over = Math.max(0, r.d - len);
+      o.position.set(r.x, CASTLE.rock.r - over * over * 3, r.z);
+      // 転がる 向きに 回る
+      const sp = Math.hypot(r.vx, r.vz) || 1;
+      o.rotateOnWorldAxis(new THREE.Vector3(r.vz / sp, 0, -r.vx / sp), (sp * dt) / CASTLE.rock.r);
+    }
+    for (const [id, o] of this.rockObjs)
+      if (!live.has(id)) {
+        this.scene.remove(o);
+        this.rockObjs.delete(id);
+      }
+    for (const c of this.clouds) {
+      c.position.x += dt * 0.6;
+      if (c.position.x > f.w * CELL + 20) c.position.x = -20;
+    }
   }
 
   /**
@@ -4164,6 +4364,7 @@ export class DungeonView {
           this.scene.remove(o);
           this.drops.delete(id);
         }
+    if (this.sky) this.skyStep(s, events, dt, now);
     for (const e of events) {
       // 打撃・魔法に 強い / 弱い 敵(2026-12-02)。つづけて 出しすぎない
       // 2026-12-02 企画者「打撃 きかなくて カタイ とか 出さなくて 良い」→ 弱い ところを ついた 時だけ
@@ -4562,6 +4763,11 @@ export class DungeonView {
               : { k: 'free' };
     // とびおり・地面の 技は とび上がる
     if (tc && (tc.kind === 'drop' || tc.kind === 'quake') && p.actT < tw) f.y = Math.sin(Math.PI * (p.actT / tw)) * (tc.kind === 'drop' ? 3 : 0.9);
+    // 天空の城: 穴に 落ちて いく
+    if (s.fall) {
+      const k = (s.t - s.fall.t) / CASTLE.fall;
+      f.y = -k * k * 10;
+    }
     if (this.pixelOpt) this.rpgCast(s, dt);
     if (this.chargeObj && this.chargeK >= 0) {
       const k = this.chargeK;
