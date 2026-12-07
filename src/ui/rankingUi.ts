@@ -5,9 +5,9 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { MINIGAMES } from '../core/modes';
-import { RANK_GAMES, rankRows, rankText, type RankEntry, type RankGame } from '../core/ranking';
+import { RANK_GAMES, rankRows, rankText, withFriends, type RankEntry, type RankGame } from '../core/ranking';
 import { friends } from '../net/friends';
-import { askRanks, myScores } from '../net/ranking';
+import { askRanks, myScores, pushScores } from '../net/ranking';
 import { UI_FONT } from './paint';
 
 const CSS = `
@@ -26,6 +26,7 @@ const CSS = `
 .rnk .pl.p1{background:#ffd23a}.rnk .pl.p2{background:#d6dbe4}.rnk .pl.p3{background:#e8a86a}
 .rnk .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900}
 .rnk .sc{flex:none;font:900 16px ${UI_FONT};font-variant-numeric:tabular-nums}
+.rnk .no{font-size:12px;color:#8a7a9a}
 .rnk .empty{font-size:13px;color:#6a5a7a;text-align:center;padding:10px}
 `;
 let cssDone = false;
@@ -53,15 +54,17 @@ export function openRanking(first: RankGame): void {
   const title = (g: RankGame) => MINIGAMES.find((m) => m.id === g)?.title ?? g;
   const draw = () => {
     const keep = (pn.querySelector('.list') as HTMLElement | null)?.scrollTop ?? 0;
-    const src: RankEntry[] = list ?? [{ id: myId, name: 'あなた', s: myScores() }];
+    const fl = friends().list;
+    const src: RankEntry[] = withFriends(list ?? [{ id: myId, name: 'あなた', s: myScores() }], fl);
     const rows = rankRows(src, game, myId);
-    const others = rows.filter((r) => !r.me).length;
+    const others = fl.length;
+    const none = rows.some((r) => !r.me && r.place === 0);
     pn.innerHTML = `<button class="x">とじる</button><h2>ランキング</h2>
       <div class="tabs">${RANK_GAMES.map((g) => `<button data-g="${g}" class="${g === game ? 'on' : ''}">${esc(title(g))}</button>`).join('')}</div>
       <div class="say">${esc(say)}</div>
       <div class="list">${rows
-        .map((r) => `<div class="row ${r.me ? 'me' : ''}"><span class="pl ${r.place <= 3 ? `p${r.place}` : ''}">${r.place}</span><span class="nm">${esc(r.me ? `${r.name}（あなた）` : r.name)}</span><span class="sc">${rankText(game, r.score)}</span></div>`)
-        .join('')}${list && !others ? '<div class="empty">まだ フレンドの 記録が ない。<br>フレンドを ふやして 競い合おう！</div>' : ''}</div>`;
+        .map((r) => `<div class="row ${r.me ? 'me' : ''}"><span class="pl ${r.place && r.place <= 3 ? `p${r.place}` : ''}">${r.place || '－'}</span><span class="nm">${esc(r.me ? `${r.name}（あなた）` : r.name)}</span><span class="sc">${r.place ? rankText(game, r.score) : '<span class="no">記録なし</span>'}</span></div>`)
+        .join('')}${!others ? '<div class="empty">まだ フレンドが いない。<br>フレンドを ふやして 競い合おう！</div>' : none ? '<div class="empty">記録なし ＝ まだ 遊んで いないか、<br>新しい ゲームを まだ 開いて いない フレンド</div>' : ''}</div>`;
     (pn.querySelector('.list') as HTMLElement).scrollTop = keep;
     pn.querySelector('.x')!.addEventListener('click', () => {
       audio.se('back');
@@ -101,6 +104,8 @@ export function rankButton(scene: Phaser.Scene, x: number, y: number, game: Rank
     .setOrigin(origin[0], origin[1])
     .setDepth(30)
     .setInteractive({ useHandCursor: true });
+  // タイトルに もどる たびに 新しい 記録を 送る(フレンドの 画面に すぐ 出る ように)
+  pushScores();
   b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
     ev.stopPropagation();
     audio.unlock();

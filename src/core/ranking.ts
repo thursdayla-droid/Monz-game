@@ -15,24 +15,30 @@ export interface RankRow {
   id: string;
   name: string;
   score: number;
-  /** 順位(同じ 点は 同じ 順位) */
+  /** 順位(同じ 点は 同じ 順位)。記録 なし = 0 */
   place: number;
   me: boolean;
 }
 
-/** 1つの ゲームの 順位(記録の ない 人は 出さない) */
+/** 1つの ゲームの 順位。2026-12-07 企画者「フレンドが 表示されて ない」→ 記録の ない フレンドも 下に 出す(順位 0 = 記録 なし) */
 export function rankRows(list: readonly RankEntry[], game: RankGame, myId: string): RankRow[] {
   const rows = list
     .map((e) => ({ id: e.id, name: e.name, score: Math.max(0, Math.floor(Number(e.s?.[game]) || 0)), me: e.id === myId }))
-    .filter((r) => r.score > 0 || r.me)
     .sort((a, b) => b.score - a.score || Number(b.me) - Number(a.me));
   let place = 0;
   let prev = -1;
   return rows.map((r, i) => {
     if (r.score !== prev) place = i + 1;
     prev = r.score;
-    return { ...r, place };
+    return { ...r, place: r.score > 0 ? place : 0 };
   });
+}
+
+/** 受付の 記録に フレンド全員を 足す(まだ 記録を 送って いない フレンドも 名前だけ 出す) */
+export function withFriends(list: readonly RankEntry[], friendList: readonly { id: string; name: string }[]): RankEntry[] {
+  const out = [...list];
+  for (const f of friendList) if (!out.some((e) => e.id === f.id)) out.push({ id: f.id, name: f.name || '???', s: {} });
+  return out;
 }
 
 /** 点の 見せ方 */
