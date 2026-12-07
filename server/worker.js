@@ -87,6 +87,7 @@ export class Room extends DurableObject {
 // 1人 1つの 番号(8けた)。つないで いる 間 = オンライン。とどける だけ(とどかない 申請は 少し おぼえて おく)
 const FID = /^\d{8}$/;
 const KEEP = new Set(['req', 'ok', 'no', 'del']);
+const RANK_GAMES = ['card', 'dash', 'slugger', 'mahjong', 'slot'];
 export class Hub extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
@@ -134,6 +135,26 @@ export class Hub extends DurableObject {
         box.push(out);
         await this.ctx.storage.put(key, box.slice(-20));
       } else ws.send(JSON.stringify({ t: 'off', to: String(m.to), k: m.d.k }));
+    } else if (m.t === 'score' && m.s && typeof m.s === 'object') {
+      // 2026-12-07 ミニゲームの ランキング(フレンド だけ・ずっとの 一番 いい 記録。スロットは 今 持って いる コイン)
+      const key = 's:' + me.id;
+      const old = (await this.ctx.storage.get(key)) || { s: {} };
+      const s = { ...old.s };
+      for (const g of RANK_GAMES) {
+        const v = Math.floor(Number(m.s[g]));
+        if (!Number.isFinite(v) || v < 0 || v > 1e13) continue;
+        s[g] = g === 'slot' ? v : Math.max(s[g] || 0, v);
+      }
+      await this.ctx.storage.put(key, { name: me.name, s });
+    } else if (m.t === 'rank' && Array.isArray(m.ids)) {
+      const ids = [me.id, ...m.ids.map(String).filter((x) => FID.test(x) && x !== me.id)].slice(0, 60);
+      const got = await this.ctx.storage.get(ids.map((x) => 's:' + x));
+      const list = [];
+      for (const id of ids) {
+        const v = got.get('s:' + id);
+        if (v) list.push({ id, name: v.name, s: v.s });
+      }
+      ws.send(JSON.stringify({ t: 'ranks', list }));
     }
   }
   async webSocketClose(ws) { ws.serializeAttachment(null); }

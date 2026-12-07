@@ -8,6 +8,9 @@ import { drawPanel } from '../ui/homeArt';
 import { homeIconKey } from './HomeScene';
 import { preloadPacks } from '../render/packs';
 import { fillSize } from '../ui/viewport';
+import { RANK_GAMES, type RankGame } from '../core/ranking';
+import { openRanking } from '../ui/rankingUi';
+import { pushScores } from '../net/ranking';
 
 const W = 720;
 const H = 1280;
@@ -80,6 +83,9 @@ export class MinigameSelectScene extends Phaser.Scene {
     else this.buildDrawn();
     this.cameras.main.fadeIn(250, 0, 0, 0);
     audio.playBgm('home');
+    // 遊んで もどって きた 時に 記録を 送る(ランキング)
+    pushScores();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.querySelector('.rnk')?.remove());
   }
 
   /** 企画者の絵で作る */
@@ -169,6 +175,21 @@ export class MinigameSelectScene extends Phaser.Scene {
       const tx = (bx0 + ART_SLOT_TEXT[0] + 10) * sx;
       this.add.text(tx, (by0 + 92) * sy, g.title, { fontFamily: '"Arial Black", Impact, sans-serif', fontSize: '44px', color: '#ffffff', stroke: g.color, strokeThickness: 4 }).setOrigin(0, 0.5);
       this.add.text(tx, (by0 + 146) * sy, `スコア：${g.score}`, { fontFamily: UI_FONT, fontSize: '22px', fontStyle: '800', color: '#d8d0e8' }).setOrigin(0, 0.5);
+    });
+    // 2026-12-07 企画者「ミニゲーム 一つ 一つに ランキング。フレンドと 競い合いたい」→ 看板の 右下に「ランキング」
+    EVEN_CARDS.forEach(([, , x1, y1], i) => {
+      const g = MINIGAMES[i];
+      if (!g?.ready || !(RANK_GAMES as readonly string[]).includes(g.id)) return;
+      const b = this.add
+        .text(x1 * sx - 10, y1 * sy - 8, '🏆 ランキング', { fontFamily: UI_FONT, fontSize: '19px', fontStyle: '900', color: '#16101c', backgroundColor: '#ffd23a', padding: { x: 12, y: 5 } })
+        .setOrigin(1, 1)
+        .setDepth(5)
+        .setInteractive({ useHandCursor: true });
+      b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        audio.se('tap');
+        openRanking(g.id as RankGame);
+      });
     });
     // コインの数
     const [cx0, cy0, cx1, cy1] = ART_COIN_NUMBER;

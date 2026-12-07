@@ -82,6 +82,22 @@ const changes = new Set<() => void>();
 const inviteListeners = new Set<(v: Invite) => void>();
 const notes = new Set<(text: string) => void>();
 const changed = () => changes.forEach((f) => f());
+/** つながった 時(ランキングの 記録を 送る など) */
+const opens = new Set<() => void>();
+/** 受付から とどいた ほかの 知らせ(ランキング など) */
+const others = new Set<(m: Record<string, unknown>) => void>();
+export function onHubOpen(f: () => void): () => void {
+  opens.add(f);
+  return () => opens.delete(f);
+}
+export function onHubMessage(f: (m: Record<string, unknown>) => void): () => void {
+  others.add(f);
+  return () => others.delete(f);
+}
+/** 受付へ 送る(つながって いなければ false) */
+export function hubSend(m: Record<string, unknown>): boolean {
+  return send(m);
+}
 
 /** 画面を 書きなおす 合図(フレンド・申請・オンライン が 変わった) */
 export function onFriends(f: () => void): () => void {
@@ -132,6 +148,7 @@ function connect(): void {
     retry = 0;
     ask();
     changed();
+    opens.forEach((f) => f());
   };
   s.onmessage = (ev) => {
     let m: Record<string, unknown>;
@@ -185,7 +202,10 @@ function got(m: Record<string, unknown>): void {
     if (m.k === 'inv') note('フレンドが オフラインに なった');
     return;
   }
-  if (m.t !== 'from' || !isId(m.from)) return;
+  if (m.t !== 'from' || !isId(m.from)) {
+    others.forEach((f) => f(m));
+    return;
+  }
   const from: Friend = { id: m.from, name: String(m.name ?? '').slice(0, 24) || '???' };
   const k = (m.d as Record<string, unknown> | undefined)?.k;
   const body = (m.d ?? {}) as Record<string, unknown>;
