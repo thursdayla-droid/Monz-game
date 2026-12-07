@@ -19,7 +19,7 @@ import { FIRST_MONZ } from '../core/questions';
 import { MOFU_CUTOUT_KEY, MofuView } from '../render/mofuView';
 import { CARE_LOOK_DIR, CARE_POSES, carePoseKey, hasCarePoses, loadCarePoses } from '../render/carePoses';
 import { CareView, careFaceKey, careKey, hasCareImage, loadCare } from '../render/careView';
-import { careArtId, evoName, evolvedAt } from '../core/evolution';
+import { careArtId, formName, formNow, formOf, nextEvolution } from '../core/evolution';
 import { drawCoin, drawHeart, drawIcon, drawMeat, drawMeatImage, drawMenuButton, drawPanel } from '../ui/homeArt';
 import { canvasTexture, canvasTextureOnce, drawPaper, UI_FONT } from '../ui/paint';
 import { openSoundSettings } from '../ui/soundButton';
@@ -145,11 +145,14 @@ export class HomeScene extends Phaser.Scene {
     // 1段階めの 姿の 絵(座る・寝る など。2026-11-15〜 BUNK 以外も)
     if (sp && hasCarePoses(sp)) loadCarePoses(this.load, sp);
     // 進化した 姿(2026-11-09 企画者 Lv.30・Lv.60)
-    const lv0 = devFormLevel || m0?.level || 1;
-    if (sp && m0 && careArtId(sp, lv0) !== sp) {
-      loadCare(this.load, careArtId(sp, lv0));
-      if (hasCarePoses(careArtId(sp, lv0))) loadCarePoses(this.load, careArtId(sp, lv0));
+    // 2026-12-07 形態は 保存(進化の 場面を 見た 時に 変わる)。進化 待ちなら 次の 姿の 絵も 読む
+    const f0 = devFormLevel ? formOf(devFormLevel) : m0 ? formNow(m0) : 1;
+    if (sp && m0 && careArtId(sp, f0) !== sp) {
+      loadCare(this.load, careArtId(sp, f0));
+      if (hasCarePoses(careArtId(sp, f0))) loadCarePoses(this.load, careArtId(sp, f0));
     }
+    const nx = sp && m0 && !devFormLevel ? nextEvolution(m0) : 0;
+    if (sp && nx) loadCare(this.load, careArtId(sp, nx));
     preloadFurniture(this, loadLife().inventory.owned);
   }
 
@@ -195,7 +198,7 @@ export class HomeScene extends Phaser.Scene {
     this.shadow = this.add.ellipse(life.x, life.y, 300, 46, 0x000000, 0.28);
     this.species = record.monz.species;
     // 進化して いれば 進化した 姿の 絵(お世話用の 絵の 名前 <種族>_f2 / _f3)
-    this.art = careArtId(this.species, devFormLevel || record.level);
+    this.art = careArtId(this.species, devFormLevel ? formOf(devFormLevel) : formNow(record.monz));
     const view =
       this.art !== this.species && this.textures.exists(careKey(this.art))
         ? new CareView(this, life.x, life.y, this.scaleRange[0], this.art)
@@ -246,7 +249,7 @@ export class HomeScene extends Phaser.Scene {
       this.moveOutOfFurniture();
     };
 
-    this.buildTop(record.monz.name ?? evoName(monz, record.level) ?? speciesName(monz));
+    this.buildTop(record.monz.name ?? formName(monz, formNow(record.monz)) ?? speciesName(monz));
     this.buildMenu();
     // 公開ページ(main)では 開発用ボタンを 出さない(2026-11-08 企画者「開発用ボタンは 外す」)
     // 2026-12-05 企画者「最初からの ボタン 消して」→ 公開ページの「最初から」は 外した
@@ -254,16 +257,19 @@ export class HomeScene extends Phaser.Scene {
     if (this.pendingPlace) this.startEdit(this.pendingPlace);
     // 2026-11-08 全画面: 画面が のびた ぶん、上の 表示は いちばん 上・下の ボタンは いちばん 下へ(fillTall の あと)
     this.events.once(Phaser.Scenes.Events.CREATE, () => this.anchorUi());
-    // 進化した あと: 新しい 姿と「○○ に 進化した！」
+    // 進化した あと: 新しい 姿で ハート
     if (HomeScene.evolvedMsg) {
-      const msg = HomeScene.evolvedMsg;
       HomeScene.evolvedMsg = '';
-      this.cameras.main.flash(700, 255, 255, 255);
-      audio.se('cheer');
-      const t = this.text(W / 2, 470, msg, 52, '#ffd23a').setDepth(DEPTH.popup).setScale(0.3);
-      this.tweens.add({ targets: t, scale: 1, duration: 500, ease: 'Back.easeOut' });
-      this.tweens.add({ targets: t, alpha: 0, y: t.y - 60, delay: 3000, duration: 600, onComplete: () => t.destroy() });
       this.hearts(5);
+    }
+    // 2026-12-07 進化 待ち(ミニゲームなどで レベルが とどいた・前から こえて いた)なら 進化の 場面。なければ 留守の 間に 覚えた 技
+    {
+      const to = devFormLevel ? 0 : nextEvolution(record.monz);
+      if (to) this.time.delayedCall(700, () => this.evolve(to));
+      else {
+        const t = record.takeNewTechs();
+        if (t.length) this.time.delayedCall(700, () => this.talk(this.techLines(t), () => undefined));
+      }
     }
 
     this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -469,9 +475,13 @@ export class HomeScene extends Phaser.Scene {
       lv.setText(`Lv. ${record.level}`);
       if (e.type === 'levelUp') {
         this.levelUp(e.level, e.gain, e.learned);
-        // 進化(2026-11-09 企画者「光って 変身」)
-        const f = evolvedAt(e.level - 1, e.level);
-        if (f) this.time.delayedCall(2600, () => this.evolve(e.level));
+        // ここで 見せた 技は「まだ 見せて いない 技」から けす
+        record.takeNewTechs();
+        // 進化(2026-12-07 ポケモンの 進化 みたいに): レベルアップの 文字の あと、画面を 作りなおして 進化の 場面
+        if (nextEvolution(record.monz) && !this.evolving) {
+          this.evolving = true;
+          this.time.delayedCall(2900, () => this.scene.restart());
+        }
         return;
       }
       // 経験値が増えただけのとき: ゲージは上で描き直した(なでる・ごはんと同時に動く。企画者 2026-10-28)
@@ -612,23 +622,174 @@ export class HomeScene extends Phaser.Scene {
   }
 
   /** レベルアップの演出 */
-  /** 進化: まぶしく 光って 白く なり、新しい 姿で 画面を 作りなおす(2026-11-09 企画者) */
-  private evolve(level: number): void {
-    if (this.resetting || this.evolving) return;
+  /** 姿の 絵(お世話の 絵。BUNK・MOFU の 第1形態は 切りぬきの 絵) */
+  private artKey(id: string): string {
+    if (this.textures.exists(careKey(id))) return careKey(id);
+    if (id === 'mofu' && this.textures.exists(MOFU_CUTOUT_KEY)) return MOFU_CUTOUT_KEY;
+    return cutoutKey('guard');
+  }
+
+  /** 覚えた 技の 文 */
+  private techLines(names: string[]): string[] {
+    const u = [...new Set(names)];
+    return u.map((n, i) => `「${getTech(n).name}」を おぼえた！${i === u.length - 1 ? '\n（ステータスの「わざ」で セットできるよ）' : ''}`);
+  }
+
+  /**
+   * 下の 文の 箱(さわると 次へ)。全部 読んだら done。画面の ほかの 所は さわれない
+   */
+  private talk(lines: string[], done: () => void, layer?: Phaser.GameObjects.Container): void {
+    if (!lines.length) return done();
+    const own = !layer;
+    const box = layer ?? this.add.container(0, 0).setDepth(DEPTH.popup + 20);
+    const top = -this.cameras.main.scrollY;
+    // 画面の どこを さわっても 次へ
+    const catcher = this.add.rectangle(W / 2, H / 2, W, H + top * 2 + 400, 0x000000, own ? 0.35 : 0.001).setInteractive();
+    box.add(catcher);
+    const by = H + top - 230;
+    const panel = this.add.rectangle(W / 2, by, W - 60, 190, 0x16101c, 0.94).setStrokeStyle(6, 0xffd23a).setInteractive();
+    const txt = this.add.text(W / 2, by - 6, '', { fontFamily: UI_FONT, fontSize: '34px', fontStyle: '900', color: '#ffffff', align: 'center', wordWrap: { width: W - 120 } }).setOrigin(0.5);
+    const arrow = this.add.text(W - 70, by + 66, '▼', { fontFamily: UI_FONT, fontSize: '28px', color: '#ffd23a' }).setOrigin(0.5);
+    this.tweens.add({ targets: arrow, y: arrow.y + 8, duration: 400, yoyo: true, repeat: -1 });
+    box.add([panel, txt, arrow]);
+    let i = 0;
+    const show = () => txt.setText(lines[i]);
+    show();
+    const next = () => {
+      audio.se('tap');
+      i++;
+      if (i < lines.length) return show();
+      panel.destroy();
+      txt.destroy();
+      arrow.destroy();
+      catcher.destroy();
+      if (own) box.destroy();
+      done();
+    };
+    panel.on('pointerdown', next);
+    catcher.on('pointerdown', next);
+  }
+
+  /**
+   * 進化の 場面(2026-12-07 企画者「ポケモンの 進化 みたいに」「とめられる」)。
+   * 暗く なって 光りはじめる → 前の 姿と 新しい 姿が 白く 光って 入れかわる(だんだん 速く) → 光が はじけて 新しい 姿 →「進化した！」→ 覚えた 技。
+   * とちゅうで「とめる」と 前の 姿の まま(次に レベルが 上がるまで 進化しない)
+   */
+  private evolve(to: 2 | 3): void {
+    const record = this.record;
+    if (!record || this.resetting) return;
     this.evolving = true;
-    // 何レベルも 一度に 上がった 時も 今の 姿の 名前
-    const name = evoName(this.species, Math.max(level, this.record?.level ?? level));
-    const view = this.view;
-    audio.se('mcSpecial');
-    if (view) {
-      this.tweens.add({ targets: view, alpha: { from: 1, to: 0.2 }, duration: 120, yoyo: true, repeat: 6 });
-    }
-    const glow = this.add.circle(this.life?.x ?? W / 2, (this.life?.y ?? 900) - 200, 40, 0xfff6c8, 0.9).setDepth(DEPTH.popup);
-    this.tweens.add({ targets: glow, scale: 30, alpha: 1, duration: 1500, ease: 'Quad.easeIn' });
-    this.time.delayedCall(1500, () => {
-      this.cameras.main.flash(500, 255, 255, 255);
-      HomeScene.evolvedMsg = `${name} に 進化した！`;
+    this.busy = true;
+    const sp = this.species;
+    const from = (to - 1) as 1 | 2;
+    const oldName = record.monz.name && from === 1 ? record.monz.name : formName(sp, from);
+    const newName = formName(sp, to);
+    const top = -this.cameras.main.scrollY;
+    const layer = this.add.container(0, 0).setDepth(DEPTH.popup + 20);
+    const dark = this.add.rectangle(W / 2, H / 2, W, H + top * 2 + 400, 0x0a0612, 0).setInteractive();
+    layer.add(dark);
+    this.tweens.add({ targets: dark, fillAlpha: 0.92, duration: 600 });
+    const cy = H * 0.42;
+    const fit = (img: Phaser.GameObjects.Image) => img.setScale(Math.min(620 / img.height, (W - 120) / img.width));
+    const glow = this.add.circle(W / 2, cy, 260, 0xfff3b0, 0).setBlendMode(Phaser.BlendModes.ADD);
+    const oldImg = fit(this.add.image(W / 2, cy, this.artKey(careArtId(sp, from))));
+    const newImg = fit(this.add.image(W / 2, cy, this.artKey(careArtId(sp, to)))).setVisible(false);
+    oldImg.setAlpha(0);
+    layer.add([glow, oldImg, newImg]);
+    this.tweens.add({ targets: oldImg, alpha: 1, duration: 500 });
+    let stopped = false;
+    let done = false;
+    const timers: Phaser.Time.TimerEvent[] = [];
+    // とめる ボタン(光って いる 間 だけ)
+    const sb = this.add.rectangle(W - 140, H + top - 420, 200, 76, 0xffffff).setStrokeStyle(5, 0x16101c).setInteractive();
+    const sl = this.add.text(sb.x, sb.y, 'とめる', { fontFamily: UI_FONT, fontSize: '32px', fontStyle: '900', color: '#16101c' }).setOrigin(0.5);
+    const stopBtn = { setVisible: (v: boolean) => (sb.setVisible(v), sl.setVisible(v)) };
+    stopBtn.setVisible(false);
+    layer.add([sb, sl]);
+    const finish = () => {
+      layer.destroy();
+      this.busy = false;
+      HomeScene.evolvedMsg = 'x';
       this.scene.restart();
+    };
+    sb.on('pointerdown', () => {
+      if (done || stopped) return;
+      stopped = true;
+      timers.forEach((t) => t.remove());
+      this.tweens.killTweensOf([glow, oldImg, newImg]);
+      stopBtn.setVisible(false);
+      glow.setAlpha(0);
+      newImg.setVisible(false);
+      oldImg.setVisible(true).clearTint();
+      oldImg.tintMode = Phaser.TintModes.MULTIPLY;
+      audio.se('back');
+      record.stopEvolution();
+      this.talk([`${oldName} は 進化を やめた`], () => {
+        layer.destroy();
+        this.busy = false;
+        this.evolving = false;
+      }, layer);
+    });
+    const reveal = () => {
+      if (stopped) return;
+      done = true;
+      stopBtn.setVisible(false);
+      this.cameras.main.flash(900, 255, 255, 255);
+      audio.se('cheer');
+      oldImg.setVisible(false);
+      newImg.setVisible(true).clearTint();
+      newImg.tintMode = Phaser.TintModes.MULTIPLY;
+      const s0 = newImg.scaleX;
+      newImg.setScale(s0 * 0.85);
+      this.tweens.add({ targets: newImg, scale: s0, duration: 500, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: glow, alpha: 0, duration: 800 });
+      // きらきら
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * Math.PI * 2;
+        const st = this.add.star(W / 2, cy, 5, 8, 20, 0xffe36a).setBlendMode(Phaser.BlendModes.ADD);
+        layer.add(st);
+        this.tweens.add({ targets: st, x: W / 2 + Math.cos(a) * 420, y: cy + Math.sin(a) * 420, alpha: 0, angle: 180, duration: 1200, ease: 'Cubic.easeOut', onComplete: () => st.destroy() });
+      }
+      const learned = [...record.evolve(), ...record.takeNewTechs()];
+      this.time.delayedCall(900, () => this.talk([`おめでとう！\n${oldName} は ${newName} に 進化した！`, ...this.techLines(learned)], finish, layer));
+    };
+    // 1. 光りはじめる
+    this.time.delayedCall(700, () => {
+      if (stopped) return;
+      audio.se('mcSpecial');
+      this.talk([`${oldName} の 体が 光りはじめた…！`], () => undefined, layer);
+      // 文の 箱は 自動で 先へ(さわらなくても 進む)
+      this.tweens.add({ targets: glow, fillAlpha: 0.55, scale: 1.3, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    });
+    // 2. 白く 光って 入れかわる(だんだん 速く)
+    this.time.delayedCall(2300, () => {
+      if (stopped) return;
+      // 文の 箱を けす(とめる ボタンを 見せる)
+      for (const o of [...layer.list]) if (o !== dark && o !== glow && o !== oldImg && o !== newImg && o !== sb && o !== sl) o.destroy();
+      stopBtn.setVisible(true);
+      for (const im of [oldImg, newImg]) {
+        im.setTint(0xffffff);
+        im.tintMode = Phaser.TintModes.FILL;
+      }
+      let t = 0;
+      let gap = 520;
+      let showNew = false;
+      while (gap > 50) {
+        t += gap;
+        const sw = showNew;
+        timers.push(
+          this.time.delayedCall(t, () => {
+            oldImg.setVisible(sw);
+            newImg.setVisible(!sw);
+            audio.se('tap');
+          }),
+        );
+        showNew = !showNew;
+        gap *= 0.86;
+      }
+      // さいごは 白い まま 少し → はじける
+      timers.push(this.time.delayedCall(t + 120, () => (oldImg.setVisible(false), newImg.setVisible(true))));
+      timers.push(this.time.delayedCall(t + 700, reveal));
     });
   }
   private evolving = false;
@@ -731,6 +892,12 @@ export class HomeScene extends Phaser.Scene {
     const fi = Math.max(0, forms.indexOf(devFormLevel));
     button(582, `姿: ${['ふつう', '2段階め', '3段階め'][(fi + 1) % 3]}にする`, () => {
       devFormLevel = forms[(fi + 1) % 3];
+      this.scene.restart();
+    });
+    // 確認用(2026-12-07): 進化の 場面を もう一度 見る(Lv.30 に とどいて いなければ Lv.30 に する)
+    button(624, '進化を 見る', () => {
+      devFormLevel = 0;
+      this.record?.devRewindEvolution();
       this.scene.restart();
     });
     // 時間を進めて、お腹がすいたり眠くなったりするのを確かめる

@@ -25,10 +25,26 @@ export const formOf = (level: number): 1 | 2 | 3 => (level >= EVOLVE_LEVELS[1] ?
 /** その レベルでの 名前 */
 export const evoName = (species: string, level: number): string => EVO_NAMES[species]?.[formOf(level) - 1] ?? species.toUpperCase();
 
-/** お世話画面の 絵の 名前(第1形態は 種族の まま・進化したら <種族>_f2 / _f3) */
-export const careArtId = (species: string, level: number): string => {
-  const f = formOf(level);
-  return f > 1 && EVO_NAMES[species] ? `${species}_f${f}` : species;
+/** 形態の 名前 */
+export const formName = (species: string, form: number): string => EVO_NAMES[species]?.[Math.max(1, Math.min(3, form)) - 1] ?? species.toUpperCase();
+
+/** お世話画面の 絵の 名前(第1形態は 種族の まま・進化したら <種族>_f2 / _f3)。form = 今の 形態(1〜3) */
+export const careArtId = (species: string, form: number): string => (form > 1 && EVO_NAMES[species] ? `${species}_f${Math.min(3, form)}` : species);
+
+/**
+ * 2026-12-07 企画者「進化 見れなかった。ポケモンの 進化 みたいに。レベル オーバー してても 進化 見たい。技は ちゃんと 覚えて ほしい」
+ * → 形態は 保存する(進化を 見た 時に 変わる)。レベルが とどいて いても、進化を 見るまでは 前の 姿。
+ * お世話画面に もどった 時に 進化の 場面。とちゅうで「とめる」と、次に レベルが 上がるまで 進化しない
+ */
+export type EvoState = { level: number; form?: number; evoStop?: number };
+/** 今の 形態(古い 保存で ない 時は 1) */
+export const formNow = (m: EvoState): 1 | 2 | 3 => (m.form === 2 || m.form === 3 ? m.form : 1);
+/** 次に 進化する 形態(しなければ 0)。とめた レベルの ままなら しない */
+export const nextEvolution = (m: EvoState): 0 | 2 | 3 => {
+  const now = formNow(m);
+  if (now >= formOf(m.level)) return 0;
+  if (m.evoStop != null && m.level <= m.evoStop) return 0;
+  return (now + 1) as 2 | 3;
 };
 
 /** from → to の レベルで 進化したか(進化した 形態。しなければ 0) */

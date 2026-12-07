@@ -17,6 +17,7 @@ import type { Rng } from './rng';
 import { rumbleReward } from './rumble';
 import { growTechs, hasTechTable, learnAt, pickType, setEquip, TYPE_KEYS, type TechState } from './battle3d/techLearn';
 import { renameTech } from './battle3d/techTable';
+import { formNow, formOf, nextEvolution, type EvoState } from './evolution';
 import { instinctFor } from './autobattle/engine';
 import { addStats, autoGrowthAt, currentStats, FREE_POINTS_PER_LEVEL, levelUpRng, LOVE_RULES, rollAutoGrowth, STAT_KEYS, STAT_MAX, zeroStats, type StatBlock, type StatKey } from './stats';
 
@@ -61,6 +62,15 @@ export interface MonzData {
   bornAt: number;
   /** 3Dバトルの技(覚えた技・装備している技。Ver.44 2026-11-01)。古いデータにはないので、読むときにレベルから入れる */
   techs?: TechState;
+  /**
+   * 今の 形態(1〜3)。進化の 場面を 見た 時に 上がる(2026-12-07 企画者「進化 見れなかった」)。
+   * 古い 保存は 1(Lv.30 を こえて いても 進化の 場面を 1回 見られる)
+   */
+  form?: 1 | 2 | 3;
+  /** 進化を とめた レベル(この レベルの 間は 進化しない。2026-12-07 企画者「とめられる」) */
+  evoStop?: number;
+  /** まだ 見せて いない 覚えた 技(ミニゲームなどで レベルが 上がった 時。お世話画面で まとめて 出す) */
+  newTechs?: string[];
 }
 
 /**
@@ -270,7 +280,7 @@ function fixTechs(m: MonzData): TechState | undefined {
     const equipped = t.equipped.map(renameTech);
     return { learned, equipped: equipped.filter((n) => learned.includes(n)), ...(t.manual ? { manual: true } : {}) };
   }
-  return growTechs(m.species, m.level, stats, undefined, instinctFor(m.species, stats), m.growType ?? null).state;
+  return growTechs(m.species, m.level, stats, undefined, instinctFor(m.species, stats), m.growType ?? null, formNow(m)).state;
 }
 
 /** 保存されていたデータを、今の形にそろえる(古い版の引き継ぎ・足りない項目の補い・おかしな値の直し)。直せなければ null */
@@ -322,6 +332,10 @@ export function migrateLife(raw: unknown, now = Date.now()): LifeData | null {
         love: Math.min(LOVE_RULES.max, num(m.love, LOVE_RULES.initial)),
         careCount: { ...fresh.careCount, ...m.careCount },
         needs: { ...newNeeds(), ...m.needs },
+        // 形態: 古い 保存は 1(進化の 場面を まだ 見て いない)。レベルより 上には しない
+        form: Math.min(formNow(m as EvoState), formOf(Math.min(MAX_LEVEL, Math.floor(num(m.level, 1, 1))))) as 1 | 2 | 3,
+        evoStop: Number.isFinite(m.evoStop) ? Math.floor(m.evoStop as number) : undefined,
+        newTechs: Array.isArray(m.newTechs) ? m.newTechs.filter((x): x is string => typeof x === 'string').map(renameTech).slice(-20) : undefined,
       };
     })
     .map((m) => ({ ...m, techs: fixTechs(m as MonzData) }));
@@ -929,6 +943,46 @@ export class LifeRecord {
    * 自由ポイントを1つ振り分ける。振り直しはできない(企画者決定)。愛には振れない。最大(150)の能力にも振れない。
    * ポイントが足りなければ false。
    */
+  /** 次に 進化する 形態(しなければ 0) */
+  get pendingEvolution(): 0 | 2 | 3 {
+    return nextEvolution(this.monz);
+  }
+
+  /** 進化する(形態を 1つ 上げて、進化の 技を 覚える)。覚えた 技を かえす */
+  evolve(): string[] {
+    const m = this.monz;
+    const to = nextEvolution(m);
+    if (!to) return [];
+    let techs = m.techs;
+    let newly: string[] = [];
+    if (techs && hasTechTable(m.species)) {
+      const learned = learnAt(m.species, m.level, currentStats(m), techs.learned, m.growType ?? null, to);
+      newly = learned.filter((n) => !techs!.learned.includes(n));
+      techs = { ...techs, learned, equipped: techs.equipped.length ? setEquip(learned, techs.equipped, m.level) : techs.equipped };
+    }
+    this.update({}, { form: to, evoStop: undefined, techs });
+    return newly;
+  }
+
+  /** 確認用: 進化を もう一度 見る(Lv.30 未満なら Lv.30 に して、1つ 前の 形態に もどす) */
+  devRewindEvolution(): void {
+    const m = this.monz;
+    const level = Math.max(m.level, 30);
+    this.update({}, { level, exp: 0, form: (formOf(level) - 1) as 1 | 2, evoStop: undefined });
+  }
+
+  /** 進化を とめる(次に レベルが 上がるまで 進化しない) */
+  stopEvolution(): void {
+    this.update({}, { evoStop: this.monz.level });
+  }
+
+  /** まだ 見せて いない 覚えた 技を もらう(けす) */
+  takeNewTechs(): string[] {
+    const t = this.monz.newTechs ?? [];
+    if (t.length) this.update({}, { newTechs: undefined });
+    return t;
+  }
+
   allocate(stat: StatKey): boolean {
     const m = this.monz;
     if (m.statPoints < 1 || !STAT_KEYS.includes(stat) || currentStats(m)[stat] >= STAT_MAX) return false;
@@ -937,7 +991,7 @@ export class LifeRecord {
     // 型が 決まった・変わった時は、その場で 型の 技を 覚える(Lv.25 から。Lv.100 で もう 上がらなくても 覚えられるように)。装備は 変えない
     let techs = m.techs;
     if (techs && growType && growType !== m.growType && hasTechTable(m.species)) {
-      const learned = learnAt(m.species, m.level, currentStats({ ...m, alloc }), techs.learned, growType);
+      const learned = learnAt(m.species, m.level, currentStats({ ...m, alloc }), techs.learned, growType, formNow(m));
       techs = { ...techs, learned };
     }
     this.update({}, { statPoints: m.statPoints - 1, alloc, growType, techs });
@@ -980,14 +1034,17 @@ export class LifeRecord {
       // 成長イベント: 技を覚える・装備を見直す(Ver.44)。育て方はこの時のステータスで見る
       if (hasTechTable(m.species)) {
         const stats = currentStats({ ...m, auto });
-        const g = growTechs(m.species, level, stats, techs, instinctFor(m.species, stats), m.growType ?? null);
+        const g = growTechs(m.species, level, stats, techs, instinctFor(m.species, stats), m.growType ?? null, formNow(m));
         // 2026-11-07 企画者「技は MONZ が勝手にセットするんじゃなくて プレイヤーが決めよう」→ 覚えるだけ。そうびは 変えない(はじめての 技だけは 1つめの 枠に 入れる)
         techs = techs && techs.equipped.length ? { learned: g.state.learned, equipped: setEquip(g.state.learned, techs.equipped, level), manual: true } : g.state;
         learnedAt.push(g.newly);
       } else learnedAt.push([]);
     }
     if (level >= MAX_LEVEL) exp = 0;
-    this.update({}, { level, exp, statPoints, auto, techs, expDay: today, expToday: care ? used + got : used, expPetToday: kind === 'pet' ? usedPet + got : usedPet });
+    // 覚えた 技は お世話画面で 見せるまで のこす(見せたら takeNewTechs で けす)
+    const fresh = learnedAt.flat();
+    const newTechs = fresh.length ? [...(m.newTechs ?? []), ...fresh].slice(-20) : m.newTechs;
+    this.update({}, { level, exp, statPoints, auto, techs, newTechs, expDay: today, expToday: care ? used + got : used, expPetToday: kind === 'pet' ? usedPet + got : usedPet });
     if (got > 0) this.emit({ type: 'exp', exp, level });
     for (const [i, lv] of ups.entries()) {
       const coins = levelUpCoins(lv);

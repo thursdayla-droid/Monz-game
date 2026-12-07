@@ -61,11 +61,12 @@ export function growthType(species: string, stats: StatBlock): StatKey | null {
 }
 
 /** この行の条件を、今みたしているか */
-function meets(row: TechRow, level: number, tend: StatKey | null): boolean {
+function meets(row: TechRow, level: number, tend: StatKey | null, form: number): boolean {
   if (level < row.level) return false;
   if (row.condition === 'なし') return true;
-  if (row.condition === '第1進化') return formAt(level) >= 2;
-  if (row.condition === '第2進化') return formAt(level) >= 3;
+  // 進化の 技は 進化した 時に 覚える(2026-12-07 進化を 見た 時に 形態が 変わる)
+  if (row.condition === '第1進化') return form >= 2;
+  if (row.condition === '第2進化') return form >= 3;
   return TENDENCY[row.condition] === tend;
 }
 
@@ -73,11 +74,11 @@ function meets(row: TechRow, level: number, tend: StatKey | null): boolean {
  * 成長イベントで覚える技。今まで覚えた技は忘れない。
  * 育て方の条件は「そのとき」の傾向で決まる(あとで育て方を変えると、別の技も覚えられる)
  */
-export function learnAt(species: string, level: number, stats: StatBlock, learned: string[] = [], type?: StatKey | null): string[] {
+export function learnAt(species: string, level: number, stats: StatBlock, learned: string[] = [], type?: StatKey | null, form: number = formAt(level)): string[] {
   // type: 自分の MONZ は 自由ポイントで 決まる 型(null = まだ 決まっていない → 型の 技は 覚えない)。undefined = CPU(前の 決め方)
   const tend = type === undefined ? growthType(species, stats) ?? tendency(species, stats) : type;
   const out = [...learned];
-  for (const row of learnset(species)) if (!out.includes(row.name) && meets(row, level, tend)) out.push(row.name);
+  for (const row of learnset(species)) if (!out.includes(row.name) && meets(row, level, tend, form)) out.push(row.name);
   return out;
 }
 
@@ -146,9 +147,9 @@ export function setEquip(learned: string[], wanted: string[], level: number): st
 }
 
 /** 成長イベント(レベルアップ)での更新。新しく覚えた技も返す */
-export function growTechs(species: string, level: number, stats: StatBlock, prev: TechState | undefined, instinct?: Instinct, type?: StatKey | null): { state: TechState; newly: string[] } {
+export function growTechs(species: string, level: number, stats: StatBlock, prev: TechState | undefined, instinct?: Instinct, type?: StatKey | null, form?: number): { state: TechState; newly: string[] } {
   const before = prev?.learned ?? [];
-  const learned = learnAt(species, level, stats, before, type);
+  const learned = learnAt(species, level, stats, before, type, form);
   const newly = learned.filter((n) => !before.includes(n));
   // 自分で決めた装備は変えない(新しく開いた枠だけ、空いていれば足す)
   if (prev?.manual) {
