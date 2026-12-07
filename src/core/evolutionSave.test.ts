@@ -40,15 +40,6 @@ describe('進化の 場面(2026-12-07 企画者「レベル オーバー して�
     r.evolve();
     expect(r.monz.form).toBe(3);
   });
-  it('とめると 次に レベルが 上がるまで 進化しない・上がると また 進化 待ち', () => {
-    const r = at(31);
-    r.stopEvolution();
-    expect(r.pendingEvolution).toBe(0);
-    const lv = r.monz.level;
-    for (let i = 0; i < 50 && r.monz.level === lv; i++) r.rumbleWin('free', 5, 999);
-    expect(r.monz.level).toBeGreaterThan(lv);
-    expect(r.pendingEvolution).toBe(2);
-  });
   it('レベルアップで 覚えた 技は お世話画面で 見せるまで のこる', () => {
     const r = at(1);
     for (let i = 0; i < 400 && !(r.monz.newTechs ?? []).length; i++) r.rumbleWin('free', 5, 999);

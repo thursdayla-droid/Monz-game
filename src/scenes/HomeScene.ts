@@ -671,9 +671,9 @@ export class HomeScene extends Phaser.Scene {
   }
 
   /**
-   * 進化の 場面(2026-12-07 企画者「ポケモンの 進化 みたいに」「とめられる」)。
+   * 進化の 場面(2026-12-07 企画者「ポケモンの 進化 みたいに」)。
    * 暗く なって 光りはじめる → 前の 姿と 新しい 姿が 白く 光って 入れかわる(だんだん 速く) → 光が はじけて 新しい 姿 →「進化した！」→ 覚えた 技。
-   * とちゅうで「とめる」と 前の 姿の まま(次に レベルが 上がるまで 進化しない)
+   * 2026-12-07 企画者「とめる ボタン いらない」→ とめられない
    */
   private evolve(to: 2 | 3): void {
     const record = this.record;
@@ -697,43 +697,14 @@ export class HomeScene extends Phaser.Scene {
     oldImg.setAlpha(0);
     layer.add([glow, oldImg, newImg]);
     this.tweens.add({ targets: oldImg, alpha: 1, duration: 500 });
-    let stopped = false;
-    let done = false;
     const timers: Phaser.Time.TimerEvent[] = [];
-    // とめる ボタン(光って いる 間 だけ)
-    const sb = this.add.rectangle(W - 140, H + top - 420, 200, 76, 0xffffff).setStrokeStyle(5, 0x16101c).setInteractive();
-    const sl = this.add.text(sb.x, sb.y, 'とめる', { fontFamily: UI_FONT, fontSize: '32px', fontStyle: '900', color: '#16101c' }).setOrigin(0.5);
-    const stopBtn = { setVisible: (v: boolean) => (sb.setVisible(v), sl.setVisible(v)) };
-    stopBtn.setVisible(false);
-    layer.add([sb, sl]);
     const finish = () => {
       layer.destroy();
       this.busy = false;
       HomeScene.evolvedMsg = 'x';
       this.scene.restart();
     };
-    sb.on('pointerdown', () => {
-      if (done || stopped) return;
-      stopped = true;
-      timers.forEach((t) => t.remove());
-      this.tweens.killTweensOf([glow, oldImg, newImg]);
-      stopBtn.setVisible(false);
-      glow.setAlpha(0);
-      newImg.setVisible(false);
-      oldImg.setVisible(true).clearTint();
-      oldImg.tintMode = Phaser.TintModes.MULTIPLY;
-      audio.se('back');
-      record.stopEvolution();
-      this.talk([`${oldName} は 進化を やめた`], () => {
-        layer.destroy();
-        this.busy = false;
-        this.evolving = false;
-      }, layer);
-    });
     const reveal = () => {
-      if (stopped) return;
-      done = true;
-      stopBtn.setVisible(false);
       this.cameras.main.flash(900, 255, 255, 255);
       audio.se('cheer');
       oldImg.setVisible(false);
@@ -755,7 +726,6 @@ export class HomeScene extends Phaser.Scene {
     };
     // 1. 光りはじめる
     this.time.delayedCall(700, () => {
-      if (stopped) return;
       audio.se('mcSpecial');
       this.talk([`${oldName} の 体が 光りはじめた…！`], () => undefined, layer);
       // 文の 箱は 自動で 先へ(さわらなくても 進む)
@@ -763,10 +733,8 @@ export class HomeScene extends Phaser.Scene {
     });
     // 2. 白く 光って 入れかわる(だんだん 速く)
     this.time.delayedCall(2300, () => {
-      if (stopped) return;
-      // 文の 箱を けす(とめる ボタンを 見せる)
-      for (const o of [...layer.list]) if (o !== dark && o !== glow && o !== oldImg && o !== newImg && o !== sb && o !== sl) o.destroy();
-      stopBtn.setVisible(true);
+      // 文の 箱を けす
+      for (const o of [...layer.list]) if (o !== dark && o !== glow && o !== oldImg && o !== newImg) o.destroy();
       for (const im of [oldImg, newImg]) {
         im.setTint(0xffffff);
         im.tintMode = Phaser.TintModes.FILL;

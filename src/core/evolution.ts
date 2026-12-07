@@ -34,16 +34,15 @@ export const careArtId = (species: string, form: number): string => (form > 1 &&
 /**
  * 2026-12-07 企画者「進化 見れなかった。ポケモンの 進化 みたいに。レベル オーバー してても 進化 見たい。技は ちゃんと 覚えて ほしい」
  * → 形態は 保存する(進化を 見た 時に 変わる)。レベルが とどいて いても、進化を 見るまでは 前の 姿。
- * お世話画面に もどった 時に 進化の 場面。とちゅうで「とめる」と、次に レベルが 上がるまで 進化しない
+ * お世話画面に もどった 時に 進化の 場面(2026-12-07 企画者「とめる ボタン いらない」→ とめられない)
  */
-export type EvoState = { level: number; form?: number; evoStop?: number };
+export type EvoState = { level: number; form?: number };
 /** 今の 形態(古い 保存で ない 時は 1) */
 export const formNow = (m: EvoState): 1 | 2 | 3 => (m.form === 2 || m.form === 3 ? m.form : 1);
-/** 次に 進化する 形態(しなければ 0)。とめた レベルの ままなら しない */
+/** 次に 進化する 形態(しなければ 0) */
 export const nextEvolution = (m: EvoState): 0 | 2 | 3 => {
   const now = formNow(m);
   if (now >= formOf(m.level)) return 0;
-  if (m.evoStop != null && m.level <= m.evoStop) return 0;
   return (now + 1) as 2 | 3;
 };
 

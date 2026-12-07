@@ -12,14 +12,12 @@ describe('進化(2026-11-09)', () => {
   it('レベルアップで 進化した かどうか', () => {
     expect([evolvedAt(29, 30), evolvedAt(30, 31), evolvedAt(59, 60), evolvedAt(28, 61)]).toEqual([2, 0, 3, 3]);
   });
-  it('進化を 見るまで 前の 姿・とめたら 次の レベルまで しない(2026-12-07)', () => {
+  it('進化を 見るまで 前の 姿(2026-12-07)', () => {
     expect(formNow({ level: 45 })).toBe(1);
     expect(nextEvolution({ level: 29 })).toBe(0);
     expect(nextEvolution({ level: 45 })).toBe(2);
     expect(nextEvolution({ level: 70, form: 1 })).toBe(2);
     expect(nextEvolution({ level: 70, form: 2 })).toBe(3);
     expect(nextEvolution({ level: 70, form: 3 })).toBe(0);
-    expect(nextEvolution({ level: 31, form: 1, evoStop: 31 })).toBe(0);
-    expect(nextEvolution({ level: 32, form: 1, evoStop: 31 })).toBe(2);
   });
 });

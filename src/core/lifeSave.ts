@@ -67,8 +67,6 @@ export interface MonzData {
    * 古い 保存は 1(Lv.30 を こえて いても 進化の 場面を 1回 見られる)
    */
   form?: 1 | 2 | 3;
-  /** 進化を とめた レベル(この レベルの 間は 進化しない。2026-12-07 企画者「とめられる」) */
-  evoStop?: number;
   /** まだ 見せて いない 覚えた 技(ミニゲームなどで レベルが 上がった 時。お世話画面で まとめて 出す) */
   newTechs?: string[];
 }
@@ -334,7 +332,6 @@ export function migrateLife(raw: unknown, now = Date.now()): LifeData | null {
         needs: { ...newNeeds(), ...m.needs },
         // 形態: 古い 保存は 1(進化の 場面を まだ 見て いない)。レベルより 上には しない
         form: Math.min(formNow(m as EvoState), formOf(Math.min(MAX_LEVEL, Math.floor(num(m.level, 1, 1))))) as 1 | 2 | 3,
-        evoStop: Number.isFinite(m.evoStop) ? Math.floor(m.evoStop as number) : undefined,
         newTechs: Array.isArray(m.newTechs) ? m.newTechs.filter((x): x is string => typeof x === 'string').map(renameTech).slice(-20) : undefined,
       };
     })
@@ -960,7 +957,7 @@ export class LifeRecord {
       newly = learned.filter((n) => !techs!.learned.includes(n));
       techs = { ...techs, learned, equipped: techs.equipped.length ? setEquip(learned, techs.equipped, m.level) : techs.equipped };
     }
-    this.update({}, { form: to, evoStop: undefined, techs });
+    this.update({}, { form: to, techs });
     return newly;
   }
 
@@ -968,12 +965,7 @@ export class LifeRecord {
   devRewindEvolution(): void {
     const m = this.monz;
     const level = Math.max(m.level, 30);
-    this.update({}, { level, exp: 0, form: (formOf(level) - 1) as 1 | 2, evoStop: undefined });
-  }
-
-  /** 進化を とめる(次に レベルが 上がるまで 進化しない) */
-  stopEvolution(): void {
-    this.update({}, { evoStop: this.monz.level });
+    this.update({}, { level, exp: 0, form: (formOf(level) - 1) as 1 | 2 });
   }
 
   /** まだ 見せて いない 覚えた 技を もらう(けす) */
