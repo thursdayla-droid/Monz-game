@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
+import { rankButton } from '../ui/rankingUi';
 import { audio } from '../audio/engine';
 import { DASH, DASH_COIN_VALUE, DASH_COINS, dashReward, jump, meters, newDash, step, type DashCoin, type DashState, type Platform, type Thing } from '../core/dash';
 import { LifeRecord, loadLife } from '../core/lifeSave';
@@ -142,9 +143,11 @@ export class DashScene extends Phaser.Scene {
     const rec = loadLife().records.dash;
     const best = this.add.text(W / 2, 560, rec ? `自己ベスト：${rec.bestScore}m` : '', { fontFamily: UI_FONT, fontSize: '30px', fontStyle: '900', color: '#ffd23a', stroke: INK, strokeThickness: 8 }).setOrigin(0.5);
     const play = this.button(W / 2, 1010, '  PLAY ▶  ', '#ffd23a', INK, 58);
-    const how = this.button(W / 2, 1140, '  📖 遊び方  ', '#16101c', '#ffffff', 34);
+    // 2026-12-07 遊び方と ランキングを 横に ならべる
+    const how = this.button(W / 2 - 165, 1140, '  📖 遊び方  ', '#16101c', '#ffffff', 34);
+    const rank = rankButton(this, W / 2 + 165, 1140, 'dash');
     const back = this.button(70, 64, '◀', '#16101ccc', '#ffffff', 34);
-    box.add([dim, logo, sub, best, play, how, back]);
+    box.add([dim, logo, sub, best, play, how, rank, back]);
     play.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
       audio.se('sting');

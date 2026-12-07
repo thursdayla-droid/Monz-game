@@ -2,6 +2,7 @@
  * ミニゲームの ランキングの 画面(2026-12-07 企画者「ミニゲーム 一つ 一つに ランキング。フレンドと 競い合いたい」)。
  * ミニゲームを 選ぶ 画面の 看板の「ランキング」から 開く。上の タブで ゲームを 切りかえ。フレンド だけ・ずっとの 記録
  */
+import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { MINIGAMES } from '../core/modes';
 import { RANK_GAMES, rankRows, rankText, type RankEntry, type RankGame } from '../core/ranking';
@@ -89,4 +90,23 @@ export function openRanking(first: RankGame): void {
       draw();
     }, 6000);
   draw();
+}
+
+/**
+ * ミニゲームの タイトル画面の「🏆 ランキング」ボタン(2026-12-07 企画者「ミニゲーム選択画面 じゃなくて ミニゲームの タイトル画面に」)
+ */
+export function rankButton(scene: Phaser.Scene, x: number, y: number, game: RankGame, size = 34, origin: [number, number] = [0.5, 0.5]): Phaser.GameObjects.Text {
+  const b = scene.add
+    .text(x, y, '  🏆 ランキング  ', { fontFamily: UI_FONT, fontSize: `${size}px`, fontStyle: '900', color: '#16101c', backgroundColor: '#ffd23a', padding: { x: Math.round(size * 0.4), y: Math.round(size * 0.3) } })
+    .setOrigin(origin[0], origin[1])
+    .setDepth(30)
+    .setInteractive({ useHandCursor: true });
+  b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+    ev.stopPropagation();
+    audio.unlock();
+    audio.se('tap');
+    openRanking(game);
+  });
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.querySelector('.rnk')?.remove());
+  return b;
 }

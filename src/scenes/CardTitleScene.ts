@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { fillSize } from '../ui/viewport';
+import { rankButton } from '../ui/rankingUi';
 import { audio } from '../audio/engine';
 import { loadLife } from '../core/lifeSave';
 import { TURN_SECONDS } from '../core/monzCard';
@@ -56,6 +57,8 @@ export class CardTitleScene extends Phaser.Scene {
     zone([28, 125, 242, 202], () => this.back());
     zone([130, 1180, 745, 1360], () => this.play());
     zone([225, 1428, 630, 1525], () => this.howTo());
+    // 2026-12-07 企画者「ミニゲームの タイトル画面に ランキング ボタン」→ 遊び方の 下
+    rankButton(this, W / 2, Math.min(1590 * sy, tall - 50), 'card', 30);
     // 絵に描いてあるコインの数を隠して、本当の数を出す
     this.add.rectangle(672 * sx, 136 * sy, 100 * sx, 44 * sy, 0x00070f, 1).setOrigin(0, 0);
     const life = loadLife();
@@ -115,7 +118,9 @@ export class CardTitleScene extends Phaser.Scene {
     const play = this.add.text(W / 2, 1010, '  PLAY ▶  ', { fontFamily: '"Arial Black", Impact, sans-serif', fontSize: '58px', color: INK, backgroundColor: '#ffd23a', padding: { x: 30, y: 14 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: play, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     play.on('pointerdown', () => this.play());
-    const how = this.add.text(W / 2, 1150, '  📖 遊び方  ', { fontFamily: UI_FONT, fontSize: '34px', fontStyle: '900', color: '#ffffff', backgroundColor: '#16101c', padding: { x: 20, y: 10 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    // 2026-12-07 遊び方と ランキングを 横に ならべる
+    rankButton(this, W / 2 + 165, 1150, 'card');
+    const how = this.add.text(W / 2 - 165, 1150, '  📖 遊び方  ', { fontFamily: UI_FONT, fontSize: '34px', fontStyle: '900', color: '#ffffff', backgroundColor: '#16101c', padding: { x: 20, y: 10 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     how.on('pointerdown', () => this.howTo());
   }
 

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { rankButton } from '../ui/rankingUi';
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { LifeRecord, loadLife } from '../core/lifeSave';
@@ -91,6 +92,8 @@ export class SlotTitleScene extends Phaser.Scene {
     this.monzText = this.text(W / 2, cy + 46, '', 20, '#d8c8e8', 4);
     this.refresh();
 
+    // 2026-12-07 企画者「ミニゲームの タイトル画面に ランキング ボタン」(右上・ホームの 下)
+    rankButton(this, W - 20, top + 140, 'slot', 24, [1, 0.5]);
     // ボタン 3つ(画面の 下に 入る ように)
     // 2026-11-13 企画者「あそぶ は PLAY に」→ 企画者の ボタンの 絵(PLAY・SHOP・EXCHANGE)。絵が ない 時は 前の ボタン
     if (BTN_ART.every((n) => this.textures.exists(btnKey(n)))) {

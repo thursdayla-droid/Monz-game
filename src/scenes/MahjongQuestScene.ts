@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { rankButton } from '../ui/rankingUi';
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { clearStage, clearSuspend, loadProgress, loadSuspend, resetRun, saveProgress, type MjProgress } from '../core/mahjong/progress';
@@ -343,6 +344,8 @@ export class MahjongQuestScene extends Phaser.Scene {
     const st = `${this.prog.lap >= 2 ? `${this.prog.lap}周目 ` : ''}STAGE ${this.prog.stage + 1}  ${this.prog.gold}G`;
     this.text(W - 130, 36, st, 20, '#ffffff', 0).setBackgroundColor('#16101caa').setPadding(12, 6, 12, 6);
     this.backButton();
+    // 2026-12-07 企画者「ミニゲームの タイトル画面に ランキング ボタン」
+    rankButton(this, W - 20, 130, 'mahjong', 24, [1, 0.5]);
     // 【テスト用】確認用ページ・開発中だけ: ゴールドを 足して 道具屋へ(STAGE 2 から 遊べる 状態に)。2026-11-09 企画者「アイテム屋 見たい」
     const testOnly = (import.meta.env as Record<string, unknown>).VITE_RELEASE !== '1' && ((window as { __MONZ_START?: string }).__MONZ_START === 'MahjongQuest' || (import.meta.env as Record<string, unknown>).DEV);
     if (testOnly) {
