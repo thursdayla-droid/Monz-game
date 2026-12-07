@@ -17,7 +17,7 @@ import type { Rng } from './rng';
 import { rumbleReward } from './rumble';
 import { growTechs, hasTechTable, learnAt, pickType, setEquip, TYPE_KEYS, type TechState } from './battle3d/techLearn';
 import { renameTech } from './battle3d/techTable';
-import { formNow, formOf, nextEvolution, type EvoState } from './evolution';
+import { evolvedName, formNow, formOf, nextEvolution, type EvoState } from './evolution';
 import { instinctFor } from './autobattle/engine';
 import { addStats, autoGrowthAt, currentStats, FREE_POINTS_PER_LEVEL, levelUpRng, LOVE_RULES, rollAutoGrowth, STAT_KEYS, STAT_MAX, zeroStats, type StatBlock, type StatKey } from './stats';
 
@@ -332,6 +332,12 @@ export function migrateLife(raw: unknown, now = Date.now()): LifeData | null {
         needs: { ...newNeeds(), ...m.needs },
         // 形態: 古い 保存は 1(進化の 場面を まだ 見て いない)。レベルより 上には しない
         form: Math.min(formNow(m as EvoState), formOf(Math.min(MAX_LEVEL, Math.floor(num(m.level, 1, 1))))) as 1 | 2 | 3,
+        // もう 進化して いて 名前が 前の 形態の まま なら 進化した 名前に(2026-12-07 企画者)
+        ...(() => {
+          const f = Math.min(formNow(m as EvoState), formOf(Math.min(MAX_LEVEL, Math.floor(num(m.level, 1, 1)))));
+          const nm = f > 1 ? evolvedName(String(m.species), m.name, f) : m.name;
+          return nm !== undefined ? { name: nm } : {};
+        })(),
         newTechs: Array.isArray(m.newTechs) ? m.newTechs.filter((x): x is string => typeof x === 'string').map(renameTech).slice(-20) : undefined,
       };
     })
@@ -957,7 +963,7 @@ export class LifeRecord {
       newly = learned.filter((n) => !techs!.learned.includes(n));
       techs = { ...techs, learned, equipped: techs.equipped.length ? setEquip(learned, techs.equipped, m.level) : techs.equipped };
     }
-    this.update({}, { form: to, techs });
+    this.update({}, { form: to, techs, name: evolvedName(m.species, m.name, to) });
     return newly;
   }
 

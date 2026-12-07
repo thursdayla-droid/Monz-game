@@ -7,10 +7,10 @@ const mem = () => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 /** BUNK を その レベルで(古い 保存: 形態・技 なし) */
-const at = (level: number) => {
+const at = (level: number, name?: string, form?: number) => {
   const life = newLife(1);
-  const m = { ...life.monz[0], species: 'bunk' as const, level };
-  delete (m as { form?: number }).form;
+  const m = { ...life.monz[0], species: 'bunk' as const, level, ...(name ? { name } : {}), ...(form ? { form } : {}) };
+  if (!form) delete (m as { form?: number }).form;
   delete (m as { techs?: unknown }).techs;
   return new LifeRecord(migrateLife({ ...life, monz: [m] })!, mem());
 };
@@ -46,5 +46,18 @@ describe('進化の 場面(2026-12-07 企画者「レベル オーバー して�
     const t = r.takeNewTechs();
     expect(t.length).toBeGreaterThan(0);
     expect(r.takeNewTechs()).toEqual([]);
+  });
+  it('名前が 種族の 名前の まま なら 進化した 名前に・自分で つけた 名前は そのまま', () => {
+    const a = at(70, 'BUNK');
+    a.evolve();
+    expect(a.monz.name).toBe('BUNKER');
+    a.evolve();
+    expect(a.monz.name).toBe('BUNKLORD');
+    const b = at(45, 'ぶんちゃん');
+    b.evolve();
+    expect(b.monz.name).toBe('ぶんちゃん');
+    // もう 進化した 古い 保存で 名前が 前の まま
+    expect(at(45, 'BUNK', 2).monz.name).toBe('BUNKER');
+    expect(at(45, 'BUNK').monz.name).toBe('BUNK');
   });
 });

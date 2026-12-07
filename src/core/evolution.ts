@@ -52,3 +52,16 @@ export const evolvedAt = (from: number, to: number): 0 | 2 | 3 => {
   const b = formOf(to);
   return b > a ? (b as 2 | 3) : 0;
 };
+
+/**
+ * 進化した 時の 名前(2026-12-07 企画者「名前も そのまま だったら 進化した 名前に 変えて」)。
+ * 名前が ない・前の 形態の 名前(種族の 名前)の まま なら 新しい 形態の 名前。自分で つけた 名前は そのまま
+ */
+export const evolvedName = (species: string, name: string | undefined, form: number): string | undefined => {
+  const names = EVO_NAMES[species];
+  if (!names) return name;
+  const f = Math.max(1, Math.min(3, form));
+  const n = (name ?? '').trim().toUpperCase();
+  if (!n || names.slice(0, f - 1).some((x) => x.toUpperCase() === n) || n === species.toUpperCase()) return names[f - 1];
+  return name;
+};

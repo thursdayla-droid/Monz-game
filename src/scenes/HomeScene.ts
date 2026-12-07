@@ -682,8 +682,9 @@ export class HomeScene extends Phaser.Scene {
     this.busy = true;
     const sp = this.species;
     const from = (to - 1) as 1 | 2;
-    const oldName = record.monz.name && from === 1 ? record.monz.name : formName(sp, from);
+    const oldName = record.monz.name || formName(sp, from);
     const newName = formName(sp, to);
+    // 名前が 前の 形態の まま なら 進化した 名前に なる(2026-12-07 企画者)
     const top = -this.cameras.main.scrollY;
     const layer = this.add.container(0, 0).setDepth(DEPTH.popup + 20);
     const dark = this.add.rectangle(W / 2, H / 2, W, H + top * 2 + 400, 0x0a0612, 0).setInteractive();
