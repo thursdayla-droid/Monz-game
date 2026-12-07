@@ -16,6 +16,22 @@ const calm = (s: AdvState) => {
 };
 
 describe('天空の城(ワールド4)', () => {
+  it('崩れる 床を 通らなくても はじまりから ワープまで 行ける(2026-12-07 進めなかった)', () => {
+    for (let st = 31; st <= 40; st++) {
+      const f = generateCastle(st, st === 35 || st === 40);
+      const s0 = Math.floor(f.start.z / CELL) * f.w + Math.floor(f.start.x / CELL);
+      const ex = Math.floor(f.exit.z / CELL) * f.w + Math.floor(f.exit.x / CELL);
+      const seen = new Set([s0]);
+      const q = [s0];
+      for (let i = 0; i < q.length; i++)
+        for (const d of [1, -1, f.w, -f.w]) {
+          const n = q[i] + d;
+          const t = f.tiles[n];
+          if (!seen.has(n) && (t === FLOOR || t === DOOR)) (seen.add(n), q.push(n));
+        }
+      expect(seen.has(ex), `stage ${st}`).toBe(true);
+    }
+  });
   it('ステージ 31〜40 が 天空の城', () => {
     expect(isCastle(30)).toBe(false);
     expect(isCastle(31)).toBe(true);

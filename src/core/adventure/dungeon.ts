@@ -630,9 +630,22 @@ function castleTry(seed: number, boss: boolean): Floor {
     }
     bridges.push(part);
   }
-  // 2026-12-07 企画者「穴が 空いてる ところ しか なくて 進めなかった」→ 1マスの 橋は スマホでは 落ちやすすぎた。橋は はば 2 のまま(片がわを 空に しない)
+  // 2026-12-07 企画者「橋 一マスの とこは 全然 いい！」→ 細い 橋は のこす
+  for (const part of bridges) {
+    if (part.length < 6 || rng() < 0.5) continue;
+    const xs = part.map((c) => c % w);
+    const ys = part.map((c) => Math.floor(c / w));
+    const horiz = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
+    const drop = horiz ? (rng() < 0.5 ? Math.min(...ys) : Math.max(...ys)) : rng() < 0.5 ? Math.min(...xs) : Math.max(...xs);
+    for (const c of part) {
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      if ((horiz ? cy : cx) !== drop || doorCells.has(c) || nearRoom(cx, cy)) continue;
+      tiles[c] = PIT;
+    }
+  }
   // 歩いて 行けるか(扉は 開いて いる と みなす)
-  const reach = (): Uint8Array => {
+  const reach = (solidOnly = false): Uint8Array => {
     const r = new Uint8Array(w * h);
     const s0 = idx(Math.floor(f.start.x / CELL), Math.floor(f.start.z / CELL));
     const q = [s0];
@@ -645,15 +658,15 @@ function castleTry(seed: number, boss: boolean): Floor {
         if (!inside(cx + dx, cy + dy)) continue;
         const n = idx(cx + dx, cy + dy);
         const t = tiles[n];
-        if (!r[n] && (t === FLOOR || t === DOOR || t === CRUMB)) (r[n] = 1), q.push(n);
+        if (!r[n] && (t === FLOOR || t === DOOR || (t === CRUMB && !solidOnly))) (r[n] = 1), q.push(n);
       }
     }
     return r;
   };
   const exitC = idx(Math.floor(f.exit.x / CELL), Math.floor(f.exit.z / CELL));
   const mustReach = [exitC, ...doorCells];
-  const ok = () => {
-    const r = reach();
+  const ok = (solidOnly = false) => {
+    const r = reach(solidOnly);
     return mustReach.every((c) => r[c]);
   };
   // 2026-12-07 企画者「迷路みたいなのやめて一本道でいいよ！もう少し広く複雑に」
@@ -826,6 +839,36 @@ function castleTry(seed: number, boss: boolean): Floor {
   });
   for (const c of roomCrumbs) if (tiles[c] === FLOOR && !crumbs.includes(c)) crumbs.push(c);
   for (const c of crumbs) tiles[c] = CRUMB;
+  // 2026-12-07 企画者「進む 道が なかったのは まずい」→ 崩れる 床を 通らなくても 先へ 行ける 道を かならず のこす。
+  // ふさいで しまう 崩れる 床は ふつうの 床に もどす(崩れる 床を いちばん 少なく 通る 道の 上だけ)
+  if (!ok(true)) {
+    const cost = new Int32Array(w * h).fill(1 << 30);
+    const prev = new Int32Array(w * h).fill(-1);
+    const s0 = idx(Math.floor(f.start.x / CELL), Math.floor(f.start.z / CELL));
+    cost[s0] = 0;
+    const dq: number[] = [s0];
+    let head = 0;
+    // 0-1 の はば 優先(崩れる 床 = 1・ほか = 0)。かんたんに 何回か 回す
+    while (head < dq.length) {
+      const c = dq[head++];
+      const cx = c % w;
+      const cy = Math.floor(c / w);
+      for (const [dx, dy] of D4) {
+        if (!inside(cx + dx, cy + dy)) continue;
+        const n = idx(cx + dx, cy + dy);
+        const t = tiles[n];
+        if (t !== FLOOR && t !== DOOR && t !== CRUMB) continue;
+        const nc = cost[c] + (t === CRUMB ? 1 : 0);
+        if (nc < cost[n]) (cost[n] = nc), (prev[n] = c), dq.push(n);
+      }
+    }
+    for (const g of mustReach) for (let c = g; c >= 0 && c !== s0; c = prev[c]) if (tiles[c] === CRUMB) tiles[c] = FLOOR;
+  }
+  {
+    const keep = crumbs.filter((c) => tiles[c] === CRUMB);
+    crumbs.length = 0;
+    crumbs.push(...keep);
+  }
   // 転がる 岩: 長い 橋(8マス 以上)の 1〜2本。はじまりの 部屋の となりの 橋は なし【仮】
   const rocks: RockLane[] = [];
   const longB = bridges
