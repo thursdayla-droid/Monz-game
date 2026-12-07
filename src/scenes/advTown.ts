@@ -404,8 +404,7 @@ export function showStall(root: HTMLElement, ctx: TownCtx, stock: (StallItem | n
           return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${itemLabel(it)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${total} コイン</span><button class="by" data-i="${i}" ${ctx.coins() >= total ? '' : 'disabled'}>買う</button></span></div>`;
         })
         .join('')}
-      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
-      ${ctx.adLeft ? `<div class="row" style="margin-top:8px"><span>📺 広告を 見て 💎 ${AD_GEMS}<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${ctx.adLeft() > 0 ? `今日 あと ${ctx.adLeft()} 回` : 'また 明日'}　もっている ジェム ${ctx.gems()}</small></span><span class="buy"><button class="adw" ${ctx.adLeft() > 0 ? '' : 'disabled'}>見る</button></span></div>` : ''}`;
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
@@ -646,7 +645,8 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
         const art = x.kind === 'use' ? useArtHtml(x.use, 28) : artHtml(x.kind === 'weapon' ? 'weapon' : x.slot, x.name, 34);
         return `<div class="row"><span style="display:flex;align-items:center;gap:8px">${art}<span>${name(x)}${desc}</span></span><span class="buy">${qUi}<span class="pr">${gem ? `💎 ${total}` : `${total} コイン`}</span><button class="by" data-i="${i}" ${can && can2 ? '' : 'disabled'}>買う</button></span></div>`;
       }).join('')}
-      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>`;
+      <div style="margin-top:8px;font-weight:900">もっている コイン ${ctx.coins()}</div>
+      ${ctx.adLeft ? `<div class="row" style="margin-top:8px"><span>📺 広告を 見て 💎 ${AD_GEMS}<small style="display:block;color:#c8bcd8;font-size:11px;font-weight:700">${ctx.adLeft() > 0 ? `今日 あと ${ctx.adLeft()} 回` : 'また 明日'}　もっている ジェム ${ctx.gems()}</small></span><span class="buy"><button class="adw" ${ctx.adLeft() > 0 ? '' : 'disabled'}>見る</button></span></div>` : ''}`;
     pn.querySelector('.close')!.addEventListener('click', () => {
       audio.se('back');
       ov.remove();
