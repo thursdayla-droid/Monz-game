@@ -9,7 +9,8 @@ import { UI_FONT } from '../ui/paint';
 type AdBreak = (o: { type: 'reward'; name: string; beforeAd?: () => void; afterAd?: () => void; beforeReward: (show: () => void) => void; adDismissed: () => void; adViewed: () => void; adBreakDone?: (p: { breakStatus: string }) => void }) => void;
 
 /** 広告を 最後まで 見たら true */
-export function showRewardedAd(root: HTMLElement): Promise<boolean> {
+/** 広告を 最後まで 見たら true。done = 見終わった あとの ボタンの 文字(仮の 画面) */
+export function showRewardedAd(root: HTMLElement, done = 'ジェムを もらう'): Promise<boolean> {
   const adBreak = (window as unknown as { adBreak?: AdBreak }).adBreak;
   if (adBreak) {
     return new Promise((done) => {
@@ -34,21 +35,22 @@ export function showRewardedAd(root: HTMLElement): Promise<boolean> {
       });
     });
   }
-  return stand(root);
+  return stand(root, done);
 }
 
 /** 【仮】広告の かわり(5秒) */
-function stand(root: HTMLElement): Promise<boolean> {
+function stand(root: HTMLElement, label: string): Promise<boolean> {
   return new Promise((done) => {
     const ov = document.createElement('div');
-    ov.style.cssText = `position:absolute;inset:0;z-index:60;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:900 16px ${UI_FONT};color:#fff;text-align:center;pointer-events:auto`;
+    ov.style.cssText = `position:absolute;inset:0;z-index:60;background:#0b0712f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:900 16px ${UI_FONT};color:#fff;text-align:center;pointer-events:auto`;
     ov.innerHTML = `<div style="font-size:13px;color:#c8bcd8">広告（仮）</div>
       <div style="width:300px;height:190px;border:3px solid #ffffff60;border-radius:16px;background:linear-gradient(160deg,#3a2a60,#16101c);display:flex;align-items:center;justify-content:center;font-size:22px">ここに 広告が 出ます</div>
       <div class="ct" style="font-size:18px"></div>
-      <button class="no" style="font:900 16px ${UI_FONT};padding:8px 22px;border-radius:10px;border:2px solid #ffffff60;background:#2a2040;color:#fff">やめる</button>`;
+      <button class="no">やめる</button>`;
     root.appendChild(ov);
     const ct = ov.querySelector('.ct') as HTMLElement;
     const no = ov.querySelector('.no') as HTMLButtonElement;
+    no.style.cssText = `font:900 16px ${UI_FONT};padding:8px 22px;border-radius:12px;border:3px solid #16101c;background:#2a2040;color:#fff`;
     let left = 5;
     const end = (ok: boolean) => {
       clearInterval(t);
@@ -62,8 +64,8 @@ function stand(root: HTMLElement): Promise<boolean> {
       if (left <= 0) {
         clearInterval(t);
         ready = true;
-        no.textContent = 'ジェムを もらう';
-        no.style.background = '#7ad8ff';
+        no.textContent = label;
+        no.style.background = '#ffd23a';
         no.style.color = '#16101c';
       }
       left--;

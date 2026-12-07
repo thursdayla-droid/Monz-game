@@ -1262,7 +1262,7 @@ export class AdventureScene extends Phaser.Scene {
       adGachaLeft: () => new LifeRecord(loadLife()).adGachaLeft(),
       watchAdGacha: async () => {
         if (!this.root || new LifeRecord(loadLife()).adGachaLeft() <= 0) return false;
-        const ok = await showRewardedAd(this.root);
+        const ok = await showRewardedAd(this.root, 'ガチャを 回す');
         return ok && new LifeRecord(loadLife()).useAdGacha();
       },
     };
@@ -2467,7 +2467,7 @@ export class AdventureScene extends Phaser.Scene {
       audio.se('tap');
       // 広告の 間は 時間を 止める(ひとりの 時だけ)
       this.adPause = true;
-      const ok = await showRewardedAd(this.root);
+      const ok = await showRewardedAd(this.root, '復活する');
       this.adPause = false;
       if (!ok) return;
       if (reviveNow(this.state)) {
