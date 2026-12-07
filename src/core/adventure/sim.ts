@@ -5124,7 +5124,9 @@ export function netMobFires(s: AdvState, list: number[][]): void {
  * crumb = 乗ってから 崩れる までの 秒・back = 崩れて から もどる までの 秒
  * rock = 岩の 速さ・大きさ・ダメージ(最大 HP の 割合)・ふっとぶ 強さ
  */
-export const CASTLE = { fall: 0.9, knock: 2.2, shove: 0.2, crumb: 0.8, back: 5, rock: { speed: 6, r: 0.85, dmg: 0.2, knock: 11 }, door: 2.4 };
+export const CASTLE = {
+  /** ふちの ゆとり(この 距離まで 床に かかって いれば 落ちない) */
+  edge: 0.35, fall: 0.9, knock: 2.2, shove: 0.2, crumb: 0.8, back: 5, rock: { speed: 6, r: 0.85, dmg: 0.2, knock: 11 }, door: 2.4 };
 
 /** ふっとぶ(向き g・強さ k) */
 function shove(s: AdvState, g: number, k: number): void {
@@ -5145,6 +5147,12 @@ function fallDown(s: AdvState): void {
   p.face = -Math.PI / 2;
 }
 
+/** 体の まわりも ぜんぶ 穴の 上(ふちに 少し かかって いる 時は 落ちない。2026-12-07 落ちやすすぎた ため)【仮】 */
+function overPit(f: Floor, x: number, z: number): boolean {
+  const e = CASTLE.edge;
+  return isPit(f, x - e, z) && isPit(f, x + e, z) && isPit(f, x, z - e) && isPit(f, x, z + e);
+}
+
 function stepCastle(s: AdvState, dt: number): void {
   const f = s.floor;
   const C = f.castle!;
@@ -5158,7 +5166,7 @@ function stepCastle(s: AdvState, dt: number): void {
   // 穴に 落ちる(体の まん中が 穴の 上)
   if (s.fall) {
     if (s.t - s.fall.t >= CASTLE.fall) fallDown(s);
-  } else if (alive && isPit(f, p.x, p.z)) {
+  } else if (alive && isPit(f, p.x, p.z) && overPit(f, p.x, p.z)) {
     s.fall = { t: s.t, x: p.x, z: p.z };
     s.shove = null;
     s.dodgeUntil = s.t + CASTLE.fall + 0.1;

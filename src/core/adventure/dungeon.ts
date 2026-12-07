@@ -630,19 +630,7 @@ function castleTry(seed: number, boss: boolean): Floor {
     }
     bridges.push(part);
   }
-  for (const part of bridges) {
-    if (part.length < 6 || rng() < 0.5) continue;
-    const xs = part.map((c) => c % w);
-    const ys = part.map((c) => Math.floor(c / w));
-    const horiz = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
-    const drop = horiz ? (rng() < 0.5 ? Math.min(...ys) : Math.max(...ys)) : rng() < 0.5 ? Math.min(...xs) : Math.max(...xs);
-    for (const c of part) {
-      const cx = c % w;
-      const cy = Math.floor(c / w);
-      if ((horiz ? cy : cx) !== drop || doorCells.has(c) || nearRoom(cx, cy)) continue;
-      tiles[c] = PIT;
-    }
-  }
+  // 2026-12-07 企画者「穴が 空いてる ところ しか なくて 進めなかった」→ 1マスの 橋は スマホでは 落ちやすすぎた。橋は はば 2 のまま(片がわを 空に しない)
   // 歩いて 行けるか(扉は 開いて いる と みなす)
   const reach = (): Uint8Array => {
     const r = new Uint8Array(w * h);
@@ -741,7 +729,7 @@ function castleTry(seed: number, boss: boolean): Floor {
         const far = ports.reduce((b, p) => (Math.abs(p[0] - ports[0][0]) + Math.abs(p[1] - ports[0][1]) > Math.abs(b[0] - ports[0][0]) + Math.abs(b[1] - ports[0][1]) ? p : b));
         order.push(far);
         for (let i = 1; i < order.length; i++) {
-          const cells = lane(order[i - 1][0], order[i - 1][1], order[i][0], order[i][1], rng() < 0.5 ? 1 : 2, rng() < 0.5);
+          const cells = lane(order[i - 1][0], order[i - 1][1], order[i][0], order[i][1], 2, rng() < 0.5);
           // 1本は 崩れる 橋(まん中 2〜3マス)
           if (!myCrumbs.length && cells.length >= 4 && rng() < 0.6) myCrumbs.push(...cells.slice(Math.floor(cells.length / 2) - 1, Math.floor(cells.length / 2) + 1));
         }
@@ -754,12 +742,12 @@ function castleTry(seed: number, boss: boolean): Floor {
         for (let y = r.y + m; y < r.y + r.h - m; y++) for (let x = r.x + m; x < r.x + r.w - m; x++) if (!safe(x, y)) setR(x, y, PIT);
         const cx = r.x + (r.w >> 1);
         const cy = r.y + (r.h >> 1);
-        const a = lane(r.x + m, cy, r.x + r.w - m - 1, cy, 1, true);
-        const b2 = lane(cx, r.y + m, cx, r.y + r.h - m - 1, 1, false);
+        const a = lane(r.x + m, cy, r.x + r.w - m - 1, cy, 2, true);
+        const b2 = lane(cx, r.y + m, cx, r.y + r.h - m - 1, 2, false);
         const mid = [...a, ...b2].filter((c) => Math.abs((c % w) - cx) + Math.abs(Math.floor(c / w) - cy) === 2);
         myCrumbs.push(...mid.slice(0, 2));
         // まん中の 足場
-        for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) setR(x, y, FLOOR);
+        for (let y = cy - 1; y <= cy + 2; y++) for (let x = cx - 1; x <= cx + 2; x++) setR(x, y, FLOOR);
       } else if (kind === 'pillars') {
         const ox = ri(0, 1);
         const oy = ri(0, 1);
@@ -812,6 +800,8 @@ function castleTry(seed: number, boss: boolean): Floor {
   const crumbs: number[] = [];
   for (const part of bridges) {
     if (rng() < 0.45) continue;
+    // はじまりの 部屋に つながる 橋は 崩さない
+    if (part.some((c) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => roomOf[idx((c % w) + dx, Math.floor(c / w) + dy)] === 0))) continue;
     const cand = part.filter((c) => tiles[c] === FLOOR && !doorCells.has(c) && !nearRoom(c % w, Math.floor(c / w)));
     if (cand.length < 4) continue;
     const mid = cand[Math.floor(cand.length / 2)];
