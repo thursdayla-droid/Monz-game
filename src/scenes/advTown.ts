@@ -377,6 +377,10 @@ export interface TownCtx {
   adLeft?: () => number;
   /** 広告を 見て ジェム。もらえたら true */
   watchAd?: () => Promise<boolean>;
+  /** 今日 広告で ガチャを 無料で 回せる 回数 */
+  adGachaLeft?: () => number;
+  /** 広告を 見せて 無料ガチャを 使う。見終わったら true */
+  watchAdGacha?: () => Promise<boolean>;
 }
 
 /**
@@ -937,6 +941,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
     <button class="bt go10">10連で 回す<small>${SHOP.gachaCost * SHOP.gachaTen} ジェム</small></button>
+    ${ctx.adGachaLeft ? '<button class="bt goAd">📺 広告を 見て 1回 無料<small>1日 1回</small></button>' : ''}
     <div class="gem" style="font-weight:900;margin:6px 0"></div>
     ${dev ? '<button class="bt dev" style="background:#7ad8ff">確認用：ジェム +1000</button>' : ''}
     <button class="bt close" style="background:#2a2040;color:#fff;border-color:#ffffff60">とじる</button></div>`;
@@ -953,6 +958,13 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     (ov.querySelector('.gem') as HTMLElement).textContent = `もっている ジェム 💎 ${ctx.gems()}`;
     go1.disabled = busy || ctx.gems() < SHOP.gachaCost;
     go10.disabled = busy || ctx.gems() < SHOP.gachaCost * SHOP.gachaTen;
+    const ad = ov.querySelector('.goAd') as HTMLButtonElement | null;
+    if (ad) {
+      const left = ctx.adGachaLeft?.() ?? 0;
+      ad.disabled = busy || left <= 0;
+      ad.style.background = ad.disabled ? '' : '#7ad8ff';
+      (ad.querySelector('small') as HTMLElement).textContent = left > 0 ? '1日 1回' : 'また 明日';
+    }
   };
   // 2026-12-02 企画者「右上の A ランクも S ランクも 出るって いらない」
   upd(kind === 'weapon' ? '武器が 出る ガシャポン。' : '頭・体・お守りが 出る ガシャポン。');
@@ -967,15 +979,16 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     upd();
   });
   // 2026-12-02 企画者「ガチャは 10連も できる ように」: n 回 まとめて 回す
-  const run = (n: number) => {
-    if (busy || !ctx.spendGems(SHOP.gachaCost * n)) return;
+  // free = 広告を 見た 無料の 1回(ジェムを 使わない)
+  const run = (n: number, free = false) => {
+    if (busy || (!free && !ctx.spendGems(SHOP.gachaCost * n))) return;
     const all: AdvItem[] = [];
     for (const g of gachaPullMany(ctx.rng, kind, ALL_WEAPONS, kind === 'weapon' ? ALL_GACHA : [], n)) {
       if (!ctx.give(g)) break;
       all.push(g);
     }
     // 持ち物に 入らなかった ぶんは ジェムを もどす
-    if (all.length < n) ctx.spendGems(-SHOP.gachaCost * (n - all.length));
+    if (all.length < n && !free) ctx.spendGems(-SHOP.gachaCost * (n - all.length));
     if (!all.length) {
       upd('持ち物が いっぱいです。');
       return;
@@ -1043,6 +1056,18 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
   };
   go1.addEventListener('click', () => run(1));
   go10.addEventListener('click', () => run(SHOP.gachaTen));
+  // 2026-12-07 企画者「ガチャも 広告を 見て 一回 無料」
+  ov.querySelector('.goAd')?.addEventListener('click', async () => {
+    if (busy || (ctx.adGachaLeft?.() ?? 0) <= 0) return;
+    if (ctx.bag().length >= ctx.bagCap()) return upd('持ち物が いっぱいです。');
+    busy = true;
+    upd();
+    const ok = (await ctx.watchAdGacha?.()) ?? false;
+    busy = false;
+    if (!ov.isConnected) return;
+    if (ok) run(1, true);
+    else upd();
+  });
 }
 
 /**

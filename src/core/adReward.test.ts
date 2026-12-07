@@ -21,4 +21,14 @@ describe('広告で ジェム', () => {
     expect(r2.claimAdGems(day1 + 86400e3)).toBe(true);
     expect(r2.adv.gems).toBe(AD_GEMS * 2);
   });
+  it('ガチャの 無料は 1日 1回', () => {
+    const day1 = new Date(2026, 11, 7, 10).getTime();
+    const r = new LifeRecord(newLife(day1), null);
+    expect(r.adGachaLeft(day1)).toBe(1);
+    expect(r.useAdGacha(day1)).toBe(true);
+    expect(r.useAdGacha(day1)).toBe(false);
+    const r2 = new LifeRecord(migrateLife(JSON.parse(JSON.stringify(r.snapshot)), day1)!, null);
+    expect(r2.adGachaLeft(day1)).toBe(0);
+    expect(r2.adGachaLeft(day1 + 86400e3)).toBe(1);
+  });
 });

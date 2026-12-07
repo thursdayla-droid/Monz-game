@@ -7,7 +7,7 @@
  */
 import { ALL_PLACES, SECRET_PLACE, type HomePlace } from './home';
 import { DIAMOND_CAT, DIAMOND_CAT_EXP, drawPrize, furniture, isFurniture, itemPrice, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, YUKIROBO, YUKIROBO_EXP } from './furniture';
-import { AD_GEMS, adLeft } from './adReward';
+import { AD_GACHA_PER_DAY, AD_GEMS, adLeft } from './adReward';
 import { catchUp, dayKey, expToNext, levelUpCoins, newNeeds, NEEDS_RULES, stepNeeds, isNight, type Needs } from './needs';
 import type { KeyValueStore } from './save';
 import { isSpecies, RENAMED_SPECIES, type SpeciesId } from './species';
@@ -142,6 +142,8 @@ export interface AdvSave {
   /** 広告で ジェムを もらった 日(dayKey)と その日の 回数(2026-12-07)。古い データには 無い */
   adDay?: string;
   adN?: number;
+  /** 広告で ガチャを 無料で 回した 日(dayKey・2026-12-07) */
+  adGachaDay?: string;
   /** キャラごとの 持ち物・装備・すぐ 使う 枠(形は 冒険の まま。冒険の 中で たしかめる) */
   inv?: Record<string, { bag: unknown[]; gear: Record<string, unknown>; quick: unknown[]; techs?: string[]; /** えらんだ ロール(もとの キャラ。2026-12-05。ない = その キャラの ロール) */ role?: string }>;
   /** 街の 倉庫(2026-12-01 企画者「街で いらない アイテムを 入れられる 箱」)。みんなで 1つ【仮】 */
@@ -190,7 +192,7 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), ...(typeof d.adDay === 'string' ? { adDay: d.adDay } : {}), ...(n(d.adN) ? { adN: n(d.adN) } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), ...(typeof d.adDay === 'string' ? { adDay: d.adDay } : {}), ...(n(d.adN) ? { adN: n(d.adN) } : {}), ...(typeof d.adGachaDay === 'string' ? { adGachaDay: d.adGachaDay } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;
@@ -572,6 +574,18 @@ export class LifeRecord {
     const day = dayKey(new Date(now));
     const a = this.data.adv;
     this.setAdv({ gems: (a?.gems ?? 0) + AD_GEMS, adDay: day, adN: (a?.adDay === day ? a?.adN ?? 0 : 0) + 1 });
+    return true;
+  }
+
+  /** 今日 広告で ガチャを 無料で 回せる 回数 */
+  adGachaLeft(now = Date.now()): number {
+    return this.data.adv?.adGachaDay === dayKey(new Date(now)) ? 0 : AD_GACHA_PER_DAY;
+  }
+
+  /** 広告で 無料ガチャを 使った */
+  useAdGacha(now = Date.now()): boolean {
+    if (this.adGachaLeft(now) <= 0) return false;
+    this.setAdv({ adGachaDay: dayKey(new Date(now)) });
     return true;
   }
 
