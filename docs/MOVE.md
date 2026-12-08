@@ -43,6 +43,7 @@
 - 【仮】運営者名「MONZ 運営」・メール contact@monzgame.com（Cloudflare の メール転送で 作る 予定）。利用規約・プライバシーポリシーは 公開前に 企画者が 読む
 
 ## 今の ようす
+- 2026-12-08 monzgame.com を Cloudflare に 入れた（エックスサーバーで ネームサーバーを 書きかえ）。Pages「monz」に monzgame.com・www.monzgame.com を つないだ（2つとも アクティブ）。中身は main を 公開すると 入る
 - 2026-12-08 Cloudflare Pages の「monz」を 作った。本番 https://monz.pages.dev （main を 公開した 時に 置かれる）・試し https://test.monz.pages.dev （作業ブランチ）
 - 受付の /move は 置いた（オンラインの 受付と 同じ 所）
 - 引っ越しの ボタンは まだ main に 出して いない（企画者の「公開」待ち）
