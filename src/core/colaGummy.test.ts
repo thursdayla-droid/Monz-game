@@ -31,3 +31,12 @@ describe('幻のコーラグミ(2026-12-08)', () => {
     expect(w.coins).toBe(4_000_000);
   });
 });
+
+describe('黄金のスロット(2026-12-08)', () => {
+  it('3個目・1,000,000 RC・何個でも・サイバーの 家具', async () => {
+    const { furniture } = await import('./furniture');
+    expect(SLOT_SHOP_ITEMS[2]).toMatchObject({ name: '黄金のスロット', price: 1_000_000, ready: true, furniture: 'cyber_goldslot' });
+    expect(SLOT_SHOP_ITEMS[2].once).toBeFalsy();
+    expect(furniture('cyber_goldslot')).toMatchObject({ series: 'cyber', prize: true });
+  });
+});

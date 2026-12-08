@@ -69,6 +69,8 @@ export interface FurnitureDef {
 export const YUKIROBO = 'cyber_yukirobo';
 /** ゆうきロボを 部屋に 置いた 時の かくし 効果: ごはん・なでる 1回ごとに 足す 経験値 */
 export const YUKIROBO_EXP = 10;
+/** 黄金のスロット台(2026-12-08 企画者): ROYAL JACKPOT の ショップの 3個目。サイバーの 家具。かくし 効果は【未確定】(あとで 決める) */
+export const GOLD_SLOT = 'cyber_goldslot';
 /** ダイヤモンドキャット(2026-11-19 企画者): MONZ CARD の ロイヤルストレートフラッシュの 景品。ストリートの 家具 */
 export const DIAMOND_CAT = 'street_diamondcat';
 /** 部屋に 置いて おくと 毎日 0時に 入る 経験値 */
@@ -120,6 +122,9 @@ export const FURNITURE: FurnitureDef[] = [
   // 2026-11-19 企画者「ダイヤモンドキャット」: MONZ CARD の ロイヤルストレートフラッシュで もらえる → アイテム(家具)に 入る。ストリートの 家具。
   // 部屋に 置いて おくと 毎日 0時に 経験値 +1,000(DIAMOND_CAT_EXP)。絵は 企画者(同日。元は design/furniture/street_diamondcat.png)
   { id: DIAMOND_CAT, series: 'street', kind: 'toy', name: 'ダイヤモンドキャット', price: 0, file: `assets/furniture/${DIAMOND_CAT}.webp`, prize: true },
+  // 2026-12-08 企画者「黄金のスロット」: ROYAL JACKPOT の ショップで 1,000,000 RC(何個でも)→ サイバーの 家具。部屋に 飾る。
+  // 絵は【仮】(企画者の 絵が 届いたら 入れかえ)。かくし 効果は【未確定】
+  { id: GOLD_SLOT, series: 'cyber', kind: 'toy', name: '黄金のスロット', price: 0, file: `assets/furniture/${GOLD_SLOT}.webp`, prize: true },
 ];
 
 /** ふくびきの家具を買ったときに当たる家具を選ぶ(r: 0以上1未満の乱数)。ふくびきでなければ、そのまま */
@@ -132,7 +137,7 @@ export function drawPrize(id: string, r: number): string {
  * 企画者の絵が届いている家具(design/furniture/ → make_furniture.py で切り抜き)。届いていない家具は【仮】の見た目。
  * 企画者決定(2026-10-21): 家具の絵は斜め横向き。反転で逆向きにも使う
  */
-export const FURNITURE_ART_READY: readonly string[] = ['street_bed', 'street_sofa', 'street_table', 'street_carpet', 'street_tv', 'street_light', 'street_plant', 'street_toy', 'pop_bed', 'pop_sofa', 'pop_table', 'pop_tv', 'pop_carpet', 'pop_light', 'pop_plant', 'pop_toy', 'cyber_bed', 'cyber_sofa', 'cyber_table', 'cyber_tv', 'cyber_carpet', 'cyber_light', 'cyber_plant', 'cyber_toy', 'vip_bed', 'vip_sofa', 'vip_table', 'vip_tv', 'vip_carpet', 'vip_light', 'vip_plant', 'vip_toy_a', 'vip_toy_b', 'cyber_yukirobo', 'street_diamondcat'];
+export const FURNITURE_ART_READY: readonly string[] = ['street_bed', 'street_sofa', 'street_table', 'street_carpet', 'street_tv', 'street_light', 'street_plant', 'street_toy', 'pop_bed', 'pop_sofa', 'pop_table', 'pop_tv', 'pop_carpet', 'pop_light', 'pop_plant', 'pop_toy', 'cyber_bed', 'cyber_sofa', 'cyber_table', 'cyber_tv', 'cyber_carpet', 'cyber_light', 'cyber_plant', 'cyber_toy', 'vip_bed', 'vip_sofa', 'vip_table', 'vip_tv', 'vip_carpet', 'vip_light', 'vip_plant', 'vip_toy_a', 'vip_toy_b', 'cyber_yukirobo', 'street_diamondcat', 'cyber_goldslot'];
 export const furnitureKey = (id: string) => `furniture:${id}`;
 
 /**
@@ -151,7 +156,7 @@ export const FURNITURE_TURN_LONG: Record<string, number> = { street_tv: 1.5, pop
 /** 床の線に合わせてかたむけない家具(上にのびた画面などが ななめに見えるため。企画者の指示 2026-10-22) */
 export const NO_SHEAR_KINDS: readonly FurnitureKind[] = ['tv', 'light', 'plant'];
 /** 種類にかかわらず、かたむけない家具(POPのおもちゃはぬいぐるみ、CYBERはロボットの犬、VIPは金の像なので、まっすぐ立てる) */
-export const NO_SHEAR_ITEMS: readonly string[] = ['pop_toy', 'cyber_toy', 'vip_toy_a', 'vip_toy_b', 'cyber_yukirobo', 'street_diamondcat'];
+export const NO_SHEAR_ITEMS: readonly string[] = ['pop_toy', 'cyber_toy', 'vip_toy_a', 'vip_toy_b', 'cyber_yukirobo', 'street_diamondcat', 'cyber_goldslot'];
 export const FURNITURE_TURN_FLOOR: Record<string, number> = { street_tv: 0.42, pop_tv: 0.42, cyber_tv: 0.42, vip_tv: 0.42 };
 export const FURNITURE_TURN_ART_READY: readonly string[] = Object.keys(FURNITURE_TURN_ART);
 /** 縦向きのとき、左右のはばだけを広げる倍率(企画者の指示 2026-10-22: ソファは若干広く)【仮】 */
