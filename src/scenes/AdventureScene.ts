@@ -4,7 +4,7 @@ import { openKeyConfig } from '../ui/keyConfig';
 import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
 import { showRewardedAd } from '../net/ads';
-import { AD_GEMS, AD_REVIVE_PER_STAGE } from '../core/adReward';
+import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut } from '../core/adventure/sim';
@@ -267,7 +267,6 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.adRevives = 0;
     this.adPause = false;
     this.done = false;
     this.granted = false;
@@ -1122,8 +1121,7 @@ export class AdventureScene extends Phaser.Scene {
     if (ad) ad.style.display = new LifeRecord(life).adLeft() > 0 ? '' : 'none';
   }
 
-  /** このステージで 広告で 復活した 回数・広告を 見て いる 間は 止める(ひとりの 時) */
-  private adRevives = 0;
+  /** 広告を 見て いる 間は 止める(ひとりの 時の 広告で 復活) */
   private adPause = false;
   /** 広告を 見て ジェム(1日 1回)。もらえたら true */
   private adBusy = false;
@@ -2419,7 +2417,8 @@ export class AdventureScene extends Phaser.Scene {
     const gems = loadLife().adv?.gems ?? 0;
     const team = !!s.teamUp;
     // 2026-12-07 企画者「冒険 モードで ソロの 時 復活 一回 広告 見れば できる ように」
-    const adOk = !advRun.net && !team && this.adRevives < AD_REVIVE_PER_STAGE;
+    // 2026-12-08 企画者「広告を 見て 復活は 1日 1回に しよう」
+    const adOk = !advRun.net && !team && !this.adPause && new LifeRecord(loadLife()).adReviveLeft() > 0;
     const key = `${this.downHidden}|${sec}|${leaf}|${gems >= SHOP.reviveGem}|${team}|${adOk}`;
     if (el.dataset.k === key) return;
     el.dataset.k = key;
@@ -2436,7 +2435,7 @@ export class AdventureScene extends Phaser.Scene {
         <div style="font-size:14px;margin-bottom:8px">${team ? '仲間が 起こして くれるかも<small style="display:block;font-size:11px;color:#c8bcd8">みんな 倒れたら 60秒で ワールドへ</small>' : `<b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる`}</div>
         ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${useArtHtml('leaf', 20)} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
         <button class="dGem" ${gems >= SHOP.reviveGem ? '' : 'disabled'} style="${B};background:${gems >= SHOP.reviveGem ? '#7ad8ff' : '#5a5068'};color:${gems >= SHOP.reviveGem ? '#16101c' : '#c8bcd8'}">復活　💎 ${SHOP.reviveGem}<small style="display:block;font-size:11px">${gems >= SHOP.reviveGem ? `もっている ジェム ${gems}` : 'ジェムが たりない'}</small></button>
-        ${adOk ? `<button class="dAd" style="${B};background:#ffd23a;color:#16101c">📺 広告を 見て 復活<small style="display:block;font-size:11px">この ステージで 1回</small></button>` : ''}
+        ${adOk ? `<button class="dAd" style="${B};background:#ffd23a;color:#16101c">📺 広告を 見て 復活<small style="display:block;font-size:11px">1日 1回</small></button>` : ''}
         <button class="dGive" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">あきらめる</button></div>`;
     }
     el.querySelector('.dOpen')?.addEventListener('click', () => {
@@ -2463,7 +2462,7 @@ export class AdventureScene extends Phaser.Scene {
       audio.se('mcHeal');
     });
     el.querySelector('.dAd')?.addEventListener('click', async () => {
-      if (!this.root || this.adPause || this.adRevives >= AD_REVIVE_PER_STAGE) return;
+      if (!this.root || this.adPause || new LifeRecord(loadLife()).adReviveLeft() <= 0) return;
       audio.se('tap');
       // 広告の 間は 時間を 止める(ひとりの 時だけ)
       this.adPause = true;
@@ -2471,7 +2470,7 @@ export class AdventureScene extends Phaser.Scene {
       this.adPause = false;
       if (!ok) return;
       if (reviveNow(this.state)) {
-        this.adRevives++;
+        new LifeRecord(loadLife()).useAdRevive();
         audio.se('mcHeal');
       }
     });

@@ -10,5 +10,5 @@ export const adLeft = (day: string, adDay?: string, adN?: number): number => Mat
 
 /** ガチャ: 広告を 見ると 1日 1回 無料で 1回 回せる(2026-12-07 企画者「ガチャも 広告を 見て 一回 無料」)。武器・装備 あわせて 1日 1回【仮】 */
 export const AD_GACHA_PER_DAY = 1;
-/** 冒険(ひとりの 時): たおれた 時に 広告を 見ると 復活。1ステージ 1回【仮】(2026-12-07 企画者「ソロの 時 復活 一回 広告 見れば できる」) */
-export const AD_REVIVE_PER_STAGE = 1;
+/** 冒険(ひとりの 時): たおれた 時に 広告を 見ると 復活。1日 1回(2026-12-07 企画者「ソロの 時 復活 一回 広告 見れば」→ 2026-12-08 企画者「1日 1回に しよう」) */
+export const AD_REVIVE_PER_DAY = 1;
