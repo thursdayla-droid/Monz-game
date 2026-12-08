@@ -37,7 +37,7 @@ export const SLOT_SHOP_ITEMS: readonly SlotShopItem[] = [
   // 2026-12-08 企画者「コインスクラッチは 30,000 ロイヤルコインに 変更」
   { id: 'item1', name: 'コインスクラッチ', price: 30_000, ready: true, text: 'MONZ コインが 当たる', furniture: 'scratch_coin', art: 'assets/scratch/scratch_coin.webp' },
   { id: 'item2', name: 'EXPスクラッチ', price: 100_000, ready: true, text: 'EXP が 当たる', furniture: 'scratch_exp', art: 'assets/scratch/scratch_exp.webp' },
-  // 2026-12-08 企画者「黄金のスロット」: 3個目。1,000,000 RC・何個でも → サイバーの 家具(部屋に 飾る)。説明は【仮】・絵は【仮】
+  // 2026-12-08 企画者「黄金のスロット」: 3個目。1,000,000 RC・何個でも → サイバーの 家具(部屋に 飾る)。説明は【仮】・絵は 企画者
   { id: 'item3', name: '黄金のスロット', price: 1_000_000, ready: true, text: '部屋に 飾れる 黄金の 台', furniture: 'cyber_goldslot', art: 'assets/furniture/cyber_goldslot.webp' },
   // 2026-12-08 企画者「幻のコーラグミ」: 上から 4個目。3,000,000 RC。1回しか 交換できない(交換すると SOLD OUT)。
   // お世話の アイテムに 入り、使うと なくなる。ステータスが ぜんぶ 2 上がる。絵は 企画者(2026-12-08。元は design/slot/cola_gummy_original.png)

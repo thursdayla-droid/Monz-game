@@ -123,7 +123,7 @@ export const FURNITURE: FurnitureDef[] = [
   // 部屋に 置いて おくと 毎日 0時に 経験値 +1,000(DIAMOND_CAT_EXP)。絵は 企画者(同日。元は design/furniture/street_diamondcat.png)
   { id: DIAMOND_CAT, series: 'street', kind: 'toy', name: 'ダイヤモンドキャット', price: 0, file: `assets/furniture/${DIAMOND_CAT}.webp`, prize: true },
   // 2026-12-08 企画者「黄金のスロット」: ROYAL JACKPOT の ショップで 1,000,000 RC(何個でも)→ サイバーの 家具。部屋に 飾る。
-  // 絵は【仮】(企画者の 絵が 届いたら 入れかえ)。かくし 効果は【未確定】
+  // 絵は 企画者(2026-12-08。元は design/furniture/cyber_goldslot_original.png)。かくし 効果は【未確定】
   { id: GOLD_SLOT, series: 'cyber', kind: 'toy', name: '黄金のスロット', price: 0, file: `assets/furniture/${GOLD_SLOT}.webp`, prize: true },
 ];
 
