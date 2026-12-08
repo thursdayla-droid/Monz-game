@@ -12,6 +12,11 @@ class_name = "Room"
 name = "HUB"
 class_name = "Hub"
 
+# 2026-12-08 データの 引っ越し
+[[durable_objects.bindings]]
+name = "MOVE"
+class_name = "Move"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -20,3 +25,8 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Hub"]
+
+# 2026-12-08 データの 引っ越し
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Move"]

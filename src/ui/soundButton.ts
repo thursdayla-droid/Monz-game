@@ -3,6 +3,7 @@ import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { UI_FONT } from './paint';
 import { isPc } from './keyInput';
+import { openMovePanel } from '../net/move';
 import { openKeyConfig } from './keyConfig';
 
 const DEPTH = 50;
@@ -56,7 +57,7 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   shade.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
   layer.add(shade);
   const pw = 600;
-  const ph = isPc() ? 560 : 470;
+  const ph = isPc() ? 650 : 560; // 2026-12-08 「データの 引っ越し」の ぶん 高く
   const px = (width - pw) / 2;
   const py = (height - ph) / 2;
   const panel = scene.add.graphics();
@@ -106,6 +107,14 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
     });
     layer.add(kb);
   }
+  // 2026-12-08 データの 引っ越し(新しい 住所へ。docs/MOVE.md)
+  const mv = label(width / 2, py + ph - 165, '  データの 引っ越し  ', 30, '#ffffff').setBackgroundColor('#2f8fd8').setPadding(16, 8, 16, 10).setInteractive({ useHandCursor: true });
+  mv.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+    ev.stopPropagation();
+    audio.se('tap');
+    openMovePanel();
+  });
+  layer.add(mv);
   const close = label(width / 2, py + ph - 70, '  とじる  ', 38).setBackgroundColor('#ffd23a').setPadding(20, 10, 20, 12).setInteractive({ useHandCursor: true });
   close.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
     ev.stopPropagation();

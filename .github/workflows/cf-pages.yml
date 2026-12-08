@@ -1,0 +1,62 @@
+name: 新しい 住所（Cloudflare Pages）に 置く
+
+# 2026-12-08 企画者「独自ドメインで 正式リリース。GitHub と Cloudflare Pages を つないで 自動で 公開」(docs/MOVE.md)
+# - main に push → 本番(独自ドメインに つなぐ ほう)
+# - 作業ブランチは 試しの 住所(test.<名前>.pages.dev。本番 では ない・開発用ボタン あり)
+# - 今の GitHub Pages(.github/workflows/ci.yml)は そのまま。動作確認が 終わるまで 消さない
+on:
+  push:
+    branches: [main, claude/monz-game-development-nov0av]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cf-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: monz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cloudflare の 準備（なければ 作る）
+        id: prep
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          A=$(curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts" | jq -r '.result[0].id')
+          echo "CLOUDFLARE_ACCOUNT_ID=$A" >> $GITHUB_ENV
+          R=$(curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/$PROJECT")
+          if [ "$(echo "$R" | jq -r .success)" != true ]; then
+            echo "project not found → create: $(echo "$R" | jq -c .errors)"
+            R=$(curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" \
+              "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects")
+          fi
+          if [ "$(echo "$R" | jq -r .success)" != true ]; then
+            echo "::warning::Cloudflare Pages を 使えません（鍵に Pages の 権限が ない かも）: $(echo "$R" | jq -c .errors)"
+            echo "ok=no" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          echo "pages: https://$(echo "$R" | jq -r .result.subdomain)"
+          echo "ok=yes" >> $GITHUB_OUTPUT
+      - if: steps.prep.outputs.ok == 'yes'
+        run: npm ci
+      # main(本番)では 開発用ボタンを 外す
+      - if: steps.prep.outputs.ok == 'yes'
+        run: npx vite build
+        env:
+          VITE_RELEASE: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+      - name: 置く
+        if: steps.prep.outputs.ok == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch "${{ github.ref == 'refs/heads/main' && 'main' || 'test' }}" --commit-dirty=true

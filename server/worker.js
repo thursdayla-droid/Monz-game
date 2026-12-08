@@ -9,6 +9,29 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/ping') return new Response('ok', { headers: CORS });
+    // 2026-12-08 データの 引っ越し(新しい 住所へ): 古い 住所で 預けて コードを もらう → 新しい 住所で コードで 受け取る
+    if (url.pathname === '/move' || url.pathname.startsWith('/move/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type' } });
+      if (req.method === 'POST' && url.pathname === '/move') {
+        const body = await req.text();
+        if (body.length > MOVE_MAX) return new Response('too big', { status: 413, headers: CORS });
+        try { if (JSON.parse(body)?.v !== 1) throw 0; } catch { return new Response('bad', { status: 400, headers: CORS }); }
+        for (let i = 0; i < 5; i++) {
+          let code = '';
+          const r = crypto.getRandomValues(new Uint8Array(8));
+          for (const b of r) code += CODE_CHARS[b % CODE_CHARS.length];
+          const res = await env.MOVE.get(env.MOVE.idFromName(code)).fetch('https://m/put', { method: 'POST', body });
+          if (res.ok) return new Response(JSON.stringify({ code }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+        }
+        return new Response('busy', { status: 503, headers: CORS });
+      }
+      const mc = url.pathname.match(/^\/move\/([A-Z2-9]{8})$/);
+      if (req.method === 'GET' && mc) {
+        const res = await env.MOVE.get(env.MOVE.idFromName(mc[1])).fetch('https://m/get');
+        return new Response(res.body, { status: res.status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      return new Response('MONZ', { status: 404, headers: CORS });
+    }
     // 2026-12-05 フレンド: オンラインか どうか・申請・招待を とどける(1つの 受付)
     if (url.pathname === '/hub') {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426, headers: CORS });
@@ -20,6 +43,28 @@ export default {
     return env.ROOM.get(env.ROOM.idFromName(m[1])).fetch(req);
   },
 };
+
+// ---------------- 2026-12-08 データの 引っ越し ----------------
+// 1つの コード = 1つの 箱。30日 おいて 消す(その 間は 何回でも 受け取れる)
+const MOVE_MAX = 1_500_000;
+const MOVE_DAYS = 30;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export class Move extends DurableObject {
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/put') {
+      if (await this.ctx.storage.get('d')) return new Response('used', { status: 409 });
+      await this.ctx.storage.put('d', await req.text());
+      await this.ctx.storage.setAlarm(Date.now() + MOVE_DAYS * 86400e3);
+      return new Response('ok');
+    }
+    const d = await this.ctx.storage.get('d');
+    return d ? new Response(d) : new Response('none', { status: 404 });
+  }
+  async alarm() {
+    await this.ctx.storage.deleteAll();
+  }
+}
 
 export class Room extends DurableObject {
   async fetch(req) {

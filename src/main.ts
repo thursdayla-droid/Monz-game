@@ -43,6 +43,10 @@ import { addHomeButton, HOME_BUTTON_SCENES } from './ui/homeButton';
 import { startFriends } from './net/friends';
 import { installRanking } from './net/ranking';
 import { installInvitePopup } from './ui/friendUi';
+import { moveGate } from './net/move';
+
+// 2026-12-08 データの 引っ越し(新しい 住所へ。docs/MOVE.md)。仕事が ある 時は ゲームを 始めない(終われば 読み直す)
+if (moveGate()) throw new Error('MONZ: データの 引っ越し中');
 
 // 2026-11-09 企画者「公開してる ゲーム 友達たち やってるんだけど 100,000 コイン 追加できる？」→ 遊んでいる 人に 1回だけ
 applyCoinGifts();
