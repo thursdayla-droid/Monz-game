@@ -519,7 +519,7 @@ export class AdventureScene extends Phaser.Scene {
       'beforeend',
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 68px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
-       ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 112px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
+       ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 96px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
        ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 68px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
@@ -532,7 +532,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="msg"></div>
        <button class="act"></button>
        <button class="stallBtn">海底の商人</button>
-       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span><button class="adGem" style="pointer-events:auto;display:none">📺 +${AD_GEMS}</button></div>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div><button class="adGem" style="display:none">📺 +${AD_GEMS}</button>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
@@ -1117,7 +1117,7 @@ export class AdventureScene extends Phaser.Scene {
     if (!w) return;
     (w.querySelector('.wc') as HTMLElement).textContent = `コイン ${life.coins}`;
     (w.querySelector('.wg') as HTMLElement).textContent = `💎 ${life.adv?.gems ?? 0}`;
-    const ad = w.querySelector('.adGem') as HTMLElement | null;
+    const ad = this.root?.querySelector('.adGem') as HTMLElement | null;
     if (ad) ad.style.display = new LifeRecord(life).adLeft() > 0 ? '' : 'none';
   }
 

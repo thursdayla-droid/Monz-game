@@ -68,9 +68,12 @@ export const TOWN_CSS = `
 .adv .story.pic small{background:#000a;padding:2px 10px;border-radius:8px;color:#c8bcd8}
 .adv .act{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 40px);font:900 22px ${UI_FONT};padding:16px 26px;border-radius:18px;border:4px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 6px 0 #16101c;display:none}
 /* 2026-12-01 企画者「コインと ジェムは 右上の 邪魔に ならない ところ 表示で いい」 */
-.adv .wallet{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 68px);font:900 14px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:5px 12px;display:flex;gap:12px;align-items:center;pointer-events:none}
+.adv .wallet{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);font:900 14px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:5px 12px;display:flex;gap:12px;align-items:center;pointer-events:none}
 .adv .walletDev{position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px}
-.adv .walletDev button,.adv .wallet button{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
+.adv .adGem{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 52px)}
+/* 2026-12-08 企画者「広告の ボタンだけ コインの 枠の 右下で いい」 */
+@media (max-width:720px){.adv .wallet{font-size:13px;gap:8px;padding:4px 9px}}
+.adv .walletDev button,.adv .adGem{font:900 13px ${UI_FONT};padding:3px 8px;border-radius:8px;border:2px solid #16101c;background:#7ad8ff;color:#16101c}
 .adv.inplace .atk,.adv.inplace .tb,.adv.inplace .ib,.adv.inplace .goal{display:none!important}
 .adv .gpo{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a5a,#0b0712 75%);display:flex;align-items:center;justify-content:center;gap:2.5vw;font-family:${UI_FONT};color:#fff}
 .adv .gp{position:relative;height:min(380px,82vh);aspect-ratio:560/960;flex:none;container-type:inline-size}
