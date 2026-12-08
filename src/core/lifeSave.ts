@@ -6,7 +6,7 @@
  * 【仮】コインの最初の枚数(0)。コインはレベルが上がったとき・ミニゲームでもらえる(企画者決定)。
  */
 import { ALL_PLACES, SECRET_PLACE, type HomePlace } from './home';
-import { DIAMOND_CAT, DIAMOND_CAT_EXP, drawPrize, furniture, isFurniture, itemPrice, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, YUKIROBO, YUKIROBO_EXP } from './furniture';
+import { COLA_GUMMY, COLA_GUMMY_UP, DIAMOND_CAT, DIAMOND_CAT_EXP, drawPrize, furniture, isFurniture, itemPrice, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, YUKIROBO, YUKIROBO_EXP } from './furniture';
 import { AD_GACHA_PER_DAY, AD_GEMS, AD_REVIVE_PER_DAY, adLeft } from './adReward';
 import { catchUp, dayKey, expToNext, levelUpCoins, newNeeds, NEEDS_RULES, stepNeeds, isNight, type Needs } from './needs';
 import type { KeyValueStore } from './save';
@@ -1025,6 +1025,28 @@ export class LifeRecord {
     const t = this.monz.newTechs ?? [];
     if (t.length) this.update({}, { newTechs: undefined });
     return t;
+  }
+
+  /**
+   * 幻のコーラグミを 食べる(2026-12-08 企画者): 今の キャラの ステータスが ぜんぶ 2 上がる(上限 150 まで)。1つ なくなる。
+   * 自由振り分けの 型は 変えない ように 自動成長の ほうに 足す。上がった ぶんを 返す(持って いなければ null)
+   */
+  useColaGummy(): StatBlock | null {
+    const m = this.monz;
+    const now = currentStats(m);
+    if (this.inBox(COLA_GUMMY) <= 0) return null;
+    const up = zeroStats();
+    for (const k of STAT_KEYS) up[k] = Math.max(0, Math.min(COLA_GUMMY_UP, STAT_MAX - now[k]));
+    if (!this.useItem(COLA_GUMMY)) return null;
+    const auto = addStats(m.auto, up);
+    let techs = m.techs;
+    // ステータスで 覚える 技が あれば 覚える
+    if (techs && hasTechTable(m.species)) {
+      const learned = learnAt(m.species, m.level, currentStats({ ...m, auto }), techs.learned, m.growType ?? null, formNow(m));
+      techs = { ...techs, learned };
+    }
+    this.update({}, { auto, techs });
+    return up;
   }
 
   allocate(stat: StatKey): boolean {

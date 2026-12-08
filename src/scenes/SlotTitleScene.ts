@@ -232,7 +232,9 @@ export class SlotTitleScene extends Phaser.Scene {
       // 説明が 長い 時は 左に そろえる(わくから はみ出さない ように)
       if (!owned && item.text) sub.setOrigin(0, 0.5).setX(84);
       // 2026-11-17 企画者「分かりにくいから 5,000,000 RC に」(RC = ロイヤルコイン)
-      const price = this.text(W - 190, y, item.ready ? `${item.price.toLocaleString()} RC` : 'じゅんび中', 26, item.ready ? '#ffd23a' : '#8a7a9a', 4);
+      // 1回だけの 物は 交換したら SOLD OUT(2026-12-08 幻のコーラグミ)
+      const sold = this.wallet.soldOut(item);
+      const price = this.text(W - 190, y, sold ? 'SOLD OUT' : item.ready ? `${item.price.toLocaleString()} RC` : 'じゅんび中', 26, sold ? '#ff5a6a' : item.ready ? '#ffd23a' : '#8a7a9a', 4);
       c.add([row, name, sub, price]);
       // 商品の 絵(左はし)。絵が ある 時は 名前と 説明を 右へ
       const artKey = `slot:shop:${item.id}`;
@@ -313,6 +315,11 @@ export class SlotTitleScene extends Phaser.Scene {
     // 2026-11-17 企画者「交換 できない」: 確認用ページ(アプリの 中)では window.confirm が 出ずに いつも「いいえ」に なって いた
     // → ゲームの 中で たしかめる(1回目で「もう一度 押すと 交換」・2回目で 交換)
     let armed = false;
+    if (this.wallet.soldOut(item)) {
+      // 1回だけの 物(幻のコーラグミ)を もう 交換した
+      c.add(this.button(W / 2, Math.max(y + 70, top + H * 0.72 - 150), 'SOLD OUT', 0x5a4a66, 30, () => audio.se('tap', { pitch: 0.7 }), 460, 84));
+      return;
+    }
     const label = `${item.price.toLocaleString()} RC で 交換`;
     const buy = this.button(W / 2, Math.max(y + 70, top + H * 0.72 - 150), label, 0xb02ad0, 30, () => {
       const t = buy.list[2] as Phaser.GameObjects.Text;
@@ -340,6 +347,11 @@ export class SlotTitleScene extends Phaser.Scene {
         audio.se('koBlast');
         info.setText(`${SLOT_COIN_NAME} ${this.wallet.coins.toLocaleString()}   もっている ${this.ownedCount(item)}`);
         this.cameras.main.flash(200, 255, 230, 120);
+        if (item.once) {
+          t.setText('SOLD OUT');
+          buy.disableInteractive?.();
+          buy.list.forEach((o) => (o as Phaser.GameObjects.GameObject).disableInteractive?.());
+        }
       } else {
         audio.se('tap', { pitch: 0.7 });
         this.cameras.main.shake(100, 0.003);

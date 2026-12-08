@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { COIN_ART_FILE, COIN_ART_KEY } from './slotFx';
 import { drawScratch, scratchMarkFile, scratchMarkScale, SCRATCH_ITEMS, SCRATCH_NAMES, SCRATCH_TABLE, type ScratchKind } from '../core/scratch';
-import { FURNITURE, FURNITURE_ART_READY, FURNITURE_SERIES, furnitureKey, KIND_RULES, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, SERIES_LABELS, type FurnitureDef, type FurnitureSeries } from '../core/furniture';
+import { FURNITURE, FURNITURE_ART_READY, FURNITURE_SERIES, furnitureKey, KIND_RULES, COLA_GUMMY, MOVE_TICKET, MYSTERY_ITEMS, OTHER_ITEMS, SERIES_LABELS, type FurnitureDef, type FurnitureSeries } from '../core/furniture';
 import { LifeRecord, loadLife } from '../core/lifeSave';
 import { drawCoin, drawPanel } from '../ui/homeArt';
 import { canvasTexture, canvasTextureOnce, UI_FONT } from '../ui/paint';
@@ -11,6 +11,7 @@ import { assetUrl } from '../assetUrl';
 import { homeIconKey, homeImageKey, homePlace } from './HomeScene';
 import { MYTH_PACK_FILE, MYTH_PACK_IMAGE, openPackBuy } from '../ui/packBuy';
 import { PACK_PRICE } from '../core/mythclash/packs';
+import { STAT_KEYS, STAT_LABELS } from '../core/stats';
 
 const W = 720;
 const H = 1280;
@@ -75,6 +76,8 @@ export class ShopScene extends Phaser.Scene {
     if (!this.textures.exists(COIN_ART_KEY)) this.load.image(COIN_ART_KEY, assetUrl(COIN_ART_FILE));
     // スクラッチ券の 絵(2026-11-17 企画者。元は design/scratch/)
     for (const k of ['coin', 'exp']) if (!this.textures.exists(`scratch:board:${k}`)) this.load.image(`scratch:board:${k}`, assetUrl(`assets/scratch/board_${k}.webp`));
+    // 幻のコーラグミの 絵(【仮】企画者の 絵が 届くまで)
+    if (!this.textures.exists(`scratch:art:${COLA_GUMMY}`)) this.load.image(`scratch:art:${COLA_GUMMY}`, assetUrl('assets/slot/cola_gummy.webp'));
     for (const k of Object.values(SCRATCH_ITEMS)) if (!this.textures.exists(`scratch:art:${k}`)) this.load.image(`scratch:art:${k}`, assetUrl(`assets/scratch/${k}.webp`));
     for (const m of SCRATCH_MARKS) if (!this.textures.exists(`scratch:${m}`)) this.load.image(`scratch:${m}`, assetUrl(scratchMarkFile(m)));
   }
@@ -214,7 +217,7 @@ export class ShopScene extends Phaser.Scene {
       const scratch = scratchKindOf(o.id);
       const artKey = `scratch:art:${o.id}`;
       let icon: Phaser.GameObjects.GameObject = this.t(109, 100, scratch ? 'SCRATCH' : 'TICKET', 28);
-      if (scratch && this.textures.exists(artKey)) {
+      if ((scratch || o.id === COLA_GUMMY) && this.textures.exists(artKey)) {
         // 企画者の 券の 絵(黄色い 券の 形は かくす)
         g.clear();
         g.fillStyle(0xfbf1dc, 1).fillRoundedRect(0, 0, W - 60, 220, 20);
@@ -480,12 +483,39 @@ export class ShopScene extends Phaser.Scene {
     audio.se('tap');
     const kind = scratchKindOf(id);
     if (kind) return this.openScratch(kind);
+    if (id === COLA_GUMMY) return this.useColaGummy();
     if (id === MOVE_TICKET) {
       // 引越し先を選ぶ画面へ(引越し券を使うのは、引越し先を決めたとき)
       this.busy = true;
       this.cameras.main.fadeOut(200, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('RoomSelect', { mode: 'move' }));
     }
+  }
+
+  /** 幻のコーラグミを 食べる(2026-12-08 企画者: ステータスが ぜんぶ 2 上がる・1回で なくなる) */
+  private useColaGummy(): void {
+    const record = this.record;
+    if (!record) return;
+    const name = record.monz.name;
+    this.dialog(
+      [{ text: `幻のコーラグミを\n${name}に 食べさせる？`, size: 32 }, { text: '', size: 0, image: `scratch:art:${COLA_GUMMY}` }, { text: 'ステータスが ぜんぶ 2 上がる\n(1回で なくなる)', size: 24 }],
+      [
+        { label: 'やめる', kind: 'no', onTap: () => audio.se('back') },
+        {
+          label: '食べる',
+          kind: 'yes',
+          onTap: () => {
+            const up = record.useColaGummy();
+            if (!up) return;
+            audio.se('koBlast');
+            this.cameras.main.flash(200, 255, 230, 120);
+            const lines = STAT_KEYS.map((k) => `${STAT_LABELS[k]} +${up[k]}`).join('\n');
+            this.time.delayedCall(60, () => this.dialog([{ text: `${name}の ステータスが\n上がった！`, size: 32 }, { text: lines, size: 26 }], []));
+            this.drawList();
+          },
+        },
+      ],
+    );
   }
 
   /**

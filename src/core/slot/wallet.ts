@@ -29,12 +29,18 @@ export interface SlotShopItem {
   furniture?: string;
   /** ショップに 出す 絵(家具の ショップと 同じく。2026-11-17 企画者) */
   art?: string;
+  /** 1回しか 交換できない(交換したら SOLD OUT。2026-12-08 幻のコーラグミ) */
+  once?: boolean;
 }
 export const SLOT_SHOP_ITEMS: readonly SlotShopItem[] = [
   // 2026-11-17 企画者「スクラッチ」: 上から コインスクラッチ・経験値スクラッチ。1枚 100,000 RC → お世話画面の アイテムに 入る
-  { id: 'item1', name: 'コインスクラッチ', price: 100_000, ready: true, text: 'MONZ コインが 当たる', furniture: 'scratch_coin', art: 'assets/scratch/scratch_coin.webp' },
+  // 2026-12-08 企画者「コインスクラッチは 30,000 ロイヤルコインに 変更」
+  { id: 'item1', name: 'コインスクラッチ', price: 30_000, ready: true, text: 'MONZ コインが 当たる', furniture: 'scratch_coin', art: 'assets/scratch/scratch_coin.webp' },
   { id: 'item2', name: 'EXPスクラッチ', price: 100_000, ready: true, text: 'EXP が 当たる', furniture: 'scratch_exp', art: 'assets/scratch/scratch_exp.webp' },
-  ...[3, 4].map((i) => ({ id: `item${i}`, name: '？？？', price: 0, ready: false })),
+  { id: 'item3', name: '？？？', price: 0, ready: false },
+  // 2026-12-08 企画者「幻のコーラグミ」: 上から 4個目。3,000,000 RC。1回しか 交換できない(交換すると SOLD OUT)。
+  // お世話の アイテムに 入り、使うと なくなる。ステータスが ぜんぶ 2 上がる。絵は 企画者が 作る(届くまで【仮】の 絵)
+  { id: 'item4', name: '幻のコーラグミ', price: 3_000_000, ready: true, text: 'ステータスが ぜんぶ 2 上がる', furniture: 'cola_gummy', art: 'assets/slot/cola_gummy.webp', once: true },
   // 2026-11-17 企画者「ゆうきロボ」: 5個目(いちばん 下)。5,000,000 ロイヤルコイン → サイバーの 家具。
   // 説明は 企画者「ごはんと おかずを 一緒に 食べれない」→ 2026-11-17「少し 人見知り 克服した。」(かくし 効果は 書かない)
   { id: 'item5', name: 'ゆうきロボ', price: 5_000_000, ready: true, text: '少し人見知り克服した。', furniture: 'cyber_yukirobo', art: 'assets/furniture/cyber_yukirobo.webp' },
@@ -109,9 +115,14 @@ export class SlotWallet {
     return true;
   }
 
+  /** 1回だけの 物を もう 交換した(SOLD OUT) */
+  soldOut(item: SlotShopItem): boolean {
+    return !!item.once && this.itemCount(item.id) > 0;
+  }
+
   /** ショップで 交換(足りない・まだ 交換できない 時は false) */
   buy(item: SlotShopItem): boolean {
-    if (!item.ready || !(item.price > 0) || item.price > this.data.coins) return false;
+    if (!item.ready || !(item.price > 0) || item.price > this.data.coins || this.soldOut(item)) return false;
     this.data = { coins: this.data.coins - item.price, items: { ...this.data.items, [item.id]: this.itemCount(item.id) + 1 } };
     this.save();
     return true;

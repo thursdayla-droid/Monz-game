@@ -21,7 +21,7 @@ export const scratchMarkFile = (m: ScratchMark): string => (OWN_MARKS[m] ? `asse
 export const SCRATCH_ITEMS: Record<ScratchKind, string> = { coin: 'scratch_coin', exp: 'scratch_exp' };
 export const SCRATCH_NAMES: Record<ScratchKind, string> = { coin: 'コインスクラッチ', exp: 'EXPスクラッチ' };
 /** ROYAL JACKPOT の ショップの 値段(RC) */
-export const SCRATCH_PRICE = 100_000;
+export const SCRATCH_PRICE = 100_000; // EXP の 値段(2026-12-08 コインは 30,000 RC。ショップの 値段は wallet.ts)
 
 export interface ScratchPrize {
   /** そろう マーク(null = ハズレ) */

@@ -175,6 +175,9 @@ export interface OtherItemDef {
 }
 
 export const MOVE_TICKET = 'move_ticket';
+export const COLA_GUMMY = 'cola_gummy';
+/** 幻のコーラグミで 上がる ステータス(ぜんぶ) */
+export const COLA_GUMMY_UP = 2;
 
 export const OTHER_ITEMS: OtherItemDef[] = [
   // 【仮】値段 10,000コイン
@@ -182,6 +185,8 @@ export const OTHER_ITEMS: OtherItemDef[] = [
   // 2026-11-17 企画者「スクラッチ」: ROYAL JACKPOT の ショップで 1枚 100,000 RC。アイテムから 使って 削る(src/core/scratch.ts)
   { id: 'scratch_coin', name: 'コインスクラッチ', price: 0, text: '3つ けずって 2つ そろえば 当たり', hidden: true },
   { id: 'scratch_exp', name: 'EXPスクラッチ', price: 0, text: '3つ けずって 2つ そろえば 当たり', hidden: true },
+  // 2026-12-08 企画者「幻のコーラグミ」: ROYAL JACKPOT で 1回だけ 交換できる。使うと ステータスが ぜんぶ 2 上がる(1回で なくなる)
+  { id: COLA_GUMMY, name: '幻のコーラグミ', price: 0, text: 'ステータスが ぜんぶ 2 上がる', hidden: true },
 ];
 
 /** 買えるもの(家具・その他)の値段。知らない番号なら undefined */
