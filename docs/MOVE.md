@@ -32,4 +32,9 @@
 6. 【企画者が OK】`MOVE.redirect = true` → 公開 → 古い 住所を 開くと 自動で データごと 新しい 住所へ
 7. GitHub Pages は しばらく 残す（送り出し 係。止めるのは 企画者が 決める）
 
+## 今の ようす
+- 2026-12-08 Cloudflare Pages の「monz」を 作った。本番 https://monz.pages.dev （main を 公開した 時に 置かれる）・試し https://test.monz.pages.dev （作業ブランチ）
+- 受付の /move は 置いた（オンラインの 受付と 同じ 所）
+- 引っ越しの ボタンは まだ main に 出して いない（企画者の「公開」待ち）
+
 【未確定】ドメイン名・リダイレクトを 入れる 日・GitHub Pages を いつまで 残すか
