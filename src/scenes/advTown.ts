@@ -89,7 +89,7 @@ export const TOWN_CSS = `
 .adv .gcap.open .co{animation:gcOpen .7s ease-out forwards}
 @keyframes gcOpen{0%{opacity:1;transform:scale(.8)}35%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(1.7) translateY(-20px)}}
 @keyframes gcDrop{0%{transform:translateY(-40px) scale(.5)}50%{transform:translateY(0) scale(1)}65%{transform:translateY(-18px)}80%{transform:translateY(0)}90%{transform:translateY(-6px)}100%{transform:translateY(0)}}
-.adv .gside{width:min(290px,34vw);text-align:center}
+.adv .gside{width:min(290px,34vw);text-align:center;max-height:96vh;overflow-y:auto}
 .adv .gpick{width:min(240px,28vw);max-height:84vh;overflow:auto;background:#1e1430d0;border:3px solid #ffd23a;border-radius:14px;padding:8px 10px}
 .adv .gpick h3{margin:0 0 6px;font-size:16px;color:#ffd23a;text-align:center}
 .adv .gpick .pi{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff22;text-align:left}
@@ -102,6 +102,8 @@ export const TOWN_CSS = `
 .adv .gside .bt{display:block;width:100%;margin:8px 0;font:900 18px ${UI_FONT};padding:10px 14px;border-radius:12px;border:3px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 4px 0 #16101c}
 .adv .gside .bt[disabled]{background:#5a5068;color:#c8bcd8}
 .adv .gside .bt small{display:block;font-size:12px}
+/* 2026-12-08 企画者「武器ガチャの 文字と とじるが 見切れちゃってる」: 低い 横画面では つめる・1回と 10連を 横に */
+@media (max-height:430px){.adv .gside{display:flex;flex-wrap:wrap;gap:0 4%;align-content:center}.adv .gside>*{width:100%}.adv .gside h2{font-size:18px;margin:0}.adv .gside .say{font-size:14px;min-height:0;margin:0 0 2px;line-height:1.4}.adv .gside .bt{margin:4px 0;font-size:15px;padding:5px 8px}.adv .gside .bt small{font-size:12px}.adv .gside .go1,.adv .gside .go10{width:48%}.adv .gside .gem{margin:2px 0!important}}
 .adv .gprize{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:6;background:#1e1430;border:4px solid #ffd23a;border-radius:18px;padding:14px 22px;font:900 22px ${UI_FONT};width:min(380px,70vw);text-align:center;transition:transform .45s cubic-bezier(.2,1.6,.4,1),opacity .3s}
 .adv .gprize .art{width:96px;height:96px;margin:0 auto 6px;font-size:76px}
 .adv .gprize p{font-size:14px;font-weight:700;color:#e8dcf8;margin:8px 0 4px;line-height:1.5}
