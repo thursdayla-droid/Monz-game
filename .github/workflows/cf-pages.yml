@@ -55,8 +55,14 @@ jobs:
         run: npx vite build
         env:
           VITE_RELEASE: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+      # 2026-12-08 公式サイト(site/)を いちばん上、ゲームは /play/ に
+      - name: まとめる
+        if: steps.prep.outputs.ok == 'yes'
+        run: |
+          mkdir -p out && cp -r site/. out/ && cp -r dist out/play
+          ls out
       - name: 置く
         if: steps.prep.outputs.ok == 'yes'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch "${{ github.ref == 'refs/heads/main' && 'main' || 'test' }}" --commit-dirty=true
+        run: npx --yes wrangler@4 pages deploy out --project-name "$PROJECT" --branch "${{ github.ref == 'refs/heads/main' && 'main' || 'test' }}" --commit-dirty=true

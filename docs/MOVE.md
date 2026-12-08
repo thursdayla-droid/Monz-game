@@ -35,6 +35,13 @@
 ## 決めた こと
 - 2026-12-08 企画者「今 遊んでる 友達は そのまま 引っ越さないで できない？」→ はい。今の 住所（GitHub Pages）は 残し、両方に 同じ ゲームを 置く。古い 住所から 自動で 送る しくみは 使わない（`MOVE.redirect` は false の まま）。移りたい 人だけ「データの 引っ越し」の コードで。【未確定】今の 住所での 広告の ボタン（本物の 広告は 新しい 住所だけの 見こみ）
 
+## 公式サイト（2026-12-08）
+- 企画者「ドメインは monzgame.com（エックスサーバーで 買って Cloudflare に つなぐ）」「ホームページも 作れる？」→ 作る
+- `site/`：トップ（紹介）・利用規約・プライバシーポリシー・お問い合わせ・運営者情報。文章ページは `python3 tools/site_pages.py` で 作る（運営者名・メールは そこ）
+- Cloudflare Pages では トップが 公式サイト、ゲームは `monzgame.com/play/`。GitHub Pages は ゲームだけ（今の まま）
+- 確認用ページ：https://claude.ai/artifact/SVkifttAzLF8aU9pEXhNTn（`python3 -I tools/build_site_preview.py OUT.html`）
+- 【仮】運営者名「MONZ 運営」・メール contact@monzgame.com（Cloudflare の メール転送で 作る 予定）。利用規約・プライバシーポリシーは 公開前に 企画者が 読む
+
 ## 今の ようす
 - 2026-12-08 Cloudflare Pages の「monz」を 作った。本番 https://monz.pages.dev （main を 公開した 時に 置かれる）・試し https://test.monz.pages.dev （作業ブランチ）
 - 受付の /move は 置いた（オンラインの 受付と 同じ 所）

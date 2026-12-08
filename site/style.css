@@ -1,0 +1,107 @@
+/* VOICE occasion: a street game's official site, loud but tidy
+   IDEA a spray-painted street poster wall, like the game's title screen
+   PICTURE the planner's MONZ title art, full height, beside the name and play button
+   COLOUR deep night purple ground, white ink, orange #ff8a1f leads, yellow #ffd23a for play, purple #8a35e0 support
+   TYPE Dela Gothic One (display) + system Japanese sans
+   LAYOUT laptop: art left (portrait) / name + play + points right; phone: art, name, play, then bands */
+:root{color-scheme:dark;--bg:#1b1024;--bg2:#251636;--ink:#fff;--mute:#cbbcdc;--or:#ff8a1f;--ye:#ffd23a;--pu:#8a35e0;--line:#ffffff24}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ye)}
+img{max-width:100%;display:block}
+.in{max-width:1180px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(40px,6vw,88px)}
+h1,h2,h3,.disp{font-family:"Dela Gothic One","Hiragino Sans",sans-serif;font-weight:400;line-height:1.15;letter-spacing:.01em;margin:0}
+h2{font-size:clamp(28px,4vw,44px);margin-bottom:.6em}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em}
+.lead{color:var(--mute);max-width:40em}
+/* header */
+.top{position:sticky;top:0;z-index:10;background:#1b1024e8;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .in{display:flex;align-items:center;gap:16px;height:60px}
+.logo{font-family:"Dela Gothic One",sans-serif;font-size:26px;color:var(--or);text-decoration:none;letter-spacing:.02em}
+.top nav{display:flex;gap:18px;margin-left:auto;font-size:14px}
+.top nav a{color:var(--ink);text-decoration:none;white-space:nowrap}
+.top nav a:hover{color:var(--ye)}
+.play{display:inline-flex;align-items:center;justify-content:center;gap:.4em;background:var(--ye);color:#16101c;border:3px solid #16101c;border-radius:14px;font-family:"Dela Gothic One",sans-serif;text-decoration:none;box-shadow:0 5px 0 #16101c;transition:transform .08s}
+.play:hover{transform:translateY(-2px)}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 #16101c}
+.top .play{font-size:14px;padding:6px 14px;border-width:2px;box-shadow:0 3px 0 #16101c}
+/* hero */
+.hero{background:linear-gradient(180deg,#2a1640,#1b1024);border-bottom:6px solid var(--or)}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(24px,4vw,56px)}
+.art{border-radius:24px;overflow:hidden;border:4px solid #16101c;box-shadow:10px 10px 0 var(--pu);aspect-ratio:852/1300;background:#3a2a6a}
+.art img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.hero h1{font-size:clamp(40px,6.5vw,78px);color:var(--or);text-shadow:4px 4px 0 #16101c}
+.hero .sub{font-family:"Dela Gothic One",sans-serif;font-size:clamp(20px,2.6vw,30px);margin:.4em 0 .8em}
+.hero .play{font-size:clamp(22px,2.6vw,30px);padding:.5em 1.4em}
+.hero .note{font-size:14px;color:var(--mute);margin-top:14px}
+.pts{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pts li{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5}
+.pts b{display:block;color:var(--ye);font-size:16px}
+/* modes */
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.mode{display:grid;grid-template-rows:auto 1fr;gap:16px;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:18px;align-content:start}
+.mode .shot img{aspect-ratio:4/5;width:100%;height:auto;object-fit:cover;object-position:50% 0}
+.mode.wide .shot img{aspect-ratio:auto}
+.mode.wide{grid-column:1/-1;grid-template-rows:none;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center}
+.shot{border-radius:16px;overflow:hidden;border:3px solid #16101c;background:#000}
+.mode p{color:var(--mute);font-size:15px;margin:0}
+.tag{display:inline-block;background:var(--pu);color:#fff;border-radius:999px;font-size:13px;padding:1px 10px;margin:0 6px 6px 0}
+/* characters */
+.chars{background:var(--or);color:#16101c}
+.chars .lead{color:#3a1c00}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.ch{background:#fff7ea;border:3px solid #16101c;border-radius:18px;padding:10px 8px 8px;text-align:center}
+.ch img{width:100%;aspect-ratio:1;object-fit:contain}
+.ch span{font-family:"Dela Gothic One",sans-serif;font-size:17px}
+/* how */
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.how div{border-top:4px solid var(--ye);padding-top:12px}
+.how p{color:var(--mute);font-size:15px}
+.news{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.news li{display:grid;grid-template-columns:8em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.news time{color:var(--mute);white-space:nowrap}
+.end{background:var(--pu);text-align:center}
+.end h2{color:#fff}
+.end .play{font-size:clamp(22px,3vw,32px);padding:.5em 1.6em;margin-top:8px}
+/* footer */
+footer{background:#120a19;font-size:14px;color:var(--mute);padding-block:28px calc(28px + env(safe-area-inset-bottom,0px))}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:12px}
+footer a{color:var(--ink);text-decoration:none}
+footer a:hover{color:var(--ye)}
+/* text pages */
+.doc{max-width:760px}
+.doc h1{font-size:clamp(30px,4.5vw,44px);color:var(--or);margin-bottom:.3em}
+.doc h2{font-size:21px;margin:1.8em 0 .5em;color:var(--ye)}
+.doc .date{color:var(--mute);font-size:14px;margin-bottom:2em}
+.doc ul,.doc ol{padding-left:1.3em;margin:0 0 1em}
+.doc li{margin-bottom:.3em}
+.kv{display:grid;grid-template-columns:9em minmax(0,1fr);border-top:1px solid var(--line)}
+.kv>*{padding:12px 0;border-bottom:1px solid var(--line);margin:0}
+.kv dt{color:var(--mute)}
+.mail{display:inline-block;font-size:clamp(20px,3vw,26px);font-weight:800;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;overflow-wrap:anywhere}
+@media(max-width:860px){
+  .hero .in{grid-template-columns:minmax(0,1fr)}
+  .art{aspect-ratio:852/1000;max-width:520px;width:100%;margin:0 auto}
+  .hero .txt{text-align:center}
+  .pts{text-align:left}
+  .modes{grid-template-columns:minmax(0,1fr)}
+  .mode{grid-template-rows:none;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center}
+  .mode.wide{grid-template-columns:minmax(0,1fr)}
+  .top nav a.opt{display:none}
+}
+@media(max-width:560px){
+  .pts{grid-template-columns:minmax(0,1fr)}
+  .mode{padding:14px;gap:14px}
+  .how{grid-template-columns:minmax(0,1fr)}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .ch span{font-size:14px}
+  .top nav{display:none}
+  .top .play{margin-left:auto}
+  .news li{grid-template-columns:minmax(0,1fr);gap:2px}
+  .kv{grid-template-columns:minmax(0,1fr)}
+  .kv dt{padding-bottom:0;border:0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.play{transition:none}}
