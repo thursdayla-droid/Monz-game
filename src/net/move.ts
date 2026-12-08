@@ -14,7 +14,7 @@ import { UI_FONT } from '../ui/paint';
  * 引っ越しの 設定【未確定】
  * - home: 新しい 住所(企画者が ドメインを 取ったら 入れる。例 'https://monz-xxxx.com/')
  * - old: 古い 住所(ここで 開いたら 新しい 住所へ 送る)
- * - redirect: 古い 住所から 自動で 新しい 住所へ 送るか(2026-12-08 企画者「動作確認が 完了するまで 既存URLを 維持」→ まだ false)
+ * - redirect: 古い 住所から 自動で 新しい 住所へ 送るか(2026-12-08 企画者「今 遊んでる 友達は そのまま」→ 使わない。false の まま)
  */
 export const MOVE = { home: '', old: ['thursdayla-droid.github.io'], redirect: false };
 
