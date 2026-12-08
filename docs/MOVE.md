@@ -44,6 +44,7 @@
 - 2026-12-08 お問い合わせの メール contact@monzgame.com を Cloudflare の メール転送で 作った（受け取るだけ。転送先は 企画者が 決めた アドレス）。利用規約・プライバシーポリシーは 公開前に 企画者が 読む
 
 ## 今の ようす
+- 2026-12-08 Google AdSense に monzgame.com で 申しこみ。サイトの 全ページに AdSense の コード・`site/ads.txt` を 入れた（ゲーム〔/play/〕には まだ 入れない。広告は 審査の あと H5 Games Ads で）
 - 2026-12-08 monzgame.com を Cloudflare に 入れた（エックスサーバーで ネームサーバーを 書きかえ）。Pages「monz」に monzgame.com・www.monzgame.com を つないだ（2つとも アクティブ）。中身は main を 公開すると 入る
 - 2026-12-08 Cloudflare Pages の「monz」を 作った。本番 https://monz.pages.dev （main を 公開した 時に 置かれる）・試し https://test.monz.pages.dev （作業ブランチ）
 - 受付の /move は 置いた（オンラインの 受付と 同じ 所）

@@ -7,6 +7,7 @@ OPERATOR = 'MONZ 運営'          # 【仮】
 MAIL = 'contact@monzgame.com'   # 2026-12-08 Cloudflare の メール転送で 作った
 SITE = 'https://monzgame.com/'
 DATE = '2026年12月8日'
+# 2026-12-08 Google AdSense（審査用の コードは HEAD に）
 
 HEAD = '''<!doctype html>
 <html lang="ja">
@@ -19,6 +20,8 @@ HEAD = '''<!doctype html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<meta name="google-adsense-account" content="ca-pub-5517123498330823">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5517123498330823" crossorigin="anonymous"></script>
 </head>
 <body>
 <header class="top"><div class="in">
