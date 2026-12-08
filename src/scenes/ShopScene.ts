@@ -496,7 +496,7 @@ export class ShopScene extends Phaser.Scene {
   private useColaGummy(): void {
     const record = this.record;
     if (!record) return;
-    const name = record.monz.name;
+    const name = record.monz.name ?? String(record.monz.species).toUpperCase();
     this.dialog(
       [{ text: `幻のコーラグミを\n${name}に 食べさせる？`, size: 32 }, { text: '', size: 0, image: `scratch:art:${COLA_GUMMY}` }, { text: 'ステータスが ぜんぶ 2 上がる\n(1回で なくなる)', size: 24 }],
       [
