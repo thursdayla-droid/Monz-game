@@ -40,7 +40,8 @@
 - `site/`：トップ（紹介）・利用規約・プライバシーポリシー・お問い合わせ・運営者情報。文章ページは `python3 tools/site_pages.py` で 作る（運営者名・メールは そこ）
 - Cloudflare Pages では トップが 公式サイト、ゲームは `monzgame.com/play/`。GitHub Pages は ゲームだけ（今の まま）
 - 確認用ページ：https://claude.ai/artifact/SVkifttAzLF8aU9pEXhNTn（`python3 -I tools/build_site_preview.py OUT.html`）
-- 【仮】運営者名「MONZ 運営」・メール contact@monzgame.com（Cloudflare の メール転送で 作る 予定）。利用規約・プライバシーポリシーは 公開前に 企画者が 読む
+- 【仮】運営者名「MONZ 運営」
+- 2026-12-08 お問い合わせの メール contact@monzgame.com を Cloudflare の メール転送で 作った（受け取るだけ。転送先は 企画者が 決めた アドレス）。利用規約・プライバシーポリシーは 公開前に 企画者が 読む
 
 ## 今の ようす
 - 2026-12-08 monzgame.com を Cloudflare に 入れた（エックスサーバーで ネームサーバーを 書きかえ）。Pages「monz」に monzgame.com・www.monzgame.com を つないだ（2つとも アクティブ）。中身は main を 公開すると 入る

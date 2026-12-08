@@ -4,7 +4,7 @@ python3 tools/site_pages.py  → site/terms.html privacy.html contact.html opera
 from pathlib import Path
 
 OPERATOR = 'MONZ 運営'          # 【仮】
-MAIL = 'contact@monzgame.com'   # 【仮】Cloudflare のメール転送で 作る 予定
+MAIL = 'contact@monzgame.com'   # 2026-12-08 Cloudflare の メール転送で 作った
 SITE = 'https://monzgame.com/'
 DATE = '2026年12月8日'
 
