@@ -127,6 +127,11 @@ const GEAR_FIT: Record<string, GearFit> = {
 };
 
 export class MonsterRig {
+  /**
+   * 武器・頭・体の 装備も 影を 落とすか(2026-12-08 オンラインで 携帯が 熱く なる 対策)。
+   * 冒険は false(装備の 3D は 1つ 2万〜4万 三角形 あり、影でも もう一度 描くので 重い。影は 体だけ。見た目は ほぼ 同じ)
+   */
+  static gearShadow = true;
   readonly root = new THREE.Group();
   /** 体全体(つぶれる・のびる・回る) */
   readonly body = new THREE.Group();
@@ -741,7 +746,7 @@ export class MonsterRig {
     mat.needsUpdate = true;
     const sk = new THREE.SkinnedMesh(og, mat);
     sk.frustumCulled = false;
-    sk.castShadow = true;
+    sk.castShadow = MonsterRig.gearShadow;
     m.parent!.add(sk);
     sk.position.copy(m.position);
     sk.quaternion.copy(m.quaternion);
@@ -864,7 +869,7 @@ export class MonsterRig {
     head.attach(holder);
     holder.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.castShadow = true;
+      if (m.isMesh) m.castShadow = MonsterRig.gearShadow;
     });
     this.headObj = holder;
     // かぶとの 中(だ円)から はみ出る 点を 中へ(元の 形は 取って おく)。
@@ -997,7 +1002,7 @@ export class MonsterRig {
     const dir = new THREE.Vector3(1, -0.35, 0.15).normalize().applyQuaternion(bq);
     holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     holder.position.copy(hand.getWorldPosition(new THREE.Vector3()));
-    holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    holder.traverse((o) => ((o as THREE.Mesh).castShadow = MonsterRig.gearShadow));
     this.root.parent?.add(holder);
     holder.updateMatrixWorld(true);
     hand.attach(holder);
@@ -1048,7 +1053,7 @@ export class MonsterRig {
     holder.scale.setScalar(len / L);
     holder.quaternion.copy(this.body.getWorldQuaternion(new THREE.Quaternion()));
     holder.position.copy(hand.getWorldPosition(new THREE.Vector3()));
-    holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    holder.traverse((o) => ((o as THREE.Mesh).castShadow = MonsterRig.gearShadow));
     this.root.parent?.add(holder);
     holder.updateMatrixWorld(true);
     hand.attach(holder);
@@ -1104,7 +1109,7 @@ export class MonsterRig {
     // 体の 前(+x)へ ふくらみ・たて
     holder.quaternion.copy(this.body.getWorldQuaternion(new THREE.Quaternion()));
     holder.position.copy(hand.getWorldPosition(new THREE.Vector3()));
-    holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    holder.traverse((o) => ((o as THREE.Mesh).castShadow = MonsterRig.gearShadow));
     this.root.parent?.add(holder);
     holder.updateMatrixWorld(true);
     hand.attach(holder);
@@ -1245,7 +1250,7 @@ export class MonsterRig {
       const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
       holder.quaternion.copy(q1);
       holder.position.copy(hc);
-      holder.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+      holder.traverse((o) => ((o as THREE.Mesh).castShadow = MonsterRig.gearShadow));
       this.root.parent?.add(holder);
       holder.updateMatrixWorld(true);
       hand.attach(holder);

@@ -2271,6 +2271,8 @@ export class DungeonView {
   private pixWas = false;
 
   constructor(canvas: HTMLCanvasElement, s: AdvState, entrant: AnimeEntrant, private model: ModelPick, pixel: { on: boolean; role?: string } | null = null) {
+    // 2026-12-08 携帯が 熱く なる 対策: 冒険では 装備(武器・頭・体)の 影を 描かない(影は 体だけ)
+    MonsterRig.gearShadow = false;
     this.pixelOpt = pixel;
     // 拳闘士は こぶしの 衝撃・剣士は 斬撃の 光
     this.fist = (pixel?.role ?? '拳闘士') === '拳闘士';
@@ -4155,11 +4157,15 @@ export class DungeonView {
         this.friendPetViews.delete(id);
       }
   }
+  /** 画面の 中か(仲間を 描くか 決める・2026-12-08 携帯が 熱く なる 対策) */
+  private viewFrustum = new THREE.Frustum();
+  private viewSphere = new THREE.Sphere(new THREE.Vector3(), 2.6);
   private friendStep(dt: number): void {
+    this.camera.updateMatrixWorld();
+    this.viewFrustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     for (const v of this.friendViews.values()) {
       const p = v.pose;
       if (!v.ready) continue;
-      v.rig.root.visible = true;
       // 装備(かわった 時だけ 読む)
       if (p.w !== v.w) {
         v.w = p.w;
@@ -4216,6 +4222,11 @@ export class DungeonView {
         f.speed = 0;
       } else v.deadT = 0;
       if (!p.dead) f.act = v.atkT < 0.35 ? { k: 'tech', id: 'punch', t: v.atkT, dir: v.face, fired: v.atkT >= W, hit: false, tx: v.x, tz: v.z, windup: W, n: 1, next: W + 0.16 } : { k: 'free' };
+      // 2026-12-08 画面の 外の 仲間は 描かない・動きの 計算も しない(影も 描かない)
+      const seen = this.viewFrustum.intersectsSphere(this.viewSphere.set(this.viewSphere.center.set(v.x, 1.1, v.z), 2.6));
+      v.rig.root.visible = seen;
+      v.label.visible = seen;
+      if (!seen) continue;
       v.rig.update(f, dt);
       v.label.position.set(v.x, 2.35, v.z);
     }
@@ -7318,6 +7329,7 @@ export class DungeonView {
    * 色(材質)と 覚えて おく 3D の 絵は 片づけない(次の 場面で すぐ 使える ように)
    */
   dispose(): void {
+    MonsterRig.gearShadow = true;
     const seen = new Set<unknown>();
     const free = (x: { dispose?: () => void } | null | undefined) => {
       if (!x || seen.has(x)) return;
