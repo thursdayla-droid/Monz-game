@@ -76,7 +76,7 @@ export class ShopScene extends Phaser.Scene {
     if (!this.textures.exists(COIN_ART_KEY)) this.load.image(COIN_ART_KEY, assetUrl(COIN_ART_FILE));
     // スクラッチ券の 絵(2026-11-17 企画者。元は design/scratch/)
     for (const k of ['coin', 'exp']) if (!this.textures.exists(`scratch:board:${k}`)) this.load.image(`scratch:board:${k}`, assetUrl(`assets/scratch/board_${k}.webp`));
-    // 幻のコーラグミの 絵(【仮】企画者の 絵が 届くまで)
+    // 幻のコーラグミの 絵(企画者 2026-12-08)
     if (!this.textures.exists(`scratch:art:${COLA_GUMMY}`)) this.load.image(`scratch:art:${COLA_GUMMY}`, assetUrl('assets/slot/cola_gummy.webp'));
     for (const k of Object.values(SCRATCH_ITEMS)) if (!this.textures.exists(`scratch:art:${k}`)) this.load.image(`scratch:art:${k}`, assetUrl(`assets/scratch/${k}.webp`));
     for (const m of SCRATCH_MARKS) if (!this.textures.exists(`scratch:${m}`)) this.load.image(`scratch:${m}`, assetUrl(scratchMarkFile(m)));

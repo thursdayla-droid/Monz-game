@@ -40,7 +40,7 @@ export const SLOT_SHOP_ITEMS: readonly SlotShopItem[] = [
   // 2026-12-08 企画者「黄金のスロット」: 3個目。1,000,000 RC・何個でも → サイバーの 家具(部屋に 飾る)。説明は【仮】・絵は【仮】
   { id: 'item3', name: '黄金のスロット', price: 1_000_000, ready: true, text: '部屋に 飾れる 黄金の 台', furniture: 'cyber_goldslot', art: 'assets/furniture/cyber_goldslot.webp' },
   // 2026-12-08 企画者「幻のコーラグミ」: 上から 4個目。3,000,000 RC。1回しか 交換できない(交換すると SOLD OUT)。
-  // お世話の アイテムに 入り、使うと なくなる。ステータスが ぜんぶ 2 上がる。絵は 企画者が 作る(届くまで【仮】の 絵)
+  // お世話の アイテムに 入り、使うと なくなる。ステータスが ぜんぶ 2 上がる。絵は 企画者(2026-12-08。元は design/slot/cola_gummy_original.png)
   { id: 'item4', name: '幻のコーラグミ', price: 3_000_000, ready: true, text: 'ステータスが ぜんぶ 2 上がる', furniture: 'cola_gummy', art: 'assets/slot/cola_gummy.webp', once: true },
   // 2026-11-17 企画者「ゆうきロボ」: 5個目(いちばん 下)。5,000,000 ロイヤルコイン → サイバーの 家具。
   // 説明は 企画者「ごはんと おかずを 一緒に 食べれない」→ 2026-11-17「少し 人見知り 克服した。」(かくし 効果は 書かない)

@@ -442,7 +442,7 @@
 - ショップの 3個目：黄金のスロット（1,000,000 RC・何個でも 交換できる）。交換すると お世話の アイテムボックスに サイバーの 家具（`cyber_goldslot`）が 入り、部屋に 飾れる。MONZ コインの ショップには 出ない。説明「部屋に 飾れる 黄金の 台」と 絵（`public/assets/furniture/cyber_goldslot.webp`）は【仮】。かくし 効果は【未確定】（企画者「あとで 決める」）。
 - 1回しか 交換できない。交換すると ショップの 値段が「SOLD OUT」に なり、もう 交換できない（ROYAL JACKPOT の 保存 `monz:slotcoin` の items に 記録）。
 - 交換すると お世話の アイテム（その他）に 入る（`cola_gummy`）。使うと「食べさせる？」→ 今の キャラの ステータスが ぜんぶ 2 上がる（上限 150 まで）。1回で なくなる。自由振り分けの 型は 変えない（自動成長の ほうに 足す）。
-- 絵は 企画者が 作る。届くまで【仮】の コーラの 形の 絵（`public/assets/slot/cola_gummy.webp`）。
+- 絵は 企画者（2026-12-08・`public/assets/slot/cola_gummy.webp`・元は `design/slot/cola_gummy_original.png`）。
 - テスト `src/core/colaGummy.test.ts`。
 
 ## CROWN RUSH（クラウンラッシュ。2026-11-19 企画者）
