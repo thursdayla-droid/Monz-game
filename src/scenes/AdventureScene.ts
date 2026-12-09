@@ -13,6 +13,9 @@ import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
 import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
 import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showDex, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { showRumor } from './advDefense';
+import { DEF_UNITS } from '../core/defense/units';
+import { defReward } from '../core/defense/sim';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
 import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
@@ -211,7 +214,7 @@ const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> |
 const OPEN_TOP = 30; // 2026-12-04 企画者「ステージ21 開けて」
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 /** 建物の 前の ボタンの 文字 */
-const SPOT_LABEL: Record<string, string> = { farmer: '話す', shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
+const SPOT_LABEL: Record<string, string> = { farmer: '話す', shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', rumor: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
 const DEV_TYPES = ['power', 'tough', 'speed', 'tech'];
 
@@ -380,7 +383,7 @@ export class AdventureScene extends Phaser.Scene {
     // 街・アジト・装備屋(戦わない 場所)。出て きた 建物の 前に 立つ
     if (rpgTest() && advPlace.kind !== 'dungeon') {
       // 牧場は ワールド3 に 行って から(確認用: W3 ためし ON でも)
-      toPlace(this.state, advPlace.kind, { ranch: this.ranchOn() });
+      toPlace(this.state, advPlace.kind, { ranch: this.ranchOn(), rumor: this.rumorOn() });
       const sp = this.state.spots?.find((x) => x.id === advPlace.from);
       if (sp) {
         this.state.player.x = sp.x;
@@ -1295,6 +1298,39 @@ export class AdventureScene extends Phaser.Scene {
     else if (sp.id === 'box') showBox(this.root, ctx, isPreview());
     else if (sp.id === 'npc') this.openHideout(false);
     else if (sp.id === 'farmer') this.openRanch();
+    else if (sp.id === 'rumor') this.openDefense();
+  }
+
+  /** うわさ好きの 女の人が いる(ワールド3 クリア＝ステージ 30 の ボスを 倒した・確認用は W3 ためし ON。2026-12-09 企画者) */
+  private rumorOn(): boolean {
+    return (loadLife().adv?.reach ?? 0) >= ALLEY_TOP * 3 || (isPreview() && !!advDev.w3);
+  }
+  /** MONZ DEFENSE(2026-12-09 企画者)。編成に 使えるのは 捕まえた ことの ある 種類(図鑑)【仮】 */
+  private openDefense(): void {
+    const dev = isPreview();
+    showRumor(this.root!, {
+      dev,
+      caught: () => {
+        const a = loadLife().adv;
+        const got = dexCaught(a?.dex, a?.pet, a?.ranch);
+        return Object.keys(DEF_UNITS).filter((k) => dev || got.has(k));
+      },
+      team: () => loadLife().adv?.def?.team ?? [],
+      saveTeam: (team) => {
+        const rec = new LifeRecord(loadLife());
+        rec.setAdv({ def: { ...(rec.adv.def ?? {}), team } });
+      },
+      art: (k) => mobArtFile(k),
+      win: () => {
+        const rec = new LifeRecord(loadLife());
+        const clears = rec.adv.def?.clears ?? 0;
+        const coins = defReward(clears);
+        rec.setAdv({ def: { ...(rec.adv.def ?? {}), clears: clears + 1 } });
+        rec.grant({ runId: `def:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, source: 'defense', coins, exp: 0 });
+        this.wallet();
+        return coins;
+      },
+    });
   }
 
   /** 牧場が ある(ワールド3 に 行った・確認用は W3 ためし ON) */

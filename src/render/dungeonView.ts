@@ -3169,6 +3169,18 @@ export class DungeonView {
       }
     }
     if (s.spots?.some((sp) => sp.id === 'farmer')) this.buildRanch();
+    if (s.spots?.some((sp) => sp.id === 'rumor')) this.buildRumor();
+  }
+
+  /** うわさ好きの 女の人(2026-12-09 企画者「ワールド3 クリアしたら 街の 左下に 女の人」)。絵は【仮】(Claude の 仮の 絵) */
+  private buildRumor(): void {
+    const tex = new THREE.TextureLoader().load(assetUrl('assets/adventure/town_rumor.webp'));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05 }));
+    sp.center.set(0.5, 0.02);
+    sp.scale.set(2.1 * (300 / 512), 2.1, 1);
+    sp.position.set(3.5 * CELL, 0, 13.5 * CELL);
+    this.scene.add(sp);
   }
 
   /**

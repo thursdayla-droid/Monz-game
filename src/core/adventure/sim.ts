@@ -1285,7 +1285,7 @@ export function newPlace(kind: PlaceKind, stats: StatBlock, level = 1, species =
   return toPlace(newAdventure(1, stats, level, [], null, species), kind);
 }
 /** 冒険の 状態を 街・アジト・装備屋に する(持ち物・装備・技は そのまま) */
-export function toPlace(s: AdvState, kind: PlaceKind, opts: { ranch?: boolean } = {}): AdvState {
+export function toPlace(s: AdvState, kind: PlaceKind, opts: { ranch?: boolean; rumor?: boolean } = {}): AdvState {
   const { floor, spots } = placeFloor(kind, opts);
   s.floor = floor;
   s.place = kind;

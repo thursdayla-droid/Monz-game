@@ -164,6 +164,8 @@ export interface AdvSave {
   ranch?: PetSave[];
   /** モンスター図鑑: 捕まえた ことの ある 雑魚の 種類(2026-12-06 企画者「捕まえた やつが 分かる ように」) */
   dex?: string[];
+  /** MONZ DEFENSE(2026-12-09): 編成(最大 6種類)と クリアした 回数。古い データには ない */
+  def?: { team?: string[]; clears?: number };
 }
 /** 手下 1体(lv・exp = 手下の レベルと 経験値。2026-12-04 企画者「モンスターも レベル 上がる ように」。古い データは Lv1) */
 export interface PetSave {
@@ -194,7 +196,12 @@ function fixAdv(raw: unknown): AdvSave {
       // techs = 自分で セットした 技(2026-12-01 企画者「セッティング したら 勝手に 変更 しないで」)
       if (o && typeof o === 'object') inv[k] = { bag: Array.isArray(o.bag) ? (renameGear(o.bag) as unknown[]) : [], gear: o.gear && typeof o.gear === 'object' ? (renameGear(o.gear) as Record<string, unknown>) : {}, quick: Array.isArray(o.quick) ? o.quick : [], ...(Array.isArray(o.techs) ? { techs: o.techs.map((t) => (typeof t === 'string' ? t : '')).slice(0, 4) } : {}), ...(typeof o.role === 'string' && o.role ? { role: o.role } : {}) };
     }
-  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), ...(typeof d.adDay === 'string' ? { adDay: d.adDay } : {}), ...(n(d.adN) ? { adN: n(d.adN) } : {}), ...(typeof d.adGachaDay === 'string' ? { adGachaDay: d.adGachaDay } : {}), ...(typeof d.adReviveDay === 'string' ? { adReviveDay: d.adReviveDay } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}) };
+  return { ...(d.intro === true ? { intro: true } : {}), ...(d.tour === true ? { tour: true } : {}), ...(n(d.reach) ? { reach: n(d.reach) } : {}), ...(n(d.gems) ? { gems: n(d.gems) } : {}), ...(typeof d.adDay === 'string' ? { adDay: d.adDay } : {}), ...(n(d.adN) ? { adN: n(d.adN) } : {}), ...(typeof d.adGachaDay === 'string' ? { adGachaDay: d.adGachaDay } : {}), ...(typeof d.adReviveDay === 'string' ? { adReviveDay: d.adReviveDay } : {}), inv, ...(Array.isArray(d.box) ? { box: renameGear(d.box) as unknown[] } : {}), ...(n(d.boxMax) ? { boxMax: n(d.boxMax) } : {}), ...(d.crownGift === true ? { crownGift: true } : {}), ...(Array.isArray(d.gifts) ? { gifts: d.gifts.filter((x): x is string => typeof x === 'string') } : {}), ...(d.soul === true ? { soul: true } : {}), ...(fixPet(d.pet) ? { pet: fixPet(d.pet)! } : {}), ...(Array.isArray(d.ranch) && d.ranch.some(fixPet) ? { ranch: d.ranch.map(fixPet).filter((x): x is PetSave => !!x).slice(0, 100) } : {}), ...(Array.isArray(d.dex) ? { dex: d.dex.filter((x): x is string => typeof x === 'string') } : {}), ...(d.def && typeof d.def === 'object' ? { def: fixDef(d.def as Record<string, unknown>) } : {}) };
+}
+function fixDef(o: Record<string, unknown>): NonNullable<AdvSave['def']> {
+  const team = Array.isArray(o.team) ? o.team.filter((x): x is string => typeof x === 'string').slice(0, 6) : undefined;
+  const clears = typeof o.clears === 'number' && isFinite(o.clears) ? Math.max(0, Math.floor(o.clears)) : 0;
+  return { ...(team ? { team } : {}), ...(clears ? { clears } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;

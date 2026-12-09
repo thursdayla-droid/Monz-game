@@ -983,14 +983,14 @@ function makeShortcut(f: Floor, roomOf: Int16Array, boss: boolean): CastleInfo['
 export type PlaceKind = 'town' | 'hideout' | 'shop';
 /** 近づくと ボタンが 出る 場所(入る・話す・回す) */
 export interface PlaceSpot {
-  id: 'shop' | 'hideout' | 'gachaW' | 'gachaG' | 'npc' | 'clerk' | 'out' | 'box' | 'farmer';
+  id: 'shop' | 'hideout' | 'gachaW' | 'gachaG' | 'npc' | 'clerk' | 'out' | 'box' | 'farmer' | 'rumor';
   x: number;
   z: number;
   r: number;
 }
 /** 街・アジト・装備屋の 地図。建物は 壁の かたまり・ガチャの 機械と カウンターは 置き物(歩けない) */
 /** opts.ranch = 街に 牧場を 出す(ワールド3 に 行った あと。2026-12-04 企画者「ワールド3 行ったら 街の 右下に 牧場」) */
-export function placeFloor(kind: PlaceKind, opts: { ranch?: boolean } = {}): { floor: Floor; spots: PlaceSpot[] } {
+export function placeFloor(kind: PlaceKind, opts: { ranch?: boolean; rumor?: boolean } = {}): { floor: Floor; spots: PlaceSpot[] } {
   const W = kind === 'town' ? 20 : kind === 'hideout' ? 9 : 12;
   const H = kind === 'town' ? 16 : kind === 'hideout' ? 16 : 11;
   const tiles = new Uint8Array(W * H);
@@ -1022,6 +1022,11 @@ export function placeFloor(kind: PlaceKind, opts: { ranch?: boolean } = {}): { f
       set(15, 11, 18, 14, PROP);
       tiles[12 * W + 13] = PROP;
       spots.push({ id: 'farmer', ...C(13, 13.3), r: 1.6 }, { id: 'farmer', ...C(12, 12), r: 1.4 });
+    }
+    // うわさ好きの 女の人(左下。2026-12-09 企画者「ワールド3 クリアしたら 街の 左下に 女の人」)→ MONZ DEFENSE
+    if (opts.rumor) {
+      tiles[13 * W + 3] = PROP;
+      spots.push({ id: 'rumor', ...C(4.3, 13), r: 1.5 }, { id: 'rumor', ...C(3, 11.8), r: 1.3 });
     }
     start = C(9.5, 11);
   } else if (kind === 'hideout') {
