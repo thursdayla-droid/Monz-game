@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ALLEY_MAP, BASE_HP, defReward, newDefense, place, sell, startWave, stepDefense, upgrade, START_POINTS, type DefState } from './sim';
-import { DEF_UNITS, upgradeCost } from './units';
+import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, newDefense, place, sell, setRally, startWave, stepDefense, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
+import { BRANCHES, DEF_UNITS, upgradeCost } from './units';
 
 const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
   for (let i = 0; i < max * 20 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
@@ -12,29 +12,84 @@ const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
   return s;
 };
 
-/** ポイントが あれば 置く・強化する 人 */
+/** ポイントが あれば 置く・強化する 人(必殺技も 使う) */
 const greedy = (team: string[]) => (s: DefState) => {
   const free = ALLEY_MAP.slots.map((_, i) => i).filter((i) => !s.towers.some((t) => t.slot === i));
   const k = team[s.towers.length % team.length];
   if (free.length && s.points >= DEF_UNITS[k].cost) place(s, k, free[(s.towers.length * 7) % free.length]);
   const low = [...s.towers].sort((a, b) => a.lv - b.lv)[0];
-  if (low && low.lv < 5 && s.points >= upgradeCost(low.kind, low.lv) + 60) upgrade(s, low.id);
+  if (low && low.lv < 5 && s.points >= upgradeCost(low.kind, low.lv) + 60) upgrade(s, low.id, low.id % 2 ? 'a' : 'b');
+  const f = s.foes[0];
+  if (f) for (let i = 0; i < DEF_SKILLS.length; i++) useSkill(s, i, foePos(s, f));
 };
 
 describe('MONZ DEFENSE(2026-12-09)', () => {
   it('置く・強化・売る', () => {
-    const s = newDefense(['slime', 'ratz']);
+    const s = newDefense(['pige', 'ratz']);
     expect(s.points).toBe(START_POINTS);
-    expect(place(s, 'pige', 0)).toBeNull(); // 編成に いない
-    const t = place(s, 'slime', 3)!;
+    expect(place(s, 'slime', 0)).toBeNull(); // 編成に いない
+    const t = place(s, 'pige', 3)!;
     expect(t).not.toBeNull();
     expect(place(s, 'ratz', 3)).toBeNull(); // うまって いる
-    expect(s.points).toBe(START_POINTS - 40);
+    expect(s.points).toBe(START_POINTS - DEF_UNITS.pige.cost);
     expect(upgrade(s, t.id)).toBe(true);
     expect(t.lv).toBe(2);
     const before = s.points;
     expect(sell(s, t.id)).toBe(true);
     expect(s.points).toBe(before + Math.floor(t.spent / 2));
+  });
+
+  it('Lv.3 は 進化を えらぶ', () => {
+    const s = newDefense(['pige']);
+    s.points = 9999;
+    const t = place(s, 'pige', 3)!;
+    upgrade(s, t.id);
+    expect(upgrade(s, t.id)).toBe(false); // えらばないと 上がらない
+    expect(upgrade(s, t.id, 'b')).toBe(true);
+    expect(t.lv).toBe(3);
+    expect(t.branch).toBe('b');
+    expect(BRANCHES.pige[1]).toBeTruthy();
+  });
+
+  it('近距離の モンスターは 道に 出て 敵を 止める', () => {
+    const s = newDefense(['slime']);
+    const t = place(s, 'slime', 2)!; // (4,2) の 上の 道
+    expect(s.soldiers.filter((m) => m.tower === t.id)).toHaveLength(2);
+    expect(setRally(s, t.id, { x: 4.5, y: 1.5 })).toBe(true);
+    startWave(s);
+    let stopped = false;
+    for (let i = 0; i < 400; i++) {
+      stepDefense(s, 0.05);
+      if (s.foes.some((f) => f.block)) stopped = true;
+    }
+    expect(stopped).toBe(true);
+  });
+
+  it('早く 呼ぶと ボーナス', () => {
+    const s = newDefense(['pige']);
+    expect(canCall(s)).toBe(true);
+    expect(startWave(s)).toBe(0); // はじめは ボーナス なし
+    s.queue.length = 0;
+    s.foes.length = 0;
+    stepDefense(s, 0.05); // WAVE 1 を 守った
+    expect(s.phase).toBe('ready');
+    expect(earlyBonus(s)).toBe(Math.ceil(WAVE_GAP) * 2);
+    const p = s.points;
+    expect(startWave(s)).toBeGreaterThan(0);
+    expect(s.points).toBeGreaterThan(p);
+  });
+
+  it('カミナリで 敵が へる・待ち 時間', () => {
+    const s = newDefense(['pige']);
+    startWave(s);
+    for (let i = 0; i < 100; i++) stepDefense(s, 0.05);
+    const f = s.foes[0];
+    s.skillCd[0] = 0;
+    expect(useSkill(s, 0, foePos(s, f))).toBe(true);
+    expect(useSkill(s, 0, foePos(s, f))).toBe(false);
+    const hp = f.hp;
+    for (let i = 0; i < 12; i++) stepDefense(s, 0.05);
+    expect(f.hp).toBeLessThan(hp);
   });
 
   it('何も 置かないと 負け', () => {
@@ -44,7 +99,7 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
   });
 
   it('ちゃんと 置けば 10 WAVE で ボスまで 勝てる', () => {
-    const team = ['slime', 'ratz', 'pige', 'batz', 'ghost', 'spider'];
+    const team = ['slime', 'pige', 'batz', 'ghost', 'spider', 'skele'];
     const s = run(newDefense(team, 7), greedy(team));
     expect(s.phase).toBe('won');
     expect(s.wave).toBe(10);

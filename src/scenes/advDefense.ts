@@ -7,8 +7,8 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { DEF_FOES, foePos, newDefense, place, sell, slotPos, startWave, stepDefense, towerRange, upgrade, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
-import { DEF_MAX_LV, DEF_UNITS, TEAM_MAX, upgradeCost } from '../core/defense/units';
+import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, needsBranch, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerRange, unitOf, upgrade, useSkill, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
+import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, TEAM_MAX, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
   /** 編成に 使える 種類(捕まえた ことの ある・数字の ある 種類) */
@@ -122,9 +122,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       <span style="flex:1"></span>
       <button class="spd" style="${BTN};background:#7ad8ff;padding:4px 10px;font-size:13px">×1</button>
       <button class="start" style="${BTN};background:#ffd23a;padding:4px 12px;font-size:14px">WAVE 開始</button></div>
-    <canvas style="position:absolute;left:0;top:calc(env(safe-area-inset-top) + 48px);width:100%;height:calc(100% - env(safe-area-inset-top) - 48px - 78px);touch-action:none"></canvas>
-    <div class="info" style="position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 52px);display:none;background:#1c1428ee;border:2px solid #ffd23a;border-radius:12px;padding:6px 10px;font-weight:900;font-size:13px;white-space:nowrap;z-index:2"></div>
-    <div class="bar" style="position:absolute;left:0;right:0;bottom:0;height:76px;padding:4px calc(env(safe-area-inset-right) + 10px) 4px calc(env(safe-area-inset-left) + 10px);display:flex;gap:6px;align-items:center;justify-content:center;background:#0b0712"></div>`;
+    <canvas style="position:absolute;left:calc(env(safe-area-inset-left) + 132px);top:calc(env(safe-area-inset-top) + 46px);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 280px);height:calc(100% - env(safe-area-inset-top) - 50px);touch-action:none"></canvas>
+    <div class="skl" style="position:absolute;left:calc(env(safe-area-inset-left) + 6px);top:calc(env(safe-area-inset-top) + 48px);width:122px;display:flex;gap:6px;justify-content:center"></div>
+    <div class="info" style="position:absolute;left:calc(env(safe-area-inset-left) + 4px);top:calc(env(safe-area-inset-top) + 122px);width:124px;bottom:6px;overflow:auto;display:none;background:#1c1428ee;border:2px solid #ffd23a;border-radius:12px;padding:6px;font-weight:900;font-size:12px;text-align:center;line-height:1.5;z-index:2"></div>
+    <div class="bar" style="position:absolute;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 48px);width:138px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start"></div>`;
   const $ = <T extends HTMLElement>(q: string) => ov.querySelector(q) as T;
   const cv = $<HTMLCanvasElement>('canvas');
   const ctx = cv.getContext('2d')!;
@@ -141,6 +142,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   };
   const art = (k: string) => (k === 'troll' ? 'assets/adventure/mob_troll.webp' : io.art(k));
   let pick = ''; // えらんで いる モンスター(置く 前)
+  /** 次に 地図を さわった 時: 集合場所を 決める・必殺技を 使う */
+  let mode: '' | 'rally' | 'skill0' | 'skill1' = '';
   let sel = 0; // えらんで いる 置いた モンスター(id)
   let speed = 1;
   let fx: Fx[] = [];
@@ -149,19 +152,39 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
 
   // 下の 札(編成)
   const bar = $('.bar');
+  const skl = $('.skl');
   const drawBar = () => {
+    const skills = DEF_SKILLS.map((_k, i) => {
+      const cd = Math.ceil(s.skillCd[i]);
+      const on = mode === `skill${i}`;
+      return `<button class="sk" data-i="${i}" style="position:relative;width:56px;height:56px;border-radius:50%;border:3px solid ${on ? '#fff' : cd ? '#ffffff40' : '#ffd23a'};background:${i ? '#7ad86a' : '#9b5cff'};opacity:${cd ? 0.5 : 1};color:#16101c;font:900 11px ${F};line-height:1.2;padding:2px">${i ? '🟣<br>おたすけ' : '⚡<br>カミナリ'}${cd ? `<b style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;text-shadow:0 0 4px #000">${cd}</b>` : ''}</button>`;
+    }).join('');
+    skl.innerHTML = skills;
     bar.innerHTML = team
       .map((k) => {
         const u = DEF_UNITS[k];
         const ok = s.points >= u.cost;
         const a = io.art(k);
-        return `<button class="cd" data-k="${k}" style="position:relative;width:64px;height:66px;border-radius:10px;border:3px solid ${pick === k ? '#ffd23a' : '#ffffff40'};background:${pick === k ? '#ffd23a44' : '#2a2040'};opacity:${ok ? 1 : 0.45};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:${F};padding:0">${a ? `<img src="${assetUrl(a)}" style="width:42px;height:42px;object-fit:contain;pointer-events:none">` : ''}<b style="font-size:12px;color:#ffd23a">⭐${u.cost}</b></button>`;
+        return `<button class="cd" data-k="${k}" style="position:relative;width:66px;height:72px;border-radius:10px;border:3px solid ${pick === k ? '#ffd23a' : '#ffffff40'};background:${pick === k ? '#ffd23a44' : '#2a2040'};opacity:${ok ? 1 : 0.45};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:${F};padding:0">${a ? `<img src="${assetUrl(a)}" style="width:42px;height:42px;object-fit:contain;pointer-events:none">` : ''}<b style="font-size:12px;color:#ffd23a">⭐${u.cost}</b></button>`;
       })
       .join('');
+    skl.querySelectorAll<HTMLButtonElement>('.sk').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        if (s.skillCd[i] > 0) return audio.se('tap', { pitch: 0.7 });
+        mode = mode === `skill${i}` ? '' : (`skill${i}` as 'skill0' | 'skill1');
+        pick = '';
+        sel = 0;
+        audio.se('tap');
+        drawBar();
+        drawInfo();
+      }),
+    );
     bar.querySelectorAll<HTMLButtonElement>('.cd').forEach((b) =>
       b.addEventListener('click', () => {
         const k = b.dataset.k!;
         pick = pick === k ? '' : k;
+        mode = '';
         sel = 0;
         audio.se('tap');
         drawBar();
@@ -173,20 +196,54 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   const info = $('.info');
   const drawInfo = () => {
     const t = s.towers.find((x) => x.id === sel);
-    if (pick) {
+    if (mode === 'skill0' || mode === 'skill1') {
+      const k = DEF_SKILLS[mode === 'skill0' ? 0 : 1];
+      info.style.display = 'block';
+      info.innerHTML = `${k.name}：${k.note}　→ 地図を さわる`;
+    } else if (mode === 'rally') {
+      info.style.display = 'block';
+      info.innerHTML = '青い 円の 中の 道を さわって 集合場所を 決める';
+    } else if (pick) {
       const u = DEF_UNITS[pick];
       info.style.display = 'block';
       info.innerHTML = `${u.name}（⭐${u.cost}）${u.note}　→ 光る 場所を さわって 置く`;
     } else if (t) {
-      const u = DEF_UNITS[t.kind];
+      const u = unitOf(t);
       const max = t.lv >= DEF_MAX_LV;
       const cost = max ? 0 : upgradeCost(t.kind, t.lv);
+      const can = !max && s.points >= cost;
+      const name = t.branch ? BRANCHES[t.kind]?.[t.branch === 'a' ? 0 : 1] ?? u.name : u.name;
+      const small = `${BTN};padding:3px 6px;font-size:12px;width:100%;margin-top:4px;border-width:2px`;
+      // Lv.3 に する 時は 進化を 2つから えらぶ(2026-12-09 企画者「Lv.3 で 進化」)
+      const up = max
+        ? `<button style="${small};background:#6a5a7a" disabled>Lv.MAX</button>`
+        : needsBranch(t)
+          ? (['a', 'b'] as const).map((b, i) => `<button class="br" data-b="${b}" style="${small};background:${can ? (i ? '#7ad8ff' : '#ffd23a') : '#6a5a7a'}">進化：${BRANCHES[t.kind]?.[i] ?? b}<small style="display:block;font-size:11px">${branchNote(t.kind, b)} ⭐${cost}</small></button>`).join(' ')
+          : `<button class="up" style="${small};background:${can ? '#ffd23a' : '#6a5a7a'}">強化 ⭐${cost}</button>`;
       info.style.display = 'block';
-      info.innerHTML = `${u.name} Lv.${t.lv}　<button class="up" style="${BTN};background:${!max && s.points >= cost ? '#ffd23a' : '#6a5a7a'};padding:3px 9px;font-size:13px" ${max ? 'disabled' : ''}>${max ? 'Lv.MAX' : `強化 ⭐${cost}`}</button> <button class="sl" style="${BTN};background:#ff9a9a;padding:3px 9px;font-size:13px">売る +${Math.floor(t.spent / 2)}</button>`;
+      info.innerHTML = `${name}<br>Lv.${t.lv}${up} ${u.block ? `<button class="ra" style="${small};background:#8aff9a">集合場所</button>` : ''} <button class="sl" style="${small};background:#ff9a9a">売る +${Math.floor(t.spent / 2)}</button>`;
+      const doUp = (b?: 'a' | 'b') => {
+        if (upgrade(s, t.id, b)) {
+          audio.se('select');
+          const p = slotPos(s, t.slot);
+          fx.push({ t: 0, max: 0.5, draw: (c, k) => ring(c, p, 0.3 + k * 0.8, `rgba(255,255,255,${1 - k})`, 5) });
+        } else audio.se('tap', { pitch: 0.7 });
+        drawInfo();
+      };
       info.querySelector('.up')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (upgrade(s, t.id)) audio.se('select');
-        else audio.se('tap', { pitch: 0.7 });
+        doUp();
+      });
+      info.querySelectorAll<HTMLButtonElement>('.br').forEach((b) =>
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          doUp(b.dataset.b as 'a' | 'b');
+        }),
+      );
+      info.querySelector('.ra')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mode = 'rally';
+        audio.se('tap');
         drawInfo();
       });
       info.querySelector('.sl')!.addEventListener('click', (e) => {
@@ -221,6 +278,22 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     const r = cv.getBoundingClientRect();
     const mx = (e.clientX - r.left - ox) / tile;
     const my = (e.clientY - r.top - oy) / tile;
+    if (mode === 'rally') {
+      if (setRally(s, sel, { x: mx, y: my })) audio.se('select');
+      else audio.se('tap', { pitch: 0.7 });
+      mode = '';
+      drawInfo();
+      return;
+    }
+    if (mode === 'skill0' || mode === 'skill1') {
+      const i = mode === 'skill0' ? 0 : 1;
+      if (useSkill(s, i, { x: mx, y: my })) audio.se('select');
+      else audio.se('tap', { pitch: 0.7 });
+      mode = '';
+      drawBar();
+      drawInfo();
+      return;
+    }
     const slot = s.map.slots.findIndex((p) => Math.hypot(p.x - mx, p.y - my) < 0.62);
     const here = s.towers.find((t) => t.slot === slot);
     if (slot >= 0 && here) {
@@ -248,6 +321,18 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     c.lineWidth = w;
     c.stroke();
   };
+  const banner = (c: CanvasRenderingContext2D, msg: string, k: number) => {
+    const r = cv.getBoundingClientRect();
+    c.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.8 ? (1 - k) / 0.2 : 1;
+    c.font = `900 ${Math.round(tile * 0.7)}px ${F}`;
+    c.textAlign = 'center';
+    c.lineWidth = 6;
+    c.strokeStyle = '#16101c';
+    c.strokeText(msg, r.width / 2, r.height * 0.45);
+    c.fillStyle = '#ffd23a';
+    c.fillText(msg, r.width / 2, r.height * 0.45);
+    c.globalAlpha = 1;
+  };
   const COL: Record<string, string> = { single: '#fff6a0', circle: '#b88aff', fan: '#e8e8e8', line: '#7ad8ff', nova: '#8aff9a', chain: '#9ae8ff', buff: '#ffb0e0' };
   const onEvent = (e: DefEvent) => {
     if (e.kind === 'shot') {
@@ -271,8 +356,21 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       else {
         fx.push({
           t: 0,
-          max: e.attack === 'line' ? 0.2 : 0.14,
+          max: e.attack === 'line' ? 0.2 : 0.18,
           draw: (c, k) => {
+            if (e.attack === 'single') {
+              // 弾が 飛んで いく
+              const x = X(e.from) + (X(e.to) - X(e.from)) * k;
+              const y = Y(e.from) + (Y(e.to) - Y(e.from)) * k - Math.sin(k * Math.PI) * tile * 0.3;
+              c.beginPath();
+              c.arc(x, y, tile * 0.1, 0, Math.PI * 2);
+              c.fillStyle = col;
+              c.fill();
+              c.strokeStyle = '#16101c';
+              c.lineWidth = 2;
+              c.stroke();
+              return;
+            }
             const end = e.attack === 'line' ? { x: e.from.x + (e.to.x - e.from.x) * 1.6, y: e.from.y + (e.to.y - e.from.y) * 1.6 } : e.to;
             c.beginPath();
             c.moveTo(X(e.from), Y(e.from));
@@ -300,7 +398,49 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     } else if (e.kind === 'leak') {
       audio.se('tap', { pitch: 0.5 });
       ov.animate?.([{ background: '#5a1020' }, { background: '#140e1c' }], { duration: 300 });
-    } else if (e.kind === 'wave') audio.se('select');
+    } else if (e.kind === 'wave') {
+      audio.se('select');
+      const msg = e.bonus ? `WAVE ${e.wave}！ 早よび ⭐+${e.bonus}` : `WAVE ${e.wave}${e.wave === s.waves.length ? ' ボスが 来る！' : ''}`;
+      fx.push({ t: 0, max: 1.6, draw: (c, k) => banner(c, msg, k) });
+    } else if (e.kind === 'thunder') {
+      audio.se('koBlast');
+      fx.push({
+        t: 0,
+        max: 0.5,
+        draw: (c, k) => {
+          c.globalAlpha = 1 - k;
+          c.fillStyle = '#fff6a0';
+          c.beginPath();
+          c.arc(X(e.at), Y(e.at), THUNDER_R * tile * (0.6 + k * 0.4), 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = '#ffd23a';
+          c.lineWidth = 6;
+          c.beginPath();
+          c.moveTo(X(e.at) + tile * 0.4, Y(e.at) - tile * 4);
+          c.lineTo(X(e.at) - tile * 0.3, Y(e.at) - tile * 1.6);
+          c.lineTo(X(e.at) + tile * 0.2, Y(e.at) - tile * 1.4);
+          c.lineTo(X(e.at), Y(e.at));
+          c.stroke();
+          c.globalAlpha = 1;
+        },
+      });
+    } else if (e.kind === 'help') {
+      audio.se('select');
+      fx.push({ t: 0, max: 0.5, draw: (c, k) => ring(c, e.at, 0.2 + k, `rgba(138,255,154,${1 - k})`, 4) });
+    } else if (e.kind === 'melee') {
+      fx.push({
+        t: 0,
+        max: 0.15,
+        draw: (c, k) => {
+          c.strokeStyle = `rgba(255,255,255,${1 - k})`;
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(X(e.at) - tile * 0.25, Y(e.at) - tile * 0.25 + k * tile * 0.3);
+          c.lineTo(X(e.at) + tile * 0.25, Y(e.at) + tile * 0.05 + k * tile * 0.3);
+          c.stroke();
+        },
+      });
+    } else if (e.kind === 'soldierDown') fx.push({ t: 0, max: 0.4, draw: (c, k) => ring(c, e.at, 0.15 + k * 0.4, `rgba(255,106,106,${1 - k})`, 3) });
     else if (e.kind === 'won' || e.kind === 'lost') end(e.kind === 'won');
   };
 
@@ -348,7 +488,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     audio.se('tap');
   });
   $('.start').addEventListener('click', () => {
-    if (startWave(s)) audio.se('select');
+    if (startWave(s) >= 0) audio.se('select');
   });
 
   const draw = () => {
@@ -404,6 +544,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.stroke();
       ctx.setLineDash([]);
     });
+    // カミナリが 落ちる 所(予告)
+    for (const k of s.strikes) ring(ctx, k, THUNDER_R, '#ffd23a', 3);
     // 攻撃範囲(えらんだ 時)
     if (t0) {
       const p = slotPos(s, t0.slot);
@@ -412,6 +554,22 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.fillStyle = 'rgba(122,216,255,0.15)';
       ctx.fill();
       ring(ctx, p, towerRange(t0), '#7ad8ff', 2);
+      // 集合場所の 旗
+      if (t0.rally) {
+        const r = t0.rally;
+        ctx.strokeStyle = '#16101c';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(X(r), Y(r));
+        ctx.lineTo(X(r), Y(r) - tile * 0.6);
+        ctx.stroke();
+        ctx.fillStyle = '#8aff9a';
+        ctx.beginPath();
+        ctx.moveTo(X(r), Y(r) - tile * 0.6);
+        ctx.lineTo(X(r) + tile * 0.35, Y(r) - tile * 0.48);
+        ctx.lineTo(X(r), Y(r) - tile * 0.36);
+        ctx.fill();
+      }
     }
     // 置いた モンスター
     for (const t of s.towers) {
@@ -436,6 +594,26 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.strokeText(`Lv${t.lv}`, X(p), Y(p) + tile * 0.48);
       ctx.fillStyle = '#fff';
       ctx.fillText(`Lv${t.lv}`, X(p), Y(p) + tile * 0.48);
+    }
+    // 足止めの 兵(道の 上)
+    for (const m of s.soldiers) {
+      if (m.deadT > 0) continue;
+      const g = im(io.art(m.kind));
+      const h = tile * 0.72;
+      ctx.beginPath();
+      ctx.ellipse(X(m), Y(m) + h * 0.32, h * 0.38, h * 0.13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = m.life !== undefined ? 'rgba(138,255,154,0.55)' : 'rgba(122,216,255,0.55)';
+      ctx.fill();
+      if (g) {
+        const w = (h * g.naturalWidth) / g.naturalHeight;
+        ctx.drawImage(g, X(m) - w / 2, Y(m) - h * 0.62, w, h);
+      }
+      const bw = tile * 0.42;
+      const by = Y(m) - h * 0.7;
+      ctx.fillStyle = '#16101c';
+      ctx.fillRect(X(m) - bw / 2 - 1, by - 1, bw + 2, 5);
+      ctx.fillStyle = '#7ad8ff';
+      ctx.fillRect(X(m) - bw / 2, by, (bw * Math.max(0, m.hp)) / m.maxHp, 3);
     }
     // 敵
     for (const f of s.foes) {
@@ -471,8 +649,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     $('.hp').textContent = `❤ ${s.baseHp}`;
     $('.pt').textContent = `⭐ ${s.points}`;
     const st = $('.start');
-    st.style.display = s.phase === 'ready' ? 'inline-block' : 'none';
-    st.textContent = s.wave === 0 ? 'WAVE 開始' : `次の WAVE ${Math.ceil(s.wait)}`;
+    // 早く 呼ぶと ボーナス(2026-12-09 企画者)
+    st.style.display = canCall(s) ? 'inline-block' : 'none';
+    const eb = earlyBonus(s);
+    st.textContent = s.wave === 0 ? 'WAVE 開始' : s.phase === 'ready' ? `次の WAVE ${Math.ceil(s.wait)}秒 ⭐+${eb}` : `次を 呼ぶ ⭐+${eb}`;
   };
 
   let raf = 0;
@@ -489,7 +669,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     }
     for (const e of fx) e.t += dt;
     fx = fx.filter((e) => e.t < e.max);
-    const key = `${s.points}|${pick}`;
+    const key = `${s.points}|${pick}|${mode}|${s.skillCd.map(Math.ceil).join(',')}`;
     if (key !== barKey) {
       barKey = key;
       drawBar();
