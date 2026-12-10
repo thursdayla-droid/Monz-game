@@ -9,7 +9,7 @@ import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
 import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
-import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, TEAM_MAX, upgradeCost } from '../core/defense/units';
+import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
   /** 編成に 使える 種類(捕まえた ことの ある・数字の ある 種類) */
@@ -130,6 +130,11 @@ const CSS = `
 .def .pnl{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 6px;border-radius:10px;background:linear-gradient(#4a3a2c,#2a1f17);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #8a6c4a,0 3px 0 #0008;font:900 17px ${F};color:#fff;text-shadow:0 2px 0 #000}
 .def .coin{display:inline-block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c0,#ffcc22 45%,#c98a00);border:2px solid #5a3a00;box-sizing:border-box;flex:none}
 .def .rbtn{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:14px;background:linear-gradient(#6a5238,#33261a);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #b08c5c,0 4px 0 #000a;display:flex;align-items:center;justify-content:center;padding:0;color:#fff;font:900 22px ${F};text-shadow:0 2px 0 #000}
+.def .rbtn{flex-direction:column;gap:1px}
+.def .rbtn .lb{font-size:11px;line-height:1;color:#ffe9a0}
+.def .rbtn.on .lb{color:#16101c;text-shadow:none}
+.def .st{display:grid;grid-template-columns:auto auto;gap:0 8px;text-align:left;font-size:12px;margin-top:3px}
+.def .st .up{color:#8aff9a}
 .def .rbtn img{width:46px;height:46px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 0 #0008)}
 .def .rbtn.off{background:linear-gradient(#3a3036,#1e1a1e);box-shadow:inset 0 0 0 2px #5a5058,0 4px 0 #000a}
 .def .rbtn.off img{filter:grayscale(1) brightness(.55)}
@@ -147,6 +152,31 @@ const CSS = `
 @keyframes defpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 `;
 
+/** 強さの 数字(バトル中の Lv と 進化 込み) */
+function statsOf(kind: string, lv: number, br?: 'a' | 'b'): [string, number, string][] {
+  const u = unitWithBranch(kind, br);
+  const g = guardOf(u);
+  const out: [string, number, string][] = [];
+  if (u.attack === 'buff') out.push(['味方の 攻撃', Math.round(((u.buff ?? 1) + 0.05 * (lv - 1)) * 100) / 100, '倍']);
+  else out.push(['攻撃', Math.round(u.atk * lvAtk(lv)), '']);
+  out.push(['範囲', Math.round(u.range * lvRange(lv) * 10) / 10, '']);
+  out.push(['体力', Math.round(g.hp * (1 + 0.2 * (lv - 1))), g.n > 1 ? ` ×${g.n}体` : '']);
+  if (u.attack !== 'buff') out.push(['攻撃の間', Math.round(u.every * 100) / 100, '秒']);
+  return out;
+}
+/** 今 → 次 の 表(上がる 所は 緑) */
+function statTable(k0: string, lv0: number, b0: 'a' | 'b' | undefined, k1: string, lv1: number, b1: 'a' | 'b' | undefined): string {
+  const a = statsOf(k0, lv0, b0);
+  const b = statsOf(k1, lv1, b1);
+  return `<div class="st">${a
+    .map(([name, v, unit], i) => {
+      const [, w, unit2] = b[i];
+      const same = v === w && unit === unit2;
+      return `<span>${name}</span><span>${same ? `${v}${unit}` : `${v}${unit} → <b class="up">${w}${unit2}</b>`}</span>`;
+    })
+    .join('')}</div>`;
+}
+
 /** バトル */
 export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): void {
   const ov = overlay(root);
@@ -158,7 +188,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   const SB = 'env(safe-area-inset-bottom)';
   ov.innerHTML = `<style>${CSS}</style>
     <canvas style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas>
-    <div class="lay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>
+    <div class="lay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4"></div>
     <div style="position:absolute;left:calc(${SL} + 8px);top:calc(${ST} + 6px);display:flex;flex-direction:column;gap:5px;pointer-events:none">
       <div style="display:flex;gap:6px"><div class="pnl"><span style="color:#ff5a6a;font-size:19px">❤</span><b class="hp"></b></div><div class="pnl"><span class="coin"></span><b class="pt"></b></div></div>
       <div class="pnl" style="align-self:flex-start"><span style="font-size:15px">💀</span><b class="wv" style="font-size:15px"></b></div></div>
@@ -492,10 +522,24 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     const tip = (t: string) => {
       const d = document.createElement('div');
       d.className = 'tip';
-      d.style.left = `${cx}px`;
-      d.style.top = cy - R - 92 > 0 ? `${cy - R - 92}px` : `${cy + R + 26}px`;
       d.innerHTML = t;
       lay.appendChild(d);
+      // ボタンに かぶらない 所(上 → 下 → よこ)。画面から はみ出さない
+      const w = d.offsetWidth;
+      const h = d.offsetHeight;
+      const gap = R + 34;
+      let left = cx;
+      let top: number;
+      if (cy - gap - h > 4) top = cy - gap - h;
+      else if (cy + gap + h < vh - 4) top = cy + gap;
+      else {
+        left = cx + gap + w / 2 < vw - 4 ? cx + gap + w / 2 : cx - gap - w / 2;
+        top = cy - h / 2;
+      }
+      left = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, left));
+      top = Math.max(4, Math.min(vh - h - 4, top));
+      d.style.left = `${left}px`;
+      d.style.top = `${top}px`;
     };
     const here = s.towers.find((t) => t.slot === ring!.slot);
     if (!here) {
@@ -552,36 +596,39 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         ring = null;
       } else audio.se('tap', { pitch: 0.7 });
     };
-    if (max) add(-Math.PI / 2, '<span style="font-size:15px">MAX</span>', 'off', () => {});
+    // ボタンに 文字を つける(2026-12-10 企画者「どこを 押すか 分かりづらい」)
+    const lb = (t: string) => `<span class="lb">${t}</span>`;
+    if (max) add(-Math.PI / 2, `<span style="font-size:15px">MAX</span>${lb('最大')}`, 'off', () => {});
     else if (needsBranch(here))
       (['a', 'b'] as const).forEach((b, i) =>
-        add(-Math.PI / 2 + (i ? 0.62 : -0.62), `<span style="font-size:${i ? 20 : 24}px">${i ? '✦' : '⚔'}</span>${coinTag(cost, can)}${ring!.pick === `br${b}` && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring!.pick === `br${b}` ? 'on' : ''}`, () => confirm(`br${b}`, () => doUp(b))),
+        add(-Math.PI / 2 + (i ? 0.62 : -0.62), `<span style="font-size:${i ? 18 : 20}px">${i ? '✦' : '⚔'}</span>${lb(i ? '進化B' : '進化A')}${coinTag(cost, can)}${ring!.pick === `br${b}` && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring!.pick === `br${b}` ? 'on' : ''}`, () => confirm(`br${b}`, () => doUp(b))),
       );
-    else add(-Math.PI / 2, `<span>⬆</span>${coinTag(cost, can)}${ring.pick === 'up' && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring.pick === 'up' ? 'on' : ''}`, () => confirm('up', () => doUp()));
-    add(Math.PI, '<span>🚩</span>', '', () => {
+    else add(-Math.PI / 2, `<span style="font-size:18px">⬆</span>${lb('強化')}${coinTag(cost, can)}${ring.pick === 'up' && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring.pick === 'up' ? 'on' : ''}`, () => confirm('up', () => doUp()));
+    add(Math.PI, `<span style="font-size:18px">🚩</span>${lb('集合')}`, '', () => {
       mode = 'rally';
       rallyOf = here.id;
       ring = null;
       audio.se('tap');
       drawRing();
     });
-    add(Math.PI / 2, `<span style="font-size:20px">💰</span>${coinTag(Math.floor(here.spent / 2))}${ring.pick === 'sell' ? '<span class="ok">✔</span>' : ''}`, ring.pick === 'sell' ? 'on' : '', () =>
+    add(Math.PI / 2, `<span style="font-size:17px">💰</span>${lb('売る')}${coinTag(Math.floor(here.spent / 2))}${ring.pick === 'sell' ? '<span class="ok">✔</span>' : ''}`, ring.pick === 'sell' ? 'on' : '', () =>
       confirm('sell', () => {
         sell(s, here.id);
         audio.se('back');
         ring = null;
       }),
     );
+    // 何が どれだけ 強く なるか(2026-12-10 企画者「何が 強くなるか 分かりづらい」)
     const p = ring.pick;
-    tip(
-      p === 'bra' || p === 'brb'
-        ? `<b style="color:#ffd23a">進化：${BRANCHES[here.kind]?.[p === 'bra' ? 0 : 1]}</b><br><small>${branchNote(here.kind, p === 'bra' ? 'a' : 'b')}・もう一度 さわる</small>`
-        : p === 'up'
-          ? `<b style="color:#ffd23a">Lv.${here.lv} → ${here.lv + 1}</b><br><small>強く なる・もう一度 さわる</small>`
-          : p === 'sell'
-            ? '<b>売る</b><br><small>もう一度 さわる</small>'
-            : `<b style="color:#ffd23a">${name}</b> Lv.${here.lv}<br><small>${u.note}${needsBranch(here) ? '・Lv.3 で 進化を えらぶ' : ''}</small>`,
-    );
+    const again = '<br><small style="color:#ffd23a">もう一度 さわると 決まる</small>';
+    if (p === 'sell') tip(`<b>売る</b>（コインが 半分 もどる）${again}`);
+    else if (max) tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv}（最大）${statTable(here.kind, here.lv, here.branch, here.kind, here.lv, here.branch)}`);
+    else if (needsBranch(here)) {
+      // 進化は 2つを ならべて 見せる(2026-12-10 企画者「進化の ⚔ と ✦ が 分かりづらい」)
+      const col = (b: 'a' | 'b', i: number) =>
+        `<div style="flex:1;padding:4px 6px;border-radius:8px;border:2px solid ${p === `br${b}` ? '#ffd23a' : '#ffffff33'};background:${p === `br${b}` ? '#ffd23a22' : 'transparent'}"><b style="color:${i ? '#7ad8ff' : '#ffd23a'}">${i ? '✦ 進化B' : '⚔ 進化A'}</b><br>${BRANCHES[here.kind]?.[i] ?? ''}<br><small>${branchNote(here.kind, b)}</small>${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, b)}</div>`;
+      tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → Lv.${here.lv + 1}：進化を 1つ えらぶ<div style="display:flex;gap:6px;margin-top:4px;white-space:normal;width:300px;font-size:12px">${col('a', 0)}${col('b', 1)}</div>${p ? again : ''}`);
+    } else tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → <b style="color:#8aff9a">Lv.${here.lv + 1}</b>　⬆強化 で こう なる${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, here.branch)}${p === 'up' ? again : ''}`);
   };
 
   // ── さわる(ドラッグで 地図を 動かす・タップで 置く/えらぶ)
@@ -965,7 +1012,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   });
   let callKey = '';
   const placeCall = () => {
-    const show = canCall(s) && !done;
+    // 輪の メニューを 開いて いる 間は かくす(ボタンに かぶらない ように)
+    const show = canCall(s) && !done && !ring;
     call.style.display = show ? 'block' : 'none';
     if (!show) return;
     const E = pathAt(s, 1.4);
