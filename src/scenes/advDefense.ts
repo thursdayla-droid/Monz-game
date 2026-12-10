@@ -652,8 +652,21 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     c.globalAlpha = 1;
   };
   const COL: Record<string, string> = { single: '#fff6a0', circle: '#b88aff', fan: '#e8e8e8', line: '#7ad8ff', nova: '#8aff9a', chain: '#9ae8ff', buff: '#ffb0e0' };
+  // ── 向き(2026-12-10 企画者「移動方向と 攻撃方向に ちゃんと 向いて」)。絵は 右向き か 正面 → 左へ 行く 時は 左右反転
+  const face = new Map<string, number>();
+  const look = (key: string, dx: number) => {
+    if (Math.abs(dx) > 0.03) face.set(key, dx > 0 ? 1 : -1);
+    return face.get(key) ?? 1;
+  };
+  /** 撃った 相手(兵の 向き) */
+  const aim = new Map<number, { x: number; y: number; t: number }>();
+  /** 攻撃の ふみこみ(兵・敵) */
+  const lunge = new Map<string, { x: number; y: number; t: number }>();
   const onEvent = (e: DefEvent) => {
     if (e.kind === 'shot') {
+      aim.set(e.tower, { x: e.to.x, y: e.to.y, t: s.t });
+      const m = s.soldiers.find((x) => x.tower === e.tower && x.deadT <= 0);
+      if (m) lunge.set(`s${m.id}`, { x: e.to.x, y: e.to.y, t: s.t });
       const col = COL[e.attack] ?? '#fff';
       if (e.attack === 'nova') fx.push({ t: 0, max: 0.3, draw: (c, k) => ringFx(c, e.from, DEF_UNITS[e.unit].range * k, col, 3) });
       else if (e.attack === 'chain')
@@ -779,7 +792,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     } else if (e.kind === 'help') {
       audio.se('select');
       fx.push({ t: 0, max: 0.5, draw: (c, k) => ringFx(c, e.at, 0.2 + k, `rgba(138,255,154,${1 - k})`, 4) });
+    } else if (e.kind === 'foeHit') {
+      lunge.set(`f${e.foe}`, { x: e.at.x, y: e.at.y, t: s.t });
     } else if (e.kind === 'melee') {
+      lunge.set(`s${e.by}`, { x: e.at.x, y: e.at.y, t: s.t });
       fx.push({
         t: 0,
         max: 0.16,
@@ -993,13 +1009,30 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     type Ent = { y: number; draw: () => void };
     const ents: Ent[] = [];
     const now = s.t;
+    /** 攻撃の ふみこみ(相手の ほうへ 少し 出る) */
+    const step = (key: string, p: Pt) => {
+      const l = lunge.get(key);
+      if (!l) return { x: 0, y: 0 };
+      const k = (now - l.t) / 0.18;
+      if (k >= 1 || k < 0) {
+        lunge.delete(key);
+        return { x: 0, y: 0 };
+      }
+      const dx = l.x - p.x;
+      const dy = l.y - p.y;
+      const L = Math.hypot(dx, dy) || 1;
+      const a = Math.sin(k * Math.PI) * tile * 0.2;
+      return { x: (dx / L) * a, y: (dy / L) * a };
+    };
     for (const m of s.soldiers) {
       if (m.deadT > 0) continue;
       ents.push({
         y: m.y,
         draw: () => {
-          const x = X(m);
-          const y = Y(m);
+          const key = `s${m.id}`;
+          const o = step(key, m);
+          const x = X(m) + o.x;
+          const y = Y(m) + o.y;
           const h = tile * 0.82;
           const moving = Math.hypot(m.hx - m.x, m.hy - m.y) > 0.05 || m.foe;
           const bob = moving ? Math.abs(Math.sin(now * 10 + m.id)) * tile * 0.08 : Math.sin(now * 3 + m.id) * tile * 0.02;
@@ -1010,8 +1043,11 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           ctx.strokeStyle = m.life !== undefined ? '#8aff9a' : '#7ad8ff';
           ctx.lineWidth = 2;
           ctx.stroke();
+          // 向き: 戦って いる 敵 → 撃った 相手 → 歩いて いる 方向
           const foe = m.foe ? s.foes.find((f) => f.id === m.foe) : undefined;
-          const flip = foe ? foePos(s, foe).x > m.x : false;
+          const a = aim.get(m.tower);
+          const dx = foe ? foePos(s, foe).x - m.x : a && now - a.t < 0.8 ? a.x - m.x : m.hx - m.x;
+          const flip = look(key, dx) < 0;
           if (!drawSprite(io.art(m.kind), x, y - bob, h, flip)) {
             ctx.beginPath();
             ctx.arc(x, y - h / 2, h / 3, 0, Math.PI * 2);
@@ -1028,8 +1064,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ents.push({
         y: p.y,
         draw: () => {
-          const x = X(p);
-          const y = Y(p);
+          const key = `f${f.id}`;
+          const o = step(key, p);
+          const x = X(p) + o.x;
+          const y = Y(p) + o.y;
           const h = tile * (spec.boss ? 1.9 : 0.85);
           const lift = spec.fly ? tile * 0.45 + Math.sin(now * 6 + f.id) * tile * 0.06 : Math.abs(Math.sin(now * 8 + f.id)) * tile * 0.06 * (f.block || f.stunT > 0 ? 0 : 1);
           shadow(x, y, h * (spec.boss ? 0.32 : 0.3));
@@ -1039,9 +1077,12 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           ctx.strokeStyle = '#ff5a5a';
           ctx.lineWidth = 2;
           ctx.stroke();
-          const ahead = pathAt(s, f.d + 0.3);
+          // 向き: 止められて いる 時は 相手の 兵・ほかは 進む 方向
+          const blocker = f.block ? s.soldiers.find((m) => m.id === f.block) : undefined;
+          const dx = blocker ? blocker.x - p.x : pathAt(s, f.d + 0.3).x - p.x;
+          const flip = look(key, dx) < 0;
           const filter = f.stunT > 0 ? 'brightness(1.6) sepia(1)' : f.slowT > 0 ? 'hue-rotate(180deg) saturate(1.5)' : f.dotT > 0 ? 'hue-rotate(80deg)' : '';
-          if (!drawSprite(art(f.kind), x, y - lift, h, ahead.x > p.x, filter)) {
+          if (!drawSprite(art(f.kind), x, y - lift, h, flip, filter)) {
             ctx.beginPath();
             ctx.arc(x, y - h / 2 - lift, h / 2.5, 0, Math.PI * 2);
             ctx.fillStyle = '#9b5cff';

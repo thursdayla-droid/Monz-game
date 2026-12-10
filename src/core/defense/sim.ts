@@ -223,7 +223,9 @@ export interface Foe {
 }
 export type DefEvent =
   | { kind: 'shot'; tower: number; unit: string; attack: DefUnit['attack']; from: Pt; to: Pt; hits: Pt[] }
-  | { kind: 'melee'; at: Pt; unit: string }
+  | { kind: 'melee'; at: Pt; unit: string; by: number }
+  /** 敵が 兵を たたいた */
+  | { kind: 'foeHit'; foe: number; at: Pt }
   | { kind: 'kill'; foe: string; at: Pt; pts: number }
   | { kind: 'leak'; foe: string; dmg: number }
   | { kind: 'wave'; wave: number; bonus: number }
@@ -644,7 +646,7 @@ function stepSoldiers(s: DefState, dt: number): void {
       const dmg = u.atk * lvAtk(lvl) * buffAt(s, m);
       const targets = u.attack === 'circle' || u.attack === 'fan' ? s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), goal) <= (u.area ?? 0.9)) : [foe];
       for (const f of targets) hurt(s, f, u, dmg);
-      s.events.push({ kind: 'melee', at: goal, unit: m.kind });
+      s.events.push({ kind: 'melee', at: goal, unit: m.kind, by: m.id });
     }
   }
   // おたすけの 時間ぎれ
@@ -706,6 +708,7 @@ export function stepDefense(s: DefState, dt: number): void {
       if (f.cool <= 0 && spec.atk > 0) {
         f.cool = spec.every;
         m.hp -= spec.atk * waveHp(s.wave);
+        s.events.push({ kind: 'foeHit', foe: f.id, at: { x: m.x, y: m.y } });
         if (m.hp <= 0) {
           const t = s.towers.find((x) => x.id === m.tower);
           m.deadT = m.life !== undefined ? 0.001 : (t ? unitOf(t).block?.respawn : 8) ?? 8;
