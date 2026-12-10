@@ -23,15 +23,89 @@ export interface DefMap {
   slots: Pt[];
 }
 
-const c = (x: number, y: number): Pt => ({ x: x + 0.5, y: y + 0.5 });
-/** 路地裏: 基本の 一本道(企画書)。16×9 マス。左上から 入って 右下の 拠点へ */
+/** なめらかな 道(Catmull-Rom で 点を 細かく とる) */
+function smooth(ctrl: Pt[], step = 0.5): Pt[] {
+  const out: Pt[] = [ctrl[0]];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = ctrl[Math.max(0, i - 1)];
+    const p1 = ctrl[i];
+    const p2 = ctrl[i + 1];
+    const p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
+    const n = Math.max(1, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const f = (a: number, b: number, c2: number, d: number) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t2 + (-a + 3 * b - 3 * c2 + d) * t3);
+      out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  return out;
+}
+/** 点から 道(折れ線)までの 近さ */
+function distToPath(path: Pt[], p: Pt): number {
+  let bd = Infinity;
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i];
+    const b = path[i + 1];
+    const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+    const f = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2));
+    bd = Math.min(bd, Math.hypot(p.x - a.x - (b.x - a.x) * f, p.y - a.y - (b.y - a.y) * f));
+  }
+  return bd;
+}
+/** 置ける 場所: 道の 両がわに じゅんばんに(道から 少し はなれた 空き地) */
+function autoSlots(path: Pt[], w: number, h: number): Pt[] {
+  const out: Pt[] = [];
+  let acc = 0;
+  let side = 1;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    acc += L;
+    if (acc < 2.2 || !L) continue;
+    const nx = -(b.y - a.y) / L;
+    const ny = (b.x - a.x) / L;
+    for (const sd of [side, -side]) {
+      const q = { x: b.x + nx * 1.75 * sd, y: b.y + ny * 1.75 * sd };
+      if (q.x < 0.9 || q.y < 0.9 || q.x > w - 0.9 || q.y > h - 0.9) continue;
+      if (distToPath(path, q) < 1.45 || out.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 2.1)) continue;
+      out.push(q);
+      acc = 0;
+      side = -sd;
+      break;
+    }
+  }
+  return out;
+}
+/**
+ * 路地裏(2026-12-10 企画者「少し スクロール する 感じでも 良いから」→ 画面より 大きい 地図・くねくね 道)。
+ * 28×15 マス。左上から 入って 右下の 拠点へ
+ */
+const ALLEY_PATH = smooth([
+  { x: -1, y: 2.6 },
+  { x: 5.5, y: 2.6 },
+  { x: 9.5, y: 4.2 },
+  { x: 10.5, y: 7.6 },
+  { x: 7.5, y: 10.4 },
+  { x: 9, y: 13 },
+  { x: 14.5, y: 12.8 },
+  { x: 17, y: 9.6 },
+  { x: 16, y: 5.8 },
+  { x: 18.5, y: 3 },
+  { x: 23.5, y: 3.4 },
+  { x: 25.2, y: 7.4 },
+  { x: 23, y: 11 },
+  { x: 26.6, y: 12.8 },
+]);
 export const ALLEY_MAP: DefMap = {
   id: 'alley',
   name: '路地裏',
-  w: 16,
-  h: 9,
-  path: [{ x: -0.8, y: 1.5 }, c(12, 1), c(12, 4), c(2, 4), c(2, 7), c(15, 7)],
-  slots: [c(6, 0), c(10, 0), c(4, 2), c(7, 2), c(10, 2), c(13, 2), c(4, 3), c(7, 3), c(10, 3), c(13, 3), c(1, 5), c(5, 5), c(8, 5), c(11, 5), c(4, 6), c(7, 6), c(10, 6), c(13, 6), c(5, 8), c(9, 8), c(13, 8)],
+  w: 28,
+  h: 15,
+  path: ALLEY_PATH,
+  slots: autoSlots(ALLEY_PATH, 28, 15),
 };
 
 /**
@@ -59,7 +133,7 @@ export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
   skele: { hp: 60, speed: 1.0, armor: 0.3, pts: 10, leak: 1, atk: 8, every: 1.0 },
   mimic: { hp: 90, speed: 0.8, armor: 0.3, pts: 12, leak: 2, atk: 14, every: 1.2 },
   golem: { hp: 180, speed: 0.6, armor: 0.5, pts: 20, leak: 2, atk: 22, every: 1.4 },
-  troll: { hp: 2200, speed: 0.42, armor: 0.4, pts: 100, leak: 10, atk: 60, every: 1.5, boss: true },
+  troll: { hp: 1200, speed: 0.42, armor: 0.4, pts: 100, leak: 10, atk: 60, every: 1.5, boss: true },
 };
 
 /** WAVE の 中身: [敵, 数, 間(秒)]。グループは じゅんばんに 出る */
@@ -187,6 +261,8 @@ export interface DefState {
   kills: number;
   /** 道の 長さ(区間ごとの 足し算) */
   segLen: number[];
+  /** 区間の はじめまでの 長さ */
+  cum: number[];
   total: number;
 }
 
@@ -213,6 +289,7 @@ export function newDefense(team: string[], seed = 1, map: DefMap = ALLEY_MAP, wa
     events: [],
     kills: 0,
     segLen,
+    cum: segLen.reduce<number[]>((a, _l, i) => (a.push(i ? a[i - 1] + segLen[i - 1] : 0), a), []),
     total: segLen.reduce((a, b) => a + b, 0),
   };
 }
@@ -222,15 +299,18 @@ const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 /** 道の 上の 場所 */
 export function pathAt(s: DefState, d: number): Pt {
   const P = s.map.path;
-  let rest = Math.max(0, d);
-  for (let i = 0; i < s.segLen.length; i++) {
-    if (rest <= s.segLen[i] || i === s.segLen.length - 1) {
-      const f = s.segLen[i] ? Math.min(1, rest / s.segLen[i]) : 0;
-      return { x: P[i].x + (P[i + 1].x - P[i].x) * f, y: P[i].y + (P[i + 1].y - P[i].y) * f };
-    }
-    rest -= s.segLen[i];
+  const v = Math.max(0, d);
+  // 区間を 二分探索で さがす(道の 点が 多いので)
+  let lo = 0;
+  let hi = s.cum.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (s.cum[mid] <= v) lo = mid;
+    else hi = mid - 1;
   }
-  return P[P.length - 1];
+  const L = s.segLen[lo];
+  const f = L ? Math.min(1, (v - s.cum[lo]) / L) : 0;
+  return { x: P[lo].x + (P[lo + 1].x - P[lo].x) * f, y: P[lo].y + (P[lo + 1].y - P[lo].y) * f };
 }
 /** 道の 上で いちばん 近い 点 */
 export function nearestOnPath(s: DefState, p: Pt): Pt {
@@ -258,13 +338,27 @@ export const slotPos = (s: DefState, slot: number) => s.map.slots[slot];
 export const unitOf = (t: Tower) => unitWithBranch(t.kind, t.branch);
 export const towerRange = (t: Tower) => unitOf(t).range * lvRange(t.lv);
 
+/**
+ * 道に 出る 数・体力(2026-12-10 企画者「ちゃんと 配置したら、全部 道に 出るように」)。
+ * 近距離(block の ある 種類)は 敵へ 向かって いって 止める。遠距離は 道に 立って 撃つ(ぶつかった 敵は 止める)。数字は【仮】
+ */
+export function guardOf(u: DefUnit): { n: number; hp: number; respawn: number; melee: boolean } {
+  if (u.block) return { ...u.block, melee: true };
+  return { n: 1, hp: Math.round(30 + u.cost * 0.4), respawn: 8, melee: false };
+}
+/** 置いた 場所から 集合場所を 動かせる 広さ */
+export const RALLY_R = 2.6;
 /** 兵の 体力(Lv で ふえる) */
-const soldierHp = (t: Tower) => Math.round((unitOf(t).block?.hp ?? 0) * (1 + 0.2 * (t.lv - 1)));
+const soldierHp = (t: Tower) => Math.round(guardOf(unitOf(t)).hp * (1 + 0.2 * (t.lv - 1)));
+/** 置いた モンスターの 今の 場所(道に いる 兵。いなければ 集合場所) */
+export function towerPos(s: DefState, t: Tower): Pt | null {
+  const m = s.soldiers.find((x) => x.tower === t.id && x.deadT <= 0);
+  return m ? { x: m.x, y: m.y } : null;
+}
 
 /** 兵の 数と 体力を そろえる(置いた・強化 した 時) */
 function syncSoldiers(s: DefState, t: Tower): void {
-  const b = unitOf(t).block;
-  if (!b) return;
+  const b = guardOf(unitOf(t));
   if (!t.rally) t.rally = nearestOnPath(s, slotPos(s, t.slot));
   const mine = s.soldiers.filter((x) => x.tower === t.id);
   const hp = soldierHp(t);
@@ -335,9 +429,9 @@ export function sell(s: DefState, towerId: number): boolean {
 /** 足止めの 集合場所を 変える(範囲の 中の 道の 上) */
 export function setRally(s: DefState, towerId: number, p: Pt): boolean {
   const t = s.towers.find((x) => x.id === towerId);
-  if (!t || !unitOf(t).block) return false;
+  if (!t) return false;
   const q = nearestOnPath(s, p);
-  if (dist(q, slotPos(s, t.slot)) > towerRange(t) + 0.3 || dist(q, p) > 1.2) return false;
+  if (dist(q, slotPos(s, t.slot)) > RALLY_R || dist(q, p) > 1.2) return false;
   t.rally = q;
   homes(s, t);
   for (const m of s.soldiers) if (m.tower === t.id) releaseFoe(s, m);
@@ -409,7 +503,8 @@ function buffAt(s: DefState, p: Pt, self?: Tower): number {
   for (const o of s.towers) {
     const u = unitOf(o);
     if (o === self || u.attack !== 'buff' || !u.buff) continue;
-    if (dist(p, slotPos(s, o.slot)) <= towerRange(o)) m = Math.max(m, u.buff + 0.05 * (o.lv - 1));
+    const q = towerPos(s, o);
+    if (q && dist(p, q) <= towerRange(o)) m = Math.max(m, u.buff + 0.05 * (o.lv - 1));
   }
   return m;
 }
@@ -435,7 +530,9 @@ function hurt(s: DefState, f: Foe, u: DefUnit, dmg: number): void {
 function fire(s: DefState, t: Tower): boolean {
   const u = unitOf(t);
   if (u.attack === 'buff' || u.block) return false;
-  const p = slotPos(s, t.slot);
+  // 道に いる 兵から 撃つ(やられて いる 間は 撃てない)
+  const p = towerPos(s, t);
+  if (!p) return false;
   const R = towerRange(t);
   const near = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), p) <= R);
   if (!near.length) return false;
@@ -500,6 +597,26 @@ function stepSoldiers(s: DefState, dt: number): void {
     const u = t ? unitOf(t) : DEF_UNITS.slime;
     const lvl = t ? t.lv : 1;
     let foe = m.foe ? s.foes.find((f) => f.id === m.foe && f.hp > 0) : undefined;
+    if (!guardOf(u).melee) {
+      // 遠距離: 集合場所に 立つ。ぶつかった 敵は 止める(たたかない。撃つ のは fire)
+      if (!foe || dist(foePos(s, foe), m) > 0.6) {
+        if (foe && foe.block === m.id) foe.block = 0;
+        foe = undefined;
+        m.foe = 0;
+        const hit = s.foes.find((f) => f.hp > 0 && !f.block && !DEF_FOES[f.kind].fly && dist(foePos(s, f), m) <= 0.45);
+        if (hit) {
+          hit.block = m.id;
+          m.foe = hit.id;
+        }
+      }
+      const d = dist({ x: m.hx, y: m.hy }, m);
+      if (d > 0.02) {
+        const k = Math.min(1, (2.6 * dt) / d);
+        m.x += (m.hx - m.x) * k;
+        m.y += (m.hy - m.y) * k;
+      }
+      continue;
+    }
     // 集合場所から 遠く 行かない
     if (foe && dist(foePos(s, foe), { x: m.hx, y: m.hy }) > 1.6) foe = undefined;
     if (!foe) {

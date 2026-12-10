@@ -12,11 +12,11 @@ const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
   return s;
 };
 
-/** ポイントが あれば 置く・強化する 人(必殺技も 使う) */
+/** ポイントが あれば 入口に 近い 場所から 置く・強化する 人(必殺技も 使う) */
 const greedy = (team: string[]) => (s: DefState) => {
   const free = ALLEY_MAP.slots.map((_, i) => i).filter((i) => !s.towers.some((t) => t.slot === i));
   const k = team[s.towers.length % team.length];
-  if (free.length && s.points >= DEF_UNITS[k].cost) place(s, k, free[(s.towers.length * 7) % free.length]);
+  if (free.length && s.points >= DEF_UNITS[k].cost) place(s, k, free[0]);
   const low = [...s.towers].sort((a, b) => a.lv - b.lv)[0];
   if (low && low.lv < 5 && s.points >= upgradeCost(low.kind, low.lv) + 60) upgrade(s, low.id, low.id % 2 ? 'a' : 'b');
   const f = s.foes[0];
@@ -53,9 +53,10 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
 
   it('近距離の モンスターは 道に 出て 敵を 止める', () => {
     const s = newDefense(['slime']);
-    const t = place(s, 'slime', 2)!; // (4,2) の 上の 道
+    const t = place(s, 'slime', 2)!;
     expect(s.soldiers.filter((m) => m.tower === t.id)).toHaveLength(2);
-    expect(setRally(s, t.id, { x: 4.5, y: 1.5 })).toBe(true);
+    expect(setRally(s, t.id, { x: t.rally!.x + 0.3, y: t.rally!.y })).toBe(true);
+    expect(setRally(s, t.id, { x: t.rally!.x + 9, y: t.rally!.y })).toBe(false); // 遠すぎる
     startWave(s);
     let stopped = false;
     for (let i = 0; i < 400; i++) {
@@ -105,6 +106,15 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
     expect(s.wave).toBe(10);
     expect(s.baseHp).toBeGreaterThan(0);
     expect(s.baseHp).toBeLessThanOrEqual(BASE_HP);
+  });
+
+  it('置いた モンスターは ぜんぶ 道に 出る(2026-12-10)', () => {
+    const s = newDefense(['pige', 'slime']);
+    const t = place(s, 'pige', 4)!;
+    for (let i = 0; i < 60; i++) stepDefense(s, 0.05);
+    const m = s.soldiers.find((x) => x.tower === t.id)!;
+    expect(m).toBeTruthy();
+    expect(Math.hypot(m.x - t.rally!.x, m.y - t.rally!.y)).toBeLessThan(0.1);
   });
 
   it('17種類 どれでも 編成して 戦える', () => {
