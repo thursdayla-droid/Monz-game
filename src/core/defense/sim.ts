@@ -465,7 +465,8 @@ export function canCall(s: DefState): boolean {
 /** 早く 呼んだ 時の ボーナス(今 呼んだら) */
 export function earlyBonus(s: DefState): number {
   if (!canCall(s) || s.wave === 0) return 0;
-  return s.phase === 'ready' ? Math.ceil(Math.max(0, s.wait)) * EARLY_PER_SEC : EARLY_MID;
+  if (s.phase === 'ready') return Number.isFinite(s.wait) ? Math.ceil(Math.max(0, s.wait)) * EARLY_PER_SEC : 0;
+  return EARLY_MID;
 }
 
 /** 次の WAVE を 呼ぶ(早く 呼ぶと ボーナス。2026-12-09 企画者「早く 呼ぶと ボーナス」)。呼べなければ -1・呼べたら ボーナス */

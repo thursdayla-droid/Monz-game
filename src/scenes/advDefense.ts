@@ -9,6 +9,7 @@ import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
 import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
+import { buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
@@ -106,11 +107,6 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
   draw();
 }
 
-interface Fx {
-  t: number;
-  max: number;
-  draw: (ctx: CanvasRenderingContext2D, k: number) => void;
-}
 
 /**
  * Lv ごとの 色と 光【仮】(2026-12-10 企画者「レベルアップ したの 分かりづらい から モンスターの 色 変えられる？」)。
@@ -713,7 +709,6 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     c.fillText(text, vw / 2, vh * 0.42);
     c.globalAlpha = 1;
   };
-  const COL: Record<string, string> = { single: '#fff6a0', circle: '#b88aff', fan: '#e8e8e8', line: '#7ad8ff', nova: '#8aff9a', chain: '#9ae8ff', buff: '#ffb0e0' };
   // ── 向き(2026-12-10 企画者「移動方向と 攻撃方向に ちゃんと 向いて」)。絵は 右向き か 正面 → 左へ 行く 時は 左右反転
   const face = new Map<string, number>();
   const look = (key: string, dx: number) => {
@@ -724,6 +719,21 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   const aim = new Map<number, { x: number; y: number; t: number }>();
   /** 攻撃の ふみこみ(兵・敵) */
   const lunge = new Map<string, { x: number; y: number; t: number }>();
+  // 画面の ゆれ
+  let shakeT = 0;
+  let shakeMag = 0;
+  const fc: FxCtx = {
+    push: (f) => fx.push(f),
+    X: (p) => X(p),
+    Y: (p) => Y(p),
+    tile: () => tile,
+    im: (file) => im(file),
+    shake: (sec, mag) => {
+      shakeT = Math.max(shakeT, sec);
+      shakeMag = Math.max(shakeT > 0 ? shakeMag : 0, mag);
+    },
+  };
+  for (const a of FX_ART) im(a);
   /**
    * Lv UP の 演出(2026-12-10 企画者「モンスターの レベルアップが 分かりづらい」)。
    * 道の モンスター ぜんぶに 光の 柱・キラキラ・「LEVEL UP!」と 新しい Lv(Lv の 色)
@@ -807,63 +817,11 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       aim.set(e.tower, { x: e.to.x, y: e.to.y, t: s.t });
       const m = s.soldiers.find((x) => x.tower === e.tower && x.deadT <= 0);
       if (m) lunge.set(`s${m.id}`, { x: e.to.x, y: e.to.y, t: s.t });
-      const col = COL[e.attack] ?? '#fff';
-      if (e.attack === 'nova') fx.push({ t: 0, max: 0.3, draw: (c, k) => ringFx(c, e.from, DEF_UNITS[e.unit].range * k, col, 3) });
-      else if (e.attack === 'chain')
-        fx.push({
-          t: 0,
-          max: 0.22,
-          draw: (c, k) => {
-            c.beginPath();
-            c.moveTo(X(e.from), Y(e.from) - tile * 0.3);
-            for (const h of e.hits) c.lineTo(X(h) + (Math.random() - 0.5) * 8, Y(h) - tile * 0.2 + (Math.random() - 0.5) * 8);
-            c.strokeStyle = col;
-            c.globalAlpha = 1 - k;
-            c.lineWidth = 3;
-            c.shadowColor = col;
-            c.shadowBlur = 8;
-            c.stroke();
-            c.shadowBlur = 0;
-            c.globalAlpha = 1;
-          },
-        });
-      else {
-        fx.push({
-          t: 0,
-          max: e.attack === 'line' ? 0.2 : 0.22,
-          draw: (c, k) => {
-            if (e.attack === 'single') {
-              // 弾が 山なりに 飛ぶ(光の あと つき)
-              for (let j = 0; j < 4; j++) {
-                const q = Math.max(0, k - j * 0.06);
-                const x = X(e.from) + (X(e.to) - X(e.from)) * q;
-                const y = Y(e.from) - tile * 0.3 + (Y(e.to) - Y(e.from)) * q - Math.sin(q * Math.PI) * tile * 0.5;
-                c.beginPath();
-                c.arc(x, y, tile * (0.11 - j * 0.02), 0, Math.PI * 2);
-                c.fillStyle = col;
-                c.globalAlpha = 1 - j * 0.25;
-                c.fill();
-              }
-              c.globalAlpha = 1;
-              return;
-            }
-            const end = e.attack === 'line' ? { x: e.from.x + (e.to.x - e.from.x) * 1.6, y: e.from.y + (e.to.y - e.from.y) * 1.6 } : e.to;
-            c.beginPath();
-            c.moveTo(X(e.from), Y(e.from) - tile * 0.3);
-            c.lineTo(X(e.from) + (X(end) - X(e.from)) * Math.min(1, k * 2), Y(e.from) - tile * 0.3 + (Y(end) - Y(e.from)) * Math.min(1, k * 2));
-            c.strokeStyle = col;
-            c.globalAlpha = 1 - k;
-            c.lineWidth = e.attack === 'line' ? 6 : 3;
-            c.shadowColor = col;
-            c.shadowBlur = 10;
-            c.stroke();
-            c.shadowBlur = 0;
-            c.globalAlpha = 1;
-          },
-        });
-        if (e.attack === 'circle' || e.attack === 'fan') fx.push({ t: 0, max: 0.25, draw: (c, k) => ringFx(c, e.to, 0.3 + k * 0.9, col, 3) });
-      }
+      // モンスターごとの 攻撃の 演出(2026-12-10 企画者「かっこよく 楽しく」)
+      const tw = s.towers.find((x) => x.id === e.tower);
+      shotFx(fc, e.unit, e.attack, e.from, e.to, e.hits, tw ? towerRange(tw) : DEF_UNITS[e.unit].range, tw ? unitOf(tw).area ?? 1 : 1);
     } else if (e.kind === 'kill') {
+      killFx(fc, e.at, !!DEF_FOES[e.foe]?.boss);
       fx.push({
         t: 0,
         max: 0.8,
@@ -888,8 +846,6 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           c.globalAlpha = 1;
         },
       });
-      // ぽんっと 消える
-      fx.push({ t: 0, max: 0.35, draw: (c, k) => ringFx(c, e.at, 0.15 + k * 0.5, `rgba(255,255,255,${1 - k})`, 3) });
     } else if (e.kind === 'leak') {
       audio.se('tap', { pitch: 0.5 });
       fx.push({
@@ -906,29 +862,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       fx.push({ t: 0, max: 1.6, draw: (c, k) => banner(c, text, k) });
     } else if (e.kind === 'thunder') {
       audio.se('koBlast');
-      fx.push({
-        t: 0,
-        max: 0.55,
-        draw: (c, k) => {
-          c.globalAlpha = 1 - k;
-          c.fillStyle = '#fff6a0';
-          c.beginPath();
-          c.arc(X(e.at), Y(e.at), THUNDER_R * tile * (0.6 + k * 0.4), 0, Math.PI * 2);
-          c.fill();
-          c.strokeStyle = '#fff';
-          c.shadowColor = '#ffd23a';
-          c.shadowBlur = 16;
-          c.lineWidth = 7;
-          c.beginPath();
-          c.moveTo(X(e.at) + tile * 0.5, Y(e.at) - tile * 5);
-          c.lineTo(X(e.at) - tile * 0.3, Y(e.at) - tile * 2.2);
-          c.lineTo(X(e.at) + tile * 0.25, Y(e.at) - tile * 1.9);
-          c.lineTo(X(e.at), Y(e.at));
-          c.stroke();
-          c.shadowBlur = 0;
-          c.globalAlpha = 1;
-        },
-      });
+      thunderFx(fc, e.at, THUNDER_R);
     } else if (e.kind === 'help') {
       audio.se('select');
       fx.push({ t: 0, max: 0.5, draw: (c, k) => ringFx(c, e.at, 0.2 + k, `rgba(138,255,154,${1 - k})`, 4) });
@@ -936,17 +870,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       lunge.set(`f${e.foe}`, { x: e.at.x, y: e.at.y, t: s.t });
     } else if (e.kind === 'melee') {
       lunge.set(`s${e.by}`, { x: e.at.x, y: e.at.y, t: s.t });
-      fx.push({
-        t: 0,
-        max: 0.16,
-        draw: (c, k) => {
-          c.strokeStyle = `rgba(255,255,255,${1 - k})`;
-          c.lineWidth = 4;
-          c.beginPath();
-          c.arc(X(e.at), Y(e.at) - tile * 0.3, tile * 0.35, -2.4 + k * 1.2, -0.8 + k * 1.2);
-          c.stroke();
-        },
-      });
+      meleeFx(fc, e.unit, e.at);
     } else if (e.kind === 'soldierDown') fx.push({ t: 0, max: 0.4, draw: (c, k) => ringFx(c, e.at, 0.15 + k * 0.4, `rgba(255,106,106,${1 - k})`, 3) });
     else if (e.kind === 'won' || e.kind === 'lost') end(e.kind === 'won');
   };
@@ -1125,6 +1049,9 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     if (bgDirty || !bg) paintBg();
     ctx.fillStyle = '#100c14';
     ctx.fillRect(0, 0, vw, vh);
+    // 画面の ゆれ(大きな 攻撃・カミナリ・ボス)
+    ctx.save();
+    if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
     if (bg) {
       const k = bg.width / (s.map.w * tile);
       ctx.drawImage(bg, camX * k, camY * k, vw * k, vh * k, 0, 0, vw, vh);
@@ -1258,6 +1185,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
             ctx.fillStyle = '#7ad8ff';
             ctx.fill();
           }
+          if (m.tower && DEF_UNITS[m.kind]?.attack === 'buff') buffAura(ctx, x, y - bob, tile, now);
           if (m.hp < m.maxHp) hpBar(x, y - h - 6, tile * 0.5, m.hp / m.maxHp, '#7ad8ff');
           // 頭の よこに Lv の 数字(Lv の 色)
           if (m.tower) {
@@ -1311,6 +1239,33 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
             ctx.fillStyle = '#9b5cff';
             ctx.fill();
           }
+          // 状態の しるし(おそい = クモの巣・毒 = あわ・しびれ = 星)
+          if (f.slowT > 0) {
+            const wb = im('assets/adventure/shot_web.webp');
+            if (wb) {
+              ctx.globalAlpha = 0.75;
+              ctx.drawImage(wb, x - h * 0.4, y - lift - h * 0.75, h * 0.8, h * 0.6);
+              ctx.globalAlpha = 1;
+            }
+          }
+          if (f.dotT > 0) {
+            ctx.fillStyle = 'rgba(138,255,106,0.8)';
+            for (let i = 0; i < 3; i++) {
+              const k = (now * 0.8 + i / 3) % 1;
+              ctx.beginPath();
+              ctx.arc(x + Math.sin(i * 2.1 + now) * h * 0.25, y - lift - h * (0.3 + k * 0.7), h * 0.06 * (1 - k * 0.5), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (f.stunT > 0) {
+            ctx.fillStyle = '#ffe23a';
+            ctx.font = `900 ${Math.round(h * 0.28)}px ${F}`;
+            ctx.textAlign = 'center';
+            for (let i = 0; i < 3; i++) {
+              const a = now * 5 + (i / 3) * Math.PI * 2;
+              ctx.fillText('★', x + Math.cos(a) * h * 0.3, y - lift - h * 1.02 + Math.sin(a) * h * 0.08);
+            }
+          }
           hpBar(x, y - h - lift - 6, spec.boss ? tile * 1.4 : tile * 0.6, f.hp / f.maxHp, f.hp / f.maxHp > 0.5 ? '#7dff8a' : f.hp / f.maxHp > 0.25 ? '#ffd23a' : '#ff6a6a');
         },
       });
@@ -1334,6 +1289,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.fill();
     }
     for (const e of fx) e.draw(ctx, Math.min(1, e.t / e.max));
+    ctx.restore();
     // 上の 数字
     $('.wv').textContent = `WAVE ${s.wave}/${s.waves.length}`;
     $('.hp').textContent = `${s.baseHp}`;
@@ -1362,7 +1318,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         s.events.length = 0;
       }
       for (const e of fx) e.t += dt;
+      const over = fx.filter((e) => e.t >= e.max);
       fx = fx.filter((e) => e.t < e.max);
+      for (const e of over) e.end?.();
+      shakeT = Math.max(0, shakeT - dt);
     }
     // 待ち 時間・買えるか が 変わった 時 だけ ボタンを 描きなおす(さわって いる 途中で 消えないように)
     const key = `${s.skillCd.map((v) => Math.ceil(v)).join(',')}|${mode}`;
