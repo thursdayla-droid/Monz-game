@@ -547,26 +547,9 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         audio.se('select');
         const p = towerPos(s, here) ?? slotPos(s, here.slot);
         fx.push({ t: 0, max: 0.5, draw: (c, q) => ringFx(c, p, 0.3 + q * 0.9, `rgba(255,255,255,${1 - q})`, 5) });
-        // Lv UP の 文字(Lv の 色)
-        const lv = here.lv;
-        const col = LV_LOOK[lv]?.glow ?? '#fff';
-        fx.push({
-          t: 0,
-          max: 1.1,
-          draw: (c, q) => {
-            const at = towerPos(s, here) ?? p;
-            c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1;
-            c.font = `900 ${Math.round(tile * 0.42)}px ${F}`;
-            c.textAlign = 'center';
-            c.lineWidth = 5;
-            c.strokeStyle = '#16101c';
-            c.strokeText(`Lv.${lv}！`, X(at), Y(at) - tile * 1.1 - q * tile * 0.5);
-            c.fillStyle = col;
-            c.fillText(`Lv.${lv}！`, X(at), Y(at) - tile * 1.1 - q * tile * 0.5);
-            c.globalAlpha = 1;
-          },
-        });
-        ring!.pick = '';
+        levelUp(here.id, here.lv);
+        // 強化 したら 輪を 閉じて 演出を 見せる
+        ring = null;
       } else audio.se('tap', { pitch: 0.7 });
     };
     if (max) add(-Math.PI / 2, '<span style="font-size:15px">MAX</span>', 'off', () => {});
@@ -694,6 +677,84 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   const aim = new Map<number, { x: number; y: number; t: number }>();
   /** 攻撃の ふみこみ(兵・敵) */
   const lunge = new Map<string, { x: number; y: number; t: number }>();
+  /**
+   * Lv UP の 演出(2026-12-10 企画者「モンスターの レベルアップが 分かりづらい」)。
+   * 道の モンスター ぜんぶに 光の 柱・キラキラ・「LEVEL UP!」と 新しい Lv(Lv の 色)
+   */
+  const levelUp = (towerId: number, lv: number) => {
+    audio.se('koBlast', { pitch: 1.6 });
+    const col = LV_LOOK[lv]?.glow ?? '#ffffff';
+    const at = () => {
+      const t = s.towers.find((x) => x.id === towerId);
+      return t ? s.soldiers.filter((m) => m.tower === t.id && m.deadT <= 0).map((m) => ({ x: m.x, y: m.y })) : [];
+    };
+    const seeds = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * Math.PI * 2, r: 0.3 + Math.random() * 0.4, v: 0.8 + Math.random() * 0.8 }));
+    fx.push({
+      t: 0,
+      max: 1.4,
+      draw: (c, q) => {
+        for (const p of at()) {
+          const x = X(p);
+          const y = Y(p);
+          // 光の 柱
+          if (q < 0.6) {
+            const k = q / 0.6;
+            const w = tile * 0.9 * (1 - k * 0.6);
+            const g = c.createLinearGradient(0, y - tile * 3, 0, y);
+            g.addColorStop(0, `${col}00`);
+            g.addColorStop(0.5, `${col}aa`);
+            g.addColorStop(1, '#ffffffee');
+            c.globalAlpha = 1 - k;
+            c.fillStyle = g;
+            c.fillRect(x - w / 2, y - tile * 3, w, tile * 3);
+            c.globalAlpha = 1;
+          }
+          // 足もとの 輪が 広がる
+          c.globalAlpha = Math.max(0, 1 - q * 1.5);
+          c.beginPath();
+          c.ellipse(x, y, tile * (0.3 + q * 1.2), tile * (0.12 + q * 0.45), 0, 0, Math.PI * 2);
+          c.strokeStyle = col;
+          c.lineWidth = 4;
+          c.stroke();
+          // キラキラ(上へ 飛ぶ)
+          c.globalAlpha = Math.max(0, 1 - q);
+          c.fillStyle = col;
+          for (const sd of seeds) {
+            const sx = x + Math.cos(sd.a) * sd.r * tile * (1 + q);
+            const sy = y - tile * 0.4 + Math.sin(sd.a) * sd.r * tile * 0.5 - q * sd.v * tile * 1.6;
+            const r = tile * 0.08 * (1 - q * 0.5);
+            c.beginPath();
+            c.moveTo(sx, sy - r * 2);
+            c.lineTo(sx + r * 0.6, sy);
+            c.lineTo(sx, sy + r * 2);
+            c.lineTo(sx - r * 0.6, sy);
+            c.closePath();
+            c.fill();
+          }
+          c.globalAlpha = 1;
+        }
+        // 文字(はじめに ぽんっと 大きく)
+        const p0 = at()[0];
+        if (!p0) return;
+        const pop = q < 0.15 ? 0.6 + (q / 0.15) * 0.6 : q < 0.25 ? 1.2 - ((q - 0.15) / 0.1) * 0.2 : 1;
+        // 上の 数字の 枠に かくれない ように
+        const ty = Math.max(96, Y(p0) - tile * 1.5 - q * tile * 0.4);
+        c.globalAlpha = q > 0.75 ? (1 - q) / 0.25 : 1;
+        c.textAlign = 'center';
+        c.lineWidth = 6;
+        c.strokeStyle = '#16101c';
+        c.font = `900 ${Math.round(tile * 0.5 * pop)}px ${F}`;
+        c.strokeText('LEVEL UP!', X(p0), ty);
+        c.fillStyle = '#ffffff';
+        c.fillText('LEVEL UP!', X(p0), ty);
+        c.font = `900 ${Math.round(tile * 0.4 * pop)}px ${F}`;
+        c.strokeText(`Lv.${lv}`, X(p0), ty + tile * 0.45);
+        c.fillStyle = col;
+        c.fillText(`Lv.${lv}`, X(p0), ty + tile * 0.45);
+        c.globalAlpha = 1;
+      },
+    });
+  };
   const onEvent = (e: DefEvent) => {
     if (e.kind === 'shot') {
       aim.set(e.tower, { x: e.to.x, y: e.to.y, t: s.t });
@@ -1126,7 +1187,9 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           const o = step(key, m);
           const x = X(m) + o.x;
           const y = Y(m) + o.y;
-          const h = tile * 0.82;
+          const lv = s.towers.find((t) => t.id === m.tower)?.lv ?? 1;
+          // Lv が 上がると 大きく なる(Lv.5 で 1.3 倍)
+          const h = tile * 0.82 * (1 + 0.075 * (lv - 1));
           const moving = Math.hypot(m.hx - m.x, m.hy - m.y) > 0.05 || m.foe;
           const bob = moving ? Math.abs(Math.sin(now * 10 + m.id)) * tile * 0.08 : Math.sin(now * 3 + m.id) * tile * 0.02;
           shadow(x, y, tile * 0.3);
@@ -1141,7 +1204,6 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           const a = aim.get(m.tower);
           const dx = foe ? foePos(s, foe).x - m.x : a && now - a.t < 0.8 ? a.x - m.x : m.hx - m.x;
           const flip = look(key, dx) < 0;
-          const lv = s.towers.find((t) => t.id === m.tower)?.lv ?? 1;
           if (!drawSprite(io.art(m.kind), x, y - bob, h, flip, '', lv)) {
             ctx.beginPath();
             ctx.arc(x, y - h / 2, h / 3, 0, Math.PI * 2);
@@ -1149,6 +1211,25 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
             ctx.fill();
           }
           if (m.hp < m.maxHp) hpBar(x, y - h - 6, tile * 0.5, m.hp / m.maxHp, '#7ad8ff');
+          // 頭の よこに Lv の 数字(Lv の 色)
+          if (m.tower) {
+            const bx = x - tile * 0.36;
+            const by = y - h - 4;
+            const r = tile * 0.17;
+            ctx.beginPath();
+            ctx.arc(bx, by, r, 0, Math.PI * 2);
+            ctx.fillStyle = LV_LOOK[lv]?.glow ?? '#e8e0d0';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#16101c';
+            ctx.stroke();
+            ctx.font = `900 ${Math.round(r * 1.4)}px ${F}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#16101c';
+            ctx.fillText(`${lv}`, bx, by + 1);
+            ctx.textBaseline = 'alphabetic';
+          }
         },
       });
     }
