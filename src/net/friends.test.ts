@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, fixFriends, NAME_MAX } from './friends';
+import { cleanName, fixFriends, friends, NAME_MAX, updateFriendNames } from './friends';
 
 describe('フレンドの 保存(2026-12-05)', () => {
   it('はじめは 8けたの 番号を 作る', () => {
@@ -20,5 +20,14 @@ describe('フレンドの 保存(2026-12-05)', () => {
     expect(fixFriends({ id: '12345678', name: '   ' }).name).toBeUndefined();
     expect([...cleanName('あ'.repeat(30))].length).toBe(NAME_MAX);
     expect(cleanName(5)).toBe('');
+  });
+  it('フレンドが 名前を かえたら 新しく なる(2026-12-10)。??? や 空 では かえない', () => {
+    const d = friends();
+    d.list.push({ id: '22223333', name: 'SNEK' });
+    updateFriendNames([{ id: '22223333', name: 'たろう' }, { id: '99998888', name: 'しらない' }]);
+    expect(d.list.find((f) => f.id === '22223333')?.name).toBe('たろう');
+    expect(d.list.some((f) => f.id === '99998888')).toBe(false);
+    updateFriendNames([{ id: '22223333', name: '???' }, { id: '22223333', name: '' }]);
+    expect(d.list.find((f) => f.id === '22223333')?.name).toBe('たろう');
   });
 });

@@ -149,6 +149,8 @@ export class Hub extends DurableObject {
     for (const w of this.ctx.getWebSockets()) if (w !== server && w.deserializeAttachment()?.id === id) { w.serializeAttachment(null); try { w.close(4001, 'again'); } catch {} }
     server.serializeAttachment({ id, name });
     server.send(JSON.stringify({ t: 'hello', id }));
+    // 2026-12-10 名前を おぼえて おく(オフラインの フレンドの 名前も 新しく できる ように)
+    if (name && (await this.ctx.storage.get('n:' + id)) !== name) await this.ctx.storage.put('n:' + id, name);
     // おぼえて いた 申請
     const key = 'p:' + id;
     const box = (await this.ctx.storage.get(key)) || [];
@@ -168,8 +170,20 @@ export class Hub extends DurableObject {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (m.t === 'ask' && Array.isArray(m.ids)) {
-      const on = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.id).filter(Boolean));
-      ws.send(JSON.stringify({ t: 'on', ids: m.ids.slice(0, 100).filter((x) => on.has(String(x))) }));
+      const ids = m.ids.slice(0, 100).map(String).filter((x) => FID.test(x));
+      const on = new Map();
+      for (const w of this.ctx.getWebSockets()) {
+        const a = w.deserializeAttachment();
+        if (a?.id) on.set(a.id, a.name);
+      }
+      // 2026-12-10 フレンドの 今の 名前も 返す(企画者「フレンドの 名前が 更新されて ない」)
+      const names = {};
+      const got = ids.length ? await this.ctx.storage.get(ids.map((x) => 'n:' + x)) : new Map();
+      for (const x of ids) {
+        const n = on.get(x) || got.get('n:' + x);
+        if (n) names[x] = n;
+      }
+      ws.send(JSON.stringify({ t: 'on', ids: ids.filter((x) => on.has(x)), names }));
     } else if (m.t === 'to' && FID.test(String(m.to)) && m.d && typeof m.d === 'object') {
       const out = { t: 'from', from: me.id, name: me.name, d: m.d };
       const w = this.find(String(m.to));
