@@ -9,7 +9,7 @@ import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
 import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
-import { buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
+import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
@@ -820,6 +820,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       // モンスターごとの 攻撃の 演出(2026-12-10 企画者「かっこよく 楽しく」)
       const tw = s.towers.find((x) => x.id === e.tower);
       shotFx(fc, e.unit, e.attack, e.from, e.to, e.hits, tw ? towerRange(tw) : DEF_UNITS[e.unit].range, tw ? unitOf(tw).area ?? 1 : 1);
+    } else if (e.kind === 'boom') {
+      boomFx(fc, e.unit, e.at, e.hits, e.area);
     } else if (e.kind === 'kill') {
       killFx(fc, e.at, !!DEF_FOES[e.foe]?.boss);
       fx.push({

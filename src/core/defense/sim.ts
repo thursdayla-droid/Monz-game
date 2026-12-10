@@ -231,6 +231,8 @@ export type DefEvent =
   | { kind: 'wave'; wave: number; bonus: number }
   | { kind: 'waveClear'; wave: number; bonus: number }
   | { kind: 'thunder'; at: Pt }
+  /** 投げた 物が 落ちた */
+  | { kind: 'boom'; unit: string; at: Pt; hits: Pt[]; area: number }
   | { kind: 'help'; at: Pt }
   | { kind: 'soldierDown'; at: Pt }
   | { kind: 'won' }
@@ -256,6 +258,8 @@ export interface DefState {
   skillCd: number[];
   /** これから 落ちる カミナリ */
   strikes: { x: number; y: number; t: number }[];
+  /** 投げて 飛んで いる 物 */
+  lobs: { x: number; y: number; t: number; unit: string; u: DefUnit; dmg: number }[];
   t: number;
   nextId: number;
   rng: Rng;
@@ -285,6 +289,7 @@ export function newDefense(team: string[], seed = 1, map: DefMap = ALLEY_MAP, wa
     queue: [],
     skillCd: DEF_SKILLS.map((k) => k.first),
     strikes: [],
+    lobs: [],
     t: 0,
     nextId: 1,
     rng: mulberry32(seed),
@@ -544,6 +549,15 @@ function fire(s: DefState, t: Tower): boolean {
   const target = near.reduce((a, b) => (b.d > a.d ? b : a));
   const tp = foePos(s, target);
   const dmg = u.atk * lvAtk(t.lv) * buffAt(s, p, t);
+  if (u.lob) {
+    // 投げる: 落ちる 時に 敵が いる 所を ねらう(止まって いる 敵は その 場所)
+    const spec = DEF_FOES[target.kind];
+    const still = target.block || target.stunT > 0 || spec.fly;
+    const at = still ? tp : pathAt(s, Math.min(s.total, target.d + spec.speed * (target.slowT > 0 ? target.slowMul : 1) * u.lob));
+    s.lobs.push({ x: at.x, y: at.y, t: u.lob, unit: t.kind, u, dmg });
+    s.events.push({ kind: 'shot', tower: t.id, unit: t.kind, attack: u.attack, from: p, to: { x: at.x, y: at.y }, hits: [] });
+    return true;
+  }
   let hit: Foe[] = [target];
   if (u.attack === 'nova') hit = near;
   else if (u.attack === 'circle') hit = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), tp) <= (u.area ?? 1));
@@ -688,6 +702,17 @@ export function stepDefense(s: DefState, dt: number): void {
     }
   }
   s.strikes = s.strikes.filter((k) => k.t > 0);
+  // 投げた 物が 落ちる(空の 敵には 当たらない)
+  for (const b of s.lobs) {
+    b.t -= dt;
+    if (b.t <= 0) {
+      const area = b.u.area ?? 1;
+      const hit = s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), b) <= area);
+      for (const f of hit) hurt(s, f, b.u, b.dmg);
+      s.events.push({ kind: 'boom', unit: b.unit, at: { x: b.x, y: b.y }, hits: hit.map((f) => foePos(s, f)), area });
+    }
+  }
+  s.lobs = s.lobs.filter((b) => b.t > 0);
   stepSoldiers(s, dt);
   const soldierById = new Map(s.soldiers.map((m) => [m.id, m]));
   // 敵が 進む・毒・足止めの 兵と 戦う

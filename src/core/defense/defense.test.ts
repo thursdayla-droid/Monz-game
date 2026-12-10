@@ -127,6 +127,24 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
     expect(setRally(s, t.id, nearestOnPath(s, p))).toBe(false);
   });
 
+  it('爆弾は 山なりに 飛んで 落ちた 所の まわりに 当たる(2026-12-10)', () => {
+    const s = newDefense(['ducky', 'slime']);
+    s.points = 999;
+    for (let i = 0; i < s.map.slots.length; i++) place(s, 'ducky', i);
+    startWave(s);
+    let shot = 0;
+    let boom = 0;
+    for (let i = 0; i < 400 && !boom; i++) {
+      stepDefense(s, 0.05);
+      for (const e of s.events) {
+        if (e.kind === 'shot') shot++;
+        if (e.kind === 'boom') boom++;
+      }
+    }
+    expect(shot).toBeGreaterThan(0);
+    expect(boom).toBeGreaterThan(0);
+  });
+
   it('17種類 どれでも 編成して 戦える', () => {
     for (const k of Object.keys(DEF_UNITS)) {
       const s = newDefense([k, 'slime']);

@@ -4,6 +4,7 @@
  * 計算(当たり・ダメージ)は src/core/defense/sim.ts。ここは 見た目 だけ。
  */
 import type { Pt } from '../core/defense/sim';
+import { DEF_UNITS } from '../core/defense/units';
 
 export interface Fx {
   t: number;
@@ -209,6 +210,65 @@ function travel(f: FxCtx, from: Pt, to: Pt, o: { file?: string; size: number; sp
   });
 }
 
+/** 投げて 飛ぶ 秒(sim と 同じ 数字) */
+const LOB_SEC = (unit: string) => DEF_UNITS[unit]?.lob ?? 0.7;
+
+/** 爆弾(手描き): 黒い 玉・光る 導火線 */
+function bomb(c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(k * 9);
+  c.fillStyle = '#1c1a24';
+  c.strokeStyle = '#000';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.45)';
+  c.beginPath();
+  c.arc(-r * 0.17, -r * 0.17, r * 0.14, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#6a5a4a';
+  c.fillRect(-r * 0.1, -r * 0.66, r * 0.2, r * 0.18);
+  c.strokeStyle = '#c8a060';
+  c.beginPath();
+  c.moveTo(0, -r * 0.66);
+  c.quadraticCurveTo(r * 0.2, -r * 0.9, r * 0.32, -r * 0.82);
+  c.stroke();
+  c.fillStyle = Math.random() < 0.5 ? '#ffd23a' : '#ff6a2a';
+  c.beginPath();
+  c.arc(r * 0.34, -r * 0.84, r * (0.1 + Math.random() * 0.08), 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+/** 投げた 物が 落ちた 時 */
+export function boomFx(f: FxCtx, unit: string, at: Pt, hits: Pt[], area: number): void {
+  const G = { ...at };
+  switch (unit) {
+    case 'ducky': // 大きな 爆発
+      pop(f, A('fx_smoke'), G, area * 1.3, 0.5, 0, 0.7, 0.1);
+      pop(f, A('shot_fire'), G, area * 0.55, 0.2, -Math.PI / 2, 0.8, 0.15);
+      ring(f, G, 0.2, area, '#ffb040', 0.35, 6);
+      ring(f, G, 0.1, area * 0.7, '#fff2b0', 0.22, 3);
+      burst(f, G, ['#ffd23a', '#ff8a3a', '#ff4a2a', '#5a4a3a'], 16, 2.2, 0.6, 0.09, 0.8);
+      f.shake(0.18, 5);
+      break;
+    case 'spider': // 糸が 地面に 広がる
+      pop(f, A('shot_web'), G, area * 1.6, 0.7, Math.random() * 6, 0.25, 0.02);
+      ring(f, G, 0.2, area, '#e8e8f8', 0.3, 3);
+      break;
+    case 'shroom': // 毒の 霧
+      pop(f, A('fx_powder'), G, area * 1.7, 0.7, 0, 0.5, 0.1);
+      burst(f, G, ['#8aff6a', '#c8ff8a', '#b88aff'], 10, 1.0, 0.7, 0.07, 0.4);
+      break;
+    default:
+      ring(f, G, 0.2, area, '#ffffff', 0.3, 4);
+  }
+  hits.forEach((p) => spark(f, p, '#ffffff', 0.3, 0.15));
+}
+
 /** 手裏剣(手描き) */
 function shuriken(c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) {
   c.save();
@@ -268,27 +328,20 @@ function bolt(c: CanvasRenderingContext2D, pts: { x: number; y: number }[], col:
 export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt, hits: Pt[], range: number, area: number): void {
   const t = f.tile();
   const hitAll = (fn: (p: Pt) => void) => hits.forEach(fn);
+  // 投げる 種類(山なりに 飛ぶ。当たりは 落ちた 時の boomFx)
+  const lob = (o: { file?: string; size: number; spin?: number; trail?: string; paint?: (c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) => void }) =>
+    travel(f, from, to, { ...o, arc: 2.4, speed: Math.hypot(to.x - from.x, to.y - from.y) / LOB_SEC(unit) });
   switch (unit) {
+    case 'ducky': // 爆弾を 投げる
+      return lob({ size: 0.42, paint: bomb });
+    case 'spider': // 糸の 玉を 投げる
+      return lob({ file: A('shot_web'), size: 0.45, spin: 10 });
+    case 'shroom': // 毒の 玉を 投げる
+      return lob({ file: A('shot_poison'), size: 0.45, spin: 6, trail: '#8aff6a' });
     case 'pige': // 羽を 投げる
       return travel(f, from, to, { file: A('shot_feather'), size: 0.42, speed: 11, arc: 0.3, hit: () => (spark(f, to, '#ffffff', 0.4), burst(f, to, ['#ffffff', '#c8c8d8'], 5, 0.8, 0.4, 0.05)) });
     case 'ghost': // 青い 人魂が ゆらゆら
       return travel(f, from, to, { file: A('shot_wisp'), size: 0.5, speed: 7, wobble: 0.12, hit: () => (pop(f, A('shot_dark'), to, 0.6, 0.3, rnd(0, 6)), burst(f, to, ['#7ad8ff', '#b88aff'], 7, 1, 0.4)) });
-    case 'spider': // クモの巣が 広がる
-      return travel(f, from, to, { file: A('shot_web'), size: 0.4, speed: 9, spin: 8, hit: () => pop(f, A('shot_web'), to, 0.9, 0.55, rnd(0, 6), 0.2) });
-    case 'ducky': // 火の玉 → 爆発
-      return travel(f, from, to, {
-        file: A('shot_fire'),
-        size: 0.6,
-        speed: 10,
-        arc: 0.5,
-        trail: '#ffb040',
-        hit: () => {
-          pop(f, A('fx_smoke'), to, 0.9, 0.4, 0, 0.6);
-          ring(f, to, 0.2, 0.9, '#ffb040', 0.3, 5);
-          burst(f, to, ['#ffd23a', '#ff8a3a', '#ff4a2a'], 12, 1.6, 0.5, 0.08, 0.5);
-          f.shake(0.12, 3);
-        },
-      });
     case 'ratz': // すばやく かみつく
       return hitAll((p) => (pop(f, A('fx_bite'), p, 0.55, 0.18, rnd(-0.4, 0.4), 0.2), spark(f, p, '#ffe9a0', 0.3, 0.15)));
     case 'tako': // 手裏剣の 連射
@@ -303,13 +356,6 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
           hitAll((p) => spark(f, p, '#e0b0ff', 0.3));
         },
       });
-    case 'shroom': // 毒の 胞子が まわりに
-      pop(f, A('fx_powder'), from, range * 1.1, 0.6, 0, 0.6, 0.2);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + rnd(0, 0.5);
-        travel(f, from, { x: from.x + Math.cos(a) * range * 0.9, y: from.y + Math.sin(a) * range * 0.9 }, { file: A('shot_spore'), size: 0.3, speed: 5 });
-      }
-      return hitAll((p) => burst(f, p, ['#8aff6a', '#c8ff8a'], 4, 0.6, 0.5, 0.06, 0.3));
     case 'fugu': // トゲが 全方向に
       f.push({
         t: 0,
