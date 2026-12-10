@@ -112,6 +112,19 @@ interface Fx {
   draw: (ctx: CanvasRenderingContext2D, k: number) => void;
 }
 
+/**
+ * Lv ごとの 色と 光【仮】(2026-12-10 企画者「レベルアップ したの 分かりづらい から モンスターの 色 変えられる？」)。
+ * Lv.1 = もとの 色・Lv.2 = 青・Lv.3 = 赤・Lv.4 = 銀・Lv.5 = 金。もとの 色に 色を まぜて(かげは のこす)まわりを 光らせる
+ */
+const LV_LOOK: readonly ({ tint: [number, number, number]; mix: number; glow: string } | null)[] = [
+  null,
+  null,
+  { tint: [70, 170, 255], mix: 0.55, glow: '#5ac8ff' },
+  { tint: [255, 70, 60], mix: 0.55, glow: '#ff6a5a' },
+  { tint: [235, 240, 255], mix: 0.7, glow: '#ffffff' },
+  { tint: [255, 200, 40], mix: 0.8, glow: '#ffd23a' },
+];
+
 /** バトルの 画面の 見た目(2026-12-10 企画者「安っぽすぎる」→ 地図・枠を 作りなおし) */
 const CSS = `
 .def .pnl{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 6px;border-radius:10px;background:linear-gradient(#4a3a2c,#2a1f17);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #8a6c4a,0 3px 0 #0008;font:900 17px ${F};color:#fff;text-shadow:0 2px 0 #000}
@@ -534,6 +547,25 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         audio.se('select');
         const p = towerPos(s, here) ?? slotPos(s, here.slot);
         fx.push({ t: 0, max: 0.5, draw: (c, q) => ringFx(c, p, 0.3 + q * 0.9, `rgba(255,255,255,${1 - q})`, 5) });
+        // Lv UP の 文字(Lv の 色)
+        const lv = here.lv;
+        const col = LV_LOOK[lv]?.glow ?? '#fff';
+        fx.push({
+          t: 0,
+          max: 1.1,
+          draw: (c, q) => {
+            const at = towerPos(s, here) ?? p;
+            c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1;
+            c.font = `900 ${Math.round(tile * 0.42)}px ${F}`;
+            c.textAlign = 'center';
+            c.lineWidth = 5;
+            c.strokeStyle = '#16101c';
+            c.strokeText(`Lv.${lv}！`, X(at), Y(at) - tile * 1.1 - q * tile * 0.5);
+            c.fillStyle = col;
+            c.fillText(`Lv.${lv}！`, X(at), Y(at) - tile * 1.1 - q * tile * 0.5);
+            c.globalAlpha = 1;
+          },
+        });
         ring!.pick = '';
       } else audio.se('tap', { pitch: 0.7 });
     };
@@ -887,15 +919,81 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     call.innerHTML = `💀${s.wave === 0 ? '<span class="bn">TAP で 開始</span>' : eb ? `<span class="bn">早よび <span class="coin"></span>+${eb}</span>` : ''}`;
   };
 
-  const drawSprite = (file: string | undefined, x: number, y: number, h: number, flip = false, filter = '') => {
+  /** Lv で 色を 変えた 絵(2026-12-10 企画者「レベルアップ したの 分かりづらい から モンスターの 色 変えられる？」)。作った 絵は とっておく */
+  const tints = new Map<string, { c: HTMLCanvasElement; pad: number }>();
+  const tinted = (file: string | undefined, lv: number) => {
     const g = im(file);
+    if (!g || !file) return undefined;
+    const look = LV_LOOK[lv];
+    if (!look) return { c: g as CanvasImageSource, w: g.naturalWidth, h: g.naturalHeight, pad: 0 };
+    const key = `${file}|${lv}`;
+    let t = tints.get(key);
+    if (!t) {
+      const S = 160 / Math.max(g.naturalWidth, g.naturalHeight);
+      const w = Math.round(g.naturalWidth * S);
+      const h = Math.round(g.naturalHeight * S);
+      const pad = 16;
+      // 色を 変える
+      const a = document.createElement('canvas');
+      a.width = w;
+      a.height = h;
+      const ac = a.getContext('2d')!;
+      ac.drawImage(g, 0, 0, w, h);
+      const d = ac.getImageData(0, 0, w, h);
+      const px = d.data;
+      const [tr, tg, tb] = look.tint;
+      for (let i = 0; i < px.length; i += 4) {
+        const R = px[i];
+        const G = px[i + 1];
+        const B = px[i + 2];
+        // 明るさ だけ のこして 色を ぬり、もとの 色と まぜる
+        const l = Math.min(1.25, ((0.3 * R + 0.59 * G + 0.11 * B) / 255) * 1.35);
+        px[i] = Math.min(255, R * (1 - look.mix) + tr * l * look.mix);
+        px[i + 1] = Math.min(255, G * (1 - look.mix) + tg * l * look.mix);
+        px[i + 2] = Math.min(255, B * (1 - look.mix) + tb * l * look.mix);
+      }
+      ac.putImageData(d, 0, 0);
+      // まわりの 光(ふちどり)
+      const sil = document.createElement('canvas');
+      sil.width = w;
+      sil.height = h;
+      const sc = sil.getContext('2d')!;
+      sc.drawImage(g, 0, 0, w, h);
+      sc.globalCompositeOperation = 'source-in';
+      sc.fillStyle = look.glow;
+      sc.fillRect(0, 0, w, h);
+      const c = document.createElement('canvas');
+      c.width = w + pad * 2;
+      c.height = h + pad * 2;
+      const cc = c.getContext('2d')!;
+      for (let k = 0; k < 16; k++) {
+        const an = (k / 16) * Math.PI * 2;
+        cc.globalAlpha = 0.35;
+        cc.drawImage(sil, pad + Math.cos(an) * 13, pad + Math.sin(an) * 13);
+        cc.globalAlpha = 0.6;
+        cc.drawImage(sil, pad + Math.cos(an) * 8, pad + Math.sin(an) * 8);
+        cc.globalAlpha = 1;
+        cc.drawImage(sil, pad + Math.cos(an) * 4, pad + Math.sin(an) * 4);
+      }
+      cc.drawImage(a, pad, pad);
+      t = { c, pad };
+      tints.set(key, t);
+    }
+    return { c: t.c as CanvasImageSource, w: t.c.width, h: t.c.height, pad: t.pad };
+  };
+  const drawSprite = (file: string | undefined, x: number, y: number, h: number, flip = false, filter = '', lv = 1) => {
+    const g = tinted(file, lv);
     if (!g) return false;
-    const w = (h * g.naturalWidth) / g.naturalHeight;
+    // 光の ぶん 少し 大きく(中の 絵の 大きさは 同じ)
+    const inner = g.h - g.pad * 2;
+    const k = h / inner;
+    const W = g.w * k;
+    const H = g.h * k;
     ctx.save();
     if (filter) ctx.filter = filter;
     ctx.translate(x, y);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(g, -w / 2, -h, w, h);
+    ctx.drawImage(g.c, -W / 2, -h - g.pad * k, W, H);
     ctx.restore();
     return true;
   };
@@ -978,12 +1076,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.strokeStyle = '#16101c';
       ctx.lineWidth = 2;
       ctx.stroke();
-      const g = im(io.art(t.kind));
-      if (g) {
-        const h = tile * 0.5;
-        const w = (h * g.naturalWidth) / g.naturalHeight;
-        ctx.drawImage(g, x - w / 2, y - h * 0.9, w, h);
-      }
+      drawSprite(io.art(t.kind), x, y + tile * 0.05, tile * 0.5, false, '', t.lv);
       ctx.font = `900 ${Math.round(tile * 0.24)}px ${F}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
@@ -1048,7 +1141,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           const a = aim.get(m.tower);
           const dx = foe ? foePos(s, foe).x - m.x : a && now - a.t < 0.8 ? a.x - m.x : m.hx - m.x;
           const flip = look(key, dx) < 0;
-          if (!drawSprite(io.art(m.kind), x, y - bob, h, flip)) {
+          const lv = s.towers.find((t) => t.id === m.tower)?.lv ?? 1;
+          if (!drawSprite(io.art(m.kind), x, y - bob, h, flip, '', lv)) {
             ctx.beginPath();
             ctx.arc(x, y - h / 2, h / 3, 0, Math.PI * 2);
             ctx.fillStyle = '#7ad8ff';
