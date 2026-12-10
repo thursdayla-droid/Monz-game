@@ -156,7 +156,7 @@ function statsOf(kind: string, lv: number, br?: 'a' | 'b'): [string, number, str
   if (u.attack === 'buff') out.push(['味方の 攻撃', Math.round(((u.buff ?? 1) + 0.05 * (lv - 1)) * 100) / 100, '倍']);
   else out.push(['攻撃', Math.round(u.atk * lvAtk(lv)), '']);
   out.push(['範囲', Math.round(u.range * lvRange(lv) * 10) / 10, '']);
-  out.push(['体力', Math.round(g.hp * (1 + 0.2 * (lv - 1))), g.n > 1 ? ` ×${g.n}体` : '']);
+  if (!u.perch) out.push(['体力', Math.round(g.hp * (1 + 0.2 * (lv - 1))), g.n > 1 ? ` ×${g.n}体` : '']);
   if (u.attack !== 'buff') out.push(['攻撃の間', Math.round(u.every * 100) / 100, '秒']);
   return out;
 }
@@ -564,7 +564,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       if (ring.pick) {
         const u = DEF_UNITS[ring.pick];
         const g = guardOf(u);
-        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${g.melee ? '道に 出て 戦う' : '道に 立って 撃つ'}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>`);
+        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${u.perch ? '台の 上から 遠くを 撃つ（道に 出ない）' : g.melee ? '道に 出て 戦う' : '道に 立って 撃つ'}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>`);
       }
       return;
     }
@@ -600,7 +600,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         add(-Math.PI / 2 + (i ? 0.62 : -0.62), `<span style="font-size:${i ? 18 : 20}px">${i ? '✦' : '⚔'}</span>${lb(i ? '進化B' : '進化A')}${coinTag(cost, can)}${ring!.pick === `br${b}` && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring!.pick === `br${b}` ? 'on' : ''}`, () => confirm(`br${b}`, () => doUp(b))),
       );
     else add(-Math.PI / 2, `<span style="font-size:18px">⬆</span>${lb('強化')}${coinTag(cost, can)}${ring.pick === 'up' && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring.pick === 'up' ? 'on' : ''}`, () => confirm('up', () => doUp()));
-    add(Math.PI, `<span style="font-size:18px">🚩</span>${lb('集合')}`, '', () => {
+    if (!u.perch) add(Math.PI, `<span style="font-size:18px">🚩</span>${lb('集合')}`, '', () => {
       mode = 'rally';
       rallyOf = here.id;
       ring = null;
@@ -1112,7 +1112,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.strokeStyle = '#16101c';
       ctx.lineWidth = 2;
       ctx.stroke();
-      drawSprite(io.art(t.kind), x, y + tile * 0.05, tile * 0.5, false, '', t.lv);
+      // 台から 撃つ 種類は 本人が 台に 立つ ので 小さい 絵は 出さない
+      if (!unitOf(t).perch) drawSprite(io.art(t.kind), x, y + tile * 0.05, tile * 0.5, false, '', t.lv);
       ctx.font = `900 ${Math.round(tile * 0.24)}px ${F}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;

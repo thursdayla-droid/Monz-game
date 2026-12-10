@@ -361,7 +361,8 @@ export function towerPos(s: DefState, t: Tower): Pt | null {
 /** 兵の 数と 体力を そろえる(置いた・強化 した 時) */
 function syncSoldiers(s: DefState, t: Tower): void {
   const b = guardOf(unitOf(t));
-  if (!t.rally) t.rally = nearestOnPath(s, slotPos(s, t.slot));
+  // 台から 撃つ 種類は 置いた 場所に 立つ(道に 出ない)
+  if (!t.rally) t.rally = unitOf(t).perch ? slotPos(s, t.slot) : nearestOnPath(s, slotPos(s, t.slot));
   const mine = s.soldiers.filter((x) => x.tower === t.id);
   const hp = soldierHp(t);
   for (const m of mine) {
@@ -431,7 +432,7 @@ export function sell(s: DefState, towerId: number): boolean {
 /** 足止めの 集合場所を 変える(範囲の 中の 道の 上) */
 export function setRally(s: DefState, towerId: number, p: Pt): boolean {
   const t = s.towers.find((x) => x.id === towerId);
-  if (!t) return false;
+  if (!t || unitOf(t).perch) return false;
   const q = nearestOnPath(s, p);
   if (dist(q, slotPos(s, t.slot)) > RALLY_R || dist(q, p) > 1.2) return false;
   t.rally = q;

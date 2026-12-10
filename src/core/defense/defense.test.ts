@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, newDefense, place, sell, setRally, startWave, stepDefense, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
+import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
 import { BRANCHES, DEF_UNITS, upgradeCost } from './units';
 
 const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
@@ -108,13 +108,23 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
     expect(s.baseHp).toBeLessThanOrEqual(BASE_HP);
   });
 
-  it('置いた モンスターは ぜんぶ 道に 出る(2026-12-10)', () => {
-    const s = newDefense(['pige', 'slime']);
-    const t = place(s, 'pige', 4)!;
+  it('置いた モンスターは 道に 出る(2026-12-10。台から 撃つ 種類は のぞく)', () => {
+    const s = newDefense(['ratz', 'slime']);
+    const t = place(s, 'ratz', 4)!;
     for (let i = 0; i < 60; i++) stepDefense(s, 0.05);
     const m = s.soldiers.find((x) => x.tower === t.id)!;
     expect(m).toBeTruthy();
     expect(Math.hypot(m.x - t.rally!.x, m.y - t.rally!.y)).toBeLessThan(0.1);
+  });
+
+  it('台から 撃つ 種類は 置いた 場所に 立って 集合を 動かせない(2026-12-10)', () => {
+    const s = newDefense(['ducky', 'slime']);
+    const t = place(s, 'ducky', 4)!;
+    for (let i = 0; i < 60; i++) stepDefense(s, 0.05);
+    const m = s.soldiers.find((x) => x.tower === t.id)!;
+    const p = slotPos(s, 4);
+    expect(Math.hypot(m.x - p.x, m.y - p.y)).toBeLessThan(0.1);
+    expect(setRally(s, t.id, nearestOnPath(s, p))).toBe(false);
   });
 
   it('17種類 どれでも 編成して 戦える', () => {

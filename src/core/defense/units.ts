@@ -48,6 +48,8 @@ export interface DefUnit {
   buff?: number;
   /** 道で 足止め する(近距離。2026-12-09 企画者「道で 足止め」): 道に 出る 数・1体の HP・やられて から もどる 秒 */
   block?: { n: number; hp: number; respawn: number };
+  /** 道に 出ないで 置いた 台から 撃つ(遠距離。2026-12-10 企画者「遠距離で 攻撃できる モンスターが あっても いい」)。どれに するかは【仮】 */
+  perch?: boolean;
   /** ひとこと(画面に 出す 特ちょう) */
   note: string;
 }
@@ -56,19 +58,19 @@ export interface DefUnit {
 export const DEF_UNITS: Readonly<Record<string, DefUnit>> = {
   slime: { name: '紫スライム', cost: 50, atk: 5, every: 1.0, range: 1.8, attack: 'single', block: { n: 2, hp: 50, respawn: 8 }, note: '安い・道で 足止め' },
   ratz: { name: 'ネズミ', cost: 60, atk: 5, every: 0.35, range: 2.0, attack: 'single', note: '速い 単体' },
-  pige: { name: 'ハト', cost: 70, atk: 12, every: 1.1, range: 3.4, attack: 'single', antiAir: 2, note: '遠距離・飛ぶ 敵に 強い' },
+  pige: { name: 'ハト', cost: 70, atk: 12, every: 1.1, range: 3.4, attack: 'single', antiAir: 2, perch: true, note: '遠距離・飛ぶ 敵に 強い' },
   batz: { name: 'コウモリ', cost: 80, atk: 8, every: 1.3, range: 2.2, attack: 'circle', area: 1.2, note: '超音波で 範囲' },
-  ghost: { name: '幽霊', cost: 80, atk: 13, every: 1.2, range: 2.8, attack: 'single', pierce: 0.5, note: '防御を 半分 無視' },
+  ghost: { name: '幽霊', cost: 80, atk: 13, every: 1.2, range: 2.8, attack: 'single', pierce: 0.5, perch: true, note: '防御を 半分 無視' },
   spider: { name: 'クモ', cost: 70, atk: 4, every: 1.0, range: 2.6, attack: 'single', slow: { mul: 0.5, sec: 2 }, note: '足を おそく' },
   mimic: { name: 'ゴミ箱ミミック', cost: 110, atk: 32, every: 1.8, range: 1.7, attack: 'single', block: { n: 1, hp: 220, respawn: 10 }, note: '強い かみつき・かたい 足止め' },
   shroom: { name: '毒キノコ', cost: 90, atk: 3, every: 1.6, range: 2.0, attack: 'nova', dot: { dps: 5, sec: 3 }, note: '毒の 霧で 範囲' },
   skele: { name: 'ガイコツ', cost: 90, atk: 9, every: 1.1, range: 1.9, attack: 'fan', area: 0.9, block: { n: 2, hp: 80, respawn: 9 }, note: '骨の 剣で まとめて 斬る・足止め' },
-  ducky: { name: '白い鳥', cost: 100, atk: 18, every: 1.5, range: 4.6, attack: 'single', note: 'とても 遠くまで' },
+  ducky: { name: '白い鳥', cost: 100, atk: 18, every: 1.5, range: 4.6, attack: 'single', perch: true, note: 'とても 遠くまで' },
   fugu: { name: 'フグ丸', cost: 100, atk: 9, every: 1.4, range: 1.8, attack: 'nova', note: 'まわり 全部に トゲ' },
   kani: { name: 'カニ侍', cost: 110, atk: 9, every: 1.2, range: 1.8, attack: 'single', stun: { sec: 0.8, p: 0.5 }, block: { n: 2, hp: 110, respawn: 9 }, note: 'ハサミで 止める・足止め' },
   kurage: { name: '毒クラゲ', cost: 120, atk: 10, every: 1.4, range: 2.6, attack: 'chain', chain: 3, area: 1.8, stun: { sec: 0.4, p: 0.35 }, note: '連鎖の 電撃・しびれ' },
   tako: { name: 'タコ忍者', cost: 110, atk: 6, every: 0.25, range: 2.6, attack: 'single', note: '手裏剣を 連射' },
-  utsubo: { name: 'ウツボ', cost: 110, atk: 20, every: 1.5, range: 3.2, attack: 'line', note: 'まっすぐ つらぬく' },
+  utsubo: { name: 'ウツボ', cost: 110, atk: 20, every: 1.5, range: 3.2, attack: 'line', perch: true, note: 'まっすぐ つらぬく' },
   same: { name: 'サメ浪人', cost: 160, atk: 22, every: 1.3, range: 2.0, attack: 'circle', area: 1.0, block: { n: 2, hp: 150, respawn: 10 }, note: '強い 範囲の 斬撃・足止め' },
   shinju: { name: '真珠姫', cost: 130, atk: 0, every: 1, range: 2.2, attack: 'buff', buff: 1.3, note: 'まわりの 味方を 強く' },
 };
