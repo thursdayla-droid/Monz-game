@@ -234,6 +234,8 @@ function got(m: Record<string, unknown>): void {
   if (m.t === 'on' && Array.isArray(m.ids)) {
     onlineIds.clear();
     for (const x of m.ids) if (isId(x)) onlineIds.add(x);
+    // 2026-12-10 フレンドの 今の 名前(相手が 名前を かえた 時。企画者「フレンドの 名前が 更新されて ない」)
+    if (m.names && typeof m.names === 'object') updateFriendNames(Object.entries(m.names as Record<string, unknown>).map(([id, name]) => ({ id, name: String(name ?? '') })));
     return changed();
   }
   if (m.t === 'off') {
@@ -251,7 +253,7 @@ function got(m: Record<string, unknown>): void {
   const body = (m.d ?? {}) as Record<string, unknown>;
   onlineIds.add(from.id);
   const known = d.list.find((f) => f.id === from.id);
-  if (known && known.name !== from.name) known.name = from.name;
+  if (known && from.name !== '???' && known.name !== from.name) known.name = from.name;
   if (k === 'req') {
     // 申請: もう フレンド なら そのまま OK を 返す・こちらも 申請して いたら すぐ フレンド
     if (known) to(from.id, { k: 'ok' });
