@@ -1163,14 +1163,14 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           const x = X(m) + o.x;
           const y = Y(m) + o.y;
           const lv = s.towers.find((t) => t.id === m.tower)?.lv ?? 1;
-          // Lv が 上がると 大きく なる(Lv.5 で 1.3 倍)
-          const h = tile * 0.82 * (1 + 0.075 * (lv - 1));
+          // Lv が 上がると 大きく なる(Lv.5 で 1.3 倍)。2026-12-10 企画者「モンスター もっと 小さくて いい」→ 敵も 味方も 約 7 割
+          const h = tile * 0.58 * (1 + 0.075 * (lv - 1));
           const moving = Math.hypot(m.hx - m.x, m.hy - m.y) > 0.05 || m.foe;
           const bob = moving ? Math.abs(Math.sin(now * 10 + m.id)) * tile * 0.08 : Math.sin(now * 3 + m.id) * tile * 0.02;
-          shadow(x, y, tile * 0.3);
+          shadow(x, y, tile * 0.22);
           // 味方の しるし(足もとの 青い 輪)
           ctx.beginPath();
-          ctx.ellipse(x, y, tile * 0.3, tile * 0.11, 0, 0, Math.PI * 2);
+          ctx.ellipse(x, y, tile * 0.22, tile * 0.08, 0, 0, Math.PI * 2);
           ctx.strokeStyle = m.life !== undefined ? '#8aff9a' : '#7ad8ff';
           ctx.lineWidth = 2;
           ctx.stroke();
@@ -1189,7 +1189,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           if (m.hp < m.maxHp) hpBar(x, y - h - 6, tile * 0.5, m.hp / m.maxHp, '#7ad8ff');
           // 頭の よこに Lv の 数字(Lv の 色)
           if (m.tower) {
-            const bx = x - tile * 0.36;
+            const bx = x - tile * 0.28;
             const by = y - h - 4;
             const r = tile * 0.17;
             ctx.beginPath();
@@ -1219,8 +1219,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           const o = step(key, p);
           const x = X(p) + o.x;
           const y = Y(p) + o.y;
-          const h = tile * (spec.boss ? 1.9 : 0.85);
-          const lift = spec.fly ? tile * 0.45 + Math.sin(now * 6 + f.id) * tile * 0.06 : Math.abs(Math.sin(now * 8 + f.id)) * tile * 0.06 * (f.block || f.stunT > 0 ? 0 : 1);
+          const h = tile * (spec.boss ? 1.35 : 0.6);
+          const lift = spec.fly ? tile * 0.32 + Math.sin(now * 6 + f.id) * tile * 0.06 : Math.abs(Math.sin(now * 8 + f.id)) * tile * 0.06 * (f.block || f.stunT > 0 ? 0 : 1);
           shadow(x, y, h * (spec.boss ? 0.32 : 0.3));
           // 敵の しるし(足もとの 赤い 輪)
           ctx.beginPath();
