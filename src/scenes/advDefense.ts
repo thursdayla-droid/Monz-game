@@ -649,7 +649,12 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         fit(w / 2 + 4, vh - h - 4),
         fit(vw - w / 2 - 4, vh - h - 4),
       ];
-      const hits = ([l, t]: [number, number]) => Math.max(0, Math.min(l + w / 2, bx1) - Math.max(l - w / 2, bx0)) * Math.max(0, Math.min(t + h, by1) - Math.max(t, by0));
+      const box = (l: number, t: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(l + w / 2, x1) - Math.max(l - w / 2, x0)) * Math.max(0, Math.min(t + h, y1) - Math.max(t, y0));
+      // 青い 範囲の 丸にも なるべく かぶせない(2026-12-11 企画者「攻撃が とどく 範囲が 見やすい ように、レベルアップ 重ならない 方が いい」)
+      const ht2 = s.towers.find((t) => t.slot === ring!.slot);
+      const rc = ht2 ? towerPos(s, ht2) ?? ht2.rally ?? slotPos(s, ht2.slot) : null;
+      const rr = ht2 ? towerRange(ht2) * tile : 0;
+      const hits = ([l, t]: [number, number]) => box(l, t, bx0, by0, bx1, by1) * 4 + (rc ? box(l, t, X(rc) - rr, Y(rc) - rr, X(rc) + rr, Y(rc) + rr) : 0);
       const [left, top] = cands.find((c) => hits(c) === 0) ?? cands.reduce((a, b) => (hits(b) < hits(a) ? b : a));
       d.style.left = `${left}px`;
       d.style.top = `${top}px`;
