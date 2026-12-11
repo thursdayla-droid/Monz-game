@@ -174,32 +174,33 @@ export interface DefFoe {
   boss?: boolean;
 }
 export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
-  slime: { hp: 30, speed: 1.0, armor: 0, pts: 5, leak: 1, atk: 4, every: 1.0 },
-  ratz: { hp: 20, speed: 1.8, armor: 0, pts: 5, leak: 1, atk: 3, every: 0.6 },
-  pige: { hp: 26, speed: 1.3, armor: 0, fly: true, pts: 6, leak: 1, atk: 0, every: 1 },
-  batz: { hp: 22, speed: 1.6, armor: 0, fly: true, pts: 6, leak: 1, atk: 0, every: 1 },
-  ghost: { hp: 40, speed: 1.0, armor: 0.2, fly: true, pts: 8, leak: 1, atk: 0, every: 1 },
-  spider: { hp: 45, speed: 1.2, armor: 0.1, pts: 8, leak: 1, atk: 6, every: 1.0 },
-  skele: { hp: 60, speed: 1.0, armor: 0.3, pts: 10, leak: 1, atk: 8, every: 1.0 },
-  mimic: { hp: 90, speed: 0.8, armor: 0.3, pts: 12, leak: 2, atk: 14, every: 1.2 },
-  golem: { hp: 180, speed: 0.6, armor: 0.5, pts: 20, leak: 2, atk: 22, every: 1.4 },
-  troll: { hp: 1200, speed: 0.42, armor: 0.4, pts: 100, leak: 10, atk: 60, every: 1.5, boss: true },
+  mudimp: { hp: 30, speed: 1.0, armor: 0, pts: 5, leak: 1, atk: 4, every: 1.0 },
+  boar: { hp: 20, speed: 1.8, armor: 0, pts: 5, leak: 1, atk: 3, every: 0.6 },
+  crow: { hp: 26, speed: 1.3, armor: 0, fly: true, pts: 6, leak: 1, atk: 0, every: 1 },
+  hornet: { hp: 22, speed: 1.6, armor: 0, fly: true, pts: 6, leak: 1, atk: 0, every: 1 },
+  gargoyle: { hp: 40, speed: 1.0, armor: 0.2, fly: true, pts: 8, leak: 1, atk: 0, every: 1 },
+  gator: { hp: 45, speed: 1.2, armor: 0.1, pts: 8, leak: 1, atk: 6, every: 1.0 },
+  rhino: { hp: 60, speed: 1.0, armor: 0.3, pts: 10, leak: 1, atk: 8, every: 1.0 },
+  gorilla: { hp: 90, speed: 0.8, armor: 0.3, pts: 12, leak: 2, atk: 14, every: 1.2 },
+  junk: { hp: 180, speed: 0.6, armor: 0.5, pts: 20, leak: 2, atk: 22, every: 1.4 },
+  oni: { hp: 1200, speed: 0.42, armor: 0.4, pts: 100, leak: 10, atk: 60, every: 1.5, boss: true },
 };
 
 /** WAVE の 中身: [敵, 数, 間(秒)]。グループは じゅんばんに 出る */
 export type WaveDef = [kind: string, n: number, gap: number][];
 export const ALLEY_WAVES: readonly WaveDef[] = [
-  [['slime', 8, 1.0]],
-  [['slime', 6, 0.9], ['ratz', 6, 0.7]],
-  [['ratz', 8, 0.6], ['pige', 6, 0.9]],
-  [['spider', 6, 1.0], ['slime', 10, 0.6]],
-  [['batz', 8, 0.7], ['ghost', 5, 1.0]],
-  [['skele', 8, 0.9], ['ratz', 10, 0.5]],
-  [['mimic', 5, 1.4], ['spider', 8, 0.8]],
-  [['golem', 4, 2.0], ['ghost', 6, 0.9], ['batz', 8, 0.6]],
-  [['golem', 6, 1.6], ['skele', 10, 0.7], ['mimic', 4, 1.2]],
-  // さいごは ボス(企画書「最終 WAVE には ボス」)。ALLEY TROLL【仮】
-  [['slime', 10, 0.5], ['troll', 1, 2.0], ['skele', 8, 0.9]],
+  [['mudimp', 8, 1.0]],
+  [['mudimp', 6, 0.9], ['boar', 6, 0.7]],
+  [['boar', 8, 0.6], ['crow', 6, 0.9]],
+  [['gator', 6, 1.0], ['mudimp', 10, 0.6]],
+  [['hornet', 8, 0.7], ['gargoyle', 5, 1.0]],
+  [['rhino', 8, 0.9], ['boar', 10, 0.5]],
+  [['gorilla', 5, 1.4], ['gator', 8, 0.8]],
+  [['junk', 4, 2.0], ['gargoyle', 6, 0.9], ['hornet', 8, 0.6]],
+  [['junk', 6, 1.6], ['rhino', 10, 0.7], ['gorilla', 4, 1.2]],
+  // さいごは ボス(企画書「最終 WAVE には ボス」)。赤鬼魔人(2026-12-11 企画者の 絵)
+  // 2026-12-11 敵は 企画者が 描いた 10体: 泥の小鬼・暴れイノシシ・カラス小僧・ハチの兵隊・石のガーゴイル・ワニの盗賊・サイの騎士・ゴリラ番長・鉄くずの巨人・赤鬼魔人。強さは 前の 敵の 数字を そのまま【仮】
+  [['mudimp', 10, 0.5], ['oni', 1, 2.0], ['rhino', 8, 0.9]],
 ];
 /** WAVE が 進むと 敵の HP が ふえる */
 export const waveHp = (wave: number) => 1 + 0.12 * (wave - 1);

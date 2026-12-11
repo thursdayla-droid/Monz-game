@@ -296,7 +296,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     }
     return i.complete && i.naturalWidth ? i : undefined;
   };
-  const art = (k: string) => (k === 'troll' ? 'assets/adventure/mob_troll.webp' : io.art(k));
+  // 2026-12-11 企画者が 描いた 敵の 絵(①〜⑩)
+  const art = (k: string) => (DEF_FOES[k] ? `assets/adventure/foe_${k}.webp` : io.art(k));
   /** 開いて いる 輪の メニュー(置く 場所 / 置いた モンスター)と えらんだ ボタン */
   let ring: { slot: number; pick: string } | null = null;
   /** 次に 地図を さわった 時: 集合場所を 決める・必殺技を 使う */
@@ -1103,7 +1104,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         startWave(s);
       }],
       ['🌊 敵を たくさん 出す', () => {
-        const kinds = ['slime', 'ratz', 'spider', 'skele', 'batz', 'mimic'];
+        const kinds = ['mudimp', 'boar', 'gator', 'rhino', 'hornet', 'gorilla'];
         for (let i = 0; i < 30; i++) s.queue.push({ kind: kinds[i % kinds.length], at: i * 0.35, wave: Math.max(1, s.wave) });
         if (s.phase === 'ready') s.phase = 'wave';
       }],
