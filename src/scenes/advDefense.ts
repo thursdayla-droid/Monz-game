@@ -604,10 +604,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     const R = s.towers.some((t) => t.slot === ring!.slot) ? 64 : 80;
     const cx = Math.max(R + 34, Math.min(vw - R - 34, X(sp)));
     const cy = Math.max(R + 40, Math.min(vh - R - 30, Y(sp)));
-    const circ = document.createElement('div');
-    circ.className = 'ringc';
-    circ.style.cssText = `left:${cx - R}px;top:${cy - R}px;width:${R * 2}px;height:${R * 2}px`;
-    lay.appendChild(circ);
+    // 2026-12-11 企画者「黄色い 丸い 枠と 青い 丸い 枠 よく わからない」→ 輪の 飾りの 黄色い 点線は やめた(丸い 枠は 攻撃が とどく 範囲 だけ)
     const add = (ang: number, html: string, cls: string, act: () => void) => {
       const b = document.createElement('button');
       b.className = `rbtn ${cls}`;
@@ -627,20 +624,27 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       d.className = 'tip';
       d.innerHTML = t;
       lay.appendChild(d);
-      // ボタンに かぶらない 所(上 → 下 → よこ)。画面から はみ出さない
+      // ボタンに かぶらない 所(上 → 下 → 右 → 左 → すみ)。画面から はみ出さない
+      // 2026-12-11 企画者「レベルアップ する とき 文字が 重なっちゃってる」→ ボタンの 四角に かぶる 所は つかわない
       const w = d.offsetWidth;
       const h = d.offsetHeight;
-      const gap = R + 34;
-      let left = cx;
-      let top: number;
-      if (cy - gap - h > 4) top = cy - gap - h;
-      else if (cy + gap + h < vh - 4) top = cy + gap;
-      else {
-        left = cx + gap + w / 2 < vw - 4 ? cx + gap + w / 2 : cx - gap - w / 2;
-        top = cy - h / 2;
-      }
-      left = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, left));
-      top = Math.max(4, Math.min(vh - h - 4, top));
+      const bx0 = cx - R - 34;
+      const bx1 = cx + R + 34;
+      const by0 = cy - R - 42;
+      const by1 = cy + R + 46;
+      const fit = (l: number, t: number): [number, number] => [Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, l)), Math.max(48, Math.min(vh - h - 4, t))];
+      const cands: [number, number][] = [
+        fit(cx, by0 - h - 2),
+        fit(cx, by1 + 2),
+        fit(bx1 + 4 + w / 2, cy - h / 2),
+        fit(bx0 - 4 - w / 2, cy - h / 2),
+        fit(w / 2 + 4, 48),
+        fit(vw - w / 2 - 4, 48),
+        fit(w / 2 + 4, vh - h - 4),
+        fit(vw - w / 2 - 4, vh - h - 4),
+      ];
+      const hits = ([l, t]: [number, number]) => Math.max(0, Math.min(l + w / 2, bx1) - Math.max(l - w / 2, bx0)) * Math.max(0, Math.min(t + h, by1) - Math.max(t, by0));
+      const [left, top] = cands.find((c) => hits(c) === 0) ?? cands.reduce((a, b) => (hits(b) < hits(a) ? b : a));
       d.style.left = `${left}px`;
       d.style.top = `${top}px`;
     };
@@ -1169,7 +1173,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     }
     const sel = ring ? s.towers.find((t) => t.slot === ring!.slot) : undefined;
     // 範囲(えらんだ 時・置く 前の 説明)
-    const rangeAt = (p: Pt, r: number, col: string) => {
+    const rangeAt = (p: Pt, r: number, col: string, label = '') => {
       ctx.beginPath();
       ctx.arc(X(p), Y(p), r * tile, 0, Math.PI * 2);
       ctx.fillStyle = `${col}22`;
@@ -1179,12 +1183,28 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.setLineDash([]);
+      // 何の 丸か 文字で(2026-12-11 企画者「丸い 枠 よく わからない」)
+      if (label) {
+        ctx.font = `900 12px ${F}`;
+        ctx.textAlign = 'center';
+        const lx = X(p);
+        const ly = Y(p) + r * tile - 4;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#16101c';
+        ctx.strokeText(label, lx, ly);
+        ctx.fillStyle = col;
+        ctx.fillText(label, lx, ly);
+      }
     };
-    if (sel) rangeAt(towerPos(s, sel) ?? sel.rally ?? slotPos(s, sel.slot), towerRange(sel), '#7ad8ff');
-    else if (ring?.pick && DEF_UNITS[ring.pick]) rangeAt(nearestOnPath(s, slotPos(s, ring.slot)), DEF_UNITS[ring.pick].range, '#ffd23a');
+    if (sel) rangeAt(towerPos(s, sel) ?? sel.rally ?? slotPos(s, sel.slot), towerRange(sel), '#7ad8ff', '攻撃が とどく 範囲');
+    else if (ring?.pick && DEF_UNITS[ring.pick]) {
+      const u = DEF_UNITS[ring.pick];
+      const sp = slotPos(s, ring.slot);
+      rangeAt(u.perch ? sp : nearestOnPath(s, sp), u.range * (s.map.twin?.includes(ring.slot) ? TWIN_RANGE : 1), '#7ad8ff', '攻撃が とどく 範囲');
+    }
     if (mode === 'rally') {
       const t = s.towers.find((x) => x.id === rallyOf);
-      if (t) rangeAt(slotPos(s, t.slot), RALLY_R, '#8aff9a');
+      if (t) rangeAt(slotPos(s, t.slot), RALLY_R, '#8aff9a', '集まれる 範囲');
     }
     // 置ける 場所の 光(空いて いる 場所)
     const pulse = 0.5 + Math.sin(performance.now() / 300) * 0.25;
