@@ -21,6 +21,8 @@ export interface DefMap {
   path: Pt[];
   /** モンスターを 置ける 場所(マスの まん中) */
   slots: Pt[];
+  /** 2本の 道の 間に ある 場所(slots の 番号。反対がわの 道も ねらえる) */
+  twin?: number[];
 }
 
 /** なめらかな 道(Catmull-Rom で 点を 細かく とる) */
@@ -80,6 +82,50 @@ function autoSlots(path: Pt[], w: number, h: number): Pt[] {
   return out;
 }
 /**
+ * 2本の 道の 間の 場所(2026-12-11 企画者「配置したら 反対側の 道も 攻撃できる ポイントも あって いいな」)。
+ * 道の ちがう 所(道なりに 6マス 以上 はなれた 所)の 両方に 近い 場所。ここに 置くと 射程が のびる(TWIN_RANGE)。
+ * 近くに もう 置き場が あれば それを 使い、なければ 足す。数は 4つまで【仮】
+ */
+function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; mark: number[] } {
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  const cand: { q: Pt; sc: number }[] = [];
+  for (let y = 1; y <= h - 1; y += 0.25) {
+    for (let x = 1; x <= w - 1; x += 0.25) {
+      const q = { x, y };
+      if (distToPath(path, q) < 1.45) continue;
+      const d = path.map((p) => Math.hypot(p.x - x, p.y - y));
+      let i1 = 0;
+      for (let i = 1; i < d.length; i++) if (d[i] < d[i1]) i1 = i;
+      let d2 = Infinity;
+      for (let i = 0; i < d.length; i++) if (Math.abs(cum[i] - cum[i1]) >= 6) d2 = Math.min(d2, d[i]);
+      const sc = Math.max(d[i1], d2);
+      if (sc <= 3.0) cand.push({ q, sc });
+    }
+  }
+  cand.sort((a, b) => a.sc - b.sc);
+  const add: Pt[] = [];
+  const mark: number[] = [];
+  const used: Pt[] = [];
+  for (const c of cand) {
+    if (used.length >= 4) break;
+    if (used.some((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 4)) continue;
+    const near = have.findIndex((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 0.9);
+    if (near >= 0) {
+      if (mark.includes(near)) continue;
+      mark.push(near);
+      used.push(have[near]);
+    } else if (![...have, ...add].some((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 2.4)) {
+      add.push(c.q);
+      used.push(c.q);
+    }
+  }
+  return { add, mark };
+}
+/** 2本の 道の 間の 場所の 射程の のび【仮】 */
+export const TWIN_RANGE = 1.3;
+
+/**
  * 路地裏(2026-12-10 企画者「少し スクロール する 感じでも 良いから」→ 画面より 大きい 地図・くねくね 道)。
  * 28×15 マス。左上から 入って 右下の 拠点へ
  */
@@ -99,13 +145,17 @@ const ALLEY_PATH = smooth([
   { x: 23, y: 11 },
   { x: 26.6, y: 12.8 },
 ]);
+const ALLEY_BASE = autoSlots(ALLEY_PATH, 28, 15);
+const ALLEY_TWIN = twinSlots(ALLEY_PATH, ALLEY_BASE, 28, 15);
 export const ALLEY_MAP: DefMap = {
   id: 'alley',
   name: '路地裏',
   w: 28,
   h: 15,
   path: ALLEY_PATH,
-  slots: autoSlots(ALLEY_PATH, 28, 15),
+  // 2本の 道の 間の 場所は うしろに 足す(前の 番号は そのまま)
+  slots: [...ALLEY_BASE, ...ALLEY_TWIN.add],
+  twin: [...ALLEY_TWIN.mark, ...ALLEY_TWIN.add.map((_, i) => ALLEY_BASE.length + i)],
 };
 
 /**
@@ -183,6 +233,8 @@ export interface Tower {
   cool: number;
   /** 足止めの 集合場所(道の 上) */
   rally?: Pt;
+  /** 2本の 道の 間の 場所に 置いた(射程が のびる) */
+  twin?: boolean;
 }
 /** 足止めの 兵(近距離の モンスターが 道に 出す・必殺技の おたすけ) */
 export interface Soldier {
@@ -343,7 +395,7 @@ export const foePos = (s: DefState, f: Foe) => pathAt(s, f.d);
 export const slotPos = (s: DefState, slot: number) => s.map.slots[slot];
 /** 進化を 入れた 数字 */
 export const unitOf = (t: Tower) => unitWithBranch(t.kind, t.branch);
-export const towerRange = (t: Tower) => unitOf(t).range * lvRange(t.lv);
+export const towerRange = (t: Tower) => unitOf(t).range * lvRange(t.lv) * (t.twin ? TWIN_RANGE : 1);
 
 /**
  * 道に 出る 数・体力(2026-12-10 企画者「ちゃんと 配置したら、全部 道に 出るように」)。
@@ -398,7 +450,7 @@ export function place(s: DefState, kind: string, slot: number): Tower | null {
   if (!u || !s.team.includes(kind) || s.phase === 'won' || s.phase === 'lost') return null;
   if (slot < 0 || slot >= s.map.slots.length || s.towers.some((t) => t.slot === slot) || s.points < u.cost) return null;
   s.points -= u.cost;
-  const t: Tower = { id: s.nextId++, kind, slot, lv: 1, spent: u.cost, cool: 0 };
+  const t: Tower = { id: s.nextId++, kind, slot, lv: 1, spent: u.cost, cool: 0, ...(s.map.twin?.includes(slot) ? { twin: true } : {}) };
   s.towers.push(t);
   syncSoldiers(s, t);
   return t;

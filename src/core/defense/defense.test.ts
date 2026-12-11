@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
+import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, towerRange, TWIN_RANGE, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
 import { BRANCHES, DEF_UNITS, upgradeCost } from './units';
 
 const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
@@ -143,6 +143,16 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
     }
     expect(shot).toBeGreaterThan(0);
     expect(boom).toBeGreaterThan(0);
+  });
+
+  it('2本の 道の 間の 場所は 射程が のびる(2026-12-11)', () => {
+    const tw = ALLEY_MAP.twin ?? [];
+    expect(tw.length).toBeGreaterThan(0);
+    const s = newDefense(['ducky', 'slime']);
+    s.points = 999;
+    const a = place(s, 'ducky', tw[0])!;
+    const b = place(s, 'ducky', ALLEY_MAP.slots.findIndex((_, i) => !tw.includes(i)))!;
+    expect(towerRange(a)).toBeCloseTo(towerRange(b) * TWIN_RANGE);
   });
 
   it('17種類 どれでも 編成して 戦える', () => {

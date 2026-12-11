@@ -7,7 +7,7 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
+import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
 import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
@@ -73,14 +73,21 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
     const a = io.art(k);
     return a ? `<img src="${assetUrl(a)}" style="width:${px}px;height:${px}px;object-fit:contain;pointer-events:none">` : '';
   };
+  // 2026-12-11 企画者「選んだら 選出してる モンスターと 入れ替えられる ように」「選んだら いちいち 上に 戻るの やめて」
+  // 入れかえ: いっぱいの 時に 下を タップ → 上の 入れかえる 相手を タップ(上を 先に タップ → 下 でも よい)
+  let pend = '';
+  let pick = -1;
+  let scroll = 0;
   const draw = () => {
     const slots = Array.from({ length: TEAM_MAX }, (_, i) => team[i]);
+    const hint = pend ? `<span style="color:#8aff9a">${DEF_UNITS[pend].name} と 入れかえる モンスターを 上で タップ</span>` : pick >= 0 && team[pick] ? `<span style="color:#8aff9a">${DEF_UNITS[team[pick]].name} と 入れかえる モンスターを 下で タップ（もう一度 タップで はずす）</span>` : team.length >= TEAM_MAX ? '入れかえ：下の モンスター → 上の モンスター の じゅんに タップ' : '';
     ov.innerHTML = `<div style="position:absolute;inset:0;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px);display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;gap:10px"><button class="back" style="${BTN};background:#c8bcd8">◀ もどる</button><b style="font-size:20px;color:#ffd23a">MONZ DEFENSE</b><span style="font-weight:900;font-size:14px">路地裏を 守れ！ 連れて いく モンスターを ${TEAM_MAX}種類まで えらぶ</span></div>
-      <div style="display:flex;gap:8px;align-items:center">${slots.map((k) => `<div style="width:58px;height:58px;border-radius:10px;border:2px solid ${k ? '#ffd23a' : '#ffffff30'};background:#2a2040;display:flex;align-items:center;justify-content:center">${k ? img(k, 50) : ''}</div>`).join('')}
+      <div style="display:flex;gap:8px;align-items:center">${slots.map((k, i) => `<button class="ts" data-i="${i}" style="width:58px;height:58px;padding:0;border-radius:10px;border:${pick === i ? '3px solid #8aff9a' : pend && k ? '2px dashed #8aff9a' : `2px solid ${k ? '#ffd23a' : '#ffffff30'}`};background:${pick === i ? '#8aff9a33' : '#2a2040'};display:flex;align-items:center;justify-content:center">${k ? img(k, 50) : ''}</button>`).join('')}
+        <span style="font-weight:900;font-size:12px;line-height:1.3;max-width:240px">${hint}</span>
         <button class="go" style="${BTN};background:${team.length ? '#ffd23a' : '#6a5a7a'};margin-left:auto;font-size:18px;padding:10px 22px" ${team.length ? '' : 'disabled'}>出撃！</button></div>
-      <div style="flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:max-content;gap:6px">
-        ${can.length ? can.map((k) => { const u = DEF_UNITS[k]; const on = team.includes(k); return `<button class="uc" data-k="${k}" style="display:flex;gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:2px solid ${on ? '#ffd23a' : '#ffffff30'};background:${on ? '#ffd23a33' : '#2a2040'};color:#fff;font-family:${F}">${img(k, 46)}<span style="font-weight:900;font-size:13px;line-height:1.35">${u.name} <span style="display:inline-block;padding:0 5px;border-radius:6px;border:2px solid #16101c;font-size:10px;color:#16101c;background:${styleMark(k).c}">${styleMark(k).t}</span><small style="display:block;color:#ffd23a;font-size:12px">コイン ${u.cost}</small><small style="display:block;color:#c8bcd8;font-size:11px">${u.note}</small></span></button>`; }).join('') : '<div style="grid-column:1/-1;padding:20px;font-weight:900">まだ モンスターを 捕まえて いない。ワールド3 で リンクベリーを 投げて 仲間に しよう。</div>'}
+      <div class="ul" style="flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:max-content;gap:6px">
+        ${can.length ? can.map((k) => { const u = DEF_UNITS[k]; const on = team.includes(k); return `<button class="uc" data-k="${k}" style="display:flex;gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:2px solid ${on ? '#ffd23a' : '#ffffff30'};background:${pend === k ? '#8aff9a33' : on ? '#ffd23a33' : '#2a2040'};${pend === k ? 'border-color:#8aff9a;' : ''}color:#fff;font-family:${F}">${img(k, 46)}<span style="font-weight:900;font-size:13px;line-height:1.35">${u.name} <span style="display:inline-block;padding:0 5px;border-radius:6px;border:2px solid #16101c;font-size:10px;color:#16101c;background:${styleMark(k).c}">${styleMark(k).t}</span><small style="display:block;color:#ffd23a;font-size:12px">コイン ${u.cost}</small><small style="display:block;color:#c8bcd8;font-size:11px">${u.note}</small></span></button>`; }).join('') : '<div style="grid-column:1/-1;padding:20px;font-weight:900">まだ モンスターを 捕まえて いない。ワールド3 で リンクベリーを 投げて 仲間に しよう。</div>'}
       </div></div>`;
     ov.querySelector('.back')!.addEventListener('click', () => {
       audio.se('back');
@@ -93,13 +100,65 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
       ov.remove();
       showBattle(root, io, team);
     });
+    // 下の 一覧の 場所を そのまま に する(選ぶ たびに 上へ もどらない)
+    const ul = ov.querySelector<HTMLElement>('.ul');
+    if (ul) {
+      ul.scrollTop = scroll;
+      ul.addEventListener('scroll', () => (scroll = ul.scrollTop));
+    }
+    ov.querySelectorAll<HTMLButtonElement>('.ts').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        const cur = team[i];
+        if (pend) {
+          // 下で えらんだ モンスターと 入れかえ
+          if (cur) team = team.map((x, j) => (j === i ? pend : x));
+          else team = [...team, pend];
+          pend = '';
+          pick = -1;
+          audio.se('select');
+        } else if (!cur) {
+          pick = -1;
+          audio.se('tap');
+        } else if (pick === i) {
+          // もう一度 タップ → はずす
+          team = team.filter((_, j) => j !== i);
+          pick = -1;
+          audio.se('tap', { pitch: 0.8 });
+        } else {
+          pick = i;
+          audio.se('tap');
+        }
+        draw();
+      }),
+    );
     ov.querySelectorAll<HTMLButtonElement>('.uc').forEach((b) =>
       b.addEventListener('click', () => {
         const k = b.dataset.k!;
-        if (team.includes(k)) team = team.filter((x) => x !== k);
-        else if (team.length < TEAM_MAX) team = [...team, k];
-        else return audio.se('tap', { pitch: 0.7 });
-        audio.se('tap');
+        if (pick >= 0 && team[pick]) {
+          // 上で えらんだ モンスターと 入れかえ(もう 入って いる 時は 場所を 入れかえ)
+          const j = team.indexOf(k);
+          const old = team[pick];
+          team = team.map((x, n) => (n === pick ? k : n === j ? old : x));
+          pick = -1;
+          pend = '';
+          audio.se('select');
+        } else if (pend === k) {
+          pend = '';
+          audio.se('tap', { pitch: 0.8 });
+        } else if (team.includes(k)) {
+          team = team.filter((x) => x !== k);
+          pend = '';
+          audio.se('tap');
+        } else if (team.length < TEAM_MAX) {
+          team = [...team, k];
+          pend = '';
+          audio.se('tap');
+        } else {
+          // いっぱい → 上の 入れかえる 相手を 待つ
+          pend = k;
+          audio.se('tap');
+        }
         draw();
       }),
     );
@@ -120,6 +179,9 @@ const LV_LOOK: readonly ({ tint: [number, number, number]; mix: number; glow: st
   { tint: [235, 240, 255], mix: 0.7, glow: '#ffffff' },
   { tint: [255, 200, 40], mix: 0.8, glow: '#ffd23a' },
 ];
+
+/** 2本の 道の 間の 場所の 説明 */
+const TWIN_TIP = '<br><small style="color:#ffd23a">⇄ ここは 2本の 道の 間：射程が のびて 反対がわの 道も ねらえる</small>';
 
 /** 戦い方の しるし(2026-12-11 企画者「道に 出て 近距離か、道に 出て 遠距離か、道に 出ないで 遠距離か 分かる マーク ほしい」) */
 function styleMark(kind: string): { t: string; c: string; long: string } {
@@ -164,21 +226,21 @@ const CSS = `
 `;
 
 /** 強さの 数字(バトル中の Lv と 進化 込み) */
-function statsOf(kind: string, lv: number, br?: 'a' | 'b'): [string, number, string][] {
+function statsOf(kind: string, lv: number, br?: 'a' | 'b', rm = 1): [string, number, string][] {
   const u = unitWithBranch(kind, br);
   const g = guardOf(u);
   const out: [string, number, string][] = [];
   if (u.attack === 'buff') out.push(['味方の 攻撃', Math.round(((u.buff ?? 1) + 0.05 * (lv - 1)) * 100) / 100, '倍']);
   else out.push(['攻撃', Math.round(u.atk * lvAtk(lv)), '']);
-  out.push(['範囲', Math.round(u.range * lvRange(lv) * 10) / 10, '']);
+  out.push(['範囲', Math.round(u.range * lvRange(lv) * rm * 10) / 10, '']);
   if (!u.perch) out.push(['体力', Math.round(g.hp * (1 + 0.2 * (lv - 1))), g.n > 1 ? ` ×${g.n}体` : '']);
   if (u.attack !== 'buff') out.push(['攻撃の間', Math.round(u.every * 100) / 100, '秒']);
   return out;
 }
 /** 今 → 次 の 表(上がる 所は 緑) */
-function statTable(k0: string, lv0: number, b0: 'a' | 'b' | undefined, k1: string, lv1: number, b1: 'a' | 'b' | undefined): string {
-  const a = statsOf(k0, lv0, b0);
-  const b = statsOf(k1, lv1, b1);
+function statTable(k0: string, lv0: number, b0: 'a' | 'b' | undefined, k1: string, lv1: number, b1: 'a' | 'b' | undefined, rm = 1): string {
+  const a = statsOf(k0, lv0, b0, rm);
+  const b = statsOf(k1, lv1, b1, rm);
   return `<div class="st">${a
     .map(([name, v, unit], i) => {
       const [, w, unit2] = b[i];
@@ -388,6 +450,15 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       g.ellipse(x, y - tile * 0.04, tile * 0.56, tile * 0.32, 0, 0, Math.PI * 2);
       g.fillStyle = '#8a6a46';
       g.fill();
+      // 2本の 道の 間の 場所: 金の ふち(2026-12-11 企画者「反対側の 道も 攻撃できる ポイント」)
+      const tw = s.map.twin?.includes(s.map.slots.indexOf(sp));
+      if (tw) {
+        g.beginPath();
+        g.ellipse(x, y, tile * 0.74, tile * 0.5, 0, 0, Math.PI * 2);
+        g.lineWidth = tile * 0.08;
+        g.strokeStyle = '#ffd23a';
+        g.stroke();
+      }
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2 + rng();
         g.beginPath();
@@ -398,6 +469,25 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         g.strokeStyle = '#2a2430';
         g.stroke();
       }
+    }
+    // 2本の 道の 間の しるし(⇄)
+    for (const i of s.map.twin ?? []) {
+      const sp = s.map.slots[i];
+      const x = sp.x * tile - tile * 0.78;
+      const y = sp.y * tile - tile * 0.3;
+      g.beginPath();
+      g.arc(x, y, tile * 0.2, 0, Math.PI * 2);
+      g.fillStyle = '#ffd23a';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = '#16101c';
+      g.stroke();
+      g.fillStyle = '#16101c';
+      g.font = `900 ${Math.round(tile * 0.26)}px ${F}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('⇄', x, y + 1);
+      g.textBaseline = 'alphabetic';
     }
     // 飾り(樽・街灯・木・井戸・花・わら)。道と 置く 場所に かぶらない 所
     const props: { x: number; y: number; file: string; h: number }[] = [];
@@ -555,6 +645,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       d.style.top = `${top}px`;
     };
     const here = s.towers.find((t) => t.slot === ring!.slot);
+    const twinHere = !!s.map.twin?.includes(ring.slot);
     if (!here) {
       // 置く: 編成の モンスターを 輪に ならべる。1回 さわると 説明・もう1回で 置く
       const n = team.length;
@@ -581,8 +672,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       if (ring.pick) {
         const u = DEF_UNITS[ring.pick];
         const g = guardOf(u);
-        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${markTag(ring.pick, 'kd2')} ${styleMark(ring.pick).long}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>`);
-      }
+        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${markTag(ring.pick, 'kd2')} ${styleMark(ring.pick).long}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>${twinHere ? TWIN_TIP : ''}`);
+      } else if (twinHere) tip(`<b style="color:#ffd23a">⇄ 2本の 道の 間</b>${TWIN_TIP}`);
       return;
     }
     // 置いた モンスター: 上 = 強化(Lv.3 は 進化 2つ)・左 = 集合場所・下 = 売る
@@ -634,14 +725,15 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     // 何が どれだけ 強く なるか(2026-12-10 企画者「何が 強くなるか 分かりづらい」)
     const p = ring.pick;
     const again = '<br><small style="color:#ffd23a">もう一度 さわると 決まる</small>';
+    const rmul = here.twin ? TWIN_RANGE : 1;
     if (p === 'sell') tip(`<b>売る</b>（コインが 半分 もどる）${again}`);
-    else if (max) tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv}（最大）${statTable(here.kind, here.lv, here.branch, here.kind, here.lv, here.branch)}`);
+    else if (max) tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv}（最大）${statTable(here.kind, here.lv, here.branch, here.kind, here.lv, here.branch, rmul)}`);
     else if (needsBranch(here)) {
       // 進化は 2つを ならべて 見せる(2026-12-10 企画者「進化の ⚔ と ✦ が 分かりづらい」)
       const col = (b: 'a' | 'b', i: number) =>
-        `<div style="flex:1;padding:4px 6px;border-radius:8px;border:2px solid ${p === `br${b}` ? '#ffd23a' : '#ffffff33'};background:${p === `br${b}` ? '#ffd23a22' : 'transparent'}"><b style="color:${i ? '#7ad8ff' : '#ffd23a'}">${i ? '✦ 進化B' : '⚔ 進化A'}</b><br>${BRANCHES[here.kind]?.[i] ?? ''}<br><small>${branchNote(here.kind, b)}</small>${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, b)}</div>`;
+        `<div style="flex:1;padding:4px 6px;border-radius:8px;border:2px solid ${p === `br${b}` ? '#ffd23a' : '#ffffff33'};background:${p === `br${b}` ? '#ffd23a22' : 'transparent'}"><b style="color:${i ? '#7ad8ff' : '#ffd23a'}">${i ? '✦ 進化B' : '⚔ 進化A'}</b><br>${BRANCHES[here.kind]?.[i] ?? ''}<br><small>${branchNote(here.kind, b)}</small>${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, b, rmul)}</div>`;
       tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → Lv.${here.lv + 1}：進化を 1つ えらぶ<div style="display:flex;gap:6px;margin-top:4px;white-space:normal;width:300px;font-size:12px">${col('a', 0)}${col('b', 1)}</div>${p ? again : ''}`);
-    } else tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → <b style="color:#8aff9a">Lv.${here.lv + 1}</b>　⬆強化 で こう なる${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, here.branch)}${p === 'up' ? again : ''}`);
+    } else tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → <b style="color:#8aff9a">Lv.${here.lv + 1}</b>　⬆強化 で こう なる${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, here.branch, rmul)}${p === 'up' ? again : ''}`);
   };
 
   // ── さわる(ドラッグで 地図を 動かす・タップで 置く/えらぶ)
