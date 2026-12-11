@@ -255,9 +255,9 @@ export function boomFx(f: FxCtx, unit: string, at: Pt, hits: Pt[], area: number)
       burst(f, G, ['#ffd23a', '#ff8a3a', '#ff4a2a', '#5a4a3a'], 16, 2.2, 0.6, 0.09, 0.8);
       f.shake(0.18, 5);
       break;
-    case 'spider': // 糸が 地面に 広がる
-      pop(f, A('shot_web'), G, area * 1.6, 0.7, Math.random() * 6, 0.25, 0.02);
-      ring(f, G, 0.2, area, '#e8e8f8', 0.3, 3);
+    case 'spider': // 糸が 地面に 広がる(2026-12-11 企画者「蜘蛛の巣 でかすぎる」→ 小さく)
+      pop(f, A('shot_web'), G, area * 0.6, 0.7, Math.random() * 6, 0.25, 0.02);
+      ring(f, G, 0.1, area * 0.5, '#e8e8f8', 0.3, 2);
       break;
     case 'shroom': // 毒の 霧
       pop(f, A('fx_powder'), G, area * 1.7, 0.7, 0, 0.5, 0.1);
