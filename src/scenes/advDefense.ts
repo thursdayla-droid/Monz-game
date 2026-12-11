@@ -7,7 +7,7 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
+import { BASE_HP, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
 import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
@@ -223,6 +223,10 @@ const CSS = `
 .def .tip{position:absolute;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:#16101cee;border:2px solid #ffd23a;font:900 13px ${F};color:#fff;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.45}
 .def .sk{position:relative;width:64px;height:64px;border-radius:50%;border:4px solid #16101c;box-shadow:inset 0 0 0 3px #e8c27a,0 4px 0 #000a;padding:0;color:#fff;font:900 11px ${F};text-shadow:0 2px 0 #000;overflow:hidden}
 .def .sk .cd{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px}
+.def.clean .hud,.def.clean .call{display:none!important}
+.def .camp{position:absolute;z-index:6;display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:12px;background:#16101cee;border:2px solid #ffd23a}
+.def .camp button{font:900 13px ${F};padding:6px 10px;border-radius:9px;border:2px solid #16101c;background:#ffd23a;color:#16101c;cursor:pointer;text-align:left}
+.def .camOff{position:absolute;z-index:6;width:34px;height:34px;border-radius:50%;border:none;background:#ffffff;opacity:0.12;padding:0}
 .def .call{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:4px solid #16101c;background:radial-gradient(circle at 40% 35%,#ff8a6a,#c8281e 60%,#6a0e0a);box-shadow:0 0 0 3px #ffd23a,0 4px 0 #000a;color:#fff;font:900 24px ${F};padding:0;animation:defpulse 1s ease-in-out infinite}
 .def .call .bn{position:absolute;left:50%;top:-24px;transform:translateX(-50%);display:flex;gap:2px;align-items:center;padding:1px 6px;border-radius:8px;background:#16101c;border:2px solid #ffd23a;font:900 13px ${F};color:#ffd23a;white-space:nowrap}
 .def .call .bn .coin{width:13px;height:13px;border-width:1px}
@@ -266,13 +270,13 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   ov.innerHTML = `<style>${CSS}</style>
     <canvas style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas>
     <div class="lay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4"></div>
-    <div style="position:absolute;left:calc(${SL} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px;pointer-events:none">
+    <div class="hud" style="position:absolute;left:calc(${SL} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px;pointer-events:none">
       <!-- 2026-12-11 企画者「入口が ウェーブと 重なって 見えにくい」→ 上の 1列に まとめる -->
       <div class="pnl"><span style="color:#ff5a6a;font-size:19px">❤</span><b class="hp"></b></div><div class="pnl"><span class="coin"></span><b class="pt"></b></div>
       <div class="pnl"><span style="font-size:15px">💀</span><b class="wv" style="font-size:15px"></b></div></div>
-    <div style="position:absolute;right:calc(${SR} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px">
-      <button class="spd pnl" style="padding:0 10px;cursor:pointer">×1</button><button class="pause pnl" style="padding:0 12px;cursor:pointer">❚❚</button></div>
-    <div class="skl" style="position:absolute;left:calc(${SL} + 10px);bottom:calc(${SB} + 10px);display:flex;gap:10px"></div>
+    <div class="hud" style="position:absolute;right:calc(${SR} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px">
+      ${io.dev ? '<button class="cam pnl" style="padding:0 10px;cursor:pointer">🎥</button>' : ''}<button class="spd pnl" style="padding:0 10px;cursor:pointer">×1</button><button class="pause pnl" style="padding:0 12px;cursor:pointer">❚❚</button></div>
+    <div class="skl hud" style="position:absolute;left:calc(${SL} + 10px);bottom:calc(${SB} + 10px);display:flex;gap:10px"></div>
     <div class="dmsg tip" style="top:calc(${ST} + 46px);display:none;z-index:5"></div>`;
   const $ = <T extends HTMLElement>(q: string) => ov.querySelector(q) as T;
   const cv = $<HTMLCanvasElement>('canvas');
@@ -1055,6 +1059,80 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       close();
     });
   });
+  // ── 撮影用(確認用 だけ。2026-12-11 企画者「撮影用の ボタン 作って」。SNS の 動画を 撮りやすく)
+  if (io.dev) {
+    const cam = $('.cam');
+    let panel: HTMLDivElement | null = null;
+    const closeP = () => {
+      panel?.remove();
+      panel = null;
+    };
+    const act: [string, () => void][] = [
+      ['🙈 表示を 消す（右下の うすい 丸で もどす）', () => {
+        ov.classList.add('clean');
+        ring = null;
+        mode = '';
+        drawRing();
+        const off = document.createElement('button');
+        off.className = 'camOff';
+        off.style.right = `calc(${SR} + 6px)`;
+        off.style.bottom = `calc(${SB} + 6px)`;
+        off.addEventListener('pointerdown', (e) => e.stopPropagation());
+        off.addEventListener('click', () => {
+          ov.classList.remove('clean');
+          off.remove();
+        });
+        ov.appendChild(off);
+      }],
+      ['💰 コイン +1000', () => (s.points += 1000)],
+      ['⬆ 置いた 仲間を ぜんぶ Lv.5', () => {
+        const keep = s.points;
+        for (const t of s.towers) {
+          s.points = 1e9;
+          while (t.lv < DEF_MAX_LV && upgrade(s, t.id, needsBranch(t) ? (t.id % 2 ? 'a' : 'b') : undefined));
+          levelUp(t.id, t.lv);
+        }
+        s.points = keep;
+      }],
+      ['👹 すぐ ボス WAVE', () => {
+        s.queue.length = 0;
+        s.foes.length = 0;
+        s.phase = 'ready';
+        s.wait = Infinity;
+        s.wave = s.waves.length - 1;
+        startWave(s);
+      }],
+      ['🌊 敵を たくさん 出す', () => {
+        const kinds = ['slime', 'ratz', 'spider', 'skele', 'batz', 'mimic'];
+        for (let i = 0; i < 30; i++) s.queue.push({ kind: kinds[i % kinds.length], at: i * 0.35, wave: Math.max(1, s.wave) });
+        if (s.phase === 'ready') s.phase = 'wave';
+      }],
+      ['⚡ 必殺技を すぐ 使える', () => (s.skillCd = s.skillCd.map(() => 0))],
+      ['❤ 拠点の 体力 もどす', () => (s.baseHp = BASE_HP)],
+    ];
+    cam.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (panel) return closeP();
+      panel = document.createElement('div');
+      panel.className = 'camp';
+      panel.style.right = `calc(${SR} + 8px)`;
+      panel.style.top = `calc(${ST} + 44px)`;
+      for (const [label, fn] of act) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          fn();
+          audio.se('select');
+          closeP();
+        });
+        panel.appendChild(b);
+      }
+      panel.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      ov.appendChild(panel);
+      audio.se('tap');
+    });
+  }
   $('.spd').addEventListener('click', () => {
     speed = speed === 1 ? 2 : 1;
     $('.spd').textContent = `×${speed}`;
