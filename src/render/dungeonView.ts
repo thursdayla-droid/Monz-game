@@ -3185,7 +3185,8 @@ export class DungeonView {
     const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: stampTexture({ text: '助けて！', color: '#ff3a3a' }), transparent: true, depthTest: false }));
     bub.renderOrder = 22;
     bub.scale.set(2.4, 1.2, 1);
-    bub.position.set(3.5 * CELL, 3.2, 13.5 * CELL);
+    bub.center.set(0.5, 0);
+    bub.position.set(3.5 * CELL, 2.75, 13.5 * CELL);
     bub.visible = this.rumorHelp;
     this.scene.add(bub);
     this.rumorBub = bub;
@@ -4388,7 +4389,7 @@ export class DungeonView {
     const now = performance.now() / 1000;
     const p = s.player;
     if (this.stampObjs.length) this.stampStep(s, dt);
-    if (this.rumorBub?.visible && this.rumorBub.parent) this.rumorBub.position.y = 3.2 + Math.abs(Math.sin(now * 3)) * 0.15;
+    if (this.rumorBub?.visible && this.rumorBub.parent) this.rumorBub.position.y = 2.75 + Math.abs(Math.sin(now * 3)) * 0.15;
     // 2026-12-01 持ち物から 落とした 物(ボタンで 落とすと 知らせが 次の 歩みで 消える)→ 床の 物と 絵を 毎回 あわせる
     for (const d of s.drops)
       if (!this.drops.has(d.id)) {
