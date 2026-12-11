@@ -862,6 +862,10 @@ export class AdventureScene extends Phaser.Scene {
     // 擬人化RPG の 試作(2026-11-26。確認用ページ --rpg だけ): 企画者の BUNK 擬人化 モデルで 路地裏を 動く
     const pick = rpgTest() ? { file: RPG_MODEL[rpgSp()], form: 1, height: 1.75, bones: true, amp: 1, rig: 'auto' as const } : modelFor(me.species, this.level);
     this.view = new DungeonView(canvas, this.state, me, pick, rpgTest() ? { ...rpgPixel, get on() { return rpgPixel.on; }, role: ROLE_OF[roleSp()] } : null);
+    {
+      const a = loadLife().adv;
+      this.view.setRumorHelp(dexCaught(a?.dex, a?.pet, a?.ranch).size > 0);
+    }
     this.pxNow = 0;
     this.resize();
   }
@@ -1318,6 +1322,11 @@ export class AdventureScene extends Phaser.Scene {
         return Object.keys(DEF_UNITS).filter((k) => dev || got.has(k));
       },
       team: () => loadLife().adv?.def?.team ?? [],
+      met: () => !!loadLife().adv?.def?.met,
+      markMet: () => {
+        const rec = new LifeRecord(loadLife());
+        if (!rec.adv.def?.met) rec.setAdv({ def: { ...(rec.adv.def ?? {}), met: true } });
+      },
       saveTeam: (team) => {
         const rec = new LifeRecord(loadLife());
         rec.setAdv({ def: { ...(rec.adv.def ?? {}), team } });

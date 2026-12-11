@@ -16,6 +16,9 @@ export interface DefenseIO {
   /** 編成に 使える 種類(捕まえた ことの ある・数字の ある 種類) */
   caught: () => string[];
   team: () => string[];
+  /** 女の人の 話を 前に 聞いた か・聞いた しるしを つける */
+  met?: () => boolean;
+  markMet?: () => void;
   saveTeam: (team: string[]) => void;
   art: (kind: string) => string | undefined;
   /** 勝った 時: ごほうびを 入れて その 数を 返す */
@@ -40,10 +43,14 @@ export function showRumor(root: HTMLElement, io: DefenseIO): void {
   const ov = document.createElement('div');
   ov.className = 'ov';
   root.appendChild(ov);
-  const lines = ['ねえ、聞いた？', 'どうやら 最近、モンスターが あちこちの 村を おそって いるらしいの…。', 'この 街の 近くの 路地裏にも 来るかも。あなたの 捕まえた モンスターたちなら、守れるんじゃない？'];
+  // 2026-12-11 企画者「2回目 話す 時は、モンスターディフェンス いける ように 話 短縮して いい」【仮】セリフ
+  const lines = io.met?.()
+    ? ['また 来て くれたのね！ 今日も 路地裏を 守って！']
+    : ['ねえ、聞いた？', 'どうやら 最近、モンスターが あちこちの 村を おそって いるらしいの…。', 'この 街の 近くの 路地裏にも 来るかも。あなたの 捕まえた モンスターたちなら、守れるんじゃない？'];
   let i = 0;
   const draw = () => {
     const last = i >= lines.length - 1;
+    if (last) io.markMet?.();
     ov.innerHTML = `<div class="pn" style="width:min(560px,90vw)"><h2>うわさ好きの 女の人</h2><div class="say" style="min-height:64px;font-size:16px;line-height:1.6">${lines[i]}</div>
       <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">${last ? `<button class="no" style="${BTN};background:#c8bcd8">やめる</button><button class="go" style="${BTN};background:#ffd23a">MONZ DEFENSE へ</button>` : `<button class="nx" style="${BTN};background:#ffd23a">つぎへ</button>`}</div></div>`;
     ov.querySelector('.nx')?.addEventListener('click', () => {
