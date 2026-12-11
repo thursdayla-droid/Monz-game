@@ -80,7 +80,7 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
       <div style="display:flex;gap:8px;align-items:center">${slots.map((k) => `<div style="width:58px;height:58px;border-radius:10px;border:2px solid ${k ? '#ffd23a' : '#ffffff30'};background:#2a2040;display:flex;align-items:center;justify-content:center">${k ? img(k, 50) : ''}</div>`).join('')}
         <button class="go" style="${BTN};background:${team.length ? '#ffd23a' : '#6a5a7a'};margin-left:auto;font-size:18px;padding:10px 22px" ${team.length ? '' : 'disabled'}>出撃！</button></div>
       <div style="flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:max-content;gap:6px">
-        ${can.length ? can.map((k) => { const u = DEF_UNITS[k]; const on = team.includes(k); return `<button class="uc" data-k="${k}" style="display:flex;gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:2px solid ${on ? '#ffd23a' : '#ffffff30'};background:${on ? '#ffd23a33' : '#2a2040'};color:#fff;font-family:${F}">${img(k, 46)}<span style="font-weight:900;font-size:13px;line-height:1.35">${u.name}<small style="display:block;color:#ffd23a;font-size:12px">コイン ${u.cost}</small><small style="display:block;color:#c8bcd8;font-size:11px">${u.note}</small></span></button>`; }).join('') : '<div style="grid-column:1/-1;padding:20px;font-weight:900">まだ モンスターを 捕まえて いない。ワールド3 で リンクベリーを 投げて 仲間に しよう。</div>'}
+        ${can.length ? can.map((k) => { const u = DEF_UNITS[k]; const on = team.includes(k); return `<button class="uc" data-k="${k}" style="display:flex;gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:2px solid ${on ? '#ffd23a' : '#ffffff30'};background:${on ? '#ffd23a33' : '#2a2040'};color:#fff;font-family:${F}">${img(k, 46)}<span style="font-weight:900;font-size:13px;line-height:1.35">${u.name} <span style="display:inline-block;padding:0 5px;border-radius:6px;border:2px solid #16101c;font-size:10px;color:#16101c;background:${styleMark(k).c}">${styleMark(k).t}</span><small style="display:block;color:#ffd23a;font-size:12px">コイン ${u.cost}</small><small style="display:block;color:#c8bcd8;font-size:11px">${u.note}</small></span></button>`; }).join('') : '<div style="grid-column:1/-1;padding:20px;font-weight:900">まだ モンスターを 捕まえて いない。ワールド3 で リンクベリーを 投げて 仲間に しよう。</div>'}
       </div></div>`;
     ov.querySelector('.back')!.addEventListener('click', () => {
       audio.se('back');
@@ -121,6 +121,19 @@ const LV_LOOK: readonly ({ tint: [number, number, number]; mix: number; glow: st
   { tint: [255, 200, 40], mix: 0.8, glow: '#ffd23a' },
 ];
 
+/** 戦い方の しるし(2026-12-11 企画者「道に 出て 近距離か、道に 出て 遠距離か、道に 出ないで 遠距離か 分かる マーク ほしい」) */
+function styleMark(kind: string): { t: string; c: string; long: string } {
+  const u = DEF_UNITS[kind];
+  if (u.block) return { t: '道・近', c: '#ff5a4a', long: '道に 出て 近くで 戦う' };
+  if (u.perch) return { t: '台・遠', c: '#4aa8ff', long: '台の 上から 遠くを 撃つ（道に 出ない）' };
+  if (u.attack === 'buff') return { t: '道・応援', c: '#ff8ad8', long: '道に 出て まわりの 味方を 強く' };
+  return { t: '道・遠', c: '#ffb020', long: '道に 出て 少し はなれて 撃つ' };
+}
+const markTag = (kind: string, cls = 'kd') => {
+  const m = styleMark(kind);
+  return `<span class="${cls}" style="background:${m.c}">${m.t}</span>`;
+};
+
 /** バトルの 画面の 見た目(2026-12-10 企画者「安っぽすぎる」→ 地図・枠を 作りなおし) */
 const CSS = `
 .def .pnl{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 6px;border-radius:10px;background:linear-gradient(#4a3a2c,#2a1f17);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #8a6c4a,0 3px 0 #0008;font:900 17px ${F};color:#fff;text-shadow:0 2px 0 #000}
@@ -128,6 +141,7 @@ const CSS = `
 .def .rbtn{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:14px;background:linear-gradient(#6a5238,#33261a);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #b08c5c,0 4px 0 #000a;display:flex;align-items:center;justify-content:center;padding:0;color:#fff;font:900 22px ${F};text-shadow:0 2px 0 #000}
 .def .rbtn{flex-direction:column;gap:1px}
 .def .rbtn .lb{font-size:11px;line-height:1;color:#ffe9a0}
+.def .rbtn .kd{position:absolute;top:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1px 5px;border-radius:7px;border:2px solid #16101c;font:900 10px/1.2 ${F};color:#16101c;text-shadow:none;pointer-events:none}
 .def .rbtn.on .lb{color:#16101c;text-shadow:none}
 .def .st{display:grid;grid-template-columns:auto auto;gap:0 8px;text-align:left;font-size:12px;margin-top:3px}
 .def .st .up{color:#8aff9a}
@@ -139,6 +153,7 @@ const CSS = `
 .def .rbtn .tag .coin{width:13px;height:13px;border-width:1px}
 .def .rbtn .ok{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;text-shadow:0 0 6px #000,0 2px 0 #000}
 .def .ringc{position:absolute;border-radius:50%;border:3px dashed #ffe9a0;box-shadow:0 0 0 2px #16101c66;pointer-events:none}
+.def .kd2{display:inline-block;padding:0 5px;border-radius:6px;border:2px solid #16101c;font-size:10px;color:#16101c}
 .def .tip{position:absolute;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:#16101cee;border:2px solid #ffd23a;font:900 13px ${F};color:#fff;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.45}
 .def .sk{position:relative;width:64px;height:64px;border-radius:50%;border:4px solid #16101c;box-shadow:inset 0 0 0 3px #e8c27a,0 4px 0 #000a;padding:0;color:#fff;font:900 11px ${F};text-shadow:0 2px 0 #000;overflow:hidden}
 .def .sk .cd{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px}
@@ -494,7 +509,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     }
     if (!ring) return;
     const sp = slotPos(s, ring.slot);
-    const R = 64;
+    // 置く 時は しるし(道・近 など)が 重ならない ように 少し 広く
+    const R = s.towers.some((t) => t.slot === ring!.slot) ? 64 : 80;
     const cx = Math.max(R + 34, Math.min(vw - R - 34, X(sp)));
     const cy = Math.max(R + 40, Math.min(vh - R - 30, Y(sp)));
     const circ = document.createElement('div');
@@ -546,7 +562,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         const ok = s.points >= u.cost;
         const on = ring!.pick === k;
         const a = io.art(k);
-        add(-Math.PI / 2 + (i / n) * Math.PI * 2, `${a ? `<img src="${assetUrl(a)}">` : k}${coinTag(u.cost, ok)}${on && ok ? '<span class="ok">✔</span>' : ''}`, `${ok ? '' : 'off'} ${on ? 'on' : ''}`, () => {
+        add(-Math.PI / 2 + (i / n) * Math.PI * 2, `${markTag(k)}${a ? `<img src="${assetUrl(a)}">` : k}${coinTag(u.cost, ok)}${on && ok ? '<span class="ok">✔</span>' : ''}`, `${ok ? '' : 'off'} ${on ? 'on' : ''}`, () => {
           if (ring!.pick === k) {
             if (place(s, k, ring!.slot)) {
               audio.se('select');
@@ -564,7 +580,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       if (ring.pick) {
         const u = DEF_UNITS[ring.pick];
         const g = guardOf(u);
-        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${u.perch ? '台の 上から 遠くを 撃つ（道に 出ない）' : g.melee ? '道に 出て 戦う' : '道に 立って 撃つ'}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>`);
+        tip(`<b style="color:#ffd23a">${u.name}</b>　${u.note}<br><small>${markTag(ring.pick, 'kd2')} ${styleMark(ring.pick).long}${g.n > 1 ? `（${g.n}体）` : ''}・もう一度 さわると 置く</small>`);
       }
       return;
     }
