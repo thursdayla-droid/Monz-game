@@ -324,8 +324,11 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   let camY = 0;
   const clampCam = () => {
     camX = Math.max(0, Math.min(s.map.w * tile - vw, camX));
-    camY = Math.max(0, Math.min(s.map.h * tile - vh, camY));
+    // 2026-12-11 企画者「左上の 配置場所 見えない から、もう 少し 上に スクロール できる ように」→ 上は 上の 帯・下は 必殺技の ぶん 余分に 動かせる
+    camY = Math.max(-PAD_TOP, Math.min(s.map.h * tile - vh + PAD_BOT, camY));
   };
+  const PAD_TOP = 64;
+  const PAD_BOT = 40;
   let bg: HTMLCanvasElement | null = null;
   let bgDirty = true;
   const fit = () => {
@@ -1276,7 +1279,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
     if (bg) {
       const k = bg.width / (s.map.w * tile);
-      ctx.drawImage(bg, camX * k, camY * k, vw * k, vh * k, 0, 0, vw, vh);
+      // 地図の 外(上下の 余分)は 描かない(はみ出した 切り取りは 一部の ブラウザで 出ない)
+      const y0 = Math.max(0, camY);
+      const y1 = Math.min(s.map.h * tile, camY + vh);
+      if (y1 > y0) ctx.drawImage(bg, camX * k, y0 * k, vw * k, (y1 - y0) * k, 0, y0 - camY, vw, y1 - y0);
     }
     const sel = ring ? s.towers.find((t) => t.slot === ring!.slot) : undefined;
     // 範囲(えらんだ 時・置く 前の 説明)

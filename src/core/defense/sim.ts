@@ -84,7 +84,7 @@ function autoSlots(path: Pt[], w: number, h: number): Pt[] {
 /**
  * 2本の 道の 間の 場所(2026-12-11 企画者「配置したら 反対側の 道も 攻撃できる ポイントも あって いいな」)。
  * 道の ちがう 所(道なりに 6マス 以上 はなれた 所)の 両方に 近い 場所。ここに 置くと 射程が のびる(TWIN_RANGE)。
- * 近くに もう 置き場が あれば それを 使い、なければ 足す。数は 4つまで【仮】
+ * 近くに もう 置き場が あれば それを 使い、なければ 足す。数は 6つまで【仮】
  */
 function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; mark: number[] } {
   const cum = [0];
@@ -100,7 +100,7 @@ function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; m
       let d2 = Infinity;
       for (let i = 0; i < d.length; i++) if (Math.abs(cum[i] - cum[i1]) >= 6) d2 = Math.min(d2, d[i]);
       const sc = Math.max(d[i1], d2);
-      if (sc <= 3.0) cand.push({ q, sc });
+      if (sc <= 3.3) cand.push({ q, sc });
     }
   }
   cand.sort((a, b) => a.sc - b.sc);
@@ -108,8 +108,8 @@ function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; m
   const mark: number[] = [];
   const used: Pt[] = [];
   for (const c of cand) {
-    if (used.length >= 4) break;
-    if (used.some((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 4)) continue;
+    if (used.length >= 6) break;
+    if (used.some((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 3)) continue;
     const near = have.findIndex((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) < 0.9);
     if (near >= 0) {
       if (mark.includes(near)) continue;
@@ -123,7 +123,8 @@ function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; m
   return { add, mark };
 }
 /** 2本の 道の 間の 場所の 射程の のび【仮】 */
-export const TWIN_RANGE = 1.3;
+// 2026-12-11 企画者「2つの 道に 当たる ように できる 場所が ないと 1面 クリア するの 難しすぎる」→ 1.3 → 1.5・場所を 6つまで【仮】
+export const TWIN_RANGE = 1.5;
 
 /**
  * 路地裏(2026-12-10 企画者「少し スクロール する 感じでも 良いから」→ 画面より 大きい 地図・くねくね 道)。

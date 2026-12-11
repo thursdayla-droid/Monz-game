@@ -145,7 +145,8 @@ export const BRANCH_LV = 3;
 export const DEF_MAX_LV = 5;
 /** Lv が 1 上がる ごとの 攻撃力・範囲 */
 export const lvAtk = (lv: number) => 1.25 ** (lv - 1);
-export const lvRange = (lv: number) => 1.05 ** (lv - 1);
+// 2026-12-11 企画者「レベルアップ したら 攻撃 できる 範囲が 広がる ように」→ 1.05 → 1.1(Lv5 で 約 1.46倍)【仮】
+export const lvRange = (lv: number) => 1.1 ** (lv - 1);
 /** 次の Lv に する ポイント【仮】 */
 export const upgradeCost = (kind: string, lv: number) => Math.round(DEF_UNITS[kind].cost * lv * 0.6);
 /** 編成できる 数 */
