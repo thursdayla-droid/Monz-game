@@ -273,7 +273,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     <div style="position:absolute;right:calc(${SR} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px">
       <button class="spd pnl" style="padding:0 10px;cursor:pointer">×1</button><button class="pause pnl" style="padding:0 12px;cursor:pointer">❚❚</button></div>
     <div class="skl" style="position:absolute;left:calc(${SL} + 10px);bottom:calc(${SB} + 10px);display:flex;gap:10px"></div>
-    <div class="msg tip" style="top:calc(${ST} + 8px);display:none"></div>`;
+    <div class="dmsg tip" style="top:calc(${ST} + 46px);display:none;z-index:5"></div>`;
   const $ = <T extends HTMLElement>(q: string) => ov.querySelector(q) as T;
   const cv = $<HTMLCanvasElement>('canvas');
   const ctx = cv.getContext('2d')!;
@@ -593,19 +593,21 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
 
   // ── 輪の メニュー(2026-12-10 企画者「配置 できる ところ 触ると モンスターを 置ける。コインが 必要」)
   const coinTag = (n: number, ok = true) => `<span class="tag" style="${ok ? '' : 'color:#ff8a8a'}"><span class="coin"></span>${n}</span>`;
-  const msg = $('.msg');
+  const msg = $('.dmsg');
   const drawRing = () => {
     lay.innerHTML = '';
     msg.style.display = 'none';
     if (mode) {
       msg.style.display = 'block';
-      msg.innerHTML = mode === 'rally' ? '道を さわって 集まる 場所を 決める（はなれすぎは ダメ）' : `${DEF_SKILLS[mode === 'skill0' ? 0 : 1].name}：${DEF_SKILLS[mode === 'skill0' ? 0 : 1].note} → 地図を さわる`;
+      msg.innerHTML = mode === 'rally' ? '道を さわって 動かす 場所を 決める（緑の 丸の 中）' : `${DEF_SKILLS[mode === 'skill0' ? 0 : 1].name}：${DEF_SKILLS[mode === 'skill0' ? 0 : 1].note} → 地図を さわる`;
       return;
     }
     if (!ring) return;
     const sp = slotPos(s, ring.slot);
     // 置く 時は しるし(道・近 など)が 重ならない ように 少し 広く
-    const R = s.towers.some((t) => t.slot === ring!.slot) ? 64 : 80;
+    // 進化を えらぶ 時は ボタンが 4つ → 広く(2026-12-11 企画者「集合と レベルアップ 重なっちゃってる」)
+    const ht = s.towers.find((t) => t.slot === ring!.slot);
+    const R = ht ? (needsBranch(ht) ? 86 : 64) : 80;
     const cx = Math.max(R + 34, Math.min(vw - R - 34, X(sp)));
     const cy = Math.max(R + 40, Math.min(vh - R - 30, Y(sp)));
     // 2026-12-11 企画者「黄色い 丸い 枠と 青い 丸い 枠 よく わからない」→ 輪の 飾りの 黄色い 点線は やめた(丸い 枠は 攻撃が とどく 範囲 だけ)
@@ -713,7 +715,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     if (max) add(-Math.PI / 2, `<span style="font-size:15px">MAX</span>${lb('最大')}`, 'off', () => {});
     else if (needsBranch(here))
       (['a', 'b'] as const).forEach((b, i) =>
-        add(-Math.PI / 2 + (i ? 0.62 : -0.62), `<span style="font-size:${i ? 18 : 20}px">${i ? '✦' : '⚔'}</span>${lb(i ? '進化B' : '進化A')}${coinTag(cost, can)}${ring!.pick === `br${b}` && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring!.pick === `br${b}` ? 'on' : ''}`, () => confirm(`br${b}`, () => doUp(b))),
+        add(-Math.PI / 2 + (i ? 0.45 : -0.45), `<span style="font-size:${i ? 18 : 20}px">${i ? '✦' : '⚔'}</span>${lb(i ? '進化B' : '進化A')}${coinTag(cost, can)}${ring!.pick === `br${b}` && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring!.pick === `br${b}` ? 'on' : ''}`, () => confirm(`br${b}`, () => doUp(b))),
       );
     else add(-Math.PI / 2, `<span style="font-size:18px">⬆</span>${lb('強化')}${coinTag(cost, can)}${ring.pick === 'up' && can ? '<span class="ok">✔</span>' : ''}`, `${can ? '' : 'off'} ${ring.pick === 'up' ? 'on' : ''}`, () => confirm('up', () => doUp()));
     if (!u.perch) add(Math.PI, `<span style="font-size:18px">🚩</span>${lb('集合')}`, '', () => {
@@ -794,12 +796,22 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       drawRing();
       return;
     }
-    // 置いた モンスター(道に いる 兵)を さわっても えらべる
+    // 道に いる モンスターを さわると そのまま 動かせる(集合と 同じ。2026-12-11 企画者「道に 出して いる モンスター タップして 触っても 集合みたいに 動かせる ように」)
     let slot = s.map.slots.findIndex((p) => Math.hypot(p.x - mx, p.y - my) < 0.75);
-    if (slot < 0) {
-      const m = s.soldiers.find((x) => x.tower && x.deadT <= 0 && Math.hypot(x.x - mx, x.y - my) < 0.45);
+    const near = slot < 0 || Math.hypot(s.map.slots[slot].x - mx, s.map.slots[slot].y - my) > 0.45;
+    if (near) {
+      const m = s.soldiers
+        .filter((x) => x.tower && x.deadT <= 0 && Math.hypot(x.x - mx, x.y - my) < 0.6)
+        .sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my))[0];
       const t = m && s.towers.find((x) => x.id === m.tower);
-      if (t) slot = t.slot;
+      if (t && !unitOf(t).perch) {
+        mode = 'rally';
+        rallyOf = t.id;
+        ring = null;
+        audio.se('tap');
+        drawRing();
+        return;
+      }
     }
     if (slot >= 0 && ring?.slot !== slot) {
       ring = { slot, pick: '' };
