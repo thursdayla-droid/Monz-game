@@ -330,7 +330,7 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
   const hitAll = (fn: (p: Pt) => void) => hits.forEach(fn);
   // 投げる 種類(山なりに 飛ぶ。当たりは 落ちた 時の boomFx)
   const lob = (o: { file?: string; size: number; spin?: number; trail?: string; paint?: (c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) => void }) =>
-    travel(f, from, to, { ...o, arc: 2.4, speed: Math.hypot(to.x - from.x, to.y - from.y) / LOB_SEC(unit) });
+    travel(f, from, to, { ...o, arc: 1.1, speed: Math.hypot(to.x - from.x, to.y - from.y) / LOB_SEC(unit) });
   switch (unit) {
     case 'ducky': // 爆弾を 投げる
       return lob({ size: 0.42, paint: bomb });

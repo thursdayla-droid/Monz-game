@@ -595,7 +595,8 @@ function fire(s: DefState, t: Tower): boolean {
   const p = towerPos(s, t);
   if (!p) return false;
   const R = towerRange(t);
-  const near = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), p) <= R);
+  // 投げる 種類は 地面の 敵 だけ ねらう(空の 敵には 当たらない ため)
+  const near = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), p) <= R && !(u.lob && DEF_FOES[f.kind].fly));
   if (!near.length) return false;
   // いちばん 進んで いる 敵を ねらう
   const target = near.reduce((a, b) => (b.d > a.d ? b : a));

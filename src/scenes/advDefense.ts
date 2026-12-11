@@ -1449,7 +1449,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         for (const e of s.events) onEvent(e);
         s.events.length = 0;
       }
-      for (const e of fx) e.t += dt;
+      // 演出も ×2 の 時は 2倍 速く(爆弾が 落ちる 前に 爆発しない ように。2026-12-11 企画者「アヒル 爆弾 投げてから すぐ 爆発しちゃってる」)
+      for (const e of fx) e.t += dt * speed;
       const over = fx.filter((e) => e.t >= e.max);
       fx = fx.filter((e) => e.t < e.max);
       for (const e of over) e.end?.();
