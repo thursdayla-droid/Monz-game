@@ -200,9 +200,10 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
   ov.innerHTML = `<style>${CSS}</style>
     <canvas style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas>
     <div class="lay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4"></div>
-    <div style="position:absolute;left:calc(${SL} + 8px);top:calc(${ST} + 6px);display:flex;flex-direction:column;gap:5px;pointer-events:none">
-      <div style="display:flex;gap:6px"><div class="pnl"><span style="color:#ff5a6a;font-size:19px">❤</span><b class="hp"></b></div><div class="pnl"><span class="coin"></span><b class="pt"></b></div></div>
-      <div class="pnl" style="align-self:flex-start"><span style="font-size:15px">💀</span><b class="wv" style="font-size:15px"></b></div></div>
+    <div style="position:absolute;left:calc(${SL} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px;pointer-events:none">
+      <!-- 2026-12-11 企画者「入口が ウェーブと 重なって 見えにくい」→ 上の 1列に まとめる -->
+      <div class="pnl"><span style="color:#ff5a6a;font-size:19px">❤</span><b class="hp"></b></div><div class="pnl"><span class="coin"></span><b class="pt"></b></div>
+      <div class="pnl"><span style="font-size:15px">💀</span><b class="wv" style="font-size:15px"></b></div></div>
     <div style="position:absolute;right:calc(${SR} + 8px);top:calc(${ST} + 6px);display:flex;gap:6px">
       <button class="spd pnl" style="padding:0 10px;cursor:pointer">×1</button><button class="pause pnl" style="padding:0 12px;cursor:pointer">❚❚</button></div>
     <div class="skl" style="position:absolute;left:calc(${SL} + 10px);bottom:calc(${SB} + 10px);display:flex;gap:10px"></div>
@@ -960,7 +961,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     if (!show) return;
     const E = pathAt(s, 1.4);
     call.style.left = `${Math.max(40, Math.min(vw - 40, X(E)))}px`;
-    call.style.top = `${Math.max(150, Math.min(vh - 40, Y(E)))}px`;
+    call.style.top = `${Math.max(90, Math.min(vh - 40, Y(E)))}px`;
     const eb = earlyBonus(s);
     const wait = s.phase === 'ready' && s.wait !== Infinity ? s.wait / WAVE_GAP : 0;
     const key = `${eb}|${Math.round(wait * 60)}|${s.wave}`;
