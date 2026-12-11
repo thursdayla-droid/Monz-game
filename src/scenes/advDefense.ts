@@ -203,6 +203,10 @@ const CSS = `
 .def .rbtn{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:14px;background:linear-gradient(#6a5238,#33261a);border:3px solid #16101c;box-shadow:inset 0 0 0 2px #b08c5c,0 4px 0 #000a;display:flex;align-items:center;justify-content:center;padding:0;color:#fff;font:900 22px ${F};text-shadow:0 2px 0 #000}
 .def .rbtn{flex-direction:column;gap:1px}
 .def .rbtn .lb{font-size:11px;line-height:1;color:#ffe9a0}
+/* 2026-12-11 企画者「強化 とか 文字が 見えない」→ 文字の ある ボタンは 上に よせる(下の コインの 札に かくれない) */
+.def .rbtn:has(.lb){justify-content:flex-start;padding-top:5px;gap:2px}
+.def .rbtn:has(.lb)>span:first-child{line-height:1}
+.def .rbtn .lb{font-size:12px;text-shadow:0 1px 0 #000,0 0 3px #000}
 .def .rbtn .kd{position:absolute;top:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1px 5px;border-radius:7px;border:2px solid #16101c;font:900 10px/1.2 ${F};color:#16101c;text-shadow:none;pointer-events:none}
 .def .rbtn.on .lb{color:#16101c;text-shadow:none}
 .def .st{display:grid;grid-template-columns:auto auto;gap:0 8px;text-align:left;font-size:12px;margin-top:3px}
@@ -213,7 +217,7 @@ const CSS = `
 .def .rbtn.on{background:linear-gradient(#ffd23a,#c98a00);box-shadow:inset 0 0 0 2px #fff6b0,0 4px 0 #000a}
 .def .rbtn .tag{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:1px 5px;border-radius:7px;background:#16101c;border:2px solid #8a6c4a;font:900 13px ${F};color:#ffd23a;white-space:nowrap}
 .def .rbtn .tag .coin{width:13px;height:13px;border-width:1px}
-.def .rbtn .ok{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;text-shadow:0 0 6px #000,0 2px 0 #000}
+.def .rbtn .ok{position:absolute;top:12px;right:-12px;width:24px;height:24px;border-radius:50%;background:#3ac84a;border:2px solid #16101c;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;text-shadow:none;pointer-events:none}
 .def .ringc{position:absolute;border-radius:50%;border:3px dashed #ffe9a0;box-shadow:0 0 0 2px #16101c66;pointer-events:none}
 .def .kd2{display:inline-block;padding:0 5px;border-radius:6px;border:2px solid #16101c;font-size:10px;color:#16101c}
 .def .tip{position:absolute;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:#16101cee;border:2px solid #ffd23a;font:900 13px ${F};color:#fff;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.45}
