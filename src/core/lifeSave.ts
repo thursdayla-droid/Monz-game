@@ -165,7 +165,7 @@ export interface AdvSave {
   /** モンスター図鑑: 捕まえた ことの ある 雑魚の 種類(2026-12-06 企画者「捕まえた やつが 分かる ように」) */
   dex?: string[];
   /** MONZ DEFENSE(2026-12-09): 編成(最大 6種類)と クリアした 回数。古い データには ない */
-  def?: { team?: string[]; clears?: number; /** 女の人の 話を 1回 聞いた(2回目から 短い 話) */ met?: boolean };
+  def?: { team?: string[]; clears?: number; /** 女の人の 話を 1回 聞いた(2回目から 短い 話) */ met?: boolean; /** ステージごとの クリア回数(2026-12-12。ない 時は clears が 路地裏) */ stages?: Record<string, number> };
 }
 /** 手下 1体(lv・exp = 手下の レベルと 経験値。2026-12-04 企画者「モンスターも レベル 上がる ように」。古い データは Lv1) */
 export interface PetSave {
@@ -201,7 +201,8 @@ function fixAdv(raw: unknown): AdvSave {
 function fixDef(o: Record<string, unknown>): NonNullable<AdvSave['def']> {
   const team = Array.isArray(o.team) ? o.team.filter((x): x is string => typeof x === 'string').slice(0, 6) : undefined;
   const clears = typeof o.clears === 'number' && isFinite(o.clears) ? Math.max(0, Math.floor(o.clears)) : 0;
-  return { ...(team ? { team } : {}), ...(clears ? { clears } : {}), ...(o.met === true ? { met: true } : {}) };
+  const st = o.stages && typeof o.stages === 'object' ? Object.fromEntries(Object.entries(o.stages as Record<string, unknown>).filter(([, v]) => typeof v === 'number' && isFinite(v) && v > 0).map(([k, v]) => [k, Math.floor(v as number)])) : {};
+  return { ...(team ? { team } : {}), ...(clears ? { clears } : {}), ...(o.met === true ? { met: true } : {}), ...(Object.keys(st).length ? { stages: st } : {}) };
 }
 function fixPet(v: unknown): AdvSave['pet'] | null {
   const o = v as { kind?: unknown; rare?: unknown; lv?: unknown; exp?: unknown } | null;

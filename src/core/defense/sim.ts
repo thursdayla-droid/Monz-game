@@ -11,7 +11,7 @@ export interface Pt {
   y: number;
 }
 
-/** ステージ(今は 路地裏 だけ) */
+/** ステージ(路地裏・下水道) */
 export interface DefMap {
   id: string;
   name: string;
@@ -19,6 +19,10 @@ export interface DefMap {
   h: number;
   /** 道(折れ線。さいごが 拠点) */
   path: Pt[];
+  /** ほかの 入口からの 道(2026-12-12 下水道「道が 何本か」。さいごは 同じ 拠点) */
+  paths?: Pt[][];
+  /** 敵の 体力の 倍率(ステージの むずかしさ)【仮】 */
+  hpMul?: number;
   /** モンスターを 置ける 場所(マスの まん中) */
   slots: Pt[];
   /** 2本の 道の 間に ある 場所(slots の 番号。反対がわの 道も ねらえる) */
@@ -44,6 +48,8 @@ function smooth(ctrl: Pt[], step = 0.5): Pt[] {
   }
   return out;
 }
+/** ステージの 道 ぜんぶ(0 = ふつうの 道) */
+export const mapPaths = (m: DefMap): Pt[][] => [m.path, ...(m.paths ?? [])];
 /** 点から 道(折れ線)までの 近さ */
 function distToPath(path: Pt[], p: Pt): number {
   let bd = Infinity;
@@ -57,8 +63,9 @@ function distToPath(path: Pt[], p: Pt): number {
   return bd;
 }
 /** 置ける 場所: 道の 両がわに じゅんばんに(道から 少し はなれた 空き地) */
-function autoSlots(path: Pt[], w: number, h: number): Pt[] {
+function autoSlots(path: Pt[], w: number, h: number, others: Pt[][] = [], have: Pt[] = []): Pt[] {
   const out: Pt[] = [];
+  const near = (q: Pt) => Math.min(distToPath(path, q), ...others.map((o) => distToPath(o, q)));
   let acc = 0;
   let side = 1;
   for (let i = 1; i < path.length; i++) {
@@ -72,7 +79,7 @@ function autoSlots(path: Pt[], w: number, h: number): Pt[] {
     for (const sd of [side, -side]) {
       const q = { x: b.x + nx * 1.75 * sd, y: b.y + ny * 1.75 * sd };
       if (q.x < 0.9 || q.y < 0.9 || q.x > w - 0.9 || q.y > h - 0.9) continue;
-      if (distToPath(path, q) < 1.45 || out.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 2.1)) continue;
+      if (near(q) < 1.45 || [...have, ...out].some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 2.1)) continue;
       out.push(q);
       acc = 0;
       side = -sd;
@@ -86,20 +93,24 @@ function autoSlots(path: Pt[], w: number, h: number): Pt[] {
  * 道の ちがう 所(道なりに 6マス 以上 はなれた 所)の 両方に 近い 場所。ここに 置くと 射程が のびる(TWIN_RANGE)。
  * 近くに もう 置き場が あれば それを 使い、なければ 足す。数は 6つまで【仮】
  */
-function twinSlots(path: Pt[], have: Pt[], w: number, h: number): { add: Pt[]; mark: number[] } {
+function twinSlots(path: Pt[], have: Pt[], w: number, h: number, others: Pt[][] = []): { add: Pt[]; mark: number[] } {
   const cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  // ほかの 入口の 道で、ふつうの 道と 重なって いない 所(合流の 前)
+  const apart = others.flatMap((o) => o.filter((p) => distToPath(path, p) > 1.5));
   const cand: { q: Pt; sc: number }[] = [];
   for (let y = 1; y <= h - 1; y += 0.25) {
     for (let x = 1; x <= w - 1; x += 0.25) {
       const q = { x, y };
-      if (distToPath(path, q) < 1.45) continue;
+      if (distToPath(path, q) < 1.45 || others.some((o) => distToPath(o, q) < 1.45)) continue;
       const d = path.map((p) => Math.hypot(p.x - x, p.y - y));
       let i1 = 0;
       for (let i = 1; i < d.length; i++) if (d[i] < d[i1]) i1 = i;
       let d2 = Infinity;
       for (let i = 0; i < d.length; i++) if (Math.abs(cum[i] - cum[i1]) >= 6) d2 = Math.min(d2, d[i]);
-      const sc = Math.max(d[i1], d2);
+      // ほかの 道(合流の 前)も「もう 1本の 道」
+      const dA = apart.length ? Math.min(...apart.map((p) => Math.hypot(p.x - x, p.y - y))) : Infinity;
+      const sc = Math.min(Math.max(d[i1], d2), Math.max(d[i1], dA));
       if (sc <= 3.3) cand.push({ q, sc });
     }
   }
@@ -160,6 +171,48 @@ export const ALLEY_MAP: DefMap = {
 };
 
 /**
+ * 下水道(2026-12-12 企画者「路地裏を クリア したら 行ける ように」。企画書「下水道（道が 何本か）」)。
+ * 左の 上と 下の 2つの 入口から 来て、まん中で 合流して 右の 拠点へ。地図の 形・数字は【仮】
+ */
+const SEWER_PATH = smooth([
+  { x: -1, y: 2.8 },
+  { x: 4.5, y: 2.8 },
+  { x: 8.5, y: 4.4 },
+  { x: 11.5, y: 7.5 },
+  { x: 14.5, y: 7.6 },
+  { x: 16.5, y: 11 },
+  { x: 20.5, y: 12 },
+  { x: 22.2, y: 8.4 },
+  { x: 20.6, y: 4.6 },
+  { x: 23.4, y: 2.6 },
+  { x: 26.2, y: 4.4 },
+  { x: 26.6, y: 7.8 },
+]);
+/** 下の 入口の 道: 合流(11.5, 7.5)までを 作って、あとは 上の 道と 同じ 点 */
+const SEWER_JOIN = SEWER_PATH.reduce((bi, p, i) => (Math.hypot(p.x - 11.5, p.y - 7.5) < Math.hypot(SEWER_PATH[bi].x - 11.5, SEWER_PATH[bi].y - 7.5) ? i : bi), 0);
+const SEWER_PATH2 = (() => {
+  const J = SEWER_PATH[SEWER_JOIN];
+  // 合流の 先の 点も 入れて なめらかに つなぐ(合流の 点で 切る)
+  const P = smooth([{ x: -1, y: 12.4 }, { x: 4.5, y: 12.4 }, { x: 8.5, y: 10.6 }, J, SEWER_PATH[Math.min(SEWER_PATH.length - 1, SEWER_JOIN + 3)]]);
+  const j = P.findIndex((p) => p.x === J.x && p.y === J.y);
+  return [...P.slice(0, j), ...SEWER_PATH.slice(SEWER_JOIN)];
+})();
+const SEWER_BASE = autoSlots(SEWER_PATH, 28, 15, [SEWER_PATH2]);
+const SEWER_ALL = [...SEWER_BASE, ...autoSlots(SEWER_PATH2.filter((p) => distToPath(SEWER_PATH, p) > 0.5), 28, 15, [SEWER_PATH], SEWER_BASE)];
+const SEWER_TWIN = twinSlots(SEWER_PATH, SEWER_ALL, 28, 15, [SEWER_PATH2]);
+export const SEWER_MAP: DefMap = {
+  id: 'sewer',
+  name: '下水道',
+  w: 28,
+  h: 15,
+  path: SEWER_PATH,
+  paths: [SEWER_PATH2],
+  hpMul: 1.25,
+  slots: [...SEWER_ALL, ...SEWER_TWIN.add],
+  twin: [...SEWER_TWIN.mark, ...SEWER_TWIN.add.map((_, i) => SEWER_ALL.length + i)],
+};
+
+/**
  * 敵(冒険の 路地裏の 雑魚とボス)。hp・速さ(マス/秒)・防御(0〜1 の へらす 割合)・飛ぶ(足止め されない)・
  * 倒した ポイント・拠点へ 入った 時の ダメージ・足止めの 相手への 攻撃(atk / every 秒)
  */
@@ -188,7 +241,7 @@ export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
 };
 
 /** WAVE の 中身: [敵, 数, 間(秒)]。グループは じゅんばんに 出る */
-export type WaveDef = [kind: string, n: number, gap: number][];
+export type WaveDef = [kind: string, n: number, gap: number, lane?: number][];
 export const ALLEY_WAVES: readonly WaveDef[] = [
   [['mudimp', 8, 1.0]],
   [['mudimp', 6, 0.9], ['boar', 6, 0.7]],
@@ -202,6 +255,24 @@ export const ALLEY_WAVES: readonly WaveDef[] = [
   // さいごは ボス(企画書「最終 WAVE には ボス」)。赤鬼魔人(2026-12-11 企画者の 絵)
   // 2026-12-11 敵は 企画者が 描いた 10体: 泥の小鬼・暴れイノシシ・カラス小僧・ハチの兵隊・石のガーゴイル・ワニの盗賊・サイの騎士・ゴリラ番長・鉄くずの巨人・赤鬼魔人。強さは 前の 敵の 数字を そのまま【仮】
   [['mudimp', 10, 0.5], ['oni', 1, 2.0], ['rhino', 8, 0.9]],
+];
+/** 下水道の WAVE(2つの 入口から 交代で 来る)【仮】 */
+export const SEWER_WAVES: readonly WaveDef[] = [
+  [['mudimp', 10, 0.8]],
+  [['boar', 8, 0.6], ['mudimp', 8, 0.7]],
+  [['crow', 8, 0.8], ['gator', 6, 0.9]],
+  [['rhino', 8, 0.9], ['hornet', 8, 0.6]],
+  [['gator', 10, 0.7], ['gargoyle', 6, 0.9]],
+  [['gorilla', 6, 1.2], ['boar', 12, 0.4]],
+  [['junk', 4, 1.8], ['rhino', 10, 0.7]],
+  [['gargoyle', 8, 0.8], ['gorilla', 6, 1.0], ['hornet', 10, 0.5]],
+  [['junk', 8, 1.3], ['rhino', 12, 0.6], ['gorilla', 6, 1.0]],
+  [['mudimp', 12, 0.4], ['oni', 1, 2.0], ['junk', 4, 1.5], ['rhino', 10, 0.7]],
+];
+/** ステージの 一覧(じゅんばん = 解放の じゅん) */
+export const DEF_STAGES: readonly { map: DefMap; waves: readonly WaveDef[] }[] = [
+  { map: ALLEY_MAP, waves: ALLEY_WAVES },
+  { map: SEWER_MAP, waves: SEWER_WAVES },
 ];
 /** WAVE が 進むと 敵の HP が ふえる */
 export const waveHp = (wave: number) => 1 + 0.12 * (wave - 1);
@@ -266,6 +337,8 @@ export interface Foe {
   maxHp: number;
   /** 道の 上の 進んだ 長さ */
   d: number;
+  /** 通る 道(mapPaths の 番号。なし = 0) */
+  lane?: number;
   slowMul: number;
   slowT: number;
   stunT: number;
@@ -307,7 +380,7 @@ export interface DefState {
   soldiers: Soldier[];
   foes: Foe[];
   /** これから 出す 敵 [種類, 出る までの 秒, WAVE] */
-  queue: { kind: string; at: number; wave: number }[];
+  queue: { kind: string; at: number; wave: number; lane?: number }[];
   /** 必殺技の のこり 秒 */
   skillCd: number[];
   /** これから 落ちる カミナリ */
@@ -324,10 +397,18 @@ export interface DefState {
   /** 区間の はじめまでの 長さ */
   cum: number[];
   total: number;
+  /** 道ごとの 長さ(0 は 上と 同じ) */
+  lanes: { segLen: number[]; cum: number[]; total: number }[];
 }
+function laneOf(P: Pt[]): { segLen: number[]; cum: number[]; total: number } {
+  const segLen = P.slice(1).map((p, i) => Math.hypot(p.x - P[i].x, p.y - P[i].y));
+  return { segLen, cum: segLen.reduce<number[]>((a, _l, i) => (a.push(i ? a[i - 1] + segLen[i - 1] : 0), a), []), total: segLen.reduce((a, b) => a + b, 0) };
+}
+/** 敵の 道の のこり(拠点まで) */
+export const foeLeft = (s: DefState, f: Foe) => s.lanes[f.lane ?? 0].total - f.d;
 
 export function newDefense(team: string[], seed = 1, map: DefMap = ALLEY_MAP, waves: readonly WaveDef[] = ALLEY_WAVES): DefState {
-  const segLen = map.path.slice(1).map((p, i) => Math.hypot(p.x - map.path[i].x, p.y - map.path[i].y));
+  const lanes = mapPaths(map).map(laneOf);
   return {
     map,
     waves,
@@ -349,36 +430,35 @@ export function newDefense(team: string[], seed = 1, map: DefMap = ALLEY_MAP, wa
     rng: mulberry32(seed),
     events: [],
     kills: 0,
-    segLen,
-    cum: segLen.reduce<number[]>((a, _l, i) => (a.push(i ? a[i - 1] + segLen[i - 1] : 0), a), []),
-    total: segLen.reduce((a, b) => a + b, 0),
+    ...lanes[0],
+    lanes,
   };
 }
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** 道の 上の 場所 */
-export function pathAt(s: DefState, d: number): Pt {
-  const P = s.map.path;
+export function pathAt(s: DefState, d: number, lane = 0): Pt {
+  const P = mapPaths(s.map)[lane] ?? s.map.path;
+  const L0 = s.lanes?.[lane] ?? s;
   const v = Math.max(0, d);
   // 区間を 二分探索で さがす(道の 点が 多いので)
   let lo = 0;
-  let hi = s.cum.length - 1;
+  let hi = L0.cum.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (s.cum[mid] <= v) lo = mid;
+    if (L0.cum[mid] <= v) lo = mid;
     else hi = mid - 1;
   }
-  const L = s.segLen[lo];
-  const f = L ? Math.min(1, (v - s.cum[lo]) / L) : 0;
+  const L = L0.segLen[lo];
+  const f = L ? Math.min(1, (v - L0.cum[lo]) / L) : 0;
   return { x: P[lo].x + (P[lo + 1].x - P[lo].x) * f, y: P[lo].y + (P[lo + 1].y - P[lo].y) * f };
 }
 /** 道の 上で いちばん 近い 点 */
 export function nearestOnPath(s: DefState, p: Pt): Pt {
-  const P = s.map.path;
-  let best = P[0];
+  let best = s.map.path[0];
   let bd = Infinity;
-  for (let i = 0; i < P.length - 1; i++) {
+  for (const P of mapPaths(s.map)) for (let i = 0; i < P.length - 1; i++) {
     const a = P[i];
     const b = P[i + 1];
     const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
@@ -393,7 +473,7 @@ export function nearestOnPath(s: DefState, p: Pt): Pt {
   // 地図の 外(入口)には 出さない
   return { x: Math.max(0.3, Math.min(s.map.w - 0.3, best.x)), y: Math.max(0.3, Math.min(s.map.h - 0.3, best.y)) };
 }
-export const foePos = (s: DefState, f: Foe) => pathAt(s, f.d);
+export const foePos = (s: DefState, f: Foe) => pathAt(s, f.d, f.lane ?? 0);
 export const slotPos = (s: DefState, slot: number) => s.map.slots[slot];
 /** 進化を 入れた 数字 */
 export const unitOf = (t: Tower) => unitWithBranch(t.kind, t.branch);
@@ -508,9 +588,13 @@ function releaseFoe(s: DefState, m: Soldier): void {
 function pushWave(s: DefState): void {
   s.wave++;
   let at = 0;
-  for (const [kind, n, gap] of s.waves[s.wave - 1]) {
+  const nl = s.lanes.length;
+  let k = 0;
+  for (const [kind, n, gap, lane] of s.waves[s.wave - 1]) {
     for (let i = 0; i < n; i++) {
-      s.queue.push({ kind, at, wave: s.wave });
+      // 道が 何本か ある 時: 決めて いなければ 交代で(ボスは 0 の 道)
+      const ln = lane ?? (DEF_FOES[kind]?.boss ? 0 : k++ % nl);
+      s.queue.push({ kind, at, wave: s.wave, ...(ln ? { lane: ln } : {}) });
       at += gap;
     }
     at += 1.5;
@@ -601,14 +685,14 @@ function fire(s: DefState, t: Tower): boolean {
   const near = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), p) <= R && !(u.lob && DEF_FOES[f.kind].fly));
   if (!near.length) return false;
   // いちばん 進んで いる 敵を ねらう
-  const target = near.reduce((a, b) => (b.d > a.d ? b : a));
+  const target = near.reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
   const tp = foePos(s, target);
   const dmg = u.atk * lvAtk(t.lv) * buffAt(s, p, t);
   if (u.lob) {
     // 投げる: 落ちる 時に 敵が いる 所を ねらう(止まって いる 敵は その 場所)
     const spec = DEF_FOES[target.kind];
     const still = target.block || target.stunT > 0 || spec.fly;
-    const at = still ? tp : pathAt(s, Math.min(s.total, target.d + spec.speed * (target.slowT > 0 ? target.slowMul : 1) * u.lob));
+    const at = still ? tp : pathAt(s, Math.min(s.lanes[target.lane ?? 0].total, target.d + spec.speed * (target.slowT > 0 ? target.slowMul : 1) * u.lob), target.lane ?? 0);
     s.lobs.push({ x: at.x, y: at.y, t: u.lob, unit: t.kind, u, dmg });
     s.events.push({ kind: 'shot', tower: t.id, unit: t.kind, attack: u.attack, from: p, to: { x: at.x, y: at.y }, hits: [] });
     return true;
@@ -698,7 +782,7 @@ function stepSoldiers(s: DefState, dt: number): void {
       const cand = s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), home) <= 1.3);
       if (cand.length) {
         const free = cand.filter((f) => !f.block);
-        foe = (free.length ? free : cand).reduce((a, b) => (b.d > a.d ? b : a));
+        foe = (free.length ? free : cand).reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
         m.foe = foe.id;
         if (!foe.block) foe.block = m.id;
       }
@@ -742,8 +826,8 @@ export function stepDefense(s: DefState, dt: number): void {
   while (s.queue.length && s.queue[0].at <= 0) {
     const q = s.queue.shift()!;
     const spec = DEF_FOES[q.kind];
-    const hp = Math.round(spec.hp * waveHp(q.wave));
-    s.foes.push({ id: s.nextId++, kind: q.kind, hp, maxHp: hp, d: 0, slowMul: 1, slowT: 0, stunT: 0, dotDps: 0, dotT: 0, block: 0, cool: 0 });
+    const hp = Math.round(spec.hp * waveHp(q.wave) * (s.map.hpMul ?? 1));
+    s.foes.push({ id: s.nextId++, kind: q.kind, hp, maxHp: hp, d: 0, slowMul: 1, slowT: 0, stunT: 0, dotDps: 0, dotT: 0, block: 0, cool: 0, ...(q.lane ? { lane: q.lane } : {}) });
   }
   // カミナリ
   for (const k of s.strikes) {
@@ -816,12 +900,12 @@ export function stepDefense(s: DefState, dt: number): void {
       s.points += spec.pts;
       s.kills++;
       s.events.push({ kind: 'kill', foe: f.kind, at: foePos(s, f), pts: spec.pts });
-    } else if (f.d >= s.total) {
+    } else if (foeLeft(s, f) <= 0) {
       s.baseHp = Math.max(0, s.baseHp - spec.leak);
       s.events.push({ kind: 'leak', foe: f.kind, dmg: spec.leak });
     }
   }
-  const gone = new Set(s.foes.filter((f) => f.hp <= 0 || f.d >= s.total).map((f) => f.id));
+  const gone = new Set(s.foes.filter((f) => f.hp <= 0 || foeLeft(s, f) <= 0).map((f) => f.id));
   if (gone.size) {
     s.foes = s.foes.filter((f) => !gone.has(f.id));
     for (const m of s.soldiers) if (gone.has(m.foe)) m.foe = 0;

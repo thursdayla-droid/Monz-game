@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLEY_MAP, BASE_HP, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, towerRange, TWIN_RANGE, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
+import { ALLEY_MAP, BASE_HP, DEF_STAGES, mapPaths, SEWER_MAP, SEWER_WAVES, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, towerRange, TWIN_RANGE, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
 import { BRANCHES, DEF_UNITS, upgradeCost } from './units';
 
 const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
@@ -14,7 +14,7 @@ const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
 
 /** ポイントが あれば 入口に 近い 場所から 置く・強化する 人(必殺技も 使う) */
 const greedy = (team: string[]) => (s: DefState) => {
-  const free = ALLEY_MAP.slots.map((_, i) => i).filter((i) => !s.towers.some((t) => t.slot === i));
+  const free = s.map.slots.map((_, i) => i).filter((i) => !s.towers.some((t) => t.slot === i));
   const k = team[s.towers.length % team.length];
   if (free.length && s.points >= DEF_UNITS[k].cost) place(s, k, free[0]);
   const low = [...s.towers].sort((a, b) => a.lv - b.lv)[0];
@@ -106,6 +106,32 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
     expect(s.wave).toBe(10);
     expect(s.baseHp).toBeGreaterThan(0);
     expect(s.baseHp).toBeLessThanOrEqual(BASE_HP);
+  });
+
+  it('下水道(2026-12-12): 2つの 入口から 来て、同じ 拠点へ', () => {
+    expect(DEF_STAGES.map((x) => x.map.id)).toEqual(['alley', 'sewer']);
+    const [a, b] = mapPaths(SEWER_MAP);
+    expect(a[a.length - 1]).toEqual(b[b.length - 1]);
+    expect(Math.abs(a[0].y - b[0].y)).toBeGreaterThan(5);
+    const s = newDefense(['slime'], 1, SEWER_MAP, SEWER_WAVES);
+    startWave(s);
+    const lanes = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      stepDefense(s, 0.05);
+      for (const f of s.foes) lanes.add(f.lane ?? 0);
+    }
+    expect([...lanes].sort()).toEqual([0, 1]);
+    // 道の 上に いる
+    for (const f of s.foes) expect(Math.hypot(foePos(s, f).x - nearestOnPath(s, foePos(s, f)).x, foePos(s, f).y - nearestOnPath(s, foePos(s, f)).y)).toBeLessThan(0.01);
+    // 置き場は 道に 重ならない
+    expect(SEWER_MAP.slots.length).toBeGreaterThan(18);
+    for (const p of SEWER_MAP.slots) expect(Math.hypot(p.x - nearestOnPath(s, p).x, p.y - nearestOnPath(s, p).y)).toBeGreaterThan(1.3);
+  });
+
+  it('下水道も ちゃんと 置けば 勝てる', () => {
+    const team = ['slime', 'pige', 'batz', 'ghost', 'spider', 'skele'];
+    const s = run(newDefense(team, 7, SEWER_MAP, SEWER_WAVES), greedy(team));
+    expect(s.phase).toBe('won');
   });
 
   it('置いた モンスターは 道に 出る(2026-12-10。台から 撃つ 種類は のぞく)', () => {

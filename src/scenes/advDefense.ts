@@ -7,7 +7,7 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { BASE_HP, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
+import { BASE_HP, DEF_STAGES, mapPaths, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
 import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
@@ -21,8 +21,10 @@ export interface DefenseIO {
   markMet?: () => void;
   saveTeam: (team: string[]) => void;
   art: (kind: string) => string | undefined;
-  /** 勝った 時: ごほうびを 入れて その 数を 返す */
-  win: () => number;
+  /** 勝った 時: ごほうびを 入れて その 数を 返す(ステージの id) */
+  win: (stage: string) => number;
+  /** ステージを クリアした 回数(2026-12-12 下水道は 路地裏を クリアで 解放) */
+  cleared?: (stage: string) => number;
   /** 確認用(はじめから 全部 使える・ポイント +500) */
   dev: boolean;
 }
@@ -72,8 +74,11 @@ export function showRumor(root: HTMLElement, io: DefenseIO): void {
 }
 
 /** 編成(最大 6種類) */
-export function showTeam(root: HTMLElement, io: DefenseIO): void {
+export function showTeam(root: HTMLElement, io: DefenseIO, stage = -1): void {
   const ov = overlay(root);
+  // ステージ: 前の ステージを クリアしたら 次へ(確認用は ぜんぶ)
+  const open = (i: number) => i === 0 || io.dev || (io.cleared?.(DEF_STAGES[i - 1].map.id) ?? 0) > 0;
+  let st = stage >= 0 && open(stage) ? stage : DEF_STAGES.reduce((a, _x, i) => (open(i) ? i : a), 0);
   const can = io.caught();
   let team = io.team().filter((k) => can.includes(k)).slice(0, TEAM_MAX);
   const img = (k: string, px: number) => {
@@ -89,7 +94,9 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
     const slots = Array.from({ length: TEAM_MAX }, (_, i) => team[i]);
     const hint = pend ? `<span style="color:#8aff9a">${DEF_UNITS[pend].name} と 入れかえる モンスターを 上で タップ</span>` : pick >= 0 && team[pick] ? `<span style="color:#8aff9a">${DEF_UNITS[team[pick]].name} と 入れかえる モンスターを 下で タップ（もう一度 タップで はずす）</span>` : team.length >= TEAM_MAX ? '入れかえ：下の モンスター → 上の モンスター の じゅんに タップ' : '';
     ov.innerHTML = `<div style="position:absolute;inset:0;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px);display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:center;gap:10px"><button class="back" style="${BTN};background:#c8bcd8">◀ もどる</button><b style="font-size:20px;color:#ffd23a">MONZ DEFENSE</b><span style="font-weight:900;font-size:14px">路地裏を 守れ！ 連れて いく モンスターを ${TEAM_MAX}種類まで えらぶ</span></div>
+      <div style="display:flex;align-items:center;gap:10px"><button class="back" style="${BTN};background:#c8bcd8">◀ もどる</button><b style="font-size:20px;color:#ffd23a">MONZ DEFENSE</b><span style="font-weight:900;font-size:14px">連れて いく モンスターを ${TEAM_MAX}種類まで えらぶ</span></div>
+      <div style="display:flex;gap:6px;align-items:center">${DEF_STAGES.map((x, i) => `<button class="stg" data-i="${i}" style="${BTN};font-size:13px;padding:4px 10px;background:${i === st ? '#ffd23a' : open(i) ? '#c8bcd8' : '#4a3a5a'};${open(i) ? '' : 'color:#9a8aaa'}">${open(i) ? '' : '🔒 '}${i + 1}. ${x.map.name}${(io.cleared?.(x.map.id) ?? 0) > 0 ? ' ★' : ''}</button>`).join('')}
+        <span style="font-weight:900;font-size:12px;color:#c8bcd8">${(() => { const nx = DEF_STAGES.findIndex((_x, i) => !open(i)); return nx > 0 ? `${DEF_STAGES[nx - 1].map.name}を クリアすると ${DEF_STAGES[nx].map.name}へ 行ける` : ''; })()}</span></div>
       <div style="display:flex;gap:8px;align-items:center">${slots.map((k, i) => `<button class="ts" data-i="${i}" style="width:58px;height:58px;padding:0;border-radius:10px;border:${pick === i ? '3px solid #8aff9a' : pend && k ? '2px dashed #8aff9a' : `2px solid ${k ? '#ffd23a' : '#ffffff30'}`};background:${pick === i ? '#8aff9a33' : '#2a2040'};display:flex;align-items:center;justify-content:center">${k ? img(k, 50) : ''}</button>`).join('')}
         <span style="font-weight:900;font-size:12px;line-height:1.3;max-width:240px">${hint}</span>
         <button class="go" style="${BTN};background:${team.length ? '#ffd23a' : '#6a5a7a'};margin-left:auto;font-size:18px;padding:10px 22px" ${team.length ? '' : 'disabled'}>出撃！</button></div>
@@ -105,8 +112,20 @@ export function showTeam(root: HTMLElement, io: DefenseIO): void {
       audio.se('select');
       io.saveTeam(team);
       ov.remove();
-      showBattle(root, io, team);
+      showBattle(root, io, team, st);
     });
+    ov.querySelectorAll<HTMLElement>('.stg').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        if (!open(i)) {
+          audio.se('back');
+          return;
+        }
+        audio.se('tap');
+        st = i;
+        draw();
+      }),
+    );
     // 下の 一覧の 場所を そのまま に する(選ぶ たびに 上へ もどらない)
     const ul = ov.querySelector<HTMLElement>('.ul');
     if (ul) {
@@ -277,9 +296,10 @@ function statTable(k0: string, lv0: number, b0: 'a' | 'b' | undefined, k1: strin
 }
 
 /** バトル */
-export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): void {
+export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], stage = 0): void {
   const ov = overlay(root);
-  const s: DefState = newDefense(team, (Date.now() & 0xffff) + 1);
+  const ST0 = DEF_STAGES[stage] ?? DEF_STAGES[0];
+  const s: DefState = newDefense(team, (Date.now() & 0xffff) + 1, ST0.map, ST0.waves);
   if (io.dev) s.points += 500;
   const SL = 'env(safe-area-inset-left)';
   const SR = 'env(safe-area-inset-right)';
@@ -391,37 +411,59 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     // 地面(路地裏の 石の 床)
     g.fillStyle = pat('assets/adventure/tile_floor.webp', tile * 2.2) ?? '#2c2a34';
     g.fillRect(0, 0, W, H);
+    // 2026-12-12 下水道: 青く くらい 床【仮】(Claude の 仮の 見た目)
+    const SEW = s.map.id === 'sewer';
+    if (SEW) {
+      g.fillStyle = 'rgba(16,34,48,0.55)';
+      g.fillRect(0, 0, W, H);
+    }
     // 苔・水たまり(色むら)
     for (let i = 0; i < 70; i++) {
       const x = rng() * W;
       const y = rng() * H;
       const r = tile * (0.6 + rng() * 1.6);
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      const col = rng() < 0.6 ? '70,110,60' : rng() < 0.5 ? '20,16,30' : '120,100,80';
+      const col = SEW ? (rng() < 0.6 ? '60,140,90' : '10,14,24') : rng() < 0.6 ? '70,110,60' : rng() < 0.5 ? '20,16,30' : '120,100,80';
       gr.addColorStop(0, `rgba(${col},0.35)`);
       gr.addColorStop(1, `rgba(${col},0)`);
       g.fillStyle = gr;
       g.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    const PS = mapPaths(s.map);
     const P = s.map.path;
     const stroke = (w: number, style: string | CanvasPattern, dy = 0) => {
-      g.beginPath();
-      g.moveTo(P[0].x * tile, P[0].y * tile + dy);
-      for (const p of P.slice(1)) g.lineTo(p.x * tile, p.y * tile + dy);
-      g.lineJoin = 'round';
-      g.lineCap = 'round';
-      g.lineWidth = w * tile;
-      g.strokeStyle = style;
-      g.stroke();
+      // 道が 何本か ある 時は ぜんぶ(下水道)
+      for (const Q of PS) {
+        g.beginPath();
+        g.moveTo(Q[0].x * tile, Q[0].y * tile + dy);
+        for (const p of Q.slice(1)) g.lineTo(p.x * tile, p.y * tile + dy);
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        g.lineWidth = w * tile;
+        g.strokeStyle = style;
+        g.stroke();
+      }
     };
-    // 道(れんがの 道。かげ → ふち → れんが)
-    stroke(1.75, 'rgba(0,0,0,0.35)', tile * 0.12);
-    stroke(1.62, '#2a1c12');
-    stroke(1.5, '#8a6a40');
-    stroke(1.36, pat('assets/adventure/w2_floor.webp', tile * 1.6) ?? '#c8a060');
-    stroke(1.36, 'rgba(60,40,20,0.18)');
+    if (SEW) {
+      // 下水道: 道の 両がわに 緑の 水(道は 石の 通路)
+      stroke(2.7, '#0c2a2a');
+      stroke(2.5, '#1e6a5a');
+      stroke(2.2, 'rgba(120,220,170,0.25)');
+      stroke(1.75, 'rgba(0,0,0,0.45)', tile * 0.12);
+      stroke(1.62, '#1a1c24');
+      stroke(1.5, '#5a6070');
+      stroke(1.36, pat('assets/adventure/tile_floor.webp', tile * 1.4) ?? '#7a8090');
+      stroke(1.36, 'rgba(150,170,190,0.25)');
+    } else {
+      // 道(れんがの 道。かげ → ふち → れんが)
+      stroke(1.75, 'rgba(0,0,0,0.35)', tile * 0.12);
+      stroke(1.62, '#2a1c12');
+      stroke(1.5, '#8a6a40');
+      stroke(1.36, pat('assets/adventure/w2_floor.webp', tile * 1.6) ?? '#c8a060');
+      stroke(1.36, 'rgba(60,40,20,0.18)');
+    }
     // 道の 小石・ひび
-    for (let i = 0; i < P.length - 1; i++) {
+    for (const P of PS) for (let i = 0; i < P.length - 1; i++) {
       for (let k = 0; k < 2; k++) {
         const a = P[i];
         const b = P[i + 1];
@@ -432,7 +474,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         const y = (a.y + (b.y - a.y) * f + ((b.x - a.x) / L) * side) * tile;
         g.beginPath();
         g.ellipse(x, y, tile * (0.05 + rng() * 0.07), tile * (0.04 + rng() * 0.04), rng() * 3, 0, Math.PI * 2);
-        g.fillStyle = rng() < 0.5 ? '#7a5a38' : '#e8cc90';
+        g.fillStyle = SEW ? (rng() < 0.5 ? '#3a4050' : '#9aa4b4') : rng() < 0.5 ? '#7a5a38' : '#e8cc90';
         g.fill();
       }
     }
@@ -441,7 +483,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     const roof = pat('assets/adventure/tile_walltop.webp', tile * 1.2);
     const distP = (x: number, y: number) => {
       let d = Infinity;
-      for (const p of P) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
+      for (const Q of PS) for (const p of Q) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
       return d;
     };
     for (let x = 0; x < s.map.w; x += 1) {
@@ -529,6 +571,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       ['assets/adventure/town_hay.webp', 1.0, 1],
       ['assets/adventure/town_well.webp', 1.5, 1],
     ];
+    // 下水道は 木・花・わら・井戸 なし
+    if (SEW) KINDS.splice(2, 4);
     const total = KINDS.reduce((a, k) => a + k[2], 0);
     for (let n = 0; n < 400 && props.length < 34; n++) {
       const x = 0.6 + rng() * (s.map.w - 1.2);
@@ -550,13 +594,15 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       g.fill();
       g.drawImage(i, q.x * tile - w / 2, q.y * tile - h * 0.92, w, h);
     }
-    // 入口(左の くらい トンネル)
-    const E = P[0];
-    const eg = g.createRadialGradient(0, E.y * tile, 0, 0, E.y * tile, tile * 1.8);
-    eg.addColorStop(0, 'rgba(0,0,0,0.9)');
-    eg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = eg;
-    g.fillRect(0, E.y * tile - tile * 1.8, tile * 1.8, tile * 3.6);
+    // 入口(左の くらい トンネル。道ごと)
+    for (const Q of PS) {
+      const E = Q[0];
+      const eg = g.createRadialGradient(0, E.y * tile, 0, 0, E.y * tile, tile * 1.8);
+      eg.addColorStop(0, 'rgba(0,0,0,0.9)');
+      eg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = eg;
+      g.fillRect(0, E.y * tile - tile * 1.8, tile * 1.8, tile * 3.6);
+    }
     // 拠点(さいご: 小さな 家)
     const B = P[P.length - 1];
     const bx = B.x * tile;
@@ -1048,15 +1094,15 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     done = true;
     ring = null;
     drawRing();
-    const coins = won ? io.win() : 0;
+    const coins = won ? io.win(s.map.id) : 0;
     audio.se(won ? 'koBlast' : 'back');
-    const box = panel(`<h2 style="margin:0 0 8px;color:${won ? '#ffd23a' : '#ff8a9a'};text-shadow:0 2px 0 #000">${won ? '路地裏を 守った！' : '守れなかった…'}</h2>
+    const box = panel(`<h2 style="margin:0 0 8px;color:${won ? '#ffd23a' : '#ff8a9a'};text-shadow:0 2px 0 #000">${won ? `${s.map.name}を 守った！` : '守れなかった…'}</h2>
       <div style="margin-bottom:12px">${won ? `ごほうび コイン +${coins.toLocaleString()}` : `WAVE ${s.wave}/${s.waves.length} まで`}</div>
       <div style="display:flex;gap:10px;justify-content:center"><button class="again" style="${BTN};background:#7ad8ff">もう一度</button><button class="home" style="${BTN};background:#ffd23a">街へ もどる</button></div>`);
     box.querySelector('.again')!.addEventListener('click', () => {
       audio.se('tap');
       close();
-      showTeam(root, io);
+      showTeam(root, io, stage);
     });
     box.querySelector('.home')!.addEventListener('click', () => {
       audio.se('back');
@@ -1337,6 +1383,27 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       const t = s.towers.find((x) => x.id === rallyOf);
       if (t) rangeAt(slotPos(s, t.slot), RALLY_R, '#8aff9a', '集まれる 範囲');
     }
+    // 2026-12-12 ほかの 入口(下水道): 敵が 来る しるし(赤い ⚠)
+    for (let li = 1; li < s.lanes.length; li++) {
+      const E = pathAt(s, 1.0, li);
+      const y = Math.max(80, Math.min(vh - 24, Y(E)));
+      // 左下の 必殺技の ボタンに かくれない ように
+      const x = Math.max(y > vh - 90 ? 190 : 24, X(E));
+      const k = 0.5 + Math.sin(performance.now() / 200) * 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 17 + k * 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,60,40,${0.55 + k * 0.3})`;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#16101c';
+      ctx.stroke();
+      ctx.font = `900 17px ${F}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('⚠', x, y + 1);
+      ctx.textBaseline = 'alphabetic';
+    }
     // 置ける 場所の 光(空いて いる 場所)
     const pulse = 0.5 + Math.sin(performance.now() / 300) * 0.25;
     s.map.slots.forEach((p, i) => {
@@ -1493,7 +1560,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
           ctx.stroke();
           // 向き: 止められて いる 時は 相手の 兵・ほかは 進む 方向
           const blocker = f.block ? s.soldiers.find((m) => m.id === f.block) : undefined;
-          const dx = blocker ? blocker.x - p.x : pathAt(s, f.d + 0.3).x - p.x;
+          const dx = blocker ? blocker.x - p.x : pathAt(s, f.d + 0.3, f.lane ?? 0).x - p.x;
           const flip = look(key, dx) < 0;
           const filter = f.stunT > 0 ? 'brightness(1.6) sepia(1)' : f.slowT > 0 ? 'hue-rotate(180deg) saturate(1.5)' : f.dotT > 0 ? 'hue-rotate(80deg)' : '';
           if (!drawSprite(art(f.kind), x, y - lift, h, flip, filter)) {

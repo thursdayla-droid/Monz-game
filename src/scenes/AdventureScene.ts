@@ -1332,11 +1332,17 @@ export class AdventureScene extends Phaser.Scene {
         rec.setAdv({ def: { ...(rec.adv.def ?? {}), team } });
       },
       art: (k) => mobArtFile(k),
-      win: () => {
+      // 2026-12-12 ステージごとの クリア回数(前の 保存の clears は 路地裏の 回数)
+      cleared: (id) => {
+        const d = loadLife().adv?.def;
+        return d?.stages?.[id] ?? (id === 'alley' ? d?.clears ?? 0 : 0);
+      },
+      win: (id) => {
         const rec = new LifeRecord(loadLife());
-        const clears = rec.adv.def?.clears ?? 0;
-        const coins = defReward(clears);
-        rec.setAdv({ def: { ...(rec.adv.def ?? {}), clears: clears + 1 } });
+        const d = rec.adv.def ?? {};
+        const before = d.stages?.[id] ?? (id === 'alley' ? d.clears ?? 0 : 0);
+        const coins = defReward(before);
+        rec.setAdv({ def: { ...d, clears: (d.clears ?? 0) + 1, stages: { ...(d.stages ?? {}), [id]: before + 1 } } });
         rec.grant({ runId: `def:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, source: 'defense', coins, exp: 0 });
         this.wallet();
         return coins;
