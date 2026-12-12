@@ -7,7 +7,7 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { BASE_HP, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt } from '../core/defense/sim';
+import { BASE_HP, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
 import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
@@ -241,6 +241,17 @@ const CSS = `
 `;
 
 /** 強さの 数字(バトル中の Lv と 進化 込み) */
+/** 地図の 丸の 色の 見かた(2026-12-12) */
+const RANGE_KEY = (lv: number) => `<div style="margin-top:4px;font-size:12px"><span style="color:#7ad8ff">◯ 青 = 今の 範囲</span>　<span style="color:#8aff9a">◯ 緑 = Lv.${lv} の 範囲</span></div>`;
+/** 次の Lv の 射程(最大 Lv は 0)。進化を えらぶ 時は えらんだ ほう・まだ なら 広い ほう */
+function nextRange(t: Tower, pick?: string): number {
+  if (t.lv >= DEF_MAX_LV) return 0;
+  const tw = t.twin ? TWIN_RANGE : 1;
+  const r = (b?: 'a' | 'b') => unitWithBranch(t.kind, b).range * lvRange(t.lv + 1) * tw;
+  if (!needsBranch(t)) return r(t.branch);
+  if (pick === 'bra' || pick === 'brb') return r(pick === 'bra' ? 'a' : 'b');
+  return Math.max(r('a'), r('b'));
+}
 function statsOf(kind: string, lv: number, br?: 'a' | 'b', rm = 1): [string, number, string][] {
   const u = unitWithBranch(kind, br);
   const g = guardOf(u);
@@ -668,7 +679,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       // 青い 範囲の 丸にも なるべく かぶせない(2026-12-11 企画者「攻撃が とどく 範囲が 見やすい ように、レベルアップ 重ならない 方が いい」)
       const ht2 = s.towers.find((t) => t.slot === ring!.slot);
       const rc = ht2 ? towerPos(s, ht2) ?? ht2.rally ?? slotPos(s, ht2.slot) : null;
-      const rr = ht2 ? towerRange(ht2) * tile : 0;
+      const rr = ht2 ? Math.max(towerRange(ht2), nextRange(ht2, ring?.pick)) * tile : 0;
       const hits = ([l, t]: [number, number]) => box(l, t, bx0, by0, bx1, by1) * 4 + (rc ? box(l, t, X(rc) - rr, Y(rc) - rr, X(rc) + rr, Y(rc) + rr) : 0);
       const [left, top] = cands.find((c) => hits(c) === 0) ?? cands.reduce((a, b) => (hits(b) < hits(a) ? b : a));
       d.style.left = `${left}px`;
@@ -762,8 +773,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
       // 進化は 2つを ならべて 見せる(2026-12-10 企画者「進化の ⚔ と ✦ が 分かりづらい」)
       const col = (b: 'a' | 'b', i: number) =>
         `<div style="flex:1;padding:4px 6px;border-radius:8px;border:2px solid ${p === `br${b}` ? '#ffd23a' : '#ffffff33'};background:${p === `br${b}` ? '#ffd23a22' : 'transparent'}"><b style="color:${i ? '#7ad8ff' : '#ffd23a'}">${i ? '✦ 進化B' : '⚔ 進化A'}</b><br>${BRANCHES[here.kind]?.[i] ?? ''}<br><small>${branchNote(here.kind, b)}</small>${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, b, rmul)}</div>`;
-      tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → Lv.${here.lv + 1}：進化を 1つ えらぶ<div style="display:flex;gap:6px;margin-top:4px;white-space:normal;width:300px;font-size:12px">${col('a', 0)}${col('b', 1)}</div>${p ? again : ''}`);
-    } else tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → <b style="color:#8aff9a">Lv.${here.lv + 1}</b>　⬆強化 で こう なる${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, here.branch, rmul)}${p === 'up' ? again : ''}`);
+      tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → Lv.${here.lv + 1}：進化を 1つ えらぶ<div style="display:flex;gap:6px;margin-top:4px;white-space:normal;width:300px;font-size:12px">${col('a', 0)}${col('b', 1)}</div>${RANGE_KEY(here.lv + 1)}${p ? again : ''}`);
+    } else tip(`<b style="color:#ffd23a">${name}</b> Lv.${here.lv} → <b style="color:#8aff9a">Lv.${here.lv + 1}</b>　⬆強化 で こう なる${statTable(here.kind, here.lv, here.branch, here.kind, here.lv + 1, here.branch, rmul)}${RANGE_KEY(here.lv + 1)}${p === 'up' ? again : ''}`);
   };
 
   // ── さわる(ドラッグで 地図を 動かす・タップで 置く/えらぶ)
@@ -1286,7 +1297,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
     }
     const sel = ring ? s.towers.find((t) => t.slot === ring!.slot) : undefined;
     // 範囲(えらんだ 時・置く 前の 説明)
-    const rangeAt = (p: Pt, r: number, col: string, label = '') => {
+    const rangeAt = (p: Pt, r: number, col: string, label = '', top = false) => {
       ctx.beginPath();
       ctx.arc(X(p), Y(p), r * tile, 0, Math.PI * 2);
       ctx.fillStyle = `${col}22`;
@@ -1301,7 +1312,8 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         ctx.font = `900 12px ${F}`;
         ctx.textAlign = 'center';
         const lx = X(p);
-        const ly = Y(p) + r * tile - 4;
+        // 画面の 外に 出ない ように(上の 帯・下の 必殺技を よける)
+        const ly = top ? Math.max(70, Y(p) - r * tile + 16) : Math.min(vh - 14, Y(p) + r * tile - 4);
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#16101c';
         ctx.strokeText(label, lx, ly);
@@ -1309,7 +1321,13 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[]): vo
         ctx.fillText(label, lx, ly);
       }
     };
-    if (sel) rangeAt(towerPos(s, sel) ?? sel.rally ?? slotPos(s, sel.slot), towerRange(sel), '#7ad8ff', '攻撃が とどく 範囲');
+    if (sel) {
+      // 2026-12-12 企画者「レベルアップ する とき、今の 範囲と 広がる 範囲 分かる ように」→ 次の Lv の 範囲を 緑で 重ねる
+      const at = towerPos(s, sel) ?? sel.rally ?? slotPos(s, sel.slot);
+      const nr = nextRange(sel, ring?.pick);
+      if (nr > towerRange(sel) + 0.01) rangeAt(at, nr, '#8aff9a', `Lv.${sel.lv + 1} で ここまで`, true);
+      rangeAt(at, towerRange(sel), '#7ad8ff', nr ? '今の 範囲' : '攻撃が とどく 範囲');
+    }
     else if (ring?.pick && DEF_UNITS[ring.pick]) {
       const u = DEF_UNITS[ring.pick];
       const sp = slotPos(s, ring.slot);
