@@ -543,6 +543,7 @@
 - 1回だけ：会話が 始まった 時点で「もう 会った」と 保存（`adv.turtle`）。2回目からは ふつうの 部屋。ひとりの 時だけ（オンラインでは 出ない）
 - 【仮】せりふ。確認用ページでは 毎回 出る
 - 2026-12-13 企画者の 亀の 絵 2枚（ふつう・怒った）を 入れた（元の 絵 `design/adventure/mobs/kame.png`・`kame_angry.png`）。「連れて いかない」で 戦いに なると 怒った 絵。Claude の 仮の 絵は `unused/adventure/mob_kame_claude_kari.webp` へ
+- 2026-12-13 企画者「亀は公開して」→ 公開の ゲームに 亀の できごと（ワールド3 ステージ21）だけ 入れた
 - しくみ：`newAdventure(..., { turtle })`・`turtleAnswer`・`TURTLE`（`src/core/adventure/sim.ts`）、会話 `turtleTalk`（`src/scenes/AdventureScene.ts`）、テスト `src/core/adventure/turtle.test.ts`
 
 ## 2026-12-07 ワールド4「天空の城」を 始める（企画者「ステージ4は 天空。迷路の 感じは 飽きて きたので、城を 攻略して いく。天空 なので 落ちて しまう 穴を 結構 作る。落ちたら 死んで、最初の 部屋で 倒れて いる」）
