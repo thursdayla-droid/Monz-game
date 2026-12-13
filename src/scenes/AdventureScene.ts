@@ -15,7 +15,7 @@ import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
 import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showDex, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { stallStock, type StallItem } from '../core/adventure/shop';
 import { mulberry32 } from '../core/rng';
-import { ADV, RANKS, TAME, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
+import { ADV, RANKS, TAME, TURTLE, turtleAnswer, throwLink, linkAimAt, nearStall, placeStall, equipStartWeapon, rpgJabReach, ALLEY_TOP, isBoss, MOB_KINDS, newAdventure, stepAdventure, playerRoom, adventureReward, aimPreview, unequip, useBagItem, canEquip, reviveLeaf, reviveNow, giveUp, downLeft, dropBagItem, takeFromBag, boxCap, nextBoxCap, BOX_MAX, addToBag, stackBag, itemCount, useCount, useQuick, setQuick, quickOf, useKindOf, USE_ITEMS, bagCap, nextBagCap, BAG_LIMIT, SELF_KINDS, SLOT_NAMES, type AdvItem, type AdvState, type AdvTech, type GearSlot } from '../core/adventure/sim';
 import { getTech, techDesc } from '../core/battle3d/techTable';
 import { RANK_HEX, mobArtFile } from '../render/dungeonView';
 import { DEX, dexCaught } from '../core/adventure/dex';
@@ -212,6 +212,7 @@ const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> |
 /** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
 const OPEN_TOP = 30; // 2026-12-04 企画者「ステージ21 開けて」
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
+if (import.meta.env.DEV) (window as unknown as { __adv: unknown }).__adv = { advRun, advPlace }; // 動きの 確認用(開発中だけ)
 /** 建物の 前の ボタンの 文字 */
 const SPOT_LABEL: Record<string, string> = { farmer: '話す', shop: '装備屋に 入る', hideout: 'アジトに 入る', gachaW: '武器ガチャ', gachaG: '装備ガチャ', npc: '話す', clerk: '話す', out: '外へ 出る', box: '倉庫を 開く' };
 /** 回復の 物の しるし・色(ポーション・救急箱の 絵は まだ)【仮】 */
@@ -322,7 +323,9 @@ export class AdventureScene extends Phaser.Scene {
     this.techSet = [0, 1, 2, 3].map((i) => equipped[i] ?? '');
     const techs: (AdvTech | null)[] = [0, 1, 2, 3].map((i) => advTech(equipped[i]));
     this.techNames = techs.map((t) => (t ? getTech(t.id).name : ''));
-    this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1);
+    // 2026-12-13 企画者「ワールド3 の ステージ1 の 次の 部屋に 亀。はじめて だけ 1回」(ひとりの 時。確認用は 毎回)
+    const turtle = rpgTest() && advPlace.kind === 'dungeon' && advRun.floor === ALLEY_TOP * 2 + 1 && !advRun.net && (isPreview() || !loadLife().adv?.turtle);
+    this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1, { turtle });
     if (advRun.net && !curRoom()?.isHost) this.state.netGuest = true;
     if (isPreview() && advDev.w3 && advPlace.kind === 'dungeon') {
       this.state.devLink = true;
@@ -965,6 +968,11 @@ export class AdventureScene extends Phaser.Scene {
       if (s.result !== 'play' || s.player.act === 'dead') this.bagClose?.();
     }
     // 当てた 瞬間 少しだけ 止める(重い 手ごたえ。2026-11-26 企画者「攻撃に もう少し 重厚感」)
+    // 亀と 話して いる 間は 止める
+    if (this.turtleOpen) {
+      this.view.render(s, [], 0);
+      return;
+    }
     if (this.hitStop > 0) {
       this.hitStop -= dt;
       this.view.render(s, [], 0);
@@ -1066,6 +1074,15 @@ export class AdventureScene extends Phaser.Scene {
       else if (e.kind === 'bossRage') {
         audio.se('back');
         this.smallMsg(`${MOB_KINDS[this.state.mobs.find((m) => m.id === e.id)?.mobKind ?? 'ryuo'].name} が 怒った！ 攻撃が 速く 強く なった`);
+      } else if (e.kind === 'turtle') {
+        if (e.what === 'talk') this.turtleTalk();
+        else if (e.what === 'saved') {
+          audio.se('cheer');
+          this.smallMsg(`亀を 送り届けた！ コイン +${TURTLE.coins.toLocaleString()}`);
+        } else {
+          audio.se('back');
+          this.smallMsg('亀が やられて しまった…');
+        }
       } else if (e.kind === 'petDown') {
         audio.se('back');
         this.smallMsg('手下が 倒れた… 次の ステージまで 出せない');
@@ -1930,6 +1947,64 @@ export class AdventureScene extends Phaser.Scene {
       }
     });
     root.appendChild(ov);
+  }
+
+  /** 2026-12-13 ワールド3 の 亀と 話す(ゲームは 止まる)。セリフは【仮】 */
+  private turtleOpen = false;
+  private turtleTalk(): void {
+    if (!this.root || this.turtleOpen) return;
+    this.turtleOpen = true;
+    // はじめて だけ(話したら もう 出ない)
+    const rec = new LifeRecord(loadLife());
+    if (!rec.adv.turtle) rec.setAdv({ turtle: true });
+    this.stick = { x: 0, y: 0 };
+    this.attack = false;
+    this.press = false;
+    const ov = document.createElement('div');
+    ov.style.cssText = `position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:rgba(0,0,0,0.35);font-family:${UI_FONT_Q};touch-action:none`;
+    (this.root.querySelector('.adv') ?? this.root).appendChild(ov);
+    const B = `font:900 16px ${UI_FONT_Q};border:3px solid #16101c;border-radius:12px;padding:8px 16px;color:#16101c;cursor:pointer`;
+    const lines = ['おーい、そこの きみ！', 'ぼく、この 先へ 行きたいんだけど、こわい モンスターが いっぱいで…。', 'お願い！ ぼくを 次の ステージまで 連れて いって ほしいんだ！'];
+    let i = 0;
+    const close = (after?: string) => {
+      if (after) {
+        say(after, () => {
+          ov.remove();
+          this.turtleOpen = false;
+        });
+        return;
+      }
+      ov.remove();
+      this.turtleOpen = false;
+    };
+    const say = (text: string, next: () => void, choose = false) => {
+      ov.innerHTML = `<div style="width:min(620px,92vw);background:#1e1630;border:3px solid #ffd23a;border-radius:16px;padding:12px 16px;color:#fff;box-shadow:0 6px 0 #000a">
+        <div style="font-weight:900;color:#8aff9a;font-size:17px;margin-bottom:4px">亀</div>
+        <div style="font-weight:900;font-size:16px;line-height:1.6;min-height:52px">${text}</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">${choose ? `<button class="no" style="${B};background:#c8bcd8">連れて いかない</button><button class="yes" style="${B};background:#ffd23a">連れて いく</button>` : `<button class="nx" style="${B};background:#ffd23a">つぎへ</button>`}</div></div>`;
+      ov.querySelector('.nx')?.addEventListener('click', () => {
+        audio.se('tap');
+        next();
+      });
+      ov.querySelector('.yes')?.addEventListener('click', () => {
+        audio.se('select');
+        turtleAnswer(this.state, true);
+        close('ありがとう！ ぼくは 戦えないから、ちゃんと 守ってね！');
+      });
+      ov.querySelector('.no')?.addEventListener('click', () => {
+        audio.se('back');
+        turtleAnswer(this.state, false);
+        close('……そう。 じゃあ、ここは 通さないよ！');
+      });
+    };
+    const step = () => {
+      const last = i >= lines.length - 1;
+      say(lines[i], () => {
+        i++;
+        step();
+      }, last);
+    };
+    step();
   }
 
   private msgT = 0;

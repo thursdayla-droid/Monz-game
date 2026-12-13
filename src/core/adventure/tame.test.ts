@@ -30,7 +30,9 @@ describe('リンクベリー と 手下(2026-12-04)', () => {
     expect(at('kingslime', 1)).toBe(0);
     expect(at('titan', 1)).toBe(0);
     // ボス 以外は 全部 手下に できる
-    for (const [k, K] of Object.entries(MOB_KINDS)) if (K.style !== 'boss') expect(TAME.base[k], k).toBeGreaterThan(0);
+    // (2026-12-13 ワールド3 の 亀は できごとの 相手 なので 手下に できない)
+    for (const [k, K] of Object.entries(MOB_KINDS)) if (K.style !== 'boss' && k !== 'kame') expect(TAME.base[k], k).toBeGreaterThan(0);
+    expect(at('kame', 1)).toBe(0);
   });
 
   it('投げると 雑魚が 食べに 来る → 手下に なる(その 敵は いなく なる・ごほうびは なし)', () => {
