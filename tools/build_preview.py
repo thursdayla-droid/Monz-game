@@ -286,7 +286,7 @@ for p in paths:
             im.thumbnail((256, 256) if 'mob_' in p else (128, 128), Image.LANCZOS)
             im.save(bb, 'WEBP', quality=50, method=6)
             data = bb.getvalue()
-        elif (ADV or RPG) and (p.startswith(('assets/adventure/w2_', 'assets/adventure/w3_', 'assets/adventure/foe_')) or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('slime', 'ratz', 'pige', 'batz', 'ghost', 'spider', 'mimic', 'shroom', 'skele', 'golem', 'acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju'))):
+        elif (ADV or RPG) and (p.startswith(('assets/adventure/w2_', 'assets/adventure/w3_', 'assets/adventure/foe_')) or p in tuple(f'assets/adventure/mob_{n}.webp' for n in ('slime', 'ratz', 'pige', 'batz', 'ghost', 'spider', 'mimic', 'shroom', 'skele', 'golem', 'acorn', 'ducky', 'beez', 'statue', 'armorbug', 'bubble', 'pixie', 'fugu', 'kani', 'kurage', 'tako', 'utsubo', 'hotate', 'ebi', 'umibozu', 'tatsu', 'same', 'goldfugu', 'shinju', 'kame', 'kame_angry'))):
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
