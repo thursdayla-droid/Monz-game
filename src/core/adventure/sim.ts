@@ -14,7 +14,7 @@ import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fit
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu' | 'kame';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine' | 'beam';
@@ -90,6 +90,8 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
   slime: { name: 'SLIME', hp: 1.0, atk: 1.0, speed: 2.4, tough: 1, style: 'lunge', range: 2.6, arc: 1.2, windup: 0.6, cool: 1.5, knock: 3 },
+  // 2026-12-13 企画者「ワールド3 の ステージ1 の 亀」: 連れて いかないと 攻撃して くる(中ボス ぐらい)【仮】
+  kame: { name: 'KAME', hp: 5, atk: 1.5, speed: 2.0, tough: 3, style: 'lunge', range: 2.8, arc: 1.3, windup: 0.8, cool: 1.8, knock: 4, size: 0.75 },
   ratz: { name: 'RATZ', hp: 0.6, atk: 0.8, speed: 4.3, tough: 0.5, style: 'bite', range: 1.3, arc: 1.0, windup: 0.3, cool: 0.9, knock: 1.5 },
   pige: { name: 'PIGE', hp: 0.6, atk: 0.8, speed: 3.4, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.6, cool: 1.8, keep: 4.5, knock: 1.5, fly: true },
   batz: { name: 'BATZ', hp: 0.5, atk: 0.8, speed: 3.9, tough: 0.5, style: 'wave', range: 3.8, arc: 0.55, windup: 0.6, cool: 1.7, keep: 2.8, knock: 2, fly: true },
@@ -582,6 +584,8 @@ export interface Actor {
   id: number;
   /** 2026-12-03 オンライン(ホスト): ほかの スマホの 仲間(ここでは 計算 しない) */
   ally?: boolean;
+  /** 動かない・攻撃 しない・ダメージを 受けない(話す 前の 亀) */
+  calm?: boolean;
   /** 2026-12-04 手下の ボスが 倒れて 怒った(竜宮王) */
   rage?: boolean;
   x: number;
@@ -648,7 +652,7 @@ export interface Actor {
 }
 
 /** ネクロマンサーの 影の 手下: 狼(はやい)・ゴーレム(かたい 盾)・ドラゴン(遠くから 炎の 玉)・ぷにキング */
-export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'knight' | 'pet';
+export type MinionKind = 'wolf' | 'golem' | 'dragon' | 'king' | 'knight' | 'pet' | 'escort';
 export interface Minion {
   id: number;
   /** 真珠姫の 次の 回復 */
@@ -688,6 +692,8 @@ export const MINION: Record<MinionKind, { cost: number; life: number; r: number;
   king: { cost: 0.2, life: 60, r: 0.8, speed: 3.6, reach: 1.7, every: 0.9, mul: 1.1, tough: 1, tech: 'サモン・ぷにキング' },
   // ソウルシードで 出す 手下に した 雑魚(速さ・届く 長さ・かたさ などは 敵の 種類で 決める)
   pet: { cost: 0, life: 1e9, r: 0.5, speed: 1, reach: 1.4, every: 1, mul: 1, tough: 1, tech: 'ソウルシード' },
+  // 連れて いく 亀(攻撃 しない・ついて くる・敵に ねらわれる)
+  escort: { cost: 0, life: 1e9, r: 0.6, speed: 1, reach: 0, every: 99, mul: 0, tough: 1.5, tech: 'ソウルシード' },
 };
 
 /** 飛ぶ 弾(自分の 技) */
@@ -803,7 +809,9 @@ export type AdvEvent =
   | { kind: 'petLv'; lv: number }
   | { kind: 'ranchFull' }
   | { kind: 'bossRage'; id: number; x: number; z: number }
-  | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number };
+  | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number }
+  /** 2026-12-13 ワールド3 の 亀: 話す・送り届けた・やられた */
+  | { kind: 'turtle'; what: 'talk' | 'saved' | 'dead' };
 
 /**
  * しかけ(2026-11-24 企画者「ギミックと 敵を どんどん 倒して いく」)。部屋 i の しかけを 解くと 扉 i(部屋 i → i+1)が ひらく。
@@ -925,6 +933,8 @@ export interface AdvState {
   /** オンライン: 仲間が 1人でも 立って いる(倒れても 60秒を 数えない) */
   teamUp?: boolean;
   earnCoins?: number;
+  /** 2026-12-13 ワールド3 の 亀の できごと(1回 だけ): 待つ → 話す → ついて くる / 戦う → 送り届けた / やられた */
+  turtle?: { state: 'wait' | 'talk' | 'follow' | 'fight' | 'saved' | 'dead'; id: number };
   events: AdvEvent[];
   techs: (AdvTech | null)[];
   techCd: number[];
@@ -1319,7 +1329,7 @@ export function nearSpot(s: AdvState): PlaceSpot | null {
  */
 export const PARTY_MOB: Record<number, number> = { 1: 1, 2: 1.3, 3: 1.6, 4: 1.9 };
 export const PARTY_BOSS_HP: Record<number, number> = { 1: 1, 2: 1.5, 3: 2, 4: 2.5 };
-export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk', party = 1): AdvState {
+export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (AdvTech | null)[] = [], growType: string | null = null, species = 'bunk', party = 1, opts: { turtle?: boolean } = {}): AdvState {
   const pm = PARTY_MOB[party] ?? 1;
   const field = isField(level);
   const castle = isCastle(level);
@@ -1350,7 +1360,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 3, Math.max(1, level))] ?? ALLEY_MOBS;
     let kind = forceKind ?? list[Math.floor(rng() * list.length)];
     // 2026-12-04 レアモンスター(ワールド3 だけ): ふつうの 敵の 代わりに 黄金のフグ か 真珠姫
-    const rare = MOB_KINDS[kind].style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2;
+    const rare = kind !== 'kame' && MOB_KINDS[kind].style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2;
     if (rare) kind = rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
     forceKind = null;
     const K = MOB_KINDS[kind];
@@ -1391,8 +1401,22 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const more = (n: number): number => (party > 1 ? Math.floor(n * pm) + (rng() < (n * pm) % 1 ? 1 : 0) : n);
   // 敵: 倒す 部屋は 4〜5体・ほかの 部屋は 1〜3体・はじまりと ワープと ボスの 部屋は なし【仮】
   // (2026-11-28 企画者「敵 もう少し 気持ち 多く」3〜4・0〜2 → 4〜5・1〜3)
+  // 2026-12-13 企画者「ワールド3 の ステージ1 の 次の 部屋は 亀 1匹」(はじめて だけ)
+  let turtleId = 0;
   floor.rooms.forEach((r, i) => {
     if (i === 0 || i === floor.rooms.length - 1 || (boss && i === bossRoom)) return;
+    if (opts.turtle && i === 1 && floor.rooms.length > 3) {
+      forceKind = 'kame';
+      addMob(r, i);
+      const t = mobs[mobs.length - 1];
+      const cc = cellToWorld(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
+      t.x = cc.x;
+      t.z = cc.z;
+      t.calm = true;
+      t.rare = false;
+      turtleId = t.id;
+      return;
+    }
     const kind = puzzles[i]?.many ? 'kill' : puzzles[i]?.kind;
     // ワールド2 は 敵を 多めに(倒す 門 5〜6・ほか 3〜4)【仮】
     const n = field ? (kind === 'kill' ? 5 + Math.floor(rng() * 2) : 3 + Math.floor(rng() * 2)) : kind === 'kill' ? 4 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
@@ -1440,6 +1464,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
   const stall = level > ALLEY_TOP * 2 && !castle && rareRng() < STALL.p ? stallSpot(floor, rareRng) : null;
   return {
     ...(stall ? { stall } : {}),
+    ...(turtleId ? { turtle: { state: 'wait' as const, id: turtleId } } : {}),
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
@@ -1450,6 +1475,64 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     base: { atk: p.atk, tough: p.tough, maxHp: p.maxHp },
     ...(party > 1 ? { party } : {}),
   };
+}
+
+/**
+ * 2026-12-13 ワールド3 の 亀(企画者)。部屋に 入ると 話す → 連れて いく(ついて くる・攻撃 しない・敵に ねらわれる)/
+ * 連れて いかない(中ボス ぐらいで 攻撃して くる)。生きた まま 次の ステージまで → コイン。数字は【仮】
+ */
+export const TURTLE = { talk: 5, coins: 1000, hpK: 1.5 };
+/** 亀に 話しかけられる(部屋に 入って 近づいた) */
+function turtleNear(s: AdvState): void {
+  const tt = s.turtle;
+  if (tt?.state !== 'wait' || s.player.act === 'dead') return;
+  const m = s.mobs.find((x) => x.id === tt.id);
+  if (!m) return;
+  if (Math.hypot(m.x - s.player.x, m.z - s.player.z) < TURTLE.talk) {
+    tt.state = 'talk';
+    s.events.push({ kind: 'turtle', what: 'talk' });
+  }
+}
+/** 亀への 返事(take = 連れて いく) */
+export function turtleAnswer(s: AdvState, take: boolean): void {
+  const tt = s.turtle;
+  if (tt?.state !== 'talk') return;
+  const i = s.mobs.findIndex((x) => x.id === tt.id);
+  if (i < 0) return;
+  const m = s.mobs[i];
+  m.calm = false;
+  if (!take) {
+    tt.state = 'fight';
+    m.awake = true;
+    return;
+  }
+  tt.state = 'follow';
+  s.mobs.splice(i, 1);
+  s.mobRoom.splice(i, 1);
+  const p = s.player;
+  const hp = Math.round(p.maxHp * TURTLE.hpK);
+  (s.minions ??= []).push({ id: ++s.seq, x: m.x, z: m.z, until: 1e9, kind: 'escort', big: false, next: 0, mul: 0, tech: MAGIC_JAB, hp, maxHp: hp, face: m.face, mob: 'kame', spd: 1 });
+}
+/** 亀: 自分の うしろを ついて くる(はなれすぎたら そばへ) */
+function escortStep(s: AdvState, mi: Minion, dt: number): void {
+  const p = s.player;
+  const tx = p.x - Math.cos(p.face) * 1.4 - Math.sin(p.face) * 0.6;
+  const tz = p.z - Math.sin(p.face) * 1.4 + Math.cos(p.face) * 0.6;
+  const far = Math.hypot(p.x - mi.x, p.z - mi.z);
+  if (far > 10 || !fits(s.floor, mi.x, mi.z, 0.3)) {
+    mi.x = p.x;
+    mi.z = p.z;
+    return;
+  }
+  const d = Math.hypot(tx - mi.x, tz - mi.z);
+  if (d > 0.5) {
+    const k = Math.min(1, (p.speed * (far > 3 ? 1.1 : 0.8) * dt) / d);
+    const nx = mi.x + (tx - mi.x) * k;
+    const nz = mi.z + (tz - mi.z) * k;
+    if (fits(s.floor, nx, mi.z, 0.3)) mi.x = nx;
+    if (fits(s.floor, mi.x, nz, 0.3)) mi.z = nz;
+    mi.face = Math.atan2(tz - mi.z, tx - mi.x);
+  } else mi.face = p.face;
 }
 
 /** 海底の 商人の 露店: 出る 確率・話せる 近さ【仮】 */
@@ -2451,6 +2534,10 @@ function stepTechs(s: AdvState, dt: number): void {
     const buff = s.t < s.atkUpUntil ? ADV.tech.buff.up : 1;
     for (const mi of s.minions) {
       const K = MINION[mi.kind];
+      if (mi.kind === 'escort') {
+        escortStep(s, mi, dt);
+        continue;
+      }
       const t = nearestMobFrom(s, mi.x, mi.z, mi.kind === 'dragon' ? 9 : 8);
       // ふだんの 場所: ゴーレム = 自分の 前・狼 = 前の 左・キング = 前の 右・ドラゴン = うしろ
       // 手下に した 雑魚(ソウルシード): 自分の うしろ 少し 横
@@ -2541,7 +2628,14 @@ function stepTechs(s: AdvState, dt: number): void {
           s.events.push({ kind: 'petDown', x: mi.x, z: mi.z });
         } else if (p.act === 'dead') s.petHp = mi.hp;
       }
-    s.minions = s.minions.filter((mi) => mi.until > s.t && mi.hp > 0 && p.act !== 'dead');
+    // 亀が やられた
+    for (const mi of s.minions)
+      if (mi.kind === 'escort' && mi.hp <= 0 && s.turtle?.state === 'follow') {
+        s.turtle.state = 'dead';
+        s.events.push({ kind: 'turtle', what: 'dead' });
+      }
+    // 亀は 自分が 倒れても のこる(起きたら また ついて くる)
+    s.minions = s.minions.filter((mi) => mi.until > s.t && mi.hp > 0 && (p.act !== 'dead' || mi.kind === 'escort'));
   }
   // 僧侶: まわりを 回る 光の 玉(ふれた 敵に 0.4秒 ごと)
   if (s.orbits) {
@@ -3805,6 +3899,7 @@ function pickUp(s: AdvState): void {
 }
 
 function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, web = false): void {
+  if (to.calm) return;
   // オンライン(ホスト): 仲間への 攻撃は 仲間の スマホで 計算する(守り・よけ などは 本人の もの)→ 知らせる だけ
   if (to.ally) {
     if (to.act !== 'dead') s.events.push({ kind: 'allyHit', ally: to.id, mob: from.id, mul, web });
@@ -3899,6 +3994,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   s.events = [];
   if (s.result !== 'play') return;
   s.t += dt;
+  if (s.turtle) turtleNear(s);
   // 天空の城: 落ちて いる 間は 動かせない
   if (s.fall) inp = { mx: 0, mz: 0, attack: false, tech: null };
   const p = s.player;
@@ -4149,6 +4245,12 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     try {
     const p = s.player;
     if (m.act === 'dead') continue;
+    // 話す 前の 亀: その 場で こちらを 見て いる だけ
+    if (m.calm) {
+      m.face = Math.atan2(p.z - m.z, p.x - m.x);
+      m.act = 'free';
+      continue;
+    }
     m.actT += dt;
     // ふっとびの 速さは だんだん 止まる
     moveBy(s, m, m.vx * dt, m.vz * dt, mobR(m));
@@ -4434,6 +4536,12 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
   // オンライン: みんなが ワープの 上に そろうまで 待つ(仲間は ホストの 合図で 次へ)
   if (s.atExit && !s.netWait) {
     s.result = 'clear';
+    // 2026-12-13 亀を 生きた まま 次の ステージまで → 1,000 コイン
+    if (s.turtle?.state === 'follow' && s.minions?.some((mi) => mi.kind === 'escort' && mi.hp > 0)) {
+      s.turtle.state = 'saved';
+      s.earnCoins = (s.earnCoins ?? 0) + TURTLE.coins;
+      s.events.push({ kind: 'turtle', what: 'saved' });
+    }
     s.events.push({ kind: 'clear' });
   }
   if (p.hp <= 0) {
@@ -4840,7 +4948,8 @@ function minionFoe(s: AdvState, m: Actor, dPlayer: number): Minion | null {
   for (const mi of s.minions) {
     if (mi.hp <= 0) continue;
     const d = Math.hypot(mi.x - m.x, mi.z - m.z);
-    const ok = mi.kind === 'golem' ? d < 5 : d < 2.5 && d < dPlayer;
+    // 亀(連れて いく): 敵に ねらわれ やすい
+    const ok = mi.kind === 'golem' ? d < 5 : mi.kind === 'escort' ? d < 3.5 && d < dPlayer + 1 : d < 2.5 && d < dPlayer;
     const score = mi.kind === 'golem' ? d - 3 : d;
     if (ok && score < bd) {
       bd = score;

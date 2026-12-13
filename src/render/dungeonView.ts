@@ -1628,9 +1628,12 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   // ワールド3 の レア(2026-12-04 企画者の 絵)
   goldfugu: { file: 'assets/adventure/mob_goldfugu.webp', h: 1.5, fly: false },
   shinju: { file: 'assets/adventure/mob_shinju.webp', h: 1.9, fly: false },
+  // 2026-12-13 ワールド3 の 亀【仮】(Claude の 仮の 絵。企画者の 絵が 来たら 入れかえ)
+  kame: { file: 'assets/adventure/mob_kame.webp', h: 1.6, fly: false },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
+  kame: { color: 0x4aa86a, size: 1.1, shape: 'flat' },
   slime: { color: 0x9a4ae0, size: 1, shape: 'flat' },
   ratz: { color: 0x8a8a96, size: 0.75, shape: 'ball' },
   pige: { color: 0x7a7aa8, size: 0.7, shape: 'ball' },
@@ -5873,8 +5876,8 @@ export class DungeonView {
     const liveMi = new Set<number>();
     for (const mi of s.minions ?? []) {
       liveMi.add(mi.id);
-      if (mi.kind === 'pet') {
-        // 手下に した 雑魚: 敵と 同じ 絵を 色を 変えて(2026-12-04 企画者「分かりやすいように 色を 変えて」)
+      if (mi.kind === 'pet' || mi.kind === 'escort') {
+        // 手下に した 雑魚: 敵と 同じ 絵を 色を 変えて(連れて いく 亀は 同じ 絵の まま)(2026-12-04 企画者「分かりやすいように 色を 変えて」)
         let v = this.petViews.get(mi.id);
         if (!v) {
           v = new MobView(this.grad, this.mobArt(mi.mob), mi.mob ?? 'slime');
