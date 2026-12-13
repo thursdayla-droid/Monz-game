@@ -623,7 +623,7 @@ export function meleeTexture(name: string): THREE.CanvasTexture {
 const SHOT_EL: Record<string, string> = { 炎: 'fire', 水: 'water', 雷: 'thunder', 自然: 'leaf', 光: 'light', 闇: 'dark' };
 /** レアの 色: 自分の 絵が ある レア(黄金のフグ・真珠姫)は 色を 変えない */
 const rareTint = (k?: string): number => (k === 'goldfugu' || k === 'shinju' ? 0xffffff : RARE_TINT);
-const MOB_SHOT: Partial<Record<string, string>> = { shinju: 'water', kurage: 'poison', tako: 'dark', tatsu: 'water', slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
+const MOB_SHOT: Partial<Record<string, string>> = { kaminari: 'thunder', shinju: 'water', kurage: 'poison', tako: 'dark', tatsu: 'water', slime: 'goo', kingslime: 'poison', shroom: 'spore', skele: 'bone', ghost: 'wisp', troll: 'rock' };
 
 /**
  * 技の 光の 形(白。色は 材料で 染める・光を 足して 重ねる)。spark = 放射の すじ・burst = 爆発の 光・star = 4本の きらめき・
@@ -1632,6 +1632,20 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   shinju: { file: 'assets/adventure/mob_shinju.webp', h: 1.9, fly: false },
   // 2026-12-13 ワールド3 の 亀【仮】(Claude の 仮の 絵。企画者の 絵が 来たら 入れかえ)
   kame: { file: 'assets/adventure/mob_kame.webp', h: 2.2, fly: false },
+  // ワールド4(2026-12-13 企画者の 絵)
+  kumowata: { file: 'assets/adventure/mob_kumowata.webp', h: 1.5, fly: true },
+  tsumuji: { file: 'assets/adventure/mob_tsumuji.webp', h: 1.7, fly: true },
+  karappo: { file: 'assets/adventure/mob_karappo.webp', h: 2.0, fly: false },
+  rappa: { file: 'assets/adventure/mob_rappa.webp', h: 1.8, fly: false },
+  kaminari: { file: 'assets/adventure/mob_kaminari.webp', h: 1.4, fly: true },
+  tatemon: { file: 'assets/adventure/mob_tatemon.webp', h: 2.0, fly: false },
+  fusen: { file: 'assets/adventure/mob_fusen.webp', h: 1.5, fly: true },
+  zenmai: { file: 'assets/adventure/mob_zenmai.webp', h: 1.4, fly: true },
+  hata: { file: 'assets/adventure/mob_hata.webp', h: 1.5, fly: true },
+  kujira: { file: 'assets/adventure/mob_kujira.webp', h: 2.6, fly: true },
+  garg_r: { file: 'assets/adventure/mob_garg_r.webp', h: 3.6, fly: true },
+  garg_b: { file: 'assets/adventure/mob_garg_b.webp', h: 3.6, fly: true },
+  raiwashi: { file: 'assets/adventure/mob_raiwashi.webp', h: 4.6, fly: true },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1674,6 +1688,19 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   ryuo: { color: 0x3ab8b0, size: 2.6, shape: 'can' },
   koryu: { color: 0xe04a9a, size: 2.4, shape: 'can' },
   shinju: { color: 0xe8b8ff, size: 1, shape: 'can' },
+  kumowata: { color: 0xf0f4ff, size: 0.8, shape: 'ball' },
+  tsumuji: { color: 0x5ab0f0, size: 0.85, shape: 'ball' },
+  karappo: { color: 0xc8c8d8, size: 0.95, shape: 'can' },
+  rappa: { color: 0xffd23a, size: 0.85, shape: 'ball' },
+  kaminari: { color: 0xffe04a, size: 0.75, shape: 'ball' },
+  tatemon: { color: 0xb0b0b8, size: 1.3, shape: 'block' },
+  fusen: { color: 0xff8ab8, size: 0.85, shape: 'ball' },
+  zenmai: { color: 0x3a5ad0, size: 0.75, shape: 'ball' },
+  hata: { color: 0x2a3ad0, size: 0.85, shape: 'flat' },
+  kujira: { color: 0xeef0ff, size: 1.6, shape: 'ball' },
+  garg_r: { color: 0xa0a0a8, size: 2.2, shape: 'block' },
+  garg_b: { color: 0xa0a0a8, size: 2.2, shape: 'block' },
+  raiwashi: { color: 0x2a2a6a, size: 2.6, shape: 'ball' },
 };
 
 class MobView {
@@ -1842,7 +1869,7 @@ class MobView {
       tilt += dirS * 0.2 * k;
     }
     // ミミック: 化けて いる 間は 動かない
-    if (this.sleepTex && !m.awake) {
+    if ((this.sleepTex && !m.awake) || m.stone) {
       tilt = 0;
       wx = wy = 1;
     }
@@ -1853,6 +1880,11 @@ class MobView {
     mat.color.setHex(this.tint);
     if (m.act === 'attack' && !m.struck && m.actT / ADV.mob.windup > 0.5 && !this.friendly) mat.color.setHex(0xff6a7a);
     if (m.act === 'hurt') mat.color.setHex(0xff9a9a);
+    // 2026-12-13 石に なった ガーゴイル: 灰色・浮かない
+    if (m.stone) {
+      mat.color.setHex(0x5a5a62);
+      sp.position.y = 0;
+    }
     mat.opacity = m.act === 'hurt' && Math.floor(now * 20) % 2 ? 0.55 : 1;
   }
   update(m: Actor, dt: number, cam: THREE.Camera, now: number): void {
@@ -2052,8 +2084,8 @@ function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng:
 }
 
 /** ボスの 弾(下に 当たる 広さの 輪を 出す) */
-const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime', 'onigani', 'ryuo', 'koryu']);
-const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost', 'ryuo']);
+const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime', 'onigani', 'ryuo', 'koryu', 'raiwashi']);
+const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost', 'ryuo', 'raiwashi', 'kaminari']);
 const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
   titan: { file: 'assets/rpg/boss_titan.glb', h: 4.8 },
@@ -2580,6 +2612,13 @@ export class DungeonView {
   }
 
   /** ボスの 技の 前の 赤い 印(よける 合図) */
+  /** 2026-12-13 ワールド4: 雷が 落ちる(カミナリダマ・雷の大ワシ) */
+  private thunderHit(x: number, z: number, r: number): void {
+    this.fxBill('ex_thunder', 0xffe24a, x, 2.0, z, Math.max(2.4, r * 2.2), 0.35, 0.7);
+    this.fxBill('pillar', 0xfff2a0, x, 2.2, z, 4.2, 0.3, 0.5, 0, 0.35);
+    this.fxGround('ring', 0xffe24a, x, z, r * 2, 0.35, 0.7);
+    this.burst(x, z, 0xffe24a, 10);
+  }
   private bossWarn(e: Extract<AdvEvent, { kind: 'bossWarn' }>): void {
     if (e.move === 'spit' || e.move === 'summon' || e.move === 'wave3') return;
     let geo: THREE.BufferGeometry;
@@ -2592,7 +2631,8 @@ export class DungeonView {
       geo.translate(e.r / 2, 0, 0);
     } else geo = new THREE.CircleGeometry(e.r, 32);
     // 2026-12-02 ワールド2: 水柱は 青・ツタは 緑・竜巻は 道すじ
-    const wc = e.move === 'geyser' || e.move === 'beam' ? 0x3a9aff : e.move === 'vine' ? 0x3ad05a : 0xff2a3a;
+    // 2026-12-13 雷の大ワシ: 雷は 黄色
+    const wc = e.mob === 'raiwashi' && (e.move === 'geyser' || e.move === 'rain') ? 0xffd23a : e.move === 'geyser' || e.move === 'beam' ? 0x3a9aff : e.move === 'vine' ? 0x3ad05a : 0xff2a3a;
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: wc, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2;
     if (e.move === 'club' || e.move === 'roll' || e.move === 'charge' || e.move === 'rock' || e.move === 'tornado' || e.move === 'beam') m.rotation.z = -e.dir;
@@ -4515,9 +4555,12 @@ export class DungeonView {
       else if (e.kind === 'mobFx' && e.style === 'geyser') {
         // 2026-12-04 企画者「地面に 丸いのが 出てきた 時 柱の 攻撃」→ 青い 輪から 水の 柱が ふき上がる
         // (ボスの 足もとの 合図(arc あり)には 柱を 出さない)
-        if (!e.arc) this.waterPillar(e.x, e.z, e.r);
-        this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
-        this.burst(e.x, e.z, 0x6ac8ff, 12);
+        if (e.mob === 'raiwashi') this.thunderHit(e.x, e.z, e.r);
+        else {
+          if (!e.arc) this.waterPillar(e.x, e.z, e.r);
+          this.fxBill('smoke', 0x8ad8ff, e.x, 1.6, e.z, 2.8, 0.6, 0.5, 0, 0.6);
+          this.burst(e.x, e.z, 0x6ac8ff, 12);
+        }
       } else if (e.kind === 'mobFx' && e.style === 'beam') {
         // 見た目は beamtick・geyser で 出す
       } else if (e.kind === 'mobFx' && e.style === 'beamtick') this.waterBeam(e.x, e.z, e.dir, e.r);
@@ -4528,6 +4571,14 @@ export class DungeonView {
       }
       else if (e.kind === 'mobFx' && e.style === 'orbit') this.groundRing(e.x, e.z, e.r, 0xffd23a, 1.4, 0.08);
       // PIXIE の 炎: 火の 柱
+      else if (e.kind === 'mobFx' && (e.style === 'boltburst' || (e.style === 'smash' && e.mob === 'raiwashi'))) this.thunderHit(e.x, e.z, e.r);
+      // ツムジの 吸いよせ: 水色の 風の 輪が ちぢむ
+      else if (e.kind === 'mobFx' && e.style === 'pull') this.fxGround('ring', 0x9ae0ff, e.x, e.z, 3.2, 0.45, 0.45);
+      // ハタオバケの 巻きつき
+      else if (e.kind === 'mobFx' && e.style === 'bind') {
+        this.groundRing(e.x, e.z, 0.9, 0x3a5aff, 0.8, 0.15);
+        this.fxBill('star', 0xffd23a, e.x, 1.4, e.z, 1.2, 0.4, 0.6);
+      }
       else if (e.kind === 'mobFx' && e.style === 'fireburst') {
         this.fxBill('flame', 0xff7a1a, e.x, 1.2, e.z, 2.6, 0.5, 0.4, 0, 0.7);
         this.burst(e.x, e.z, 0xff9a3a, 10);
@@ -5423,7 +5474,7 @@ export class DungeonView {
         const c = sh.kind === 'ghost' ? 0x6ae8ff : sh.slow ? 0xf0f0ff : sh.kind === 'slime' ? 0xb05aff : sh.kind === 'shroom' ? 0xff5ab0 : sh.kind === 'skele' ? 0xf0e8d0 : sh.kind === 'troll' ? 0x9a8a70 : sh.kind === 'kingslime' ? 0x9aff5a : 0xd8d0ff;
         void c;
         // 2026-12-02 ワールド2: 水の 玉(DUCKY・噴水の王)は 青い 光・花びらの 竜巻(大ボス)・花の 魔法(PIXIE)【仮】
-        const W2: Partial<Record<string, number>> = { ryuo: 0x3ad8ff, ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
+        const W2: Partial<Record<string, number>> = { raiwashi: 0xffe24a, rappa: 0xffe07a, ryuo: 0x3ad8ff, ducky: 0x5ab8ff, fountking: 0x5ab8ff, titan: 0xff8ad0, pixie: 0xff9ae0, bubble: 0xbfe8ff, beez: 0xffd23a };
         if (sh.kind === 'titan') {
           // 2026-12-02 企画者「花びらの 竜巻 エフェクトが 変」→ 光の 輪を 重ねた 竜巻(上ほど 広い)と まわりを 回る 花びら
           const g = new THREE.Group();
@@ -5548,10 +5599,11 @@ export class DungeonView {
       }
       const lit = s.t >= f.at;
       const { warn, edge, fire } = o.userData as { warn: THREE.Mesh; edge: THREE.Mesh; fire: THREE.Group };
-      (warn.material as THREE.MeshBasicMaterial).color.setHex(lit ? 0xff7a1a : 0xff2a1a);
+      (warn.material as THREE.MeshBasicMaterial).color.setHex(f.bolt ? 0xffd23a : lit ? 0xff7a1a : 0xff2a1a);
+      if (f.bolt) (edge.material as THREE.MeshBasicMaterial).color.setHex(0xffe24a);
       (warn.material as THREE.MeshBasicMaterial).opacity = lit ? 0.35 : 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 18));
       edge.visible = !lit;
-      fire.visible = lit;
+      fire.visible = lit && !f.bolt;
       if (lit) for (const sp of fire.children as THREE.Sprite[]) {
         const k = sp.userData.ph as number;
         const h = 1.1 + 0.35 * Math.sin(now * 9 + k);

@@ -14,7 +14,7 @@ import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fit
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu' | 'kame';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu' | 'kame' | 'kumowata' | 'tsumuji' | 'karappo' | 'rappa' | 'kaminari' | 'tatemon' | 'fusen' | 'zenmai' | 'hata' | 'kujira' | 'garg_r' | 'garg_b' | 'raiwashi';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine' | 'beam';
@@ -47,6 +47,16 @@ export interface MobSpec {
   flee?: boolean;
   /** 2026-12-04 真珠姫: 手下に すると ときどき 自分を 回復(最大 体力の 割合) */
   petHeal?: number;
+  /** 2026-12-13 ワールド4: 近くに いると 吸いよせる(r = とどく 距離・k = 1秒の 速さ) */
+  pull?: { r: number; k: number };
+  /** 2026-12-13 ワールド4: 前からの 攻撃を はじく(受ける ダメージの 倍)。向きを かえるのが おそい */
+  guard?: number;
+  /** 2026-12-13 ワールド4: 倒すと 破裂して まわりを ふっとばす(r = 広さ) */
+  burst?: number;
+  /** 2026-12-13 ワールド4: 当たると 少しの 間 動けない(秒) */
+  bind?: number;
+  /** 2026-12-13 ワールド4 ボス: 攻撃して いない 間(飛んで いる 間)は 当たりにくい(受ける ダメージの 倍) */
+  airGuard?: number;
   /** 2つめの 技(2026-11-27 企画者「敵キャラに よって 技 変えて」)。every 回に 1回 */
   alt?: { style: MobAltStyle; range: number; windup: number; every: number };
 }
@@ -86,6 +96,12 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   umibozu: { style: 'ring', range: 3.6, windup: 1.2, every: 3 }, // 地面を たたいて 波
   tatsu: { style: 'fire', range: 8, windup: 0.7, every: 2 }, // 足もとに 予告 → 水の 柱
   same: { style: 'blink', range: 8, windup: 0.6, every: 3 }, // 消えて うしろから 斬る
+  // ワールド4(天空の城・2026-12-13 企画者が 選んだ Claude の 案・企画者の 絵)。動きは【仮】
+  karappo: { style: 'lunge', range: 6, windup: 0.6, every: 2 }, // 槍を かまえて 長い 突進
+  rappa: { style: 'shot3', range: 7, windup: 0.7, every: 2 }, // 音の 玉を 3方向
+  kaminari: { style: 'fire', range: 8, windup: 0.6, every: 2 }, // 足もとに 印 → 雷が 落ちる
+  zenmai: { style: 'lunge', range: 7, windup: 0.6, every: 2 }, // 空から 急降下
+  kumowata: { style: 'lunge', range: 4.5, windup: 0.5, every: 3 }, // 遠くから 体当たり
 };
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
@@ -126,6 +142,32 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   // 真珠姫: 大きな 貝に 座った 小さな 人魚。水の 玉で 攻撃。仲間に すると 回復の 魔法で 助ける
   shinju: { name: 'SHINJU HIME', hp: 1.2, atk: 1.0, speed: 2.2, tough: 1, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 5, knock: 1.5, petHeal: 0.08 },
   same: { name: 'SAME RONIN', hp: 1.5, atk: 1.5, speed: 3.2, tough: 1.5, style: 'slash', range: 2.2, arc: 1.5, windup: 0.45, cool: 1.2, knock: 3.5 }, // 刀で 斬る
+  // ワールド4(天空の城)の ふつうの 敵(2026-12-13 企画者が 選んだ Claude の 案・企画者の 絵)。英語の 名前と 数字は【仮】
+  // クモワタ: ぶつかると 強く 押し返す(穴へ 落とされる)
+  kumowata: { name: 'KUMOWATA', hp: 0.9, atk: 0.8, speed: 3.0, tough: 0.8, style: 'lunge', range: 2.6, arc: 1.2, windup: 0.5, cool: 1.4, knock: 9, fly: true, resist: { blow: 1.3, magic: 0.8 } },
+  // ツムジ: 近くに いると 吸いよせられる。まわりを 風で 打つ
+  tsumuji: { name: 'TSUMUJI', hp: 1.0, atk: 0.8, speed: 2.4, tough: 0.8, style: 'spore', range: 2.4, arc: Math.PI, windup: 0.8, cool: 1.8, knock: 3, fly: true, pull: { r: 5.5, k: 1.7 } },
+  // カラッポ兵: 槍で 突く。かたい(打撃に 強い)
+  karappo: { name: 'KARAPPO', hp: 1.3, atk: 1.2, speed: 2.8, tough: 1.8, style: 'slash', range: 2.4, arc: 0.7, windup: 0.5, cool: 1.3, knock: 4, resist: { blow: 0.7, magic: 1.3 } },
+  // ラッパドリ: 遠くから 音の 輪(前に 扇)
+  rappa: { name: 'RAPPADORI', hp: 0.8, atk: 0.9, speed: 2.8, tough: 0.6, style: 'wave', range: 5, arc: 0.6, windup: 0.6, cool: 1.8, keep: 3.8, knock: 4 },
+  // カミナリダマ: 電気の 玉。雷を 落とす。魔法に 強い
+  kaminari: { name: 'KAMINARI', hp: 0.8, atk: 1.1, speed: 2.4, tough: 0.6, style: 'shot', range: 7, arc: 0, windup: 0.7, cool: 1.9, keep: 5, knock: 2, fly: true, resist: { blow: 1.3, magic: 0.6 } },
+  // タテモン: 大きな 盾。前からの 攻撃は はじく(うしろが 弱い)
+  tatemon: { name: 'TATEMON', hp: 1.8, atk: 1.4, speed: 1.6, tough: 2.5, style: 'smash', range: 2.0, arc: 1.3, windup: 1.0, cool: 2.0, knock: 6, size: 0.7, guard: 0.15 },
+  // フーセンブタ: 体当たり。倒すと 破裂して まわりを ふっとばす
+  fusen: { name: 'FUSENBUTA', hp: 1.0, atk: 1.0, speed: 2.8, tough: 0.6, style: 'lunge', range: 3.4, arc: 1.1, windup: 0.6, cool: 1.6, knock: 4, fly: true, burst: 2.8 },
+  // ゼンマイドリ: すばやい。空から 急降下
+  zenmai: { name: 'ZENMAIDORI', hp: 0.8, atk: 1.1, speed: 3.8, tough: 1, style: 'lunge', range: 3.2, arc: 1.0, windup: 0.45, cool: 1.3, knock: 3, fly: true },
+  // ハタオバケ: 巻きついて 少しの 間 動けなく する
+  hata: { name: 'HATA OBAKE', hp: 1.0, atk: 0.9, speed: 3.0, tough: 0.8, style: 'slash', range: 1.9, arc: 1.3, windup: 0.5, cool: 1.8, knock: 1, fly: true, bind: 1.0, resist: { blow: 1.3, magic: 0.8 } },
+  // クモクジラ(めずらしい 敵): 大きくて 硬い。倒すと いい 物を 落としやすい
+  kujira: { name: 'KUMOKUJIRA', hp: 2.0, atk: 1.2, speed: 1.8, tough: 2.5, style: 'smash', range: 2.6, arc: 1.4, windup: 1.0, cool: 2.0, knock: 7, size: 1.0, fly: true },
+  // ステージ35 中ボス ツインガーゴイル(2026-12-13 企画者): 2体が 交代で 動く(片方は 石に なって 攻撃が 効かない)。あかは 近くで ツメ・回転・突進、あおは 岩を 投げる・ジャンプ【仮】
+  garg_r: { name: 'GARGOYLE RED', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.2, knock: 5, size: 1.3, fly: true, moves: ['club', 'charge', 'spin', 'club', 'press'] },
+  garg_b: { name: 'GARGOYLE BLUE', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.3, knock: 5, size: 1.3, fly: true, bossKeep: 4, moves: ['rock', 'press', 'rock', 'charge', 'club'] },
+  // ステージ40 ボス 雷の大ワシ(2026-12-13 企画者): 飛び回り 急降下・雷の 柱・羽の 3連射・雷の 雨。攻撃して いない 間は 当たりにくい【仮】
+  raiwashi: { name: 'RAIWASHI', hp: 26, atk: 2.3, speed: 3.6, tough: 3, style: 'boss', range: 3.2, arc: 1.0, windup: 0.9, cool: 1.3, knock: 6, size: 1.6, fly: true, bossKeep: 4.5, airGuard: 0.5, moves: ['charge', 'geyser', 'wave3', 'charge', 'rain', 'geyser'] },
   // 5階の 中ボス: ジャンププレス・毒液・小さい スライムを 呼ぶ(2026-11-24 企画者)
   kingslime: { name: 'KING SLIME', hp: 18, atk: 1.45, speed: 2.2, tough: 2, style: 'boss', range: 6, arc: 0, windup: 0.9, cool: 1.4, knock: 4, size: 1.3, moves: ['press', 'spit', 'roll', 'rain', 'press', 'summon'] }, // HP 6 → 12(2026-11-28 企画者「ボス HP 倍」)→ 18・攻撃 0.85 → 1.2(2026-11-30「弱すぎ。威力と 体力 あげて いい」)→ 1.45(2026-12-01「鎧 とったら 余裕。ボスの 攻撃力 もう少し」)
   // ワールド2 の ボス(2026-12-02 企画者 OK・3D は 企画者が Tripo で 作る。名前・数字は【仮】)
@@ -187,7 +229,20 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
   28: ['tako', 'hotate', 'ebi', 'tatsu', 'same', 'same', 'umibozu'],
   29: ['kani', 'ebi', 'tatsu', 'same', 'same', 'umibozu', 'umibozu'],
   30: ['kani', 'ebi', 'tatsu', 'same', 'umibozu'],
+  // ワールド4(天空の城・2026-12-13)。進むほど 強い 敵【仮】
+  31: ['kumowata', 'kumowata', 'rappa', 'rappa', 'zenmai'],
+  32: ['kumowata', 'rappa', 'zenmai', 'zenmai', 'tsumuji'],
+  33: ['kumowata', 'rappa', 'zenmai', 'tsumuji', 'fusen', 'fusen'],
+  34: ['rappa', 'zenmai', 'tsumuji', 'fusen', 'karappo', 'hata'],
+  35: ['kumowata', 'zenmai', 'tsumuji', 'fusen', 'karappo'],
+  36: ['tsumuji', 'fusen', 'karappo', 'karappo', 'hata', 'kaminari'],
+  37: ['zenmai', 'karappo', 'hata', 'kaminari', 'kaminari', 'tatemon'],
+  38: ['fusen', 'karappo', 'hata', 'kaminari', 'tatemon', 'tatemon'],
+  39: ['tsumuji', 'fusen', 'karappo', 'hata', 'kaminari', 'tatemon', 'tatemon'],
+  40: ['karappo', 'hata', 'kaminari', 'tatemon'],
 };
+/** ワールド4 の 2体の 中ボス(交代で 動く)。swap = 交代 する 秒【仮】 */
+export const TWIN = { swap: 7, kinds: ['garg_r', 'garg_b'] as MobKind[] };
 /** ワールド2 の 敵の 強さの 倍(2026-12-02 企画者「ステージ 11 は Lv25・20 は Lv40 ぐらいで クリア」)。攻撃 ×1.3・体力 ×1.0(11)→ ×0.8(20)【仮】 */
 export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
 /**
@@ -196,9 +251,9 @@ export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
  */
 export const SEA_MOB = { atk: 1.3, hp: 0.5, bossAtk: 1.75, bossHp: 0.5 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
-export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo' };
+export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo', 35: 'garg_r', 40: 'raiwashi' };
 /** 2体めの ボス(2026-12-04 企画者「30F の ボスは 2匹」) */
-export const BOSS_PAIR: Record<number, MobKind> = { 30: 'koryu' };
+export const BOSS_PAIR: Record<number, MobKind> = { 30: 'koryu', 35: 'garg_b' };
 /** 手下の ボスが 倒れた 時の 竜宮王の 怒り(攻撃 ×1.4・つぎの 技までの 間 ×0.6・ため ×0.75)【仮】 */
 export const BOSS_RAGE = { atk: 1.4, cool: 0.6, windup: 0.75 };
 /** 路地裏の いちばん 上の 階 */
@@ -207,7 +262,7 @@ export const ALLEY_TOP = 10;
 export const mobR = (m: Actor): number => mobSpec(m).size ?? ADV.mob.r;
 export const isBoss = (m: Actor): boolean => mobSpec(m).style === 'boss';
 /** 階の さいごの ボス(中ボスは ふくまない) */
-export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2] || m.mobKind === BOSS_AT[ALLEY_TOP * 3] || m.mobKind === BOSS_PAIR[ALLEY_TOP * 3]);
+export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2] || m.mobKind === BOSS_AT[ALLEY_TOP * 3] || m.mobKind === BOSS_PAIR[ALLEY_TOP * 3] || m.mobKind === BOSS_AT[ALLEY_TOP * 4]);
 /** 敵の 弾(羽・エネルギー弾・クモの 糸) */
 export interface MobShot {
   id: number;
@@ -426,7 +481,7 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
  * base = 体力 満タンの 時の なりやすさ の もと。体力が 少ない ほど なりやすい(満タン ×0.4 → ほぼ 0 で ×1.6)。レアは ×0.3。数字は【仮】
  */
 export const TAME = {
-  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15, goldfugu: 0.5, shinju: 0.4 } as Partial<Record<string, number>>,
+  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15, goldfugu: 0.5, shinju: 0.4, kumowata: 0.4, tsumuji: 0.3, karappo: 0.2, rappa: 0.35, kaminari: 0.25, tatemon: 0.12, fusen: 0.35, zenmai: 0.3, hata: 0.25, kujira: 0.3 } as Partial<Record<string, number>>,
   full: 0.4,
   low: 1.6,
   rare: 0.3,
@@ -586,6 +641,9 @@ export interface Actor {
   ally?: boolean;
   /** 動かない・攻撃 しない・ダメージを 受けない(話す 前の 亀) */
   calm?: boolean;
+  /** 2026-12-13 ツインガーゴイル: 石に なって いる 間(動かない・攻撃が 効かない) */
+  stone?: boolean;
+  pullFx?: number;
   /** 2026-12-04 手下の ボスが 倒れて 怒った(竜宮王) */
   rage?: boolean;
   x: number;
@@ -794,8 +852,8 @@ export type AdvEvent =
   | { kind: 'press'; x: number; z: number }
   | { kind: 'key'; x: number; z: number }
   | { kind: 'boxReset'; x: number; z: number }
-  | { kind: 'bossWarn'; move: BossMove; x: number; z: number; dir: number; r: number; time: number }
-  | { kind: 'mobFx'; style: string; x: number; z: number; dir: number; r: number; arc: number }
+  | { kind: 'bossWarn'; move: BossMove; x: number; z: number; dir: number; r: number; time: number; mob?: string }
+  | { kind: 'mobFx'; style: string; x: number; z: number; dir: number; r: number; arc: number; mob?: string }
   | { kind: 'tcombo'; n: number; x: number; z: number }
   | { kind: 'house'; state: 'wait' | 'locked' | 'done'; x: number; z: number }
   | { kind: 'chest'; x: number; z: number }
@@ -876,7 +934,7 @@ export interface AdvState {
   /** ふっとび(天空の城: 敵の 攻撃・岩。穴へ 落ちる ことが ある) */
   shove?: { vx: number; vz: number; until: number } | null;
   /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */
-  mobFires?: { id: number; x: number; z: number; r: number; at: number; until: number; next: number; from: Actor; lit?: boolean }[];
+  mobFires?: { id: number; x: number; z: number; r: number; at: number; until: number; next: number; from: Actor; lit?: boolean; bolt?: boolean }[];
   floor: Floor;
   /** モンスター部屋(2026-11-27 企画者): idle → 入ると wait(10秒) → locked(とじこめ・敵が いっぱい) → done(全部 倒す か 1分) */
   house: { state: 'idle' | 'wait' | 'locked' | 'done'; t: number } | null;
@@ -1357,11 +1415,11 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const c = field || castle ? freeSpot(floor, r, rng, field ? 2 : 1) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
-    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 3, Math.max(1, level))] ?? ALLEY_MOBS;
+    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 4, Math.max(1, level))] ?? ALLEY_MOBS;
     let kind = forceKind ?? list[Math.floor(rng() * list.length)];
     // 2026-12-04 レアモンスター(ワールド3 だけ): ふつうの 敵の 代わりに 黄金のフグ か 真珠姫
     const rare = kind !== 'kame' && MOB_KINDS[kind].style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2;
-    if (rare) kind = rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
+    if (rare) kind = castle ? 'kujira' : rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
     forceKind = null;
     const K = MOB_KINDS[kind];
     m.mobKind = kind;
@@ -3900,6 +3958,11 @@ function pickUp(s: AdvState): void {
 
 function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, web = false): void {
   if (to.calm) return;
+  // 石に なって いる ガーゴイル: 攻撃が 効かない
+  if (to.stone) {
+    if (from.id === 0) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: false });
+    return;
+  }
   // オンライン(ホスト): 仲間への 攻撃は 仲間の スマホで 計算する(守り・よけ などは 本人の もの)→ 知らせる だけ
   if (to.ally) {
     if (to.act !== 'dead') s.events.push({ kind: 'allyHit', ally: to.id, mob: from.id, mul, web });
@@ -3945,6 +4008,16 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
       if (k !== 1) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: k > 1 });
     }
   }
+  // 2026-12-13 ワールド4: 盾の 前から(タテモン)・飛んで いる 間(雷の大ワシ)は 効きにくい
+  if (from.id === 0 && to.id !== 0) {
+    const T = mobSpec(to);
+    const front = T.guard !== undefined && Math.abs(angDiff(Math.atan2(from.z - to.z, from.x - to.x), to.face)) < 1.1;
+    const air = T.airGuard !== undefined && to.act !== 'attack';
+    if (front || air) {
+      m *= front ? T.guard! : T.airGuard!;
+      s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: false });
+    }
+  }
   const tough = to.tough * ((to.defDownUntil ?? 0) > s.t ? S.defDownMul : 1);
   const dmg = Math.max(1, Math.round(from.atk * m * (ADV.defK / (ADV.defK + tough)) * (0.9 + s.rng() * 0.2) * (crit ? 1.5 : 1)));
   if (to.sleepUntil) to.sleepUntil = 0;
@@ -3969,6 +4042,12 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
   to.vz = Math.sin(g) * kk;
   // 2026-12-07 天空の城(企画者「敵の 攻撃が ノックバック」): 自分は 大きく ふっとぶ(穴へ 落ちる ことが ある)
   if (to.id === 0 && from.id !== 0 && s.floor.castle && to.hp > 0) shove(s, g, kk * CASTLE.knock);
+  // 2026-12-13 ハタオバケ: 巻きついて 少しの 間 動けない
+  const bind = to.id === 0 && from.id !== 0 ? mobSpec(from).bind : undefined;
+  if (bind && to.hp > 0) {
+    to.rootUntil = s.t + bind;
+    s.events.push({ kind: 'mobFx', style: 'bind', x: to.x, z: to.z, dir: 0, r: 1, arc: 0 });
+  }
   if (to.hp <= 0) {
     to.act = 'dead';
     to.actT = 0;
@@ -3979,9 +4058,16 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
       if (isBoss(to) && !bossLeft(s, to)) {
         s.events.push({ kind: 'open', x: to.x, z: to.z });
         for (const o of s.mobs) if (o !== to && o.act !== 'dead') o.hp = 0, o.act = 'dead';
-      } else if (isPairBoss(to)) bossRage(s);
+      } else if (isPairBoss(to) || TWIN.kinds.includes(to.mobKind as MobKind)) bossRage(s);
       s.events.push({ kind: 'die', id: to.id, x: to.x, z: to.z });
       dropFrom(s, to);
+      // 2026-12-13 フーセンブタ: 破裂して まわりを ふっとばす
+      const br = mobSpec(to).burst;
+      if (br) {
+        s.events.push({ kind: 'mobFx', style: 'ring', x: to.x, z: to.z, dir: 0, r: br, arc: 0 });
+        const pl = s.player;
+        if (pl.act !== 'dead' && Math.hypot(pl.x - to.x, pl.z - to.z) < br + ADV.player.r) damage(s, to, pl, 0.6);
+      }
     }
   } else if (to.id === 0 ? to.act !== 'tech' : to.act !== 'attack' && !isBoss(to)) {
     // 自分は 技の 間は やられても 止まらない(技が 消えない)
@@ -4251,6 +4337,22 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       m.act = 'free';
       continue;
     }
+    // 2026-12-13 ツインガーゴイル: 2体が 交代で 動く(もう 片方が 倒れたら ずっと 動く)
+    if (TWIN.kinds.includes(m.mobKind as MobKind) && m.awake) {
+      const other = s.mobs.find((o) => o !== m && o.act !== 'dead' && TWIN.kinds.includes(o.mobKind as MobKind));
+      const turn = TWIN.kinds[Math.floor(s.t / TWIN.swap) % 2];
+      const stone = !!other && m.mobKind !== turn;
+      if (stone !== !!m.stone) s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 1.4, arc: 0 });
+      m.stone = stone;
+      if (stone) {
+        m.act = 'free';
+        m.hop = undefined;
+        m.spinUntil = 0;
+        m.spots = undefined;
+        continue;
+      }
+      if (other?.awake === false) other.awake = true;
+    }
     m.actT += dt;
     // ふっとびの 速さは だんだん 止まる
     moveBy(s, m, m.vx * dt, m.vz * dt, mobR(m));
@@ -4286,6 +4388,15 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     if (!m.awake || p.act === 'dead') continue;
     const g = Math.atan2(p.z - m.z, p.x - m.x);
     const K0 = mobSpec(m);
+    // 2026-12-13 ツムジ: 近くに いると 吸いよせる(自分 だけ。仲間は その スマホで)
+    if (K0.pull && p === me && d < K0.pull.r && d > mobR(m) + P.r + 0.4 && lineOfSight(s.floor, m.x, m.z, p.x, p.z) && (s.dodgeUntil ?? 0) <= s.t) {
+      const k = K0.pull.k * (1 - d / K0.pull.r) * 1.6 * dt;
+      moveBy(s, p, -Math.cos(g) * k, -Math.sin(g) * k, P.r);
+      if (s.t >= (m.pullFx ?? 0)) {
+        m.pullFx = s.t + 0.5;
+        s.events.push({ kind: 'mobFx', style: 'pull', x: m.x, z: m.z, dir: g, r: K0.pull.r, arc: 0 });
+      }
+    }
     // 2つめの 技を 出して いる 間は その 技の 中身で
     const K: MobSpec = m.altNow && K0.alt ? { ...K0, style: K0.alt.style as MobSpec['style'], range: K0.alt.range, windup: K0.alt.windup, arc: Math.PI } : K0;
     if (m.act === 'attack' && m.foeId) {
@@ -4402,7 +4513,11 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       continue;
     }
     m.foeId = undefined;
-    m.face = g;
+    // 盾の 敵(タテモン)は 向きを かえるのが おそい(うしろへ 回れる)
+    if (K0.guard !== undefined) {
+      const da = angDiff(g, m.face);
+      m.face += Math.sign(da) * Math.min(Math.abs(da), 1.5 * dt);
+    } else m.face = g;
     if (K0.flee) {
       // 黄金のフグ: 自分から 逃げる(壁に つまったら 横へ)
       if (d < 9) {
@@ -4454,7 +4569,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
             const rr = 1.8 + s.rng() * 1.6;
             m.spots.push({ x: p.x + Math.cos(a) * rr, z: p.z + Math.sin(a) * rr });
           }
-          for (const sp of m.spots) s.events.push({ kind: 'bossWarn', move: mv, x: sp.x, z: sp.z, dir: g, r: bossReach(mv), time: bw });
+          for (const sp of m.spots) s.events.push({ kind: 'bossWarn', move: mv, x: sp.x, z: sp.z, dir: g, r: bossReach(mv), time: bw, mob: m.mobKind });
         } else
           s.events.push({ kind: 'bossWarn', move: mv, x: mv === 'press' ? p.x : m.x, z: mv === 'press' ? p.z : m.z, dir: g, r: mv === 'roll' || mv === 'charge' ? Math.min(bossReach(mv), wallDist(s, m.x, m.z, g, bossReach(mv))) : bossReach(mv), time: bw });
       } else if (K.bossKeep && d < K.bossKeep) moveBy(s, m, -Math.cos(g) * m.speed * 0.8 * slow * dt, -Math.sin(g) * m.speed * 0.8 * slow * dt, mobR(m));
@@ -4493,7 +4608,13 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
       if (s.t < f.at || s.t < f.next) continue;
       if (!f.lit) {
         f.lit = true;
-        s.events.push({ kind: 'mobFx', style: 'fireburst', x: f.x, z: f.z, dir: 0, r: f.r, arc: 0 });
+        s.events.push({ kind: 'mobFx', style: f.bolt ? 'boltburst' : 'fireburst', x: f.x, z: f.z, dir: 0, r: f.r, arc: 0 });
+      }
+      if (f.bolt) {
+        // 雷: 1回 だけ
+        f.next = f.until;
+        if (p.act !== 'dead' && Math.hypot(p.x - f.x, p.z - f.z) < f.r + P.r * 0.5) damage(s, f.from, p, 1.3);
+        continue;
       }
       if (p.act !== 'dead' && Math.hypot(p.x - f.x, p.z - f.z) < f.r + P.r * 0.5) {
         f.next = s.t + 0.5;
@@ -4751,6 +4872,11 @@ function mobStrike(s: AdvState, m: Actor, K: MobSpec, d: number, g: number): voi
     s.events.push({ kind: 'mobFx', style: 'orbit', x: cx, z: cz, dir: 0, r: rr, arc: 0 });
     return;
   }
+  if (st === 'fire' && m.mobKind === 'kaminari') {
+    // 2026-12-13 カミナリダマ: 足もとに 印(1秒)→ 雷が 1回 落ちる
+    (s.mobFires ??= []).push({ id: ++s.seq, x: p.x, z: p.z, r: 1.4, at: s.t + 1.0, until: s.t + 1.3, next: 0, from: m, bolt: true });
+    return;
+  }
   if (st === 'fire') {
     // 2026-12-02 PIXIE: 自分の 足もとに 予告の 赤い 輪(1秒)→ 火の 柱 → 4秒 燃える(0.5秒 ごと)
     (s.mobFires ??= []).push({ id: ++s.seq, x: p.x, z: p.z, r: 1.6, at: s.t + 1.0, until: s.t + 5.0, next: 0, from: m });
@@ -4835,7 +4961,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
     // 水の 玉 3連射(速さを かえて 順に とどく)
     for (const [k, sp] of [8, 10.5, 13].entries()) {
       const a = m.face + (k - 1) * 0.12;
-      s.mobShots.push({ id: ++s.seq, kind: 'fountking', x: m.x + Math.cos(a) * 1.4, z: m.z + Math.sin(a) * 1.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.55, life: r / sp + 0.2, from: m, slow: false });
+      s.mobShots.push({ id: ++s.seq, kind: m.mobKind === 'raiwashi' ? 'raiwashi' : 'fountking', x: m.x + Math.cos(a) * 1.4, z: m.z + Math.sin(a) * 1.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.55, life: r / sp + 0.2, from: m, slow: false });
     }
   } else if (mv === 'tornado') {
     // 花びらの 竜巻: ゆっくり 自分を 追いかける(4秒)
@@ -4849,7 +4975,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
   } else if (mv === 'geyser' || mv === 'vine') {
     // 水柱(ジャンプで ふき上がる)・ツタしばり(当たると 少しの 間 動けない)
     for (const sp of m.spots ?? []) {
-      s.events.push({ kind: 'mobFx', style: mv, x: sp.x, z: sp.z, dir: 0, r, arc: 0 });
+      s.events.push({ kind: 'mobFx', style: mv, x: sp.x, z: sp.z, dir: 0, r, arc: 0, mob: m.mobKind });
       if (Math.hypot(p.x - sp.x, p.z - sp.z) < r + P.r) {
         damage(s, m, p, mv === 'vine' ? 0.6 : 1.0);
         if (mv === 'vine') p.rootUntil = s.t + 1.6;
@@ -4859,7 +4985,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
     m.spots = undefined;
   } else if (mv === 'rain') {
     for (const sp of m.spots ?? []) {
-      s.events.push({ kind: 'mobFx', style: 'smash', x: sp.x, z: sp.z, dir: 0, r, arc: Math.PI });
+      s.events.push({ kind: 'mobFx', style: 'smash', x: sp.x, z: sp.z, dir: 0, r, arc: Math.PI, mob: m.mobKind });
       if (Math.hypot(p.x - sp.x, p.z - sp.z) < r + P.r) {
         damage(s, m, p, 0.9);
         break;
@@ -4992,7 +5118,7 @@ export function adventureReward(s: AdvState): { exp: number; coins: number } {
  * ふつうの 敵: 弱い 1・ふつう 2・強い 3(ステージ 11〜20 は +1 で 2〜4)。
  * ボス: ステージ 5 = 15・10 = 25・15 = 30・20 = 50(同じ日「ステージで 増やす」)
  */
-export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3, goldfugu: 1, shinju: 2 };
+export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3, goldfugu: 1, shinju: 2, kumowata: 1, rappa: 1, zenmai: 1, tsumuji: 2, fusen: 2, hata: 2, kaminari: 2, karappo: 3, tatemon: 3, kujira: 3 };
 export const BOSS_EXP: Record<number, number> = { 5: 15, 10: 25, 15: 30, 20: 50 };
 export function killExp(floorNo: number, kind: string | undefined, boss: boolean): number {
   if (boss) return BOSS_EXP[floorNo] ?? (floorNo % 10 === 0 ? 25 : 15) + Math.floor((floorNo - 1) / 10) * 15;
@@ -5105,7 +5231,7 @@ export function netKill(s: AdvState, m: Actor): void {
   s.kills++;
   killReward(s, m);
   if (isBoss(m) && bossLeft(s, m)) {
-    if (isPairBoss(m)) bossRage(s);
+    if (isPairBoss(m) || TWIN.kinds.includes(m.mobKind as MobKind)) bossRage(s);
   } else if (isBoss(m)) {
     s.events.push({ kind: 'open', x: m.x, z: m.z });
     for (const o of s.mobs) if (o !== m && o.act !== 'dead') (o.hp = 0), (o.act = 'dead'), (o.netDone = true);
