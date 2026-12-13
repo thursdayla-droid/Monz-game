@@ -1585,6 +1585,8 @@ interface MobArt {
   flip: THREE.Texture;
   /** ミミックが 化けて いる 間の 絵(ゴミ箱) */
   sleep?: THREE.Texture;
+  /** 怒った 絵(右向き・左向き)。連れて いかない を 選んだ 亀(2026-12-13 企画者の 絵) */
+  angry?: [THREE.Texture, THREE.Texture];
   h: number;
   fly: boolean;
 }
@@ -1629,7 +1631,7 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   goldfugu: { file: 'assets/adventure/mob_goldfugu.webp', h: 1.5, fly: false },
   shinju: { file: 'assets/adventure/mob_shinju.webp', h: 1.9, fly: false },
   // 2026-12-13 ワールド3 の 亀【仮】(Claude の 仮の 絵。企画者の 絵が 来たら 入れかえ)
-  kame: { file: 'assets/adventure/mob_kame.webp', h: 1.6, fly: false },
+  kame: { file: 'assets/adventure/mob_kame.webp', h: 2.2, fly: false },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1686,6 +1688,7 @@ class MobView {
   private rightTex: THREE.Texture | null = null;
   private flipTex: THREE.Texture | null = null;
   private sleepTex: THREE.Texture | null = null;
+  private angryTex: [THREE.Texture, THREE.Texture] | null = null;
   private artMat: THREE.SpriteMaterial | null = null;
   private artH = 1.7;
   private fly = false;
@@ -1766,6 +1769,7 @@ class MobView {
       this.rightTex = art.tex;
       this.flipTex = art.flip;
       this.sleepTex = art.sleep ?? null;
+      this.angryTex = art.angry ?? null;
       this.art = new THREE.Sprite(this.artMat);
       this.art.center.set(0.5, 0);
       this.artH = art.h;
@@ -1790,7 +1794,7 @@ class MobView {
     // 絵は 右向き。左へ 動く ときは 左右を 反転
     const left = Math.cos(m.face) < 0;
     // ミミック: 気づくまで 置き物の ゴミ箱の 絵(2026-11-26 企画者の 絵)
-    const want = this.sleepTex && !m.awake ? this.sleepTex : left ? this.flipTex! : this.rightTex!;
+    const want = this.sleepTex && !m.awake ? this.sleepTex : this.angryTex && m.calm === false ? this.angryTex[left ? 1 : 0] : left ? this.flipTex! : this.rightTex!;
     if (mat.map !== want) mat.map = want;
     // 2026-11-27 企画者「敵の 動きも 少し ほしい」: 歩くと はねる・ゆれる、ため で うしろへ そる → 打つ で 前へ のめる、やられると ゆれる
     const dt = Math.max(0.001, now - this.lastT);
@@ -4269,6 +4273,15 @@ export class DungeonView {
       flip.repeat.x = -1;
       flip.offset.x = 1;
       art = { tex, flip, h: a.h, fly: a.fly };
+      if (kind === 'kame') {
+        const ld = (fl: boolean) => {
+          const t = new THREE.TextureLoader().load(assetUrl('assets/adventure/mob_kame_angry.webp'));
+          t.colorSpace = THREE.SRGBColorSpace;
+          if (fl) { t.repeat.x = -1; t.offset.x = 1; }
+          return t;
+        };
+        art.angry = [ld(false), ld(true)];
+      }
       if (kind === 'mimic') {
         art.sleep = new THREE.TextureLoader().load(assetUrl('assets/adventure/prop_trash.webp'));
         art.sleep.colorSpace = THREE.SRGBColorSpace;
