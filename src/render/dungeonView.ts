@@ -2192,6 +2192,7 @@ export class DungeonView {
   private sky = false;
   /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
   private crumbObjs = new Map<number, THREE.Mesh>();
+  private w4Texs = new Map<string, THREE.Texture>();
   private crumbShake = new Map<number, number>();
   private rockObjs = new Map<number, THREE.Mesh>();
   private shortcutObj: THREE.Object3D | null = null;
@@ -3650,6 +3651,7 @@ export class DungeonView {
 
   private buildFloor(s: AdvState): void {
     const f = s.floor;
+    this.w4Texs.clear();
     const floors: number[] = [];
     const walls: number[] = [];
     for (let y = 0; y < f.h; y++)
@@ -3676,7 +3678,8 @@ export class DungeonView {
     // ワールド2 の レンガは 大きく 貼る(2026-12-02)
     const FLOOR_UV = this.field ? 13 : 8;
     const WALL_UV = 4;
-    const SIDE_UV = this.field ? 2.2 : 6;
+    // 2026-12-14 天空の城の 壁の 絵は 1マスに 1枚(高さ ぴったり)
+    const SIDE_UV = this.field ? 2.2 : this.sky ? CELL : 6;
     const H = this.field ? 1.4 : 2.0;
     const fp: number[] = [];
     const fu: number[] = [];
@@ -3694,9 +3697,12 @@ export class DungeonView {
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
     fg.computeVertexNormals();
     // ワールド2: 草の 原っぱ・生けがき【仮】(企画者の 絵が とどくまで)
-    const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field || this.sea || this.sky ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.sky ? skyTexture('floor') : this.field ? this.tileTex('w2_floor', grassTexture) : this.sea ? this.tileTex('w3_floor', tileTexture) : this.tileTex('tile_floor', tileTexture) }));
-    fl.receiveShadow = true;
-    this.scene.add(fl);
+    if (this.sky) this.buildSkyFloor(s, floors);
+    else {
+      const fl = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: this.field || this.sea ? 0xffffff : new THREE.Color(1.45, 1.45, 1.5), map: this.field ? this.tileTex('w2_floor', grassTexture) : this.sea ? this.tileTex('w3_floor', tileTexture) : this.tileTex('tile_floor', tileTexture) }));
+      fl.receiveShadow = true;
+      this.scene.add(fl);
+    }
     // 壁: 上の 面(コンクリート)と、床に 向いた 横の 面(レンガ)
     const tp: number[] = [];
     const tu: number[] = [];
@@ -3719,7 +3725,7 @@ export class DungeonView {
       quad(tp, tu, [x0, H, z0], [x0, H, z1], [x1, H, z1], [x1, H, z0], t(x0, z0), t(x0, z1), t(x1, z1), t(x1, z0));
       // レンガは 少し 大きく 見せる。ワールド2 の 生けがきは 絵 1枚を 高さ ぴったりに
       const v0 = 0;
-      const v1 = this.field ? 1 : H / SIDE_UV;
+      const v1 = this.field || this.sky ? 1 : H / SIDE_UV;
       // 南(+z)・北(-z)・東(+x)・西(-x) の 面。となりが 床の ときだけ
       if (!isWall(cx, cy + 1)) quad(sp, su, [x0, 0, z1], [x1, 0, z1], [x1, H, z1], [x0, H, z1], [x0 / SIDE_UV, v0], [x1 / SIDE_UV, v0], [x1 / SIDE_UV, v1], [x0 / SIDE_UV, v1]);
       if (!isWall(cx, cy - 1)) quad(sp, su, [x1, 0, z0], [x0, 0, z0], [x0, H, z0], [x1, H, z0], [x1 / SIDE_UV, v0], [x0 / SIDE_UV, v0], [x0 / SIDE_UV, v1], [x1 / SIDE_UV, v1]);
@@ -3737,9 +3743,9 @@ export class DungeonView {
       this.scene.add(m);
     };
     if (this.sky) {
-      // ワールド4(天空の城): 仮の 白い 石【仮】(企画者の 絵が 来るまで)
-      mk(tp, tu, skyTexture('top'), 0.72);
-      mk(sp, su, skyTexture('wall'), 1);
+      // ワールド4(天空の城): 2026-12-14 企画者の 絵(白い 石と 金の ふちの 壁・青い ふちの 壁の 上)
+      mk(tp, tu, this.w4Tex('walltop', () => skyTexture('top')), 1);
+      mk(sp, su, this.w4Tex('wall', () => skyTexture('wall')), 1);
       this.buildSky(s, floors);
     } else if (this.field) {
       mk(tp, tu, this.tileTex('w2_walltop', () => hedgeTexture(true)), 1);
@@ -3790,10 +3796,10 @@ export class DungeonView {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
     g.computeVertexNormals();
-    const edge = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9aa4c4, map: skyTexture('wall'), side: THREE.DoubleSide }));
+    const edge = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xb4bcd8, map: this.w4Tex('wall', () => skyTexture('wall')), side: THREE.DoubleSide }));
     this.scene.add(edge);
     // 崩れる 床: 1マスずつ(ひびの 入った 少し 暗い 石)
-    const crackTex = skyTexture('floor');
+    const crackTex = this.w4Tex('terrace', () => skyTexture('floor'));
     const crackMat = new THREE.MeshLambertMaterial({ color: 0xc8a888, map: crackTex });
     for (const c of f.castle?.crumbs ?? []) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(CELL * 0.96, 0.5, CELL * 0.96), crackMat);
@@ -4034,6 +4040,76 @@ export class DungeonView {
         glow.position.set(sg.x - 0.15, 1.05, sg.z + 0.3);
         this.scene.add(glow);
       }
+  }
+
+  /** 天空の城の 絵(1つの 絵を 何度も 使う ので 取って おく。すきまなく つながる 絵 なので ふつうに くり返す) */
+  private w4Tex(name: string, fallback: () => THREE.Texture): THREE.Texture {
+    const hit = this.w4Texs.get(name);
+    if (hit) return hit;
+    const t = this.tileTex(`w4_${name}`, fallback);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.needsUpdate = true;
+    this.w4Texs.set(name, t);
+    return t;
+  }
+
+  /**
+   * 2026-12-14 天空の城の 床: 部屋の 種類ごとの 絵(企画者の 絵)・じゅうたんと 階段の 帯・部屋の 外(橋)は テラスの 石
+   * 帯は はばに 1枚。のびる 向きは はばと 同じ 長さ(10 まで)で くり返す
+   */
+  private buildSkyFloor(s: AdvState, floors: number[]): void {
+    const f = s.floor;
+    const halls = f.castle?.halls ?? [];
+    const strips = f.castle?.strips ?? [];
+    const FLOOR_UV = 8;
+    const groups = new Map<string, { P: number[]; UV: number[] }>();
+    const put = (key: string, x0: number, z0: number, uv: (x: number, z: number) => [number, number]) => {
+      let g = groups.get(key);
+      if (!g) groups.set(key, (g = { P: [], UV: [] }));
+      const x1 = x0 + CELL;
+      const z1 = z0 + CELL;
+      for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
+        g.P.push(x, 0, z);
+        g.UV.push(...uv(x, z));
+      }
+    };
+    const inside = (r: { x: number; y: number; w: number; h: number }, cx: number, cy: number) => cx >= r.x && cy >= r.y && cx < r.x + r.w && cy < r.y + r.h;
+    for (const i of floors) {
+      const cx = i % f.w;
+      const cy = Math.floor(i / f.w);
+      const x0 = cx * CELL;
+      const z0 = cy * CELL;
+      // 後から 足した 帯が 上
+      let st: (typeof strips)[number] | undefined;
+      for (let k = strips.length - 1; k >= 0; k--)
+        if (inside(strips[k], cx, cy)) {
+          st = strips[k];
+          break;
+        }
+      if (st) {
+        const sx = st.x * CELL;
+        const sz = st.y * CELL;
+        const across = (st.vertical ? st.w : st.h) * CELL;
+        const rep = Math.min(across, 10);
+        const u0 = st.vertical ? (x: number, z: number): [number, number] => [(x - sx) / across, -(z - sz) / rep] : (x: number, z: number): [number, number] => [(z - sz) / across, (x - sx) / rep];
+        put(st.kind, x0, z0, u0);
+        continue;
+      }
+      const h = halls.find((r) => inside(r, cx, cy));
+      put(h ? h.kind : 'bridge', x0, z0, (x, z) => [x / FLOOR_UV, -z / FLOOR_UV]);
+    }
+    const art: Record<string, string> = { bridge: 'terrace', carpet: 'carpet', stairs: 'stairs', hall: 'hall', gallery: 'gallery', spiral: 'stairs', chapel: 'chapel', library: 'library', terrace: 'terrace', treasure: 'treasure', throne: 'throne' };
+    for (const [key, g] of groups) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.UV, 2));
+      geo.computeVertexNormals();
+      // 白い 床は 光で まぶしく なる ので 少し 落とす
+      const dark = ['library', 'treasure', 'throne', 'carpet'].includes(key);
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: dark ? 0xffffff : 0xd4d8e4, map: this.w4Tex(art[key] ?? 'hall', () => skyTexture('floor')) }));
+      m.receiveShadow = true;
+      this.scene.add(m);
+    }
   }
 
   /** 床・壁の 絵(なければ 前の 仮の 絵) */

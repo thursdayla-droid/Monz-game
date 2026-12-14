@@ -94,6 +94,23 @@ export interface CastleInfo {
   shortcut: { cells: number[]; room: number; x: number; z: number } | null;
   rocks: RockLane[];
   crumbs: number[];
+  /** 2026-12-14 部屋の 種類(床の 絵)。部屋の 外(橋)は ふくまない */
+  halls?: CastleHall[];
+  /** じゅうたん・階段の 帯(床の 上に はる 絵。vertical = たてに のびる) */
+  strips?: CastleStrip[];
+}
+
+/**
+ * 2026-12-14 企画者「天空の城の 中を イメージして 部屋に よって 変えよう。階段とか 道みたいに」
+ * 大広間・回廊・階段の間・塔の らせん階段・礼拝堂・書庫・空中テラス・宝物庫・王座の間(ボスの 部屋)
+ */
+export type CastleRoomKind = 'hall' | 'gallery' | 'stairs' | 'spiral' | 'chapel' | 'library' | 'terrace' | 'treasure' | 'throne';
+export interface CastleHall extends Room {
+  kind: CastleRoomKind;
+}
+export interface CastleStrip extends Room {
+  kind: 'carpet' | 'stairs';
+  vertical: boolean;
 }
 
 /** わき道の 部屋。from = つながる 一本道の 部屋・door = 部屋の 入り口の マス(モンスター部屋で しめる)・big = 広い 部屋・house = モンスター部屋 */
@@ -676,8 +693,35 @@ function castleTry(seed: number, boss: boolean): Floor {
   const roomCrumbs: number[] = [];
   const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   let lastKind = '';
+  // 2026-12-14 部屋の 種類(はじまり = 大広間・ワープ = 礼拝堂・ボス = 王座の間・わき道 = 宝物庫/書庫/大広間)【仮】
+  const pool: CastleRoomKind[] = ['gallery', 'stairs', 'spiral', 'library', 'terrace', 'chapel', 'hall'];
+  for (let t = pool.length - 1; t > 0; t--) {
+    const j = Math.floor(rng() * (t + 1));
+    [pool[t], pool[j]] = [pool[j], pool[t]];
+  }
+  const themes: CastleRoomKind[] = allRooms.map((_, k) => {
+    if (k === 0) return 'hall';
+    if (k === bossRoom) return 'throne';
+    if (k === f.rooms.length - 1) return 'chapel';
+    if (k >= f.rooms.length) {
+      const sd = f.sides[k - f.rooms.length];
+      return sd.house ? 'library' : sd.big ? 'hall' : 'treasure';
+    }
+    return pool[(k - 1) % pool.length];
+  });
+  const strips: CastleStrip[] = [];
+  /** 部屋の 長い 向きに まん中の じゅうたん(はば 2) */
+  const carpet = (r: Room) => {
+    const vert = r.h >= r.w;
+    strips.push(vert ? { kind: 'carpet', vertical: true, x: r.x + (r.w >> 1) - 1, y: r.y, w: 2, h: r.h } : { kind: 'carpet', vertical: false, x: r.x, y: r.y + (r.h >> 1) - 1, w: r.w, h: 2 });
+  };
+  allRooms.forEach((r, k) => {
+    if (k === 0 || themes[k] === 'throne') carpet(r);
+  });
   allRooms.forEach((r, k) => {
     if (k === 0 || k === f.rooms.length - 1 || k === bossRoom) return;
+    const theme = themes[k];
+    if (theme === 'treasure') return;
     const inR = (x: number, y: number) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
     // 入り口(通路と となりの 部屋の ふちの マス)
     const ports: [number, number][] = [];
@@ -706,18 +750,137 @@ function castleTry(seed: number, boss: boolean): Floor {
       for (let x = Math.min(mx, bx); x <= Math.max(mx, bx); x++) put(x, by);
       return out;
     };
-    // 型は 浮島・回廊・柱 から(となりの 部屋と 同じに ならない ように)。だめなら 穴の 格子
-    const kinds = ['islands', 'ring', 'pillars'];
-    for (let t = kinds.length - 1; t > 0; t--) {
-      const j = Math.floor(rng() * (t + 1));
-      [kinds[t], kinds[j]] = [kinds[j], kinds[t]];
-    }
-    if (kinds[0] === lastKind) kinds.push(kinds.shift()!);
+    // 2026-12-14 部屋の 種類ごとの 形。だめなら 前の 型 → 穴の 格子
+    const byTheme: Record<CastleRoomKind, string[]> = {
+      hall: ['hall', 'pillars'],
+      gallery: ['ring', 'pillars'],
+      stairs: ['stairs', 'stairs', 'grid'],
+      spiral: ['spiral', 'spiral', 'spiral', 'ring'],
+      chapel: ['chapel', 'plain'],
+      library: ['library', 'library', 'plain'],
+      terrace: ['islands', 'islands', 'grid'],
+      treasure: ['plain'],
+      throne: ['plain'],
+    };
+    const kinds = [...byTheme[theme]];
+    if (kinds[0] === lastKind && kinds[0] !== 'spiral' && kinds[0] !== 'stairs') kinds.push(kinds.shift()!);
     kinds.push('grid');
+    const vert = r.h >= r.w;
+    // 長い 向き(along)・横(across)で マスを 書く
+    const AL = vert ? r.h : r.w;
+    const AC = vert ? r.w : r.h;
+    const at = (a: number, c: number): [number, number] => (vert ? [r.x + c, r.y + a] : [r.x + a, r.y + c]);
+    const myStrips: CastleStrip[] = [];
+    /** 2マス 四方の 柱(壁) */
+    const column = (a: number, c: number) => {
+      const cells: [number, number][] = [at(a, c), at(a + 1, c), at(a, c + 1), at(a + 1, c + 1)];
+      if (cells.some(([x, y]) => safe(x, y) || !inR(x, y))) return;
+      for (const [x, y] of cells) setR(x, y, WALL);
+    };
     let done = false;
     for (const kind of kinds) {
       myCrumbs.length = 0;
-      if (kind === 'islands') {
+      myStrips.length = 0;
+      if (kind === 'plain') {
+        // そのまま(穴なし)
+      } else if (kind === 'hall' || kind === 'chapel') {
+        // 大広間: 柱の 列(2列)・まん中に じゅうたん・小さな 穴 1〜2こ。礼拝堂: 壁ぎわの 柱・じゅうたん・穴なし
+        const c1 = kind === 'hall' ? 2 + ri(0, 1) : 1;
+        const c2 = AC - c1 - 2;
+        for (let a = 2 + ri(0, 1); a + 1 < AL - 2; a += 4) (column(a, c1), column(a, c2));
+        if (kind === 'hall') {
+          const n = ri(1, 2);
+          for (let t = 0, put = 0; t < 30 && put < n; t++) {
+            const a = ri(2, AL - 4);
+            const c = rng() < 0.5 ? ri(c1 + 2, (AC >> 1) - 3) : ri((AC >> 1) + 2, c2 - 2);
+            const cells: [number, number][] = [at(a, c), at(a + 1, c), at(a, c + 1), at(a + 1, c + 1)];
+            if (cells.some(([x, y]) => safe(x, y) || !inR(x, y) || tiles[idx(x, y)] !== FLOOR)) continue;
+            for (const [x, y] of cells) setR(x, y, PIT);
+            put++;
+          }
+        }
+        const [x0, y0] = at(0, (AC >> 1) - 1);
+        myStrips.push(vert ? { kind: 'carpet', vertical: true, x: x0, y: y0, w: 2, h: r.h } : { kind: 'carpet', vertical: false, x: x0, y: y0, w: r.w, h: 2 });
+      } else if (kind === 'stairs') {
+        // 階段の間: 部屋 ぜんぶが 大きな 階段。とちゅうに 横の 溝(はば 1〜2)が 1〜2本、すき間(3マス)を 通る
+        const n = ri(1, 2);
+        const used: number[] = [];
+        for (let q = 0; q < n; q++) {
+          const a0 = ri(3, AL - 5);
+          if (used.some((u) => Math.abs(u - a0) < 4)) continue;
+          used.push(a0);
+          const th = ri(1, 2);
+          const gap = ri(1, AC - 4);
+          for (let c = 0; c < AC; c++) {
+            if (c >= gap && c < gap + 3) continue;
+            for (let d = 0; d < th; d++) {
+              const [x, y] = at(a0 + d, c);
+              if (!safe(x, y) && tiles[idx(x, y)] === FLOOR) setR(x, y, PIT);
+            }
+          }
+        }
+        myStrips.push({ kind: 'stairs', vertical: vert, x: r.x, y: r.y, w: r.w, h: r.h });
+      } else if (kind === 'spiral') {
+        // 塔の らせん階段: まわりを 回る 細い 階段(はば 2)と 内がわの 輪。あいだと まん中は 空。
+        // 外の 輪の 2か所を 切って、内の 輪を 通って 回り こむ【仮】
+        if (r.w < 12 || r.h < 12) continue;
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!safe(x, y)) setR(x, y, PIT);
+        const ring = (m: number) => {
+          const x0 = r.x + m;
+          const y0 = r.y + m;
+          const x1 = r.x + r.w - 1 - m;
+          const y1 = r.y + r.h - 1 - m;
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x - x0 < 2 || x1 - x < 2 || y - y0 < 2 || y1 - y < 2) setR(x, y, FLOOR);
+          myStrips.push(
+            { kind: 'stairs', vertical: false, x: x0, y: y0, w: x1 - x0 + 1, h: 2 },
+            { kind: 'stairs', vertical: false, x: x0, y: y1 - 1, w: x1 - x0 + 1, h: 2 },
+            { kind: 'stairs', vertical: true, x: x0, y: y0 + 2, w: 2, h: y1 - y0 - 3 },
+            { kind: 'stairs', vertical: true, x: x1 - 1, y: y0 + 2, w: 2, h: y1 - y0 - 3 },
+          );
+        };
+        ring(0);
+        ring(4);
+        // 輪と 輪を つなぐ 短い 橋(2本。向かい あう 辺の まん中)
+        const mid = AL >> 1;
+        for (const c of [2, 3, AC - 4, AC - 3])
+          for (const a of [mid - 1, mid]) {
+            const [x, y] = at(a, c);
+            setR(x, y, FLOOR);
+          }
+        // 外の 輪を 切る(入り口の そば 以外。2マス)
+        const outer: [number, number][] = [];
+        for (let y = r.y; y < r.y + r.h; y++)
+          for (let x = r.x; x < r.x + r.w; x++) if ((x - r.x === 0 || r.x + r.w - 1 - x === 0 || y - r.y === 0 || r.y + r.h - 1 - y === 0) && !safe(x, y)) outer.push([x, y]);
+        for (let q = 0; q < 2 && outer.length; q++) {
+          const [x, y] = outer[ri(0, outer.length - 1)];
+          // 輪の はば(2)ごと 切る
+          const top = y - r.y < 2;
+          const bot = r.y + r.h - 1 - y < 2;
+          for (let o = 0; o < 2; o++)
+            for (let d = 0; d < 2; d++) {
+              const cx = top || bot ? x + o : x === r.x ? r.x + d : r.x + r.w - 1 - d;
+              const cy = top ? r.y + d : bot ? r.y + r.h - 1 - d : y + o;
+              if (inR(cx, cy) && !safe(cx, cy)) setR(cx, cy, PIT);
+            }
+        }
+        // 崩れる 床: 内の 輪の 1か所
+        const inner = [];
+        for (let y = r.y + 4; y < r.y + r.h - 4; y++) for (let x = r.x + 4; x < r.x + r.w - 4; x++) if (tiles[idx(x, y)] === FLOOR && !safe(x, y)) inner.push(idx(x, y));
+        if (inner.length > 10) myCrumbs.push(inner[ri(0, inner.length - 1)]);
+        // まわりの 壁も なくす(塔の 外は 空)
+        for (let y = r.y - 1; y <= r.y + r.h; y++)
+          for (let x = r.x - 1; x <= r.x + r.w; x++) if (!inR(x, y) && inside(x, y) && tiles[idx(x, y)] === WALL) tiles[idx(x, y)] = PIT;
+      } else if (kind === 'library') {
+        // 書庫: 長い 向きに 本だな(はば 1)の 列。本だなの 間(はば 2)が 道。両はしと まん中に すき間
+        const len = AL - 6;
+        const midGap = ri(Math.floor(len / 3), Math.floor((len * 2) / 3));
+        for (let c = 2 + ri(0, 1); c < AC - 2; c += 3)
+          for (let a = 3; a < AL - 3; a++) {
+            if (a - 3 === midGap || a - 3 === midGap + 1) continue;
+            const [x, y] = at(a, c);
+            if (!safe(x, y) && tiles[idx(x, y)] === FLOOR) setR(x, y, WALL);
+          }
+      } else if (kind === 'islands') {
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!safe(x, y)) setR(x, y, PIT);
         // 浮島 2〜3こ(3〜5マス 四方)
         const isl: [number, number][] = [];
@@ -797,6 +960,7 @@ function castleTry(seed: number, boss: boolean): Floor {
         lastKind = kind;
         for (const c of myCrumbs) tiles[c] = FLOOR;
         roomCrumbs.push(...myCrumbs);
+        strips.push(...myStrips);
         done = true;
         break;
       }
@@ -908,7 +1072,20 @@ function castleTry(seed: number, boss: boolean): Floor {
   }
   // 近道の 扉: 奥の 部屋(ワープ・ボスの 部屋の 前まで)から はじまりの 部屋(だめなら 2つめの 部屋)へ、空に かかる 細い 橋を かける。扉は 奥の 部屋の がわ
   const shortcut = makeShortcut(f, roomOf, boss);
-  f.castle = { shortcut, rocks, crumbs };
+  // 2026-12-14 たての 橋は 階段(部屋と 部屋を 階段で つなぐ)。のこった マスの はんい
+  for (const part of bridges) {
+    const live = part.filter((c) => tiles[c] !== PIT);
+    if (live.length < 3) continue;
+    const xs = live.map((c) => c % w);
+    const ys = live.map((c) => Math.floor(c / w));
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    const bw = Math.max(...xs) - x0 + 1;
+    const bh = Math.max(...ys) - y0 + 1;
+    if (bh > bw) strips.unshift({ kind: 'stairs', vertical: true, x: x0, y: y0, w: bw, h: bh });
+  }
+  const halls: CastleHall[] = allRooms.map((r, k) => ({ kind: themes[k], x: r.x, y: r.y, w: r.w, h: r.h }));
+  f.castle = { shortcut, rocks, crumbs, halls, strips };
   return f;
 }
 
