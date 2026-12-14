@@ -2246,11 +2246,24 @@ export class DungeonView {
       glow.scale.setScalar(2.4);
       glow.position.y = 1.1;
       g.add(body, band, lid, glow);
-      g.userData = { lid, glow };
+      // 2026-12-14 天空の城は 企画者の 宝箱の 絵(白と 金・翼の 飾り)
+      if (this.sky && !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl('assets/adventure/w4_prop_chest.webp') === 'assets/adventure/w4_prop_chest.webp')) {
+        body.visible = band.visible = lid.visible = false;
+        const t = new THREE.TextureLoader().load(assetUrl('assets/adventure/w4_prop_chest.webp'));
+        t.colorSpace = THREE.SRGBColorSpace;
+        const ww = 1.7;
+        const hh = (ww * 357) / 384;
+        const pg = new THREE.PlaneGeometry(ww, hh * Math.SQRT2);
+        pg.translate(0, (hh * Math.SQRT2) / 2, 0);
+        const sp = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35 }));
+        g.add(sp);
+        g.userData.flat = sp;
+      }
+      g.userData = { ...g.userData, lid, glow };
       g.position.set(c.x, 0, c.z);
       // 壁に 背を むける(部屋の 内がわを むく)
       const r = s.floor.sides.find((sd) => c.cx >= sd.room.x && c.cx < sd.room.x + sd.room.w && c.cy >= sd.room.y && c.cy < sd.room.y + sd.room.h)?.room;
-      if (r) g.rotation.y = Math.atan2((r.x + r.w / 2) * CELL - c.x, (r.y + r.h / 2) * CELL - c.z);
+      if (r && !g.userData.flat) g.rotation.y = Math.atan2((r.x + r.w / 2) * CELL - c.x, (r.y + r.h / 2) * CELL - c.z);
       this.scene.add(g);
       this.chestObj = g;
       this.chestOf = c;
@@ -3654,12 +3667,15 @@ export class DungeonView {
     this.w4Texs.clear();
     const floors: number[] = [];
     const walls: number[] = [];
+    // 2026-12-14 天空の城の 置き物の マス(壁 あつかい)は 壁の 箱を 立てずに 絵で 見せる
+    const decoCells = new Set((f.castle?.deco ?? []).filter((d) => d.cells.every((c) => f.tiles[c] === WALL)).flatMap((d) => d.cells));
     for (let y = 0; y < f.h; y++)
       for (let x = 0; x < f.w; x++) {
         const i = y * f.w + x;
         if (f.tiles[i] === PIT) continue;
         if (f.tiles[i] === CRUMB) continue;
         if (f.tiles[i] !== WALL) floors.push(i);
+        else if (decoCells.has(i)) floors.push(i);
         else {
           // 床の となりの 壁だけ 立てる
           let near = false;
@@ -4025,6 +4041,31 @@ export class DungeonView {
       m.rotation.set(-Math.PI / 2, 0, d.rot);
       m.position.set(d.x, 0.015, d.z);
       m.receiveShadow = true;
+      this.scene.add(m);
+    }
+    // 2026-12-14 天空の城の 置き物(企画者の 絵): 柱・本だな・騎士の 像・王座 は 立てる。窓・ステンドグラスは 北の 壁に はる【仮】大きさ
+    const W4: Record<string, { h: number; aspect: number }> = {
+      pillar: { h: 4.2, aspect: 150 / 384 },
+      shelf: { h: 2.6, aspect: 350 / 384 },
+      knight: { h: 3.0, aspect: 188 / 384 },
+      throne: { h: 3.4, aspect: 248 / 384 },
+      window: { h: 3.2, aspect: 286 / 384 },
+      glass: { h: 3.4, aspect: 284 / 384 },
+    };
+    for (const d of f.castle?.deco ?? []) {
+      if (d.cells.some((c) => f.tiles[c] !== WALL)) continue;
+      const z = W4[d.kind];
+      const name = `w4_prop_${d.kind}`;
+      if (!has(name)) continue;
+      const wall = d.kind === 'window' || d.kind === 'glass';
+      // 本だなは 2マスの はば いっぱい
+      const w = d.kind === 'shelf' ? CELL * 1.9 : z.h * z.aspect;
+      const h = d.kind === 'shelf' ? (w / z.aspect) * STAND * 0.8 : z.h * (wall ? 1 : STAND * 0.8);
+      const g = new THREE.PlaneGeometry(w, h);
+      g.translate(0, h / 2, 0);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex(name), transparent: true, alphaTest: 0.35, color: 0xffffff }));
+      if (wall) m.position.set(d.x, 0.08, d.z + 0.04);
+      else m.position.set(d.x, 0.01, d.z + (d.kind === 'pillar' ? 0.4 : 0.2));
       this.scene.add(m);
     }
     // ネオン看板(北の 壁の 面に はりつく。光る)

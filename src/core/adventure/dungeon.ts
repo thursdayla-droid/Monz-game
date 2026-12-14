@@ -98,6 +98,15 @@ export interface CastleInfo {
   halls?: CastleHall[];
   /** じゅうたん・階段の 帯(床の 上に はる 絵。vertical = たてに のびる) */
   strips?: CastleStrip[];
+  /** 2026-12-14 置き物(企画者の 絵)。cells = 歩けない マス(壁 あつかい。絵で 見せる)。窓・ステンドグラスは 北の 壁に はる(cells なし) */
+  deco?: CastleDeco[];
+}
+export interface CastleDeco {
+  kind: 'pillar' | 'shelf' | 'knight' | 'throne' | 'window' | 'glass';
+  /** 世界の 座標(置き物は 足もとの まん中・窓は 壁の 面) */
+  x: number;
+  z: number;
+  cells: number[];
 }
 
 /**
@@ -710,6 +719,7 @@ function castleTry(seed: number, boss: boolean): Floor {
     return pool[(k - 1) % pool.length];
   });
   const strips: CastleStrip[] = [];
+  const deco: CastleDeco[] = [];
   /** 部屋の 長い 向きに まん中の じゅうたん(はば 2) */
   const carpet = (r: Room) => {
     const vert = r.h >= r.w;
@@ -771,16 +781,25 @@ function castleTry(seed: number, boss: boolean): Floor {
     const AC = vert ? r.w : r.h;
     const at = (a: number, c: number): [number, number] => (vert ? [r.x + c, r.y + a] : [r.x + a, r.y + c]);
     const myStrips: CastleStrip[] = [];
-    /** 2マス 四方の 柱(壁) */
+    const myDeco: CastleDeco[] = [];
+    /** 置き物(歩けない マス)。マスは 壁 あつかい */
+    const addDeco = (kind: CastleDeco['kind'], cells: [number, number][]) => {
+      for (const [x, y] of cells) setR(x, y, WALL);
+      const xs = cells.map(([x]) => x);
+      const ys = cells.map(([, y]) => y);
+      myDeco.push({ kind, x: ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * CELL, z: ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * CELL, cells: cells.map(([x, y]) => idx(x, y)) });
+    };
+    /** 2マス 四方の 柱(企画者の 柱の 絵) */
     const column = (a: number, c: number) => {
       const cells: [number, number][] = [at(a, c), at(a + 1, c), at(a, c + 1), at(a + 1, c + 1)];
-      if (cells.some(([x, y]) => safe(x, y) || !inR(x, y))) return;
-      for (const [x, y] of cells) setR(x, y, WALL);
+      if (cells.some(([x, y]) => safe(x, y) || !inR(x, y) || tiles[idx(x, y)] !== FLOOR)) return;
+      addDeco('pillar', cells);
     };
     let done = false;
     for (const kind of kinds) {
       myCrumbs.length = 0;
       myStrips.length = 0;
+      myDeco.length = 0;
       if (kind === 'plain') {
         // そのまま(穴なし)
       } else if (kind === 'hall' || kind === 'chapel') {
@@ -871,14 +890,15 @@ function castleTry(seed: number, boss: boolean): Floor {
         for (let y = r.y - 1; y <= r.y + r.h; y++)
           for (let x = r.x - 1; x <= r.x + r.w; x++) if (!inR(x, y) && inside(x, y) && tiles[idx(x, y)] === WALL) tiles[idx(x, y)] = PIT;
       } else if (kind === 'library') {
-        // 書庫: 長い 向きに 本だな(はば 1)の 列。本だなの 間(はば 2)が 道。両はしと まん中に すき間
-        const len = AL - 6;
-        const midGap = ri(Math.floor(len / 3), Math.floor((len * 2) / 3));
-        for (let c = 2 + ri(0, 1); c < AC - 2; c += 3)
-          for (let a = 3; a < AL - 3; a++) {
-            if (a - 3 === midGap || a - 3 === midGap + 1) continue;
-            const [x, y] = at(a, c);
-            if (!safe(x, y) && tiles[idx(x, y)] === FLOOR) setR(x, y, WALL);
+        // 書庫: 横に ならぶ 本だな(はば 1。絵は 2マスで 1つ)の 列。本だなの 間(はば 2)が 道。両はしと まん中に すき間
+        const len = r.w - 6;
+        const midGap = r.x + 3 + ri(Math.floor(len / 3), Math.floor((len * 2) / 3));
+        for (let y = r.y + 2 + ri(0, 1); y < r.y + r.h - 2; y += 3)
+          for (let x = r.x + 3; x + 1 < r.x + r.w - 3; x += 2) {
+            if (x === midGap || x + 1 === midGap || x === midGap + 1) continue;
+            const cells: [number, number][] = [[x, y], [x + 1, y]];
+            if (cells.some(([cx, cy]) => safe(cx, cy) || tiles[idx(cx, cy)] !== FLOOR)) continue;
+            addDeco('shelf', cells);
           }
       } else if (kind === 'islands') {
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!safe(x, y)) setR(x, y, PIT);
@@ -924,12 +944,19 @@ function castleTry(seed: number, boss: boolean): Floor {
         myCrumbs.push(...mid.slice(0, 2));
         // まん中の 足場
         for (let y = cy - 1; y <= cy + 2; y++) for (let x = cx - 1; x <= cx + 2; x++) setR(x, y, FLOOR);
+        // 回廊の すみに 騎士の 像
+        for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]] as [number, number][])
+          if (!safe(x, y) && tiles[idx(x, y)] === FLOOR) addDeco('knight', [[x, y]]);
       } else if (kind === 'pillars') {
         const ox = ri(0, 1);
         const oy = ri(0, 1);
         for (let y = r.y + 2 + oy; y + 1 < r.y + r.h - 2; y += 4)
           for (let x = r.x + 2 + ox; x + 1 < r.x + r.w - 2; x += 4)
-            if (![0, 1].some((a) => [0, 1].some((b) => safe(x + a, y + b)))) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) setR(x + dx, y + dy, WALL);
+            if (![0, 1].some((a) => [0, 1].some((b) => safe(x + a, y + b))))
+              addDeco(
+                'pillar',
+                ([[0, 0], [1, 0], [0, 1], [1, 1]] as [number, number][]).map(([dx, dy]) => [x + dx, y + dy]),
+              );
         // 溝(はば 2)を 1〜2本。とちゅうに すき間
         const nn = ri(1, 2);
         for (let q = 0; q < nn; q++) {
@@ -961,6 +988,7 @@ function castleTry(seed: number, boss: boolean): Floor {
         for (const c of myCrumbs) tiles[c] = FLOOR;
         roomCrumbs.push(...myCrumbs);
         strips.push(...myStrips);
+        deco.push(...myDeco);
         done = true;
         break;
       }
@@ -1085,7 +1113,29 @@ function castleTry(seed: number, boss: boolean): Floor {
     if (bh > bw) strips.unshift({ kind: 'stairs', vertical: true, x: x0, y: y0, w: bw, h: bh });
   }
   const halls: CastleHall[] = allRooms.map((r, k) => ({ kind: themes[k], x: r.x, y: r.y, w: r.w, h: r.h }));
-  f.castle = { shortcut, rocks, crumbs, halls, strips };
+  // 王座(ボスの 部屋の 北の 壁ぎわ まん中。2マス)。入り口を ふさぐ ときは 置かない
+  if (bossRoom >= 0) {
+    const r = f.rooms[bossRoom];
+    const cx = r.x + (r.w >> 1) - 1;
+    const cells = [idx(cx, r.y), idx(cx + 1, r.y)];
+    const open = (x: number, y: number) => inside(x, y) && tiles[idx(x, y)] !== WALL && tiles[idx(x, y)] !== PIT;
+    if (cells.every((c) => tiles[c] === FLOOR) && ![cx - 1, cx, cx + 1, cx + 2].some((x) => open(x, r.y - 1))) {
+      for (const c of cells) tiles[c] = WALL;
+      if (ok(true)) deco.push({ kind: 'throne', x: (cx + 1) * CELL, z: (r.y + 0.5) * CELL, cells });
+      else for (const c of cells) tiles[c] = FLOOR;
+    }
+  }
+  // 窓(礼拝堂は ステンドグラス): 部屋の 北の 壁の 面に 4マスごと
+  allRooms.forEach((r, k) => {
+    const kind = themes[k] === 'chapel' ? 'glass' : 'window';
+    for (let x = r.x + 2; x < r.x + r.w - 2; x += 4) {
+      const y = r.y - 1;
+      if (!inside(x, y) || tiles[idx(x, y)] !== WALL || tiles[idx(x, r.y)] === PIT) continue;
+      if (tiles[idx(x - 1, y)] !== WALL || tiles[idx(x + 1, y)] !== WALL) continue;
+      deco.push({ kind, x: (x + 0.5) * CELL, z: r.y * CELL, cells: [] });
+    }
+  });
+  f.castle = { shortcut, rocks, crumbs, halls, strips, deco };
   return f;
 }
 
