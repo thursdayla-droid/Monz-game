@@ -4137,7 +4137,9 @@ export class DungeonView {
         continue;
       }
       const h = halls.find((r) => inside(r, cx, cy));
-      put(h ? h.kind : 'bridge', x0, z0, (x, z) => [x / FLOOR_UV, -z / FLOOR_UV]);
+      // 2026-12-14 企画者「玉座の間の 床と 宝物庫の 床が チカチカ して キャラ 見えにくい」→ 模様を 大きく
+      const big = h && (h.kind === 'throne' || h.kind === 'treasure') ? 2 : 1;
+      put(h ? h.kind : 'bridge', x0, z0, (x, z) => [x / (FLOOR_UV * big), -z / (FLOOR_UV * big)]);
     }
     const art: Record<string, string> = { bridge: 'terrace', carpet: 'carpet', stairs: 'stairs', hall: 'hall', gallery: 'gallery', spiral: 'stairs', chapel: 'chapel', library: 'library', terrace: 'terrace', treasure: 'treasure', throne: 'throne' };
     for (const [key, g] of groups) {
@@ -4147,7 +4149,9 @@ export class DungeonView {
       geo.computeVertexNormals();
       // 白い 床は 光で まぶしく なる ので 少し 落とす
       const dark = ['library', 'treasure', 'throne', 'carpet'].includes(key);
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: dark ? 0xffffff : 0xd4d8e4, map: this.w4Tex(art[key] ?? 'hall', () => skyTexture('floor')) }));
+      // 玉座の間・宝物庫は こさを おさえる(暗く して 灰色を 足す → 明るい 所と 暗い 所の 差が 小さく なる)
+      const calm = key === 'throne' || key === 'treasure';
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: calm ? 0x8a8a8a : dark ? 0xffffff : 0xd4d8e4, emissive: calm ? 0x2a2630 : 0x000000, map: this.w4Tex(art[key] ?? 'hall', () => skyTexture('floor')) }));
       m.receiveShadow = true;
       this.scene.add(m);
     }
