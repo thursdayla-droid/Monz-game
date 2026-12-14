@@ -2093,6 +2093,8 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   onigani: { file: 'assets/rpg/boss_onigani.glb', h: 4.4 },
   ryuo: { file: 'assets/rpg/boss_ryuo.glb', h: 4.6 },
   koryu: { file: 'assets/rpg/boss_koryu.glb', h: 4.2 },
+  // ワールド4(2026-12-14 企画者「40F の ボスは 3D に しよう」。Tripo・骨 あり)。高さ【仮】
+  raiwashi: { file: 'assets/rpg/boss_raiwashi.glb', h: 5.0 },
 };
 
 export class DungeonView {
