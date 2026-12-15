@@ -4145,12 +4145,14 @@ export class DungeonView {
       // 本だな・鉄格子・テーブル・棺おけは 2マスの はば いっぱい
       const wide = kind === 'shelf' || kind === 'bars' || kind === 'table' || kind === 'coffin';
       const w = wide ? CELL * 1.9 : z.h * z.aspect;
-      const h = wide ? (w / z.aspect) * STAND * 0.8 : z.h * (wall ? 1 : STAND * 0.8);
+      // 2026-12-15 企画者「長テーブルの 周り いけない」→ テーブル・棺おけ(低い 物)は 高く のばさず、2マスの 手前の ふちに 立てる(うしろの マスが かくれない)
+      const low = kind === 'table' || kind === 'coffin';
+      const h = low ? (w / z.aspect) * STAND * 0.85 : wide ? (w / z.aspect) * STAND * 0.8 : z.h * (wall ? 1 : STAND * 0.8);
       const g = new THREE.PlaneGeometry(w, h);
       g.translate(0, h / 2, 0);
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex(name), transparent: true, alphaTest: 0.35, color: 0xffffff }));
       if (wall) m.position.set(d.x, 0.08, d.z + 0.04);
-      else m.position.set(d.x, 0.01, d.z + (kind === 'pillar' ? 0.4 : 0.2));
+      else m.position.set(d.x, 0.01, d.z + (low ? CELL * 0.95 : kind === 'pillar' ? 0.4 : 0.2));
       this.scene.add(m);
     }
     // 2026-12-15 ワールド5 の 儀式の間: 床の まん中に 光る 魔法陣
@@ -5393,7 +5395,8 @@ export class DungeonView {
             : m.act === 'dead'
               ? { k: 'ko', t: m.actT }
               : { k: 'free' };
-      if (m.act === 'dead' && m.actT > 1.6) b.rig.root.visible = false;
+      // 2026-12-15 企画者「中ボスは 倒れた やつ 邪魔すぎ だから 消して」→ 鏡の魔女の 分身は 倒れたら すぐ 消える
+      if (m.act === 'dead' && (m.actT > 1.6 || (m.mobKind === 'kagamic' && m.actT > 0.25))) b.rig.root.visible = false;
       b.rig.update(f, dt);
     }
     // ワープ: ボスを たおすまで 暗い
