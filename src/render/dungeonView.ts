@@ -620,6 +620,8 @@ export function meleeTexture(name: string): THREE.CanvasTexture {
   return t;
 }
 
+/** 2026-12-15 ワールド5 に ない 絵の 名前 → 近い ワールド5 の 絵 */
+const W5_ART: Record<string, string> = { terrace: 'torture', hall: 'dining', gallery: 'mirror', stairs: 'prison', chapel: 'ritual', library: 'prison', treasure: 'crypt' };
 const SHOT_EL: Record<string, string> = { 炎: 'fire', 水: 'water', 雷: 'thunder', 自然: 'leaf', 光: 'light', 闇: 'dark' };
 /** レアの 色: 自分の 絵が ある レア(黄金のフグ・真珠姫)は 色を 変えない */
 const rareTint = (k?: string): number => (k === 'goldfugu' || k === 'shinju' ? 0xffffff : RARE_TINT);
@@ -2224,6 +2226,7 @@ export class DungeonView {
   private sky = false;
   /** 2026-12-15 ワールド5(闇の 魔王の城): 暗やみ(上に かぶせる 黒い 板。明るい 所だけ 穴)と ロウソク台 */
   private dark = false;
+  private w5Water: THREE.Texture | null = null;
   private darkMat: THREE.ShaderMaterial | null = null;
   private candleObjs: { flame: THREE.Mesh; glow: THREE.Mesh; lit: boolean }[] = [];
   /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
@@ -3702,6 +3705,7 @@ export class DungeonView {
   private buildFloor(s: AdvState): void {
     const f = s.floor;
     this.w4Texs.clear();
+    this.w5Water = null;
     const floors: number[] = [];
     const walls: number[] = [];
     // 2026-12-14 天空の城の 置き物の マス(壁 あつかい)は 壁の 箱を 立てずに 絵で 見せる
@@ -3878,6 +3882,19 @@ export class DungeonView {
       this.scene.add(door);
       this.shortcutObj = door;
     }
+    // 2026-12-15 ワールド5: 穴の 下は 雲 では なく 黒い 水(地下水路)
+    if (this.dark) {
+      const wt = this.w4Tex('water', () => skyTexture('floor'));
+      const W = f.w * CELL + 60;
+      const H = f.h * CELL + 60;
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: wt, color: 0xb0a8d0 }));
+      water.geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, H / 10, W / 10, H / 10, 0, 0, W / 10, 0], 2));
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(f.w * CELL / 2, -2.6, f.h * CELL / 2);
+      this.scene.add(water);
+      this.w5Water = wt;
+      return;
+    }
     // 下の 雲(ゆっくり 流れる)
     const cloudTex = glowTexture();
     let seed = s.floorNo * 131;
@@ -3895,6 +3912,7 @@ export class DungeonView {
   /** 天空の城: 崩れる 床・岩・近道・雲・落ちる(毎フレーム) */
   private skyStep(s: AdvState, events: AdvEvent[], dt: number, now: number): void {
     const f = s.floor;
+    if (this.w5Water) this.w5Water.offset.set(now * 0.02, now * 0.012);
     for (const e of events) {
       if (e.kind === 'crumb') {
         const m = this.crumbObjs.get(e.cell);
@@ -4125,9 +4143,11 @@ export class DungeonView {
 
   /** 天空の城の 絵(1つの 絵を 何度も 使う ので 取って おく。すきまなく つながる 絵 なので ふつうに くり返す) */
   private w4Tex(name: string, fallback: () => THREE.Texture): THREE.Texture {
+    // 2026-12-15 ワールド5(闇の 魔王の城)は 企画者の ワールド5 の 絵(ない 名前は 近い 絵に)
+    if (this.dark) name = W5_ART[name] ?? name;
     const hit = this.w4Texs.get(name);
     if (hit) return hit;
-    const t = this.tileTex(`w4_${name}`, fallback);
+    const t = this.tileTex(`${this.dark ? 'w5' : 'w4'}_${name}`, fallback);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.needsUpdate = true;
     this.w4Texs.set(name, t);
@@ -4178,20 +4198,24 @@ export class DungeonView {
       }
       const h = halls.find((r) => inside(r, cx, cy));
       // 2026-12-14 企画者「玉座の間の 床と 宝物庫の 床が チカチカ して キャラ 見えにくい」→ 模様を 大きく
-      const big = h && (h.kind === 'throne' || h.kind === 'treasure') ? 2 : 1;
+      // 2026-12-15 ワールド5 の 鏡の回廊(白黒の 市松)も 大きく
+      const big = h && (h.kind === 'throne' || h.kind === 'treasure' || (this.dark && h.kind === 'gallery')) ? 2 : 1;
       put(h ? h.kind : 'bridge', x0, z0, (x, z) => [x / (FLOOR_UV * big), -z / (FLOOR_UV * big)]);
     }
-    const art: Record<string, string> = { bridge: 'terrace', carpet: 'carpet', stairs: 'stairs', hall: 'hall', gallery: 'gallery', spiral: 'stairs', chapel: 'chapel', library: 'library', terrace: 'terrace', treasure: 'treasure', throne: 'throne' };
+    // 2026-12-15 ワールド5: 部屋の 形は ワールド4 と 同じ・絵だけ かえる(大広間→大食堂・回廊→鏡の回廊・礼拝堂→儀式の間・書庫と 階段→牢屋・テラス→拷問部屋・宝物庫と らせん階段→墓所・王座→魔王の玉座・部屋の 外の 道→地下水路の 道)
+    const art5: Record<string, string> = { bridge: 'sewer', carpet: 'carpet', stairs: 'prison', hall: 'dining', gallery: 'mirror', spiral: 'crypt', chapel: 'ritual', library: 'prison', terrace: 'torture', treasure: 'crypt', throne: 'throne' };
+    const art: Record<string, string> = this.dark ? art5 : { bridge: 'terrace', carpet: 'carpet', stairs: 'stairs', hall: 'hall', gallery: 'gallery', spiral: 'stairs', chapel: 'chapel', library: 'library', terrace: 'terrace', treasure: 'treasure', throne: 'throne' };
     for (const [key, g] of groups) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.UV, 2));
       geo.computeVertexNormals();
       // 白い 床は 光で まぶしく なる ので 少し 落とす
-      const dark = ['library', 'treasure', 'throne', 'carpet'].includes(key);
+      // ワールド5 は 暗やみを 上に かける ので 絵の まま
+      const dark = this.dark || ['library', 'treasure', 'throne', 'carpet'].includes(key);
       // 玉座の間・宝物庫は こさを おさえる(暗く して 灰色を 足す → 明るい 所と 暗い 所の 差が 小さく なる)
-      const calm = key === 'throne' || key === 'treasure';
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: calm ? 0x8a8a8a : dark ? 0xffffff : 0xd4d8e4, emissive: calm ? 0x2a2630 : 0x000000, map: this.w4Tex(art[key] ?? 'hall', () => skyTexture('floor')) }));
+      const calm = !this.dark && (key === 'throne' || key === 'treasure');
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: calm ? 0x8a8a8a : this.dark && key === 'gallery' ? 0xb8b8c8 : dark ? 0xffffff : 0xd4d8e4, emissive: calm ? 0x2a2630 : 0x000000, map: this.w4Tex(art[key] ?? 'hall', () => skyTexture('floor')) }));
       m.receiveShadow = true;
       this.scene.add(m);
     }
