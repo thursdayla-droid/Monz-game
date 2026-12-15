@@ -2286,12 +2286,14 @@ export class DungeonView {
       glow.position.y = 1.1;
       g.add(body, band, lid, glow);
       // 2026-12-14 天空の城は 企画者の 宝箱の 絵(白と 金・翼の 飾り)
-      if (this.sky && !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl('assets/adventure/w4_prop_chest.webp') === 'assets/adventure/w4_prop_chest.webp')) {
+      // 2026-12-15 ワールド5 は 黒い 鉄と 紫の 宝石の 宝箱
+      const chestArt = this.dark ? 'assets/adventure/w5_prop_chest.webp' : 'assets/adventure/w4_prop_chest.webp';
+      if (this.sky && !((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(chestArt) === chestArt)) {
         body.visible = band.visible = lid.visible = false;
-        const t = new THREE.TextureLoader().load(assetUrl('assets/adventure/w4_prop_chest.webp'));
+        const t = new THREE.TextureLoader().load(assetUrl(chestArt));
         t.colorSpace = THREE.SRGBColorSpace;
         const ww = 1.7;
-        const hh = (ww * 357) / 384;
+        const hh = (ww * (this.dark ? 383 : 357)) / 384;
         const pg = new THREE.PlaneGeometry(ww, hh * Math.SQRT2);
         pg.translate(0, (hh * Math.SQRT2) / 2, 0);
         const sp = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35 }));
@@ -4110,22 +4112,57 @@ export class DungeonView {
       window: { h: 3.2, aspect: 286 / 384 },
       glass: { h: 3.4, aspect: 284 / 384 },
     };
+    // 2026-12-15 ワールド5(闇の 魔王の城)の 置き物(企画者の 絵)。ワールド4 の 置き場所を 使い、部屋に 合わせて 入れかえる【仮】
+    //   柱(大食堂は 長テーブル・墓所は 棺おけ)・窓は 鉄格子の 窓・ステンドグラスは 鏡・騎士の 像は ガーゴイルの 像・本だなは 牢屋の 鉄格子・王座は 魔王の 玉座
+    const W5: Record<string, { h: number; aspect: number }> = {
+      pillar: { h: 4.2, aspect: 168 / 384 },
+      table: { h: 2.4, aspect: 384 / 328 },
+      coffin: { h: 2.4, aspect: 348 / 384 },
+      bars: { h: 2.6, aspect: 357 / 384 },
+      gargoyle: { h: 3.0, aspect: 284 / 384 },
+      throne: { h: 3.6, aspect: 265 / 384 },
+      window: { h: 3.2, aspect: 301 / 384 },
+      mirror: { h: 3.4, aspect: 238 / 384 },
+    };
+    const hallAt = (x: number, z: number) => (f.castle?.halls ?? []).find((r) => x / CELL >= r.x && z / CELL >= r.y && x / CELL < r.x + r.w && z / CELL < r.y + r.h)?.kind;
+    const w5Kind = (d: { kind: string; x: number; z: number }): string => {
+      if (d.kind === 'glass') return 'mirror';
+      if (d.kind === 'knight') return 'gargoyle';
+      if (d.kind === 'shelf') return 'bars';
+      if (d.kind === 'pillar') {
+        const k = hallAt(d.x, d.z);
+        return k === 'hall' ? 'table' : k === 'treasure' || k === 'spiral' ? 'coffin' : 'pillar';
+      }
+      return d.kind;
+    };
     for (const d of f.castle?.deco ?? []) {
       if (d.cells.some((c) => f.tiles[c] !== WALL)) continue;
-      const z = W4[d.kind];
-      const name = `w4_prop_${d.kind}`;
-      if (!has(name)) continue;
-      const wall = d.kind === 'window' || d.kind === 'glass';
-      // 本だなは 2マスの はば いっぱい
-      const w = d.kind === 'shelf' ? CELL * 1.9 : z.h * z.aspect;
-      const h = d.kind === 'shelf' ? (w / z.aspect) * STAND * 0.8 : z.h * (wall ? 1 : STAND * 0.8);
+      const kind = this.dark ? w5Kind(d) : d.kind;
+      const z = this.dark ? W5[kind] : W4[kind];
+      const name = `${this.dark ? 'w5' : 'w4'}_prop_${kind}`;
+      if (!z || !has(name)) continue;
+      const wall = kind === 'window' || kind === 'glass' || kind === 'mirror';
+      // 本だな・鉄格子・テーブル・棺おけは 2マスの はば いっぱい
+      const wide = kind === 'shelf' || kind === 'bars' || kind === 'table' || kind === 'coffin';
+      const w = wide ? CELL * 1.9 : z.h * z.aspect;
+      const h = wide ? (w / z.aspect) * STAND * 0.8 : z.h * (wall ? 1 : STAND * 0.8);
       const g = new THREE.PlaneGeometry(w, h);
       g.translate(0, h / 2, 0);
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex(name), transparent: true, alphaTest: 0.35, color: 0xffffff }));
       if (wall) m.position.set(d.x, 0.08, d.z + 0.04);
-      else m.position.set(d.x, 0.01, d.z + (d.kind === 'pillar' ? 0.4 : 0.2));
+      else m.position.set(d.x, 0.01, d.z + (kind === 'pillar' ? 0.4 : 0.2));
       this.scene.add(m);
     }
+    // 2026-12-15 ワールド5 の 儀式の間: 床の まん中に 光る 魔法陣
+    if (this.dark && has('w5_prop_circle'))
+      for (const r of f.castle?.halls ?? []) {
+        if (r.kind !== 'chapel') continue;
+        const size = Math.min(r.w, r.h, 7) * CELL * 0.8;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * Math.SQRT2), new THREE.MeshBasicMaterial({ map: tex('w5_prop_circle'), transparent: true, depthWrite: false, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set((r.x + r.w / 2) * CELL, 0.02, (r.y + r.h / 2) * CELL);
+        this.scene.add(m);
+      }
     // ネオン看板(北の 壁の 面に はりつく。光る)
     if (has('prop_neon') && !this.sea)
       for (const sg of f.signs) {
@@ -4647,6 +4684,12 @@ export class DungeonView {
     this.scene.add(plane);
     const stick = new THREE.MeshToonMaterial({ color: 0x5a4a3a, gradientMap: this.grad });
     const wax = new THREE.MeshToonMaterial({ color: 0xf4ecd8, gradientMap: this.grad });
+    const cp = 'assets/adventure/w5_prop_candle.webp';
+    let candleArt: THREE.Texture | null = null;
+    if (!((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(cp) === cp)) {
+      candleArt = new THREE.TextureLoader().load(assetUrl(cp));
+      candleArt.colorSpace = THREE.SRGBColorSpace;
+    }
     for (const c of s.candles ?? []) {
       const g = new THREE.Group();
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.3, 8), stick);
@@ -4662,6 +4705,15 @@ export class DungeonView {
       glow.rotation.x = -Math.PI / 2;
       glow.position.y = 0.05;
       g.add(pole, dish, cdl, flame, glow);
+      // 2026-12-15 企画者の ロウソク台の 絵(黒い 鉄と 紫の 宝石)。火は ゲームで 光らせる
+      if (candleArt) {
+        pole.visible = dish.visible = cdl.visible = false;
+        const H = 1.9 * Math.SQRT2;
+        const pg = new THREE.PlaneGeometry((H * 139) / 384, H);
+        pg.translate(0, H / 2, 0);
+        g.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: candleArt, transparent: true, alphaTest: 0.35 })));
+        flame.position.y = H + 0.12;
+      }
       g.position.set(c.x, 0, c.z);
       this.scene.add(g);
       flame.visible = glow.visible = c.lit;
