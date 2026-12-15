@@ -8,6 +8,7 @@ import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut } from '../core/adventure/sim';
+import { CELL, FLOOR, roomAt } from '../core/adventure/dungeon';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
@@ -203,7 +204,29 @@ const CSS = `
 /** 確認用ページかどうか(MONZ RUMBLE から 入った) */
 const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window as { __MONZ_START?: string }).__MONZ_START ?? '');
 /** 確認用: ためす レベルと 型 */
-const advDev: { level: number; type: string; species: string | null; w3?: boolean; w4?: boolean; w5?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
+/** 確認用: ボスの 部屋へ(ボスから 5〜8 はなれた 歩ける 床。マグマ・穴は さける) */
+function devToBoss(s: AdvState): void {
+  const b = s.mobs.find((m) => isBoss(m));
+  if (!b) return;
+  const f = s.floor;
+  const ri = roomAt(f, b.x, b.z);
+  const r = f.rooms[ri];
+  if (!r) return;
+  let best: { x: number; z: number; d: number } | null = null;
+  for (let y = r.y; y < r.y + r.h; y++)
+    for (let x = r.x; x < r.x + r.w; x++) {
+      if (f.tiles[y * f.w + x] !== FLOOR) continue;
+      const px = (x + 0.5) * CELL;
+      const pz = (y + 0.5) * CELL;
+      const d = Math.abs(Math.hypot(px - b.x, pz - b.z) - 6.5);
+      if (!best || d < best.d) best = { x: px, z: pz, d };
+    }
+  if (!best) return;
+  s.player.x = best.x;
+  s.player.z = best.z;
+  s.player.face = Math.atan2(b.z - best.z, b.x - best.x);
+}
+const advDev: { level: number; type: string; species: string | null; w3?: boolean; w4?: boolean; w5?: boolean; open?: boolean; boss?: boolean } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
 const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70, 100]; // 2026-12-15 企画者「確認で 100LV なれる ように」
 /**
@@ -330,6 +353,11 @@ export class AdventureScene extends Phaser.Scene {
     const turtle = rpgTest() && advPlace.kind === 'dungeon' && advRun.floor === ALLEY_TOP * 2 + 1 && !advRun.net && (isPreview() || !loadLife().adv?.turtle);
     this.state = newAdventure(seed, me.stats, advRun.floor, techs, growType, me.species, advRun.net?.party ?? 1, { turtle });
     if (advRun.net && !curRoom()?.isHost) this.state.netGuest = true;
+    // 確認用「ボスへ」: ボスの 部屋の 中、ボスから 少し はなれた 床から はじめる
+    if (isPreview() && advDev.boss && advPlace.kind === 'dungeon') {
+      advDev.boss = false;
+      devToBoss(this.state);
+    }
     if (isPreview() && advDev.w3 && advPlace.kind === 'dungeon') {
       this.state.devLink = true;
       if (!this.state.stall) placeStall(this.state);
@@ -528,7 +556,7 @@ export class AdventureScene extends Phaser.Scene {
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 68px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
        ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 96px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 68px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devW5">${advDev.w5 ? 'W5 ためし ON' : 'W5 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 68px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devW5">${advDev.w5 ? 'W5 ためし ON' : 'W5 ためし'}</button><button class="back devBoss">ボスへ（${[35, 40, 45, 50].find((n) => n > advRun.floor) ?? 35}）</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -794,6 +822,18 @@ export class AdventureScene extends Phaser.Scene {
           advPlace.kind = 'dungeon';
           advPlace.from = '';
         }
+        this.scene.restart();
+      });
+      // 2026-12-15 企画者「確認用で すぐ ワールド4 と 5 の ボスと 戦える ように」→ 押す たびに 35・40・45・50 の ボスの 部屋へ
+      root.querySelector('.devBoss')?.addEventListener('click', () => {
+        const next = [35, 40, 45, 50].find((n) => n > advRun.floor) ?? 35;
+        advDev.w4 = next <= ALLEY_TOP * 4;
+        advDev.w5 = !advDev.w4;
+        advDev.boss = true;
+        advRun.floor = next;
+        advRun.carry = null;
+        advPlace.kind = 'dungeon';
+        advPlace.from = '';
         this.scene.restart();
       });
       $('.devFl').addEventListener('click', () => {
