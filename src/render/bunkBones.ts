@@ -78,6 +78,10 @@ export class BunkBones {
   human = false;
   /** 剣を 持つ(剣士): パンチの 代わりに 横に 振る */
   sword = false;
+  /** 2026-12-15 企画者「ボス 変身の やつは T ポーズ だから 直して。恐竜 みたいな 感じ」→ 前かがみ・小さな 腕を 前で 曲げる・のし のし 歩く・かみつく */
+  dino = false;
+  /** 人の 形で 腕を 下ろす 角度(T ポーズの モデルは 大きく。2026-12-15 魔王) */
+  armDown = 0.55;
   /** 構え(スウェイカウンター): 0〜1 */
   guard = 0;
   private bones = new Map<string, Driven>();
@@ -168,6 +172,15 @@ export class BunkBones {
       d.bone.quaternion.copy(d.bind);
       d.bone.scale.copy(d.bindScale);
       d.bone.position.copy(d.bindPos);
+    }
+    if (this.human && this.dino) {
+      this.dinoPose(hop, speed, t, seed);
+      this.punchExt = 0;
+      this.punchSide = 0;
+      this.lunge = 0;
+      if (this.wAtk > 0.01) this.dinoAttack(atk ?? this.lastAtk, this.wAtk);
+      if (atk) this.lastAtk = atk;
+      return;
     }
     if (this.human) {
       this.humanPose(hop, speed, t, seed);
@@ -264,12 +277,63 @@ export class BunkBones {
    * 人の 形の 待機と 歩き(擬人化RPG)。歩き = 足を 交互に 前後・後ろの 足は ひざを 曲げて 前へ・腕は 足と 反対に 振る・体は 少し ひねる。
    * 待機 = 腕を 体の 横に 下ろして 息を する。hop = 歩きの 調子(1歩 = π)
    */
+  /** 恐竜の 形(立った 竜): 前かがみ・ひざを 曲げる・腕は 胸の 前で 曲げる【仮】 */
+  private dinoPose(hop: number, speed: number, t: number, seed: number): void {
+    const wi = this.wIdle;
+    const wm = this.wMove;
+    const br = Math.sin(t * 1.8 + seed);
+    // 腕: 下ろして 前へ 出し、ひじを 曲げる(小さな 腕)
+    this.rot('L_Upperarm', 'front', -1.15);
+    this.rot('R_Upperarm', 'front', 1.15);
+    this.rot('L_Upperarm', 'side', 0.45 + 0.05 * br * wi);
+    this.rot('R_Upperarm', 'side', 0.45 + 0.05 * br * wi);
+    this.rot('L_Forearm', 'side', 0.9);
+    this.rot('R_Forearm', 'side', 0.9);
+    // 体: 前かがみ・頭は 前を 見る・息で ゆれる
+    this.rot('Spine01', 'side', 0.22 + wi * br * 0.03);
+    this.rot('Spine02', 'side', 0.2);
+    this.rot('Head', 'side', -0.18 + wi * br * 0.05);
+    // ひざを 少し 曲げる
+    this.rot('L_Thigh', 'side', 0.18);
+    this.rot('R_Thigh', 'side', 0.18);
+    this.rot('L_Calf', 'side', -0.32);
+    this.rot('R_Calf', 'side', -0.32);
+    if (wm > 0.01) {
+      // のし のし: 大きく 足を 上げ、体を 左右に ゆらす
+      const s = Math.sin(hop * 0.8);
+      const c = Math.cos(hop * 0.8);
+      const amp = wm * Math.min(1, 0.5 + speed / 5);
+      this.rot('L_Thigh', 'side', s * 0.45 * amp);
+      this.rot('R_Thigh', 'side', -s * 0.45 * amp);
+      this.rot('L_Calf', 'side', -Math.max(0, c) * 0.7 * amp);
+      this.rot('R_Calf', 'side', -Math.max(0, -c) * 0.7 * amp);
+      this.rot('Spine01', 'front', s * 0.08 * amp);
+      this.rot('Spine02', 'up', -s * 0.08 * amp);
+      this.rot('Head', 'up', s * 0.06 * amp);
+    }
+  }
+
+  /** 恐竜の 攻撃: ため = 体を うしろへ 起こす → 出す = 首ごと 前へ つっこむ(かみつき)【仮】 */
+  private dinoAttack(a: AttackPose, w: number): void {
+    const back = a.active ? 0 : a.wind * (1 - a.recover);
+    const go = a.active ? 1 : a.wind >= 1 ? 0 : 1 - a.recover;
+    const hit = a.active || a.recover > 0 ? go : 0;
+    this.rot('Spine01', 'side', (-0.25 * back + 0.35 * hit) * w);
+    this.rot('Spine02', 'side', (-0.15 * back + 0.2 * hit) * w);
+    this.rot('Head', 'side', (-0.2 * back + 0.25 * hit) * w);
+    // 腕: ため で ひろげ、出す 時に 前へ
+    this.rot('L_Upperarm', 'up', (-0.3 * back) * w);
+    this.rot('R_Upperarm', 'up', (0.3 * back) * w);
+    this.rot('L_Upperarm', 'side', 0.4 * hit * w);
+    this.rot('R_Upperarm', 'side', 0.4 * hit * w);
+  }
+
   private humanPose(hop: number, speed: number, t: number, seed: number): void {
     const wi = this.wIdle;
     const wm = this.wMove;
     const br = Math.sin(t * 2.2 + seed);
     // 腕を 下ろす(モデルは 腕を 少し 広げた 形)
-    const down = 0.55 + 0.03 * br * wi;
+    const down = this.armDown + 0.03 * br * wi;
     this.rot('L_Upperarm', 'front', -down);
     this.rot('R_Upperarm', 'front', down);
     this.rot('L_Forearm', 'side', 0.18);

@@ -183,6 +183,10 @@ export class MonsterRig {
   private hop = 0;
   /** 人の 形の 体(擬人化RPG): 跳ねない・つぶれない・人の 歩き方(2026-11-26) */
   human = false;
+  /** 恐竜の 形の ボス(2026-12-15 魔王の 変身後) */
+  dino = false;
+  /** 人の 形で 腕を 下ろす 角度(T ポーズの ボス 用) */
+  armDown = 0.55;
   /** 通常攻撃を 突きで 見せる(ネオンレイピア。2026-11-28 企画者「切れなくて 良い 真っ直ぐ だけ」) */
   jabThrust = false;
   /** 通常攻撃を 弓で 見せる(弓矢) */
@@ -1770,6 +1774,8 @@ export class MonsterRig {
         }
       }
       this.bones.human = this.human;
+      this.bones.dino = this.dino;
+      this.bones.armDown = this.armDown;
       this.bones.guard += (this.guard - this.bones.guard) * Math.min(1, dt * 14);
       this.bones.update(mode, this.hop, f.speed, now, dt, f.side * 1.3, atk, f.speed > 0.3 ? side / f.speed : 0);
       this.aimWeapon(atk?.kind, dt);
