@@ -150,7 +150,7 @@ describe('天空の城(ワールド4)', () => {
     expect(hit).toBe(true);
     expect(s.shove).toBeTruthy();
   });
-  it('落とす 装備は 下位 4種・C〜A', () => {
+  it('落とす 装備は 下位 4種・B〜S(2026-12-15)', () => {
     const s = newAdventure(7, ST, 33);
     const low4 = new Set([...Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 4)), ...HEAD_LIST.slice(0, 4), ...BODY_LIST.slice(0, 4)]);
     const ranks = new Set<string>();
@@ -161,7 +161,7 @@ describe('天空の城(ワールド4)', () => {
       ranks.add(it.rank);
       if (it.slot !== 'charm' && it.name) names.add(it.name);
     }
-    expect([...ranks].sort()).toEqual(['A', 'B', 'C']);
+    expect([...ranks].sort()).toEqual(['A', 'B', 'S']);
     for (const n of names) expect(low4.has(n)).toBe(true);
     expect([...names].some((n) => n === '黒鉄の鎧' || n === '黒鉄のかぶと' || Object.values(WEAPON_LIST).some((l) => l[3] === n))).toBe(true);
   });
