@@ -992,6 +992,10 @@ export interface Rock {
 export interface AdvState {
   /** 2026-12-15 ワールド5: ロウソク台(近づくと 火が つく → 部屋 ぜんたいが 明るい)。lx・lz・lr = 明るく なる まん中と 広さ */
   candles?: Candle[];
+  /** 2026-12-15 ワールド5: 部屋の 中の 穴は マグマ(落ちない・上に いると ダメージ)。マスの 番号 */
+  lava?: number[];
+  /** マグマの つぎの ダメージの 時刻 */
+  lavaNext?: number;
   /** 2026-12-07 天空の城: 穴に 落ちて いる(t = 落ち はじめた 時刻) */
   fall?: { t: number; x: number; z: number } | null;
   /** 崩れる 床: ゆれ はじめた 時刻・落ちた 時刻(マスの 番号 → 時刻) */
@@ -1599,7 +1603,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
-    ...(isDark(level) ? { candles: makeCandles(floor, new Set([floor.rooms[0], ...(boss ? [floor.rooms[bossRoom]] : [])])) } : {}),
+    ...(isDark(level) ? { candles: makeCandles(floor, new Set([floor.rooms[0], ...(boss ? [floor.rooms[bossRoom]] : [])])), lava: makeLava(floor) } : {}),
     ...(castle ? { rocks: [], rockNext: (floor.castle?.rocks ?? []).map((l) => l.phase), crumbAt: {}, crumbDown: {} } : {}),
     floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng: castle ? mulberry32(seed ^ 0x9e3779b9) : rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
@@ -5138,6 +5142,28 @@ export interface Candle {
 }
 /** 2026-12-15 ワールド5 の 暗やみ: 自分の まわりの 明るい 広さ・火を つける 近さ【仮】 */
 export const DARK = { see: 7, touch: 1.6 };
+/**
+ * 2026-12-15 企画者「ステージ5 は 部屋から 部屋に つながる 一本道は 落ちる 感じで いい けど、部屋の 中は 穴 じゃなくて マグマに しよう。マグマは 喰らう 感じで」
+ * → 部屋の 中の 穴 = マグマ。歩ける・落ちない・上に いる 間 tick 秒ごとに 最大体力の dmg(倍)【仮】
+ */
+export const LAVA = { tick: 0.5, dmg: 0.08 };
+function makeLava(f: Floor): number[] {
+  const out: number[] = [];
+  for (const r of f.rooms)
+    for (let y = r.y; y < r.y + r.h; y++)
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const i = y * f.w + x;
+        if (f.tiles[i] === PIT) out.push(i);
+      }
+  return out;
+}
+/** その 場所が マグマか */
+export function onLava(s: AdvState, x: number, z: number): boolean {
+  if (!s.lava?.length) return false;
+  const f = s.floor;
+  const c = Math.floor(z / CELL) * f.w + Math.floor(x / CELL);
+  return f.tiles[c] === PIT && s.lava.includes(c);
+}
 /** 部屋ごとに ロウソク台 2つ(向かいの すみ)。はじまり・ボスの 部屋は はじめから 明るい */
 function makeCandles(f: Floor, lit: Set<Room>): Candle[] {
   const out: Candle[] = [];
@@ -6146,6 +6172,19 @@ function stepCastle(s: AdvState, dt: number): void {
   // 穴に 落ちる(体の まん中が 穴の 上)
   if (s.fall) {
     if (s.t - s.fall.t >= CASTLE.fall) fallDown(s);
+  } else if (alive && onLava(s, p.x, p.z)) {
+    // マグマ: 落ちない かわりに 焼ける
+    if (s.t >= (s.lavaNext ?? 0)) {
+      s.lavaNext = s.t + LAVA.tick;
+      const dmg = Math.max(1, Math.round(p.maxHp * LAVA.dmg));
+      p.hp = Math.max(0, p.hp - dmg);
+      s.events.push({ kind: 'hit', target: 0, x: p.x, z: p.z, dmg, crit: false });
+      s.events.push({ kind: 'mobFx', style: 'lava', x: p.x, z: p.z, dir: 0, r: 1, arc: 0 });
+      if (p.hp <= 0) {
+        p.act = 'dead';
+        p.actT = 0;
+      }
+    }
   } else if (alive && isPit(f, p.x, p.z) && overPit(f, p.x, p.z)) {
     s.fall = { t: s.t, x: p.x, z: p.z };
     s.shove = null;

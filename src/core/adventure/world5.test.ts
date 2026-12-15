@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_AT, DARK, SOUL, FLOOR_MOBS, litAt, maouChange, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
+import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -117,5 +117,20 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     s.player.face = 0;
     go(s, 1.5, { mx: 0, mz: 0, attack: true });
     expect(m.hp).toBe(hp);
+  });
+  it('部屋の 中の 穴は マグマ: 落ちずに 焼ける(2026-12-15)', () => {
+    const s = stage(43);
+    s.mobs = [];
+    s.mobRoom = [];
+    s.puzzles = [];
+    expect(s.lava!.length).toBeGreaterThan(0);
+    const c = s.lava![0];
+    s.player.x = (c % s.floor.w + 0.5) * 2;
+    s.player.z = (Math.floor(c / s.floor.w) + 0.5) * 2;
+    const hp = (s.player.hp = s.player.maxHp = 1000);
+    go(s, LAVA.tick * 2 + 0.05);
+    expect(s.fall ?? null).toBeNull();
+    expect(s.player.hp).toBeLessThan(hp);
+    expect(stage(38).lava ?? []).toHaveLength(0);
   });
 });

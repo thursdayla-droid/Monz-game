@@ -2241,6 +2241,7 @@ export class DungeonView {
   /** 2026-12-15 ワールド5(闇の 魔王の城): 暗やみ(上に かぶせる 黒い 板。明るい 所だけ 穴)と ロウソク台 */
   private dark = false;
   private w5Water: THREE.Texture | null = null;
+  private w5Lava: { tex: THREE.Texture; mat: THREE.MeshBasicMaterial } | null = null;
   private darkMat: THREE.ShaderMaterial | null = null;
   private candleObjs: { flame: THREE.Mesh; glow: THREE.Mesh; lit: boolean }[] = [];
   /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
@@ -3773,6 +3774,7 @@ export class DungeonView {
     const f = s.floor;
     this.w4Texs.clear();
     this.w5Water = null;
+    this.w5Lava = null;
     const floors: number[] = [];
     const walls: number[] = [];
     // 2026-12-14 天空の城の 置き物の マス(壁 あつかい)は 壁の 箱を 立てずに 絵で 見せる
@@ -3960,6 +3962,29 @@ export class DungeonView {
       water.position.set(f.w * CELL / 2, -2.6, f.h * CELL / 2);
       this.scene.add(water);
       this.w5Water = wt;
+      // 2026-12-15 企画者「部屋の 中は 穴 じゃなくて マグマ」→ 部屋の 中の 穴に マグマ(ゆっくり 流れる・光る)
+      if (s.lava?.length) {
+        const lt = this.w4Tex('lava', () => skyTexture('floor'));
+        const P: number[] = [];
+        const UV: number[] = [];
+        for (const c of s.lava) {
+          const x0 = (c % f.w) * CELL;
+          const z0 = Math.floor(c / f.w) * CELL;
+          const x1 = x0 + CELL;
+          const z1 = z0 + CELL;
+          const k = 1 / (CELL * 2);
+          for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
+            P.push(x, -0.35, z);
+            UV.push(x * k, z * k);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+        const lava = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: lt, color: 0xffffff, side: THREE.DoubleSide }));
+        this.scene.add(lava);
+        this.w5Lava = { tex: lt, mat: lava.material as THREE.MeshBasicMaterial };
+      }
       return;
     }
     // 下の 雲(ゆっくり 流れる)
@@ -3980,6 +4005,10 @@ export class DungeonView {
   private skyStep(s: AdvState, events: AdvEvent[], dt: number, now: number): void {
     const f = s.floor;
     if (this.w5Water) this.w5Water.offset.set(now * 0.02, now * 0.012);
+    if (this.w5Lava) {
+      this.w5Lava.tex.offset.set(now * 0.015, -now * 0.01);
+      this.w5Lava.mat.color.setScalar(0.85 + Math.sin(now * 2.2) * 0.15);
+    }
     for (const e of events) {
       if (e.kind === 'crumb') {
         const m = this.crumbObjs.get(e.cell);
@@ -4961,7 +4990,11 @@ export class DungeonView {
         for (let i = 0; i < 14; i++) this.fxBill('spark', i % 2 ? 0xb04aff : 0xff3a3a, e.x + (Math.random() - 0.5) * 4, Math.random() * 5, e.z + (Math.random() - 0.5) * 4, 0.9, 0.9, 0.5);
       }
       // 2026-12-15 ワールド5 ボス: 鏡が 出る・鏡わたりの 光・鏡の 光線・咆哮
-      else if (e.kind === 'mobFx' && e.style === 'mirror') this.soulMirror(e.x, e.z, e.dir, e.r);
+      // 2026-12-15 マグマで 焼ける
+      else if (e.kind === 'mobFx' && e.style === 'lava') {
+        this.fxBill('flame', 0xff6a1a, e.x, 0.6, e.z, 1.4, 0.4, 0.3, 0, 0.7);
+        this.shake = Math.max(this.shake, 0.15);
+      } else if (e.kind === 'mobFx' && e.style === 'mirror') this.soulMirror(e.x, e.z, e.dir, e.r);
       else if (e.kind === 'mobFx' && e.style === 'mirrorglow') {
         this.groundRing(e.x, e.z, 1.6, 0xc04aff, 0.5, 0.2);
         this.fxBill('spark', 0xd08aff, e.x, 1.4, e.z, 2.4, 0.5, 0.5);
