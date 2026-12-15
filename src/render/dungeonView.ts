@@ -2133,6 +2133,7 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: stri
   kagamic: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
   // 2026-12-15 企画者「ボス、剣」→ 魔王は 骨 入り(Tripo)に 入れかえ・大剣を 右手に 持つ(剣の 長さ【仮】)
   maou: { file: 'assets/rpg/boss_maou.glb', h: 4.8, sword: 'assets/rpg/maou_sword.glb', swordLen: 3.0 },
+  // 2026-12-15 企画者「ボス 変身 3D」→ 骨 入り(Tripo・人の形の 骨。立った 竜)に 入れかえ
   maou2: { file: 'assets/rpg/boss_maou2.glb', h: 6.2 },
 };
 

@@ -158,7 +158,7 @@ for p in paths:
             # 2026-12-02 ボスの 3D は 冒険の ページ では 形を 0.25 に
             # 2026-12-04 ワールド3 の ボス 3D(3体)で 15MB を こえた → ボスは 形 0.25・色の 絵 384
             # 2026-12-15 ワールド5 の ボス(3つ)は 形が 細かい ので 0.15
-            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.5 if p == 'assets/rpg/boss_maou.glb' else 0.25 if p == 'assets/rpg/maou_sword.glb' else 0.15 if p.startswith(('assets/rpg/boss_kagami', 'assets/rpg/boss_maou')) else 0.25 if p.startswith('assets/rpg/boss_') else 0.5)
+            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.5 if p in ('assets/rpg/boss_maou.glb', 'assets/rpg/boss_maou2.glb') else 0.25 if p == 'assets/rpg/maou_sword.glb' else 0.15 if p.startswith(('assets/rpg/boss_kagami', 'assets/rpg/boss_maou')) else 0.25 if p.startswith('assets/rpg/boss_') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]
