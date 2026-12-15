@@ -3262,6 +3262,8 @@ function floorPick(s: AdvState, rank: Rank): { rank: Rank; idx: number | null } 
   // 2026-12-07 企画者「ワールド4 の 落とす 武器装備は 下位 4種が C〜A」→ 4種類 同じ くらい(各 1/4)
   // 2026-12-15 企画者「ステージ4(ワールド4)で 出る 装備は 下位 4種の B から S に しよう」→ D・C は B に【仮】
   if (s.floorNo <= WEAPON_LOW.w4Floor) return { rank: clamp(2, 4), idx: Math.floor(s.rng() * 4) };
+  // 2026-12-15 企画者「ワールド5 は 下位 5種の B から S ドロップで」→ 5種類 同じ くらい(各 1/5)・D・C は B に【仮】
+  if (s.floorNo <= WEAPON_LOW.w5Floor) return { rank: clamp(2, 4), idx: Math.floor(s.rng() * 5) };
   return { rank, idx: null };
 }
 

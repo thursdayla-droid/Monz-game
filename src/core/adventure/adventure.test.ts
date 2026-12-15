@@ -266,7 +266,16 @@ describe('冒険の 動き', () => {
     expect(names(25)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 3)))].sort());
     // 2026-12-07 ワールド4(31〜40)は 下位 4種。41〜 は ぜんぶ
     expect(names(31)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 4)))].sort());
-    expect(names(41).length).toBe(new Set(Object.values(WEAPON_LIST).flat()).size);
+    // 2026-12-15 ワールド5(41〜50)は 下位 5種
+    expect(names(45)).toEqual([...new Set(Object.values(WEAPON_LIST).flatMap((l) => l.slice(0, 5)))].sort());
+  });
+  it('ワールド5 の 落とす 装備は B〜S(2026-12-15)', () => {
+    const s = newAdventure(4, { hp: 10, power: 10, tough: 10, speed: 10, tech: 10 }, 45);
+    equipStartWeapon(s, WEAPON_LIST.剣士[0], WEAPON_LIST.剣士);
+    for (let i = 0; i < 3000; i++) dropAt(s, 0, 0, 1, 0);
+    const ranks = new Set(s.drops.flatMap((d) => (d.item.kind === 'gear' ? [d.item.rank] : [])));
+    expect([...ranks].every((r) => ['B', 'A', 'S'].includes(r))).toBe(true);
+    expect(ranks.has('B')).toBe(true);
   });
   it('落とす 装備の ランク(2026-12-02): 1〜10階 D〜B・11〜20階 下から 3種類(3種目は D〜C で 出にくい)', () => {
     const look = (floor: number) => {
