@@ -283,6 +283,11 @@ for p in paths:
             # 2026-12-06 VYGA・VYGARD の 姿で また こえた → 24・高さ 150
             im.resize((round(im.width * 150 / im.height), 150), Image.LANCZOS).save(bb, 'WEBP', quality=24, method=6)
             data = bb.getvalue()
+        elif ADV and p.startswith('assets/battle3d/cutin_'):
+            # 2026-12-15 ワールド5 の 床・壁の 絵で 冒険の ページが 15MB を こえた → 技の 一枚絵(小さい)は 確認用ページ だけ quality 45(大きさは そのまま)
+            bb = io.BytesIO()
+            Image.open(pub + p).save(bb, 'WEBP', quality=45, method=6)
+            data = bb.getvalue()
         elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
             # 2026-12-02 ワールドマップ・はじめの 話の 一枚絵(画面 いっぱい)は あまり 圧縮 しない。起きる 絵(キャラごと)は 枚数が 多いので 少し 軽く
             bb = io.BytesIO()
