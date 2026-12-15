@@ -85,6 +85,8 @@ if B3D:
                     paths = [q for q in paths if not (q.startswith('assets/rpg/boss_') and 'raiwashi' not in q)]
                 else:
                     paths = [q for q in paths if q != 'assets/rpg/boss_raiwashi.glb']
+                # 2026-12-15 ワールド5 の 鏡の魔女・魔王(2つ)の 3D は ワールド5 の ページが できるまで どの ページにも 入れない
+                paths = [q for q in paths if q not in ('assets/rpg/boss_kagami.glb', 'assets/rpg/boss_maou.glb', 'assets/rpg/boss_maou2.glb')]
     else:
         paths = [p for p in paths if (is_new(p) or is_bunk(p) or p.endswith(('crownie.glb', 'crownix.glb')))] if B3D2 else [p for p in paths if not is_new(p)]
         # 2026-11-06 CROWNOR は 15MB に 入らないので STREET KING の ページ(--story)だけ
