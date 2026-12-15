@@ -75,7 +75,8 @@ const ARMOR: Exclude<GearSlot, 'weapon'>[] = ['head', 'armor', 'charm'];
  * 武器、装備は 下位 3種類の ランク D、ドリンク とかも 出して。救急箱は まだ 出さないで」)
  */
 /** opened3 = 30 の ボスを 倒した(2026-12-07 企画者「ワールド3 クリアしたら ショップも 更新。下位 4個めまで。ランク D」) */
-export function shopStock(_level: number, weapons: string[], opened = true, opened2 = false, opened3 = false): ShopItem[] {
+/** soul = ソウルシードを おぼえた(リンクベリーを 一度 拾った)。2026-12-15 企画者「ソウルシード ゲットしたら、装備屋で 買える ように」→ リンクベリーを 売る */
+export function shopStock(_level: number, weapons: string[], opened = true, opened2 = false, opened3 = false, soul = false): ShopItem[] {
   const n = opened3 ? 4 : opened2 ? 3 : opened ? 2 : 1;
   const armorPrice = (i: number) => (i >= 3 ? SHOP.armorPrice4 : i >= 2 ? SHOP.armorPrice3 : SHOP.armorPrice);
   const lists = Object.values(WEAPON_LIST).filter((l) => l.some((w) => weapons.includes(w)));
@@ -92,6 +93,7 @@ export function shopStock(_level: number, weapons: string[], opened = true, open
   out.push({ kind: 'use', use: 'berry', price: SHOP.usePrice.berry });
   if (opened) for (const u of ['potion', 'candy'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
   if (opened2) for (const u of ['cookie', 'drink', 'gum'] as const) out.push({ kind: 'use', use: u, price: SHOP.usePrice[u] });
+  if (soul) out.push({ kind: 'use', use: 'link', price: SHOP.usePrice.link });
   // よみがえりの葉: いつでも ジェムで(2026-12-05 企画者)
   out.push({ kind: 'use', use: 'leaf', price: SHOP.leafGem, gem: true });
   // 職業変更手形: いつでも 1000 ジェム(2026-12-05 企画者)

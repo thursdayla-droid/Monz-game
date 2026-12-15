@@ -112,6 +112,15 @@ describe('10階の ボスを 倒す まで(2026-12-02)', () => {
   });
 });
 
+describe('リンクベリー (2026-12-15 企画者「ソウルシード ゲットしたら、装備屋で 買える ように」)', () => {
+  it('ソウルシードを おぼえる まで 売らない・おぼえたら 100 コインで 売る', () => {
+    const has = (soul: boolean) => shopStock(1, WEAPON_LIST.剣士, true, true, true, soul).find((x) => x.kind === 'use' && x.use === 'link');
+    expect(has(false)).toBeUndefined();
+    expect(has(true)).toMatchObject({ price: 100 });
+    expect(has(true)).not.toHaveProperty('gem');
+  });
+});
+
 describe('職業変更手形 (2026-12-05)', () => {
   it('装備屋に いつも 1000 ジェムで ある・売れない・捨てられない', async () => {
     const { sellPrice } = await import('./shop');
