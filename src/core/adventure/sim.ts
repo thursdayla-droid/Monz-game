@@ -3144,6 +3144,9 @@ export const LINK_DROP = 0.15;
 
 export type DropTier = 'mob' | 'mid' | 'boss';
 
+/** ワールド4 の 回復の 物: ポーション の %(のこりは 救急箱)【仮】 */
+export const W4_USE = { potion: 70 };
+
 /** 回復の 物が 出た 時の 種類(木の実 80%・ポーション 16%・救急箱 4%)【仮】 */
 export function rollUse(s: AdvState): UseKind {
   // 2026-12-01 強く なる アイテムも まれに 落ちる【仮】(よみがえりの葉は 落ちない)
@@ -3155,6 +3158,8 @@ export function rollUse(s: AdvState): UseKind {
   // 2026-12-03 企画者「ステージ 11〜20 は 回復は 木の実と ポーション だけ」(救急箱は 出ない)
   // 2026-12-04 企画者「21-30 も 回復アイテムは 救急箱は まだ 出さないで」
   if (s.floorNo <= WEAPON_LOW.w3Floor) return s.rng() * (b + p) < b ? 'berry' : 'potion';
+  // 2026-12-15 企画者「(ワールド4 は) きのみ じゃなくて、ポーションと 救急箱で 出やすく しようか」→ 木の実 なし・ポーション 70%・救急箱 30%【仮】
+  if (s.floorNo <= WEAPON_LOW.w4Floor) return r < W4_USE.potion ? 'potion' : 'kit';
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
 }
 

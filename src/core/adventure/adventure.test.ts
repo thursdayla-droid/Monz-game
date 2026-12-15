@@ -1638,6 +1638,21 @@ describe('2026-12-03 ステージ 11〜20 の 回復', () => {
   });
 });
 
+describe('2026-12-15 ワールド4 の 回復', () => {
+  it('木の実は 出ない・ポーションと 救急箱', async () => {
+    const { newAdventure, rollUse } = await import('./sim');
+    const st = { power: 30, tough: 30, speed: 30, tech: 30, hp: 30 } as never;
+    const n: Record<string, number> = {};
+    for (const fl of [31, 35, 40]) {
+      const s = newAdventure(7, st, fl);
+      for (let i = 0; i < 3000; i++) { const k = rollUse(s); n[k] = (n[k] ?? 0) + 1; }
+    }
+    expect(n.berry ?? 0).toBe(0);
+    expect(n.potion).toBeGreaterThan(n.kit);
+    expect(n.kit).toBeGreaterThan(0);
+  });
+});
+
 describe('2026-12-03 経験値は 敵の 強さで', () => {
   it('ステージ 1〜10 は 1〜3・11〜20 は 2〜4・ボスは ステージで 増える', async () => {
     const { killExp } = await import('./sim');
