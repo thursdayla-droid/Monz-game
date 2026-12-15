@@ -124,6 +124,9 @@ else:
         paths += sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/poses/*/*.webp'))
 # 2026-12-07 ゲームの ページが 15MB を こえた → 今は 使って いない 古い ミニゲームの 絵(_v2・_v3 に 入れかわった 物)は 入れない(ファイルは 残す)
 paths = [p for p in paths if p not in ('assets/minigame/card_title.webp', 'assets/minigame/card_bg.webp', 'assets/minigame/slugger_bg.webp', 'assets/minigame/select.webp')]
+# 2026-12-15 ワールド5 の 敵の 絵で 冒険の ページが 15MB を こえた → 3Dバトルの 技えらびの 背景(冒険では 使わない)は 冒険の ページに 入れない
+if ADV:
+    paths = [p for p in paths if p != 'assets/battle3d/sel_tech.webp']
 assets = {}
 def lighter_glb(raw: bytes, ratio: float = 0.5) -> bytes:
     """形(三角)を 半分に へらした GLB(一度 作った 物は とっておく)。できない 時は 元の まま"""
