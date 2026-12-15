@@ -263,6 +263,38 @@ export function boomFx(f: FxCtx, unit: string, at: Pt, hits: Pt[], area: number)
       pop(f, A('fx_powder'), G, area * 1.7, 0.7, 0, 0.5, 0.1);
       burst(f, G, ['#8aff6a', '#c8ff8a', '#b88aff'], 10, 1.0, 0.7, 0.07, 0.4);
       break;
+    case 'kaminari': // 空から 1本の 太い 落雷(2026-12-15。毒クラゲの つながる 雷とは 別)
+      f.push({
+        t: 0,
+        max: 0.4,
+        draw: (c, k) => {
+          const T = f.tile();
+          const x = f.X(G);
+          const y = f.Y(G);
+          c.globalAlpha = 1 - k;
+          c.save();
+          c.shadowColor = '#fff27a';
+          c.shadowBlur = 24;
+          c.fillStyle = '#fff6b0';
+          const w = T * 0.42 * (1 - k * 0.6);
+          c.beginPath();
+          c.moveTo(x - w * 0.3, y - T * 8);
+          c.lineTo(x + w * 0.3, y - T * 8);
+          c.lineTo(x + w * 0.9, y);
+          c.lineTo(x - w * 0.9, y);
+          c.closePath();
+          c.fill();
+          c.fillStyle = '#ffffff';
+          c.fillRect(x - w * 0.2, y - T * 8, w * 0.4, T * 8);
+          c.restore();
+          c.globalAlpha = 1;
+        },
+      });
+      pop(f, A('fx_crack'), G, area * 1.6, 0.7, 0, 0.1, 0);
+      ring(f, G, 0.1, area * 1.4, '#fff27a', 0.35, 6);
+      burst(f, G, ['#fff6a0', '#ffffff', '#ffd23a'], 12, 1.8, 0.5, 0.08, 0.9);
+      f.shake(0.2, 5);
+      break;
     default:
       ring(f, G, 0.2, area, '#ffffff', 0.3, 4);
   }
@@ -324,6 +356,89 @@ function bolt(c: CanvasRenderingContext2D, pts: { x: number; y: number }[], col:
   c.restore();
 }
 
+/** 小さな 竜巻(ツムジ) */
+function twister(c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) {
+  c.save();
+  c.lineWidth = 2.5;
+  c.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const q = i / 4;
+    const w = r * (0.18 + q * 0.42);
+    const yy = y + r * 0.5 - q * r * 1.1;
+    const ph = k * 30 + i;
+    c.strokeStyle = i % 2 ? '#e8f8ff' : '#9ad8c8';
+    c.beginPath();
+    c.ellipse(x + Math.sin(ph) * r * 0.08, yy, w, w * 0.28, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+  c.restore();
+}
+/** 音符(ラッパドリ) */
+function note(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.save();
+  c.fillStyle = '#ff7ac8';
+  c.strokeStyle = '#16101c';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.ellipse(x - r * 0.15, y + r * 0.25, r * 0.2, r * 0.15, -0.4, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x + r * 0.03, y + r * 0.22);
+  c.lineTo(x + r * 0.03, y - r * 0.35);
+  c.quadraticCurveTo(x + r * 0.3, y - r * 0.2, x + r * 0.28, y);
+  c.stroke();
+  c.restore();
+}
+/** 歯車(ゼンマイドリ) */
+function gear(c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(k * 25);
+  c.fillStyle = '#d8b25a';
+  c.strokeStyle = '#16101c';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const rr = i % 2 ? r * 0.3 : r * 0.42;
+    c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = '#16101c';
+  c.beginPath();
+  c.arc(0, 0, r * 0.1, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+/** 雲の もこもこ(クモワタ・クモクジラ) */
+function cloud(f: FxCtx, at: Pt, size: number, dur: number, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd(0, 0.6);
+    const ox = Math.cos(a) * size * 0.35;
+    const oy = Math.sin(a) * size * 0.2;
+    f.push({
+      t: 0,
+      max: dur,
+      draw: (c, k) => {
+        const T = f.tile();
+        const r = T * size * (0.22 + k * 0.18);
+        c.globalAlpha = 0.9 * (1 - k);
+        c.fillStyle = '#ffffff';
+        c.strokeStyle = '#a8b8d8';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(f.X(at) + (ox + Math.cos(a) * k * 0.3) * T, f.Y(at) - T * BODY + (oy + Math.sin(a) * k * 0.15) * T, r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.globalAlpha = 1;
+      },
+    });
+  }
+}
+
 /** 遠くから 撃つ 攻撃(モンスターごと) */
 export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt, hits: Pt[], range: number, area: number): void {
   const t = f.tile();
@@ -332,6 +447,76 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
   const lob = (o: { file?: string; size: number; spin?: number; trail?: string; paint?: (c: CanvasRenderingContext2D, x: number, y: number, r: number, k: number) => void }) =>
     travel(f, from, to, { ...o, arc: 1.1, speed: Math.hypot(to.x - from.x, to.y - from.y) / LOB_SEC(unit) });
   switch (unit) {
+    // ワールド4(2026-12-15 企画者「攻撃も 他と 被らない？」→ ほかと ちがう 見た目)
+    case 'tsumuji': // 小さな 竜巻が 進んで 巻きこむ
+      return travel(f, from, to, {
+        size: 0.7,
+        speed: 6,
+        paint: twister,
+        hit: () => {
+          ring(f, to, area, 0.1, '#bff0e0', 0.35, 3, BODY);
+          ring(f, to, area * 0.7, 0.1, '#ffffff', 0.3, 2, BODY);
+          burst(f, to, ['#9ad8c8', '#e8f8ff', '#7ac87a'], 8, 0.9, 0.45, 0.05, 0.3);
+        },
+      });
+    case 'rappa': // 音符が 飛んで 貼りつく
+      return travel(f, from, to, {
+        size: 0.5,
+        speed: 7,
+        wobble: 0.1,
+        paint: (c, x, y, r) => note(c, x, y, r),
+        hit: () => {
+          f.push({ t: 0, max: 0.6, draw: (c, k) => { const T = f.tile(); c.globalAlpha = 1 - k; note(c, f.X(to) + T * 0.18, f.Y(to) - T * (0.75 + k * 0.2), T * 0.32); c.globalAlpha = 1; } });
+          burst(f, to, ['#ff7ac8', '#ffd0f0'], 5, 0.7, 0.35, 0.05);
+        },
+      });
+    case 'kaminari': // 落ちる 場所に 印(落雷は boomFx)
+      f.push({
+        t: 0,
+        max: LOB_SEC(unit),
+        draw: (c, k) => {
+          const T = f.tile();
+          c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(k * 18));
+          c.strokeStyle = '#ffe23a';
+          c.lineWidth = 3;
+          c.setLineDash([6, 5]);
+          c.beginPath();
+          c.ellipse(f.X(to), f.Y(to), T * area, T * area * 0.5, 0, 0, Math.PI * 2);
+          c.stroke();
+          c.setLineDash([]);
+          c.globalAlpha = 1;
+        },
+      });
+      return spark(f, from, '#fff27a', 0.5, 0.3);
+    case 'zenmai': // ねじを 巻いて 歯車ごと 急降下
+      return travel(f, { x: from.x, y: from.y - 1.2 }, to, { size: 0.55, speed: 16, paint: gear, trail: '#d8b25a', hit: () => (spark(f, to, '#ffe9a0', 0.45), burst(f, to, ['#d8b25a', '#8a8a9a', '#ffffff'], 7, 1.1, 0.35, 0.05, 0.5)) });
+    case 'hata': // 布を のばして 巻きつく
+      f.push({
+        t: 0,
+        max: 0.35,
+        draw: (c, k) => {
+          const T = f.tile();
+          const x0 = f.X(from);
+          const y0 = f.Y(from) - T * 0.7;
+          for (const p of hits.length ? hits : [to]) {
+            const x1 = x0 + (f.X(p) - x0) * Math.min(1, k * 2.5);
+            const y1 = y0 + (f.Y(p) - T * BODY - y0) * Math.min(1, k * 2.5);
+            c.globalAlpha = 1 - Math.max(0, k - 0.5) * 2;
+            c.lineWidth = T * 0.16;
+            c.lineCap = 'round';
+            for (const [col, off] of [['#e84a4a', 0], ['#ffffff', T * 0.08]] as const) {
+              c.strokeStyle = col;
+              c.beginPath();
+              c.moveTo(x0, y0 + off);
+              c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + Math.sin(k * 20) * T * 0.3 + off, x1, y1 + off);
+              c.stroke();
+            }
+            c.lineCap = 'butt';
+            c.globalAlpha = 1;
+          }
+        },
+      });
+      return hitAll((p) => setTimeout(() => ring(f, p, 0.5, 0.15, '#e84a4a', 0.25, 4, BODY), 150));
     case 'ducky': // 爆弾を 投げる
       return lob({ size: 0.42, paint: bomb });
     case 'spider': // 糸の 玉を 投げる
@@ -443,6 +628,22 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
 /** 近くで 戦う 攻撃(モンスターごと) */
 export function meleeFx(f: FxCtx, unit: string, at: Pt): void {
   switch (unit) {
+    case 'kumowata': // ふわっと 雲で ぶつかる
+      cloud(f, at, 0.9, 0.4, 4);
+      return ring(f, at, 0.2, 0.8, '#ffffff', 0.25, 3, BODY);
+    case 'karappo': // 槍の 突進(うしろへ 何本も)
+      for (let i = 0; i < 3; i++) setTimeout(() => slash(f, { x: at.x + rnd(-0.3, 0.3), y: at.y + rnd(-0.2, 0.2) }, '#ffe08a', 0.55, 0.15), i * 50);
+      return burst(f, at, ['#ffd23a', '#c8c8d8'], 6, 1.4, 0.35, 0.05, 0.5);
+    case 'tatemon': // 盾で 押す
+      f.push({ t: 0, max: 0.25, draw: (c, k) => { const T = f.tile(); const x = f.X(at); const y = f.Y(at) - T * BODY; const r = T * (0.3 + k * 0.25); c.globalAlpha = 1 - k; c.strokeStyle = '#7ae8ff'; c.lineWidth = 4; c.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.stroke(); c.globalAlpha = 1; } });
+      return spark(f, at, '#e8f8ff', 0.35, 0.15);
+    case 'fusen': // ぼよんと 体当たり
+      ring(f, at, 0.15, 0.6, '#ff9ac8', 0.22, 4, BODY);
+      return burst(f, at, ['#ff9ac8', '#ffffff'], 5, 0.9, 0.3, 0.05, 0.4);
+    case 'kujira': // 雲の 潮ふき
+      cloud(f, at, 1.6, 0.6, 7);
+      ring(f, at, 0.3, 1.3, '#e8f0ff', 0.4, 5, BODY);
+      return f.shake(0.1, 2);
     case 'slime': // ぷるぷる 体当たり
       pop(f, A('shot_goo'), at, 0.5, 0.22, rnd(0, 6), 0.3);
       return burst(f, at, ['#b86aff', '#e0b0ff'], 6, 0.9, 0.4, 0.06, 0.4);
@@ -513,4 +714,39 @@ export function buffAura(c: CanvasRenderingContext2D, x: number, y: number, t: n
     c.closePath();
     c.fill();
   }
+}
+
+/** タテモンの やり返し(光の 線) */
+export function counterFx(f: FxCtx, at: Pt, to: Pt): void {
+  f.push({
+    t: 0,
+    max: 0.25,
+    draw: (c, k) => {
+      const T = f.tile();
+      c.globalAlpha = 1 - k;
+      c.strokeStyle = '#7ae8ff';
+      c.shadowColor = '#7ae8ff';
+      c.shadowBlur = 12;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(f.X(at), f.Y(at) - T * BODY);
+      c.lineTo(f.X(to), f.Y(to) - T * BODY);
+      c.stroke();
+      c.shadowBlur = 0;
+      c.globalAlpha = 1;
+    },
+  });
+  spark(f, to, '#bff4ff', 0.45, 0.2);
+}
+/** フーセンブタの 破裂(紙ふぶき) */
+export function burstFx(f: FxCtx, at: Pt, area: number): void {
+  ring(f, at, 0.2, area, '#ff9ac8', 0.35, 6, BODY);
+  ring(f, at, 0.1, area * 0.6, '#ffffff', 0.25, 3, BODY);
+  burst(f, at, ['#ff9ac8', '#ffd23a', '#7ae8ff', '#8aff9a', '#ffffff'], 22, 2.4, 0.7, 0.07, 0.9);
+  f.shake(0.2, 5);
+}
+/** 飛ぶ 敵が 地面に おろされた(土けむり) */
+export function groundFx(f: FxCtx, at: Pt): void {
+  pop(f, A('fx_smoke'), at, 0.9, 0.45, 0, 0.6, 0.05);
+  ring(f, at, 0.1, 0.7, '#c8a878', 0.3, 3);
 }

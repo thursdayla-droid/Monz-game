@@ -54,6 +54,29 @@ export interface DefUnit {
   lob?: number;
   /** ひとこと(画面に 出す 特ちょう) */
   note: string;
+  /*
+   * ワールド4(天空の城)の 10体だけの 動き(2026-12-15 企画者「ワールド3 の モンスター より 強い？ちゃんと 差別化 してね」「攻撃も 他と 被らない？」→ ほかと かぶらない 動き)。数字は【仮】
+   */
+  /** 当てた 敵を うしろへ 押し返す(マス。ボスは 3割) */
+  push?: number;
+  /** 当たった 敵を ねらった 敵の 所へ 引きよせる(マス。ボスは 3割) */
+  gather?: number;
+  /** 敵の かたさを 下げる(防御から 引く 割合 と 秒。0 より 下は ダメージ アップ) */
+  shred?: { v: number; sec: number };
+  /** いちばん 体力の 多い 敵を ねらう */
+  strongest?: boolean;
+  /** 落雷(投げる と 同じく おくれて 落ちる・空の 敵にも 当たる) */
+  bolt?: boolean;
+  /** 範囲の 外でも 先頭の 敵へ 急降下 */
+  dive?: boolean;
+  /** 飛ぶ 敵を 地面に おろす 秒(おりた 敵は 道で 止められる) */
+  ground?: number;
+  /** 道の 敵を まとめて 突く(ねらった 敵の うしろ 何マス まで) */
+  charge?: number;
+  /** たたかれた 時 やり返す(敵の 攻撃の 何倍) */
+  counter?: number;
+  /** やられた 時 破裂(攻撃力の 何倍・広さ・押す マス) */
+  burst?: { k: number; area: number; push: number };
 }
 
 /** 企画書の 表(17種類)。白い鳥 = DUCKY と 読んだ【仮】 */
@@ -74,6 +97,17 @@ export const DEF_UNITS: Readonly<Record<string, DefUnit>> = {
   tako: { name: 'タコ忍者', cost: 110, atk: 6, every: 0.25, range: 2.8, attack: 'single', perch: true, note: '手裏剣を 投げて 連射' },
   utsubo: { name: 'ウツボ', cost: 110, atk: 20, every: 1.5, range: 3.2, attack: 'line', perch: true, note: 'まっすぐ つらぬく' },
   same: { name: 'サメ浪人', cost: 160, atk: 22, every: 1.3, range: 2.0, attack: 'circle', area: 1.0, block: { n: 2, hp: 150, respawn: 10 }, note: '強い 範囲の 斬撃・足止め' },
+  // ワールド4(2026-12-15 企画者「その案で 作って」)。ワールド3 より 攻撃 約 1.5倍・値段 約 1.3倍【仮】
+  tsumuji: { name: 'ツムジ', cost: 130, atk: 12, every: 1.5, range: 3.2, attack: 'circle', area: 1.3, gather: 0.7, perch: true, note: '竜巻で 敵を 1か所に 集める' },
+  rappa: { name: 'ラッパドリ', cost: 120, atk: 16, every: 1.0, range: 3.4, attack: 'single', shred: { v: 0.35, sec: 4 }, perch: true, note: '音符を 貼って 敵の かたさを 下げる' },
+  kaminari: { name: 'カミナリダマ', cost: 170, atk: 110, every: 3.2, range: 5.2, attack: 'single', area: 0.7, strongest: true, bolt: true, lob: 0.6, perch: true, note: 'いちばん 強い 敵に 特大の 落雷' },
+  zenmai: { name: 'ゼンマイドリ', cost: 130, atk: 26, every: 1.4, range: 3.0, attack: 'single', dive: true, antiAir: 1.5, perch: true, note: '範囲の 外でも 先頭の 敵へ 急降下' },
+  hata: { name: 'ハタオバケ', cost: 140, atk: 14, every: 1.3, range: 3.6, attack: 'single', ground: 4, perch: true, note: '飛ぶ 敵を 地面に 引きずりおろす' },
+  kumowata: { name: 'クモワタ', cost: 120, atk: 14, every: 1.2, range: 1.9, attack: 'single', push: 0.7, block: { n: 2, hp: 160, respawn: 9 }, note: 'ぶつかった 敵を 押し返す・足止め' },
+  karappo: { name: 'カラッポ兵', cost: 130, atk: 18, every: 1.3, range: 2.0, attack: 'single', charge: 1.4, push: 0.3, block: { n: 2, hp: 140, respawn: 9 }, note: '突進して 道の 敵を まとめて 突く・足止め' },
+  tatemon: { name: 'タテモン', cost: 140, atk: 8, every: 1.4, range: 1.8, attack: 'single', counter: 1.5, block: { n: 1, hp: 450, respawn: 12 }, note: 'とても かたい・たたかれると やり返す' },
+  fusen: { name: 'フーセンブタ', cost: 110, atk: 14, every: 1.1, range: 1.8, attack: 'single', burst: { k: 5, area: 1.4, push: 1.0 }, block: { n: 1, hp: 90, respawn: 4 }, note: 'やられると 破裂して 敵を ふっとばす' },
+  kujira: { name: 'クモクジラ', cost: 230, atk: 32, every: 1.6, range: 2.2, attack: 'circle', area: 1.3, push: 0.5, block: { n: 1, hp: 520, respawn: 14 }, note: '雲の 潮ふきで まとめて 押し流す' },
   shinju: { name: '真珠姫', cost: 130, atk: 0, every: 1, range: 2.2, attack: 'buff', buff: 1.3, note: 'まわりの 味方を 強く' },
 };
 
@@ -101,11 +135,28 @@ export const BRANCHES: Readonly<Record<string, readonly [a: string, b: string]>>
   utsubo: ['大ウツボ', '貫き槍'],
   same: ['大太刀', '人斬り鮫'],
   shinju: ['女王の真珠', '歌う姫'],
+  tsumuji: ['大竜巻', '旋風の目'],
+  rappa: ['大音響', 'ファンファーレ'],
+  kaminari: ['落雷玉', '雷雲'],
+  zenmai: ['鋼の翼', '早巻き'],
+  hata: ['大旗', '巻きつき軍団'],
+  kumowata: ['入道雲', 'わたあめ隊'],
+  karappo: ['空の騎士', '槍ぶすま'],
+  tatemon: ['鉄の門', 'はね返し盾'],
+  fusen: ['大玉ブタ', '花火ブタ'],
+  kujira: ['嵐クジラ', '天空の母艦'],
 };
 /** 進化の 説明(画面に 出す) */
 export function branchNote(kind: string, b: 'a' | 'b'): string {
   const u = DEF_UNITS[kind];
   if (b === 'a') return u.attack === 'buff' ? '味方を もっと 強く' : u.block ? '攻撃と 体力 アップ' : '攻撃力 大アップ';
+  if (u.gather) return 'もっと 広く 引きよせる';
+  if (u.shred) return 'かたさを もっと 下げる';
+  if (u.bolt) return '落雷が 広がる';
+  if (u.dive) return '急降下が 速く なる';
+  if (u.ground) return 'おろす 時間 アップ・2体に';
+  if (u.counter) return 'やり返しが 2倍';
+  if (u.burst) return '破裂が 大きく なる';
   if (u.block) return '足止めが 1体 ふえる';
   if (u.attack === 'buff') return '強くする 範囲が 広がる';
   if (u.slow) return 'もっと おそく 長く';
@@ -126,6 +177,13 @@ export function unitWithBranch(kind: string, b: 'a' | 'b' | undefined): DefUnit 
     if (u.attack === 'buff') return { ...u, buff: (u.buff ?? 1) + 0.2 };
     return { ...u, atk: u.atk * 1.6, ...(u.block ? { block: { ...u.block, hp: Math.round(u.block.hp * 1.4) } } : {}) };
   }
+  if (u.gather) return { ...u, gather: u.gather * 1.6, area: (u.area ?? 1) * 1.35 };
+  if (u.shred) return { ...u, shred: { v: u.shred.v + 0.25, sec: u.shred.sec + 2 } };
+  if (u.bolt) return { ...u, area: (u.area ?? 1) * 2 };
+  if (u.dive) return { ...u, every: u.every * 0.6 };
+  if (u.ground) return { ...u, ground: u.ground * 1.6, chain: 1 };
+  if (u.counter) return { ...u, counter: u.counter * 2 };
+  if (u.burst) return { ...u, burst: { k: u.burst.k * 1.5, area: u.burst.area * 1.35, push: u.burst.push * 1.3 } };
   if (u.block) return { ...u, block: { ...u.block, n: u.block.n + 1 } };
   if (u.attack === 'buff') return { ...u, range: u.range * 1.4 };
   if (u.slow) return { ...u, slow: { mul: 0.3, sec: u.slow.sec + 1.5 } };

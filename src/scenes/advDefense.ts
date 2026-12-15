@@ -7,9 +7,9 @@
 import { audio } from '../audio/engine';
 import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
-import { BASE_HP, DEF_STAGES, mapPaths, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
+import { flyNow, BASE_HP, DEF_STAGES, mapPaths, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
-import { boomFx, buffAura, FX_ART, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
+import { boomFx, buffAura, burstFx, counterFx, FX_ART, groundFx, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
@@ -1028,6 +1028,14 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
       shotFx(fc, e.unit, e.attack, e.from, e.to, e.hits, tw ? towerRange(tw) : DEF_UNITS[e.unit].range, tw ? unitOf(tw).area ?? 1 : 1);
     } else if (e.kind === 'boom') {
       boomFx(fc, e.unit, e.at, e.hits, e.area);
+      if (e.unit === 'kaminari') audio.se('koBlast');
+    } else if (e.kind === 'counter') {
+      counterFx(fc, e.at, e.to);
+    } else if (e.kind === 'burst') {
+      audio.se('koBlast');
+      burstFx(fc, e.at, e.area);
+    } else if (e.kind === 'grounded') {
+      groundFx(fc, e.at);
     } else if (e.kind === 'kill') {
       killFx(fc, e.at, !!DEF_FOES[e.foe]?.boss);
       fx.push({
@@ -1550,7 +1558,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
           const x = X(p) + o.x;
           const y = Y(p) + o.y;
           const h = tile * (spec.boss ? 1.35 : 0.6);
-          const lift = spec.fly ? tile * 0.32 + Math.sin(now * 6 + f.id) * tile * 0.06 : Math.abs(Math.sin(now * 8 + f.id)) * tile * 0.06 * (f.block || f.stunT > 0 ? 0 : 1);
+          const lift = flyNow(f) ? tile * 0.32 + Math.sin(now * 6 + f.id) * tile * 0.06 : Math.abs(Math.sin(now * 8 + f.id)) * tile * 0.06 * (f.block || f.stunT > 0 ? 0 : 1);
           shadow(x, y, h * (spec.boss ? 0.32 : 0.3));
           // 敵の しるし(足もとの 赤い 輪)
           ctx.beginPath();
@@ -1569,7 +1577,23 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
             ctx.fillStyle = '#9b5cff';
             ctx.fill();
           }
-          // 状態の しるし(おそい = クモの巣・毒 = あわ・しびれ = 星)
+          // 状態の しるし(おそい = クモの巣・毒 = あわ・しびれ = 星・かたさ 下げ = 音符・おろされた = 赤い 布)
+          if ((f.shredT ?? 0) > 0) {
+            ctx.font = `900 ${Math.round(h * 0.32)}px ${F}`;
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#16101c';
+            ctx.strokeText('♪', x + h * 0.32, y - lift - h * 0.7);
+            ctx.fillStyle = '#ff7ac8';
+            ctx.fillText('♪', x + h * 0.32, y - lift - h * 0.7);
+          }
+          if ((f.groundT ?? 0) > 0 && spec.fly) {
+            ctx.strokeStyle = '#e84a4a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(x, y - lift - h * 0.35, h * 0.38, h * 0.12, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
           if (f.slowT > 0) {
             const wb = im('assets/adventure/shot_web.webp');
             if (wb) {

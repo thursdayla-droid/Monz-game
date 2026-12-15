@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLEY_MAP, BASE_HP, DEF_STAGES, mapPaths, SEWER_MAP, SEWER_WAVES, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, towerRange, TWIN_RANGE, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState } from './sim';
+import { ALLEY_MAP, BASE_HP, DEF_STAGES, mapPaths, SEWER_MAP, SEWER_WAVES, canCall, defReward, DEF_SKILLS, earlyBonus, foePos, nearestOnPath, newDefense, place, sell, setRally, slotPos, startWave, stepDefense, towerRange, TWIN_RANGE, upgrade, useSkill, START_POINTS, WAVE_GAP, type DefState, type Foe } from './sim';
 import { BRANCHES, DEF_UNITS, upgradeCost } from './units';
 
 const run = (s: DefState, ai?: (s: DefState) => void, max = 2000) => {
@@ -192,5 +192,105 @@ describe('MONZ DEFENSE(2026-12-09)', () => {
   it('ごほうびは はじめて 3,000・2回め から 500', () => {
     expect(defReward(0)).toBe(3000);
     expect(defReward(3)).toBe(500);
+  });
+});
+
+describe('2026-12-15 ワールド4 の 10体', () => {
+  const W4 = ['tsumuji', 'rappa', 'kaminari', 'zenmai', 'hata', 'kumowata', 'karappo', 'tatemon', 'fusen', 'kujira'];
+  /** 敵を 1体 置いた 場所に 出す */
+  const foeAt = (s: DefState, kind: string, d: number, hp = 500) => {
+    const f: Foe = { id: s.nextId++, kind, hp, maxHp: hp, d, slowMul: 1, slowT: 0, stunT: 0, dotDps: 0, dotT: 0, block: 0, cool: 0 };
+    s.foes.push(f);
+    s.phase = 'wave';
+    return f;
+  };
+  it('10体 とも 数字・進化の 名前が ある', () => {
+    for (const k of W4) {
+      expect(DEF_UNITS[k]).toBeTruthy();
+      expect(BRANCHES[k]).toHaveLength(2);
+    }
+  });
+  it('ワールド3 より 1コインの 攻撃が 強い(平均)', () => {
+    const per = (ks: string[]) => ks.reduce((a, k) => a + DEF_UNITS[k].atk / DEF_UNITS[k].every / DEF_UNITS[k].cost, 0) / ks.length;
+    expect(per(W4.filter((k) => k !== 'tatemon'))).toBeGreaterThan(per(['fugu', 'kani', 'kurage', 'tako', 'utsubo', 'same']));
+  });
+  it('ラッパドリ: かたさを 下げると ほかの 攻撃が よく 通る', () => {
+    const hitBy = (shred: boolean) => {
+      const s = newDefense(['rappa', 'pige']);
+      s.points = 9999;
+      const f = foeAt(s, 'junk', 1);
+      if (shred) { f.shred = 0.35; f.shredT = 4; }
+      const t = place(s, 'pige', 0)!;
+      t.cool = 0;
+      const before = f.hp;
+      for (let i = 0; i < 40 && f.hp === before; i++) stepDefense(s, 0.05);
+      return before - f.hp;
+    };
+    expect(hitBy(true)).toBeGreaterThan(hitBy(false) * 1.4);
+  });
+  it('ハタオバケ: 飛ぶ 敵を おろす → 道で 止められる', () => {
+    const s = newDefense(['hata', 'slime']);
+    s.points = 9999;
+    place(s, 'hata', 2);
+    const f = foeAt(s, 'crow', 0.2, 9999);
+    let grounded = false;
+    for (let i = 0; i < 200; i++) { stepDefense(s, 0.05); if ((f.groundT ?? 0) > 0) grounded = true; }
+    expect(grounded).toBe(true);
+  });
+  it('クモワタ・クモクジラ: 押し返す', () => {
+    const s = newDefense(['kumowata']);
+    s.points = 9999;
+    const t = place(s, 'kumowata', 2)!;
+    const m = s.soldiers.find((x) => x.tower === t.id)!;
+    // 兵の 前に 敵
+    const d0 = 0;
+    const f = foeAt(s, 'rhino', d0, 9999);
+    let back = false;
+    let last = f.d;
+    for (let i = 0; i < 600; i++) { stepDefense(s, 0.05); if (f.d < last - 0.3) back = true; last = f.d; }
+    expect(m).toBeTruthy();
+    expect(back).toBe(true);
+  });
+  it('フーセンブタ: やられると 破裂', () => {
+    const s = newDefense(['fusen']);
+    s.points = 9999;
+    place(s, 'fusen', 2);
+    foeAt(s, 'gorilla', 0, 99999);
+    let burst = 0;
+    for (let i = 0; i < 2000 && !burst; i++) { stepDefense(s, 0.05); burst += s.events.filter((e) => e.kind === 'burst').length; s.events.length = 0; }
+    expect(burst).toBeGreaterThan(0);
+  });
+  it('タテモン: たたかれると やり返す', () => {
+    const s = newDefense(['tatemon']);
+    s.points = 9999;
+    place(s, 'tatemon', 2);
+    foeAt(s, 'rhino', 0, 99999);
+    let n = 0;
+    for (let i = 0; i < 2000 && !n; i++) { stepDefense(s, 0.05); n += s.events.filter((e) => e.kind === 'counter').length; s.events.length = 0; }
+    expect(n).toBeGreaterThan(0);
+  });
+  it('カミナリダマ: 飛ぶ 敵にも 落ちる・ゼンマイドリ: 範囲の 外でも', () => {
+    const s = newDefense(['kaminari', 'zenmai']);
+    s.points = 9999;
+    place(s, 'kaminari', 2);
+    const f = foeAt(s, 'crow', 0, 9999);
+    let boom = 0;
+    for (let i = 0; i < 600 && !boom; i++) { stepDefense(s, 0.05); boom += s.events.filter((e) => e.kind === 'boom' && e.hits.length).length; s.events.length = 0; }
+    expect(f.hp).toBeLessThan(9999);
+    const s2 = newDefense(['zenmai']);
+    s2.points = 9999;
+    const z = place(s2, 'zenmai', 0)!;
+    const far = foeAt(s2, 'mudimp', s2.total - 0.5, 9999);
+    expect(Math.hypot(foePos(s2, far).x - slotPos(s2, z.slot).x, foePos(s2, far).y - slotPos(s2, z.slot).y)).toBeGreaterThan(towerRange(z));
+    for (let i = 0; i < 5; i++) stepDefense(s2, 0.05);
+    expect(far.hp).toBeLessThan(9999);
+  });
+  it('10体だけで 1つめの ステージを 守れる', () => {
+    let won = 0;
+    for (const team of [W4.slice(0, 5), W4.slice(5)]) {
+      const s = run(newDefense(team, 3), greedy(team));
+      if (s.phase === 'won') won++;
+    }
+    expect(won).toBeGreaterThan(0);
   });
 });

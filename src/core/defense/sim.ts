@@ -347,7 +347,14 @@ export interface Foe {
   /** 止めて いる 兵(0 = いない) */
   block: number;
   cool: number;
+  /** かたさを 下げられて いる(ラッパドリ): 引く 割合 と のこり 秒 */
+  shred?: number;
+  shredT?: number;
+  /** 地面に おろされて いる のこり 秒(ハタオバケ) */
+  groundT?: number;
 }
+/** 今 飛んで いるか(おろされて いる 間は 飛ばない) */
+export const flyNow = (f: Foe): boolean => !!DEF_FOES[f.kind]?.fly && !((f.groundT ?? 0) > 0);
 export type DefEvent =
   | { kind: 'shot'; tower: number; unit: string; attack: DefUnit['attack']; from: Pt; to: Pt; hits: Pt[] }
   | { kind: 'melee'; at: Pt; unit: string; by: number }
@@ -360,6 +367,12 @@ export type DefEvent =
   | { kind: 'thunder'; at: Pt }
   /** 投げた 物が 落ちた */
   | { kind: 'boom'; unit: string; at: Pt; hits: Pt[]; area: number }
+  /** タテモンの やり返し */
+  | { kind: 'counter'; unit: string; at: Pt; to: Pt }
+  /** フーセンブタの 破裂 */
+  | { kind: 'burst'; unit: string; at: Pt; area: number }
+  /** 飛ぶ 敵が 地面に おろされた */
+  | { kind: 'grounded'; at: Pt }
   | { kind: 'help'; at: Pt }
   | { kind: 'soldierDown'; at: Pt }
   | { kind: 'won' }
@@ -658,9 +671,19 @@ function buffAt(s: DefState, p: Pt, self?: Tower): number {
 
 function hurt(s: DefState, f: Foe, u: DefUnit, dmg: number): void {
   const spec = DEF_FOES[f.kind];
-  let v = dmg * (spec.fly && u.antiAir ? u.antiAir : 1);
-  v *= 1 - spec.armor * (1 - (u.pierce ?? 0));
+  let v = dmg * (flyNow(f) && u.antiAir ? u.antiAir : 1);
+  const armor = (f.shredT ?? 0) > 0 ? Math.max(-0.3, spec.armor - (f.shred ?? 0)) : spec.armor;
+  v *= 1 - (armor > 0 ? armor * (1 - (u.pierce ?? 0)) : armor);
   f.hp -= v;
+  if (u.shred) {
+    f.shred = Math.max((f.shredT ?? 0) > 0 ? f.shred ?? 0 : 0, u.shred.v);
+    f.shredT = Math.max(f.shredT ?? 0, u.shred.sec);
+  }
+  if (u.ground && spec.fly) {
+    if (!((f.groundT ?? 0) > 0)) s.events.push({ kind: 'grounded', at: foePos(s, f) });
+    f.groundT = Math.max(f.groundT ?? 0, u.ground * (spec.boss ? 0.4 : 1));
+  }
+  if (u.push) pushBack(f, u.push);
   if (u.slow) {
     f.slowMul = Math.min(f.slowT > 0 ? f.slowMul : 1, u.slow.mul);
     f.slowT = Math.max(f.slowT, u.slow.sec);
@@ -673,6 +696,11 @@ function hurt(s: DefState, f: Foe, u: DefUnit, dmg: number): void {
   }
 }
 
+/** うしろへ 押し返す(ボスは 3割) */
+function pushBack(f: Foe, m: number): void {
+  f.d = Math.max(0, f.d - m * (DEF_FOES[f.kind].boss ? 0.3 : 1));
+}
+
 /** 遠くから 攻撃する モンスター */
 function fire(s: DefState, t: Tower): boolean {
   const u = unitOf(t);
@@ -682,22 +710,29 @@ function fire(s: DefState, t: Tower): boolean {
   if (!p) return false;
   const R = towerRange(t);
   // 投げる 種類は 地面の 敵 だけ ねらう(空の 敵には 当たらない ため)
-  const near = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), p) <= R && !(u.lob && DEF_FOES[f.kind].fly));
+  // 急降下(ゼンマイドリ)は 範囲の 外の 敵も ねらう
+  const near = s.foes.filter((f) => f.hp > 0 && (u.dive || dist(foePos(s, f), p) <= R) && !(u.lob && !u.bolt && flyNow(f)));
   if (!near.length) return false;
-  // いちばん 進んで いる 敵を ねらう
-  const target = near.reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
+  // いちばん 進んで いる 敵を ねらう(落雷は いちばん 体力の 多い 敵・ハタオバケは 飛ぶ 敵 から)
+  const pool = u.ground && near.some((f) => flyNow(f)) ? near.filter((f) => flyNow(f)) : near;
+  const target = u.strongest ? pool.reduce((a, b) => (b.hp > a.hp ? b : a)) : pool.reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
   const tp = foePos(s, target);
   const dmg = u.atk * lvAtk(t.lv) * buffAt(s, p, t);
   if (u.lob) {
     // 投げる: 落ちる 時に 敵が いる 所を ねらう(止まって いる 敵は その 場所)
     const spec = DEF_FOES[target.kind];
-    const still = target.block || target.stunT > 0 || spec.fly;
+    const still = target.block || target.stunT > 0;
     const at = still ? tp : pathAt(s, Math.min(s.lanes[target.lane ?? 0].total, target.d + spec.speed * (target.slowT > 0 ? target.slowMul : 1) * u.lob), target.lane ?? 0);
     s.lobs.push({ x: at.x, y: at.y, t: u.lob, unit: t.kind, u, dmg });
     s.events.push({ kind: 'shot', tower: t.id, unit: t.kind, attack: u.attack, from: p, to: { x: at.x, y: at.y }, hits: [] });
     return true;
   }
   let hit: Foe[] = [target];
+  // ハタオバケの 進化(巻きつき軍団): もう 1体
+  if (u.ground && u.chain) {
+    const more = pool.filter((f) => f !== target).sort((a, b) => foeLeft(s, a) - foeLeft(s, b))[0];
+    if (more) hit.push(more);
+  }
   if (u.attack === 'nova') hit = near;
   else if (u.attack === 'circle') hit = s.foes.filter((f) => f.hp > 0 && dist(foePos(s, f), tp) <= (u.area ?? 1));
   else if (u.attack === 'fan') {
@@ -732,6 +767,14 @@ function fire(s: DefState, t: Tower): boolean {
   }
   const pts = hit.map((f) => foePos(s, f));
   hit.forEach((f, i) => hurt(s, f, u, u.attack === 'chain' ? dmg * 0.8 ** i : dmg));
+  // ツムジ: 当たった 敵を ねらった 敵の 所へ 引きよせる(同じ 道だけ)
+  if (u.gather) {
+    for (const f of hit) {
+      if (f === target || (f.lane ?? 0) !== (target.lane ?? 0)) continue;
+      const g = u.gather * (DEF_FOES[f.kind].boss ? 0.3 : 1);
+      f.d += Math.max(-g, Math.min(g, target.d - f.d));
+    }
+  }
   s.events.push({ kind: 'shot', tower: t.id, unit: t.kind, attack: u.attack, from: p, to: tp, hits: pts });
   return true;
 }
@@ -760,7 +803,7 @@ function stepSoldiers(s: DefState, dt: number): void {
         if (foe && foe.block === m.id) foe.block = 0;
         foe = undefined;
         m.foe = 0;
-        const hit = s.foes.find((f) => f.hp > 0 && !f.block && !DEF_FOES[f.kind].fly && dist(foePos(s, f), m) <= 0.45);
+        const hit = s.foes.find((f) => f.hp > 0 && !f.block && !flyNow(f) && dist(foePos(s, f), m) <= 0.45);
         if (hit) {
           hit.block = m.id;
           m.foe = hit.id;
@@ -779,7 +822,7 @@ function stepSoldiers(s: DefState, dt: number): void {
     if (!foe) {
       m.foe = 0;
       const home = { x: m.hx, y: m.hy };
-      const cand = s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), home) <= 1.3);
+      const cand = s.foes.filter((f) => f.hp > 0 && !flyNow(f) && dist(foePos(s, f), home) <= 1.3);
       if (cand.length) {
         const free = cand.filter((f) => !f.block);
         foe = (free.length ? free : cand).reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
@@ -799,7 +842,10 @@ function stepSoldiers(s: DefState, dt: number): void {
     if (foe && d < 0.55 && m.cool <= 0) {
       m.cool = u.every;
       const dmg = u.atk * lvAtk(lvl) * buffAt(s, m);
-      const targets = u.attack === 'circle' || u.attack === 'fan' ? s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), goal) <= (u.area ?? 0.9)) : [foe];
+      // カラッポ兵: ねらった 敵と その うしろ(同じ 道)を まとめて 突く
+      const targets = u.charge
+        ? s.foes.filter((f) => f.hp > 0 && !flyNow(f) && (f.lane ?? 0) === (foe!.lane ?? 0) && f.d <= foe!.d + 0.2 && f.d >= foe!.d - u.charge!)
+        : u.attack === 'circle' || u.attack === 'fan' ? s.foes.filter((f) => f.hp > 0 && !flyNow(f) && dist(foePos(s, f), goal) <= (u.area ?? 0.9)) : [foe];
       for (const f of targets) hurt(s, f, u, dmg);
       s.events.push({ kind: 'melee', at: goal, unit: m.kind, by: m.id });
     }
@@ -846,7 +892,7 @@ export function stepDefense(s: DefState, dt: number): void {
     b.t -= dt;
     if (b.t <= 0) {
       const area = b.u.area ?? 1;
-      const hit = s.foes.filter((f) => f.hp > 0 && !DEF_FOES[f.kind].fly && dist(foePos(s, f), b) <= area);
+      const hit = s.foes.filter((f) => f.hp > 0 && (b.u.bolt || !flyNow(f)) && dist(foePos(s, f), b) <= area);
       for (const f of hit) hurt(s, f, b.u, b.dmg);
       s.events.push({ kind: 'boom', unit: b.unit, at: { x: b.x, y: b.y }, hits: hit.map((f) => foePos(s, f)), area });
     }
@@ -862,6 +908,8 @@ export function stepDefense(s: DefState, dt: number): void {
       f.dotT -= dt;
     }
     if (f.slowT > 0) f.slowT -= dt;
+    if ((f.shredT ?? 0) > 0) f.shredT! -= dt;
+    if ((f.groundT ?? 0) > 0) f.groundT! -= dt;
     f.cool -= dt;
     const m = f.block ? soldierById.get(f.block) : undefined;
     if (f.block && (!m || m.deadT > 0 || m.foe !== f.id)) f.block = 0;
@@ -875,8 +923,26 @@ export function stepDefense(s: DefState, dt: number): void {
         f.cool = spec.every;
         m.hp -= spec.atk * waveHp(s.wave);
         s.events.push({ kind: 'foeHit', foe: f.id, at: { x: m.x, y: m.y } });
+        const t = s.towers.find((x) => x.id === m.tower);
+        const tu = t ? unitOf(t) : undefined;
+        // タテモン: たたかれた 分を やり返す
+        if (tu?.counter) {
+          f.hp -= spec.atk * waveHp(s.wave) * tu.counter * lvAtk(t!.lv);
+          s.events.push({ kind: 'counter', unit: t!.kind, at: { x: m.x, y: m.y }, to: foePos(s, f) });
+        }
         if (m.hp <= 0) {
-          const t = s.towers.find((x) => x.id === m.tower);
+          // フーセンブタ: やられると 破裂して まわりの 敵に ダメージ・ふっとばす
+          if (tu?.burst) {
+            const b = tu.burst;
+            const dmg = tu.atk * lvAtk(t!.lv) * b.k;
+            for (const o of s.foes) {
+              if (o.hp > 0 && !flyNow(o) && dist(foePos(s, o), m) <= b.area) {
+                o.hp -= dmg * (1 - DEF_FOES[o.kind].armor);
+                pushBack(o, b.push);
+              }
+            }
+            s.events.push({ kind: 'burst', unit: t!.kind, at: { x: m.x, y: m.y }, area: b.area });
+          }
           m.deadT = m.life !== undefined ? 0.001 : (t ? unitOf(t).block?.respawn : 8) ?? 8;
           if (m.life !== undefined) m.life = 0;
           s.events.push({ kind: 'soldierDown', at: { x: m.x, y: m.y } });
