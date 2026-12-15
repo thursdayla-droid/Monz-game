@@ -166,3 +166,32 @@ describe('天空の城(ワールド4)', () => {
     expect([...names].some((n) => n === '黒鉄の鎧' || n === '黒鉄のかぶと' || Object.values(WEAPON_LIST).some((l) => l[3] === n))).toBe(true);
   });
 });
+
+describe('転がる 岩(2026-12-15 企画者「穴が ある ところまで 転がるか、壁に 当たって 砕けて なくなる」)', () => {
+  it('岩は 穴に 落ちるか 壁で 砕ける まで 転がる(すぐ 消えない)', () => {
+    let drops = 0;
+    let breaks = 0;
+    for (let st = 31; st <= 40; st++) {
+      const s = newAdventure(7, ST, st);
+      if (!s.floor.castle!.rocks.length) continue;
+      s.mobs = [];
+      // 自分は 遠くで 無敵(岩だけ 見る)
+      s.player.hp = s.player.maxHp = 1e9;
+      s.dodgeUntil = 1e9;
+      const seen = new Map<number, { d: number; drop: boolean }>();
+      for (let t = 0; t < 12; t += 1 / 30) {
+        stepAdventure(s, idle, 1 / 30);
+        for (const r of s.rocks ?? []) seen.set(r.id, { d: r.d, drop: r.drop !== undefined });
+        for (const e of s.events) if (e.kind === 'rockBreak') breaks++;
+      }
+      // 最後まで のこって いる 岩(まだ 転がって いる)は 見ない
+      for (const r of s.rocks ?? []) seen.delete(r.id);
+      for (const v of seen.values()) {
+        if (v.drop) drops++;
+        expect(v.d, `stage ${st}`).toBeGreaterThan(2);
+      }
+    }
+    expect(drops).toBeGreaterThan(0);
+    expect(breaks).toBeGreaterThan(0);
+  });
+});

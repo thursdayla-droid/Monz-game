@@ -3877,6 +3877,11 @@ export class DungeonView {
         this.shortcutObj = null;
       }
       if (e.kind === 'rockHit') this.shake = Math.max(this.shake, 0.4);
+      // 2026-12-15 壁に 当たって 砕ける(石の かけら)
+      if (e.kind === 'rockBreak') {
+        this.burst(e.x, e.z, 0x8a8478, 14);
+        this.shake = Math.max(this.shake, 0.25);
+      }
     }
     // オンライン: 仲間が 近道を 開けた
     if (s.shortcutOpen && this.shortcutObj) {
@@ -3907,11 +3912,9 @@ export class DungeonView {
         this.scene.add(o);
         this.rockObjs.set(r.id, o);
       }
-      const l = f.castle!.rocks[r.lane];
-      const len = Math.hypot(l.bx - l.ax, l.bz - l.az);
-      // 橋の 先から 出たら 落ちる
-      const over = Math.max(0, r.d - len);
-      o.position.set(r.x, CASTLE.rock.r - over * over * 3, r.z);
+      // 2026-12-15 穴の 上に 出たら 落ちる
+      const k = r.drop !== undefined ? s.t - r.drop : 0;
+      o.position.set(r.x, CASTLE.rock.r - k * k * 14, r.z);
       // 転がる 向きに 回る
       const sp = Math.hypot(r.vx, r.vz) || 1;
       o.rotateOnWorldAxis(new THREE.Vector3(r.vz / sp, 0, -r.vx / sp), (sp * dt) / CASTLE.rock.r);

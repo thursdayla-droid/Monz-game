@@ -541,7 +541,7 @@ export function roomAt(f: Floor, x: number, z: number): number {
   return f.rooms.findIndex((r) => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h);
 }
 
-const tileAt = (f: Floor, x: number, z: number): number => {
+export const tileAt = (f: Floor, x: number, z: number): number => {
   const cx = Math.floor(x / CELL);
   const cy = Math.floor(z / CELL);
   if (cx < 0 || cy < 0 || cx >= f.w || cy >= f.h) return WALL;

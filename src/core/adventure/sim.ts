@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
-import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fits, fitsOpen, generateCastle, generateField, generateFloor, isPit, lineOfSight, passable, cellToWorld, placeFloor, roomAt, setDoor, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
+import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fits, fitsOpen, generateCastle, generateField, generateFloor, isPit, lineOfSight, tileAt, passable, cellToWorld, placeFloor, roomAt, setDoor, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
 
 /**
  * 路地裏(1〜10階)の 敵 10種(2026-11-24 企画者の 案)。絵と 3D は 企画者が 作る → それまで 仮の 形
@@ -844,6 +844,8 @@ export type AdvEvent =
   | { kind: 'crumb'; cell: number; st: 'shake' | 'drop' | 'back' }
   | { kind: 'shortcut' }
   | { kind: 'rockHit'; x: number; z: number }
+  /** 2026-12-15 転がる 岩が 壁に 当たって 砕けた */
+  | { kind: 'rockBreak'; x: number; z: number }
   | { kind: 'drop'; drop: Drop }
   | { kind: 'pick'; drop: Drop }
   | { kind: 'full' }
@@ -919,6 +921,8 @@ export interface Rock {
   vz: number;
   /** 転がった 長さ */
   d: number;
+  /** 2026-12-15 穴に 落ち はじめた 時刻(落ちて いる 間は 当たらない) */
+  drop?: number;
 }
 export interface AdvState {
   /** 2026-12-07 天空の城: 穴に 落ちて いる(t = 落ち はじめた 時刻) */
@@ -5446,13 +5450,31 @@ function stepCastle(s: AdvState, dt: number): void {
   for (let i = rocks.length - 1; i >= 0; i--) {
     const r = rocks[i];
     const l = C.rocks[r.lane];
-    r.x += r.vx * dt;
-    r.z += r.vz * dt;
-    r.d += R.speed * dt;
-    if (r.d > Math.hypot(l.bx - l.ax, l.bz - l.az) + 1.5) {
+    // 2026-12-15 企画者「転がる 岩は ちゃんと 穴が ある ところまで 転がるか、壁に 当たって 砕けて なくなる」
+    if (r.drop !== undefined) {
+      r.x += r.vx * dt * 0.6;
+      r.z += r.vz * dt * 0.6;
+      if (s.t - r.drop > 1.2) rocks.splice(i, 1);
+      continue;
+    }
+    const sp = Math.hypot(r.vx, r.vz) || 1;
+    const ax = r.x + (r.vx / sp) * R.r;
+    const az = r.z + (r.vz / sp) * R.r;
+    const ahead = tileAt(f, ax, az);
+    if (ahead !== FLOOR && ahead !== CRUMB && ahead !== PIT) {
+      s.events.push({ kind: 'rockBreak', x: r.x, z: r.z });
       rocks.splice(i, 1);
       continue;
     }
+    r.x += r.vx * dt;
+    r.z += r.vz * dt;
+    r.d += R.speed * dt;
+    // まん中が 穴の 上に 出たら 落ちる(崩れて 穴に なって いる 床も)
+    if (isPit(f, r.x, r.z) || r.d > 120) {
+      r.drop = s.t;
+      continue;
+    }
+    void l;
     if (!alive || s.fall || (s.dodgeUntil ?? 0) > s.t) continue;
     if (Math.hypot(p.x - r.x, p.z - r.z) < R.r + ADV.player.r && !(r as Rock & { hit?: boolean }).hit) {
       (r as Rock & { hit?: boolean }).hit = true;
