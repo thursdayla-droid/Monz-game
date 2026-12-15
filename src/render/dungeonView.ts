@@ -1918,9 +1918,15 @@ class MobView {
     // スライムの とびかかり: 弧を えがいて とぶ(影は 床に のこす)
     // ボスの ジャンププレスは 高く・ころがり／突進は とばない
     const hopH = m.bossMove === 'press' ? 3 : m.bossMove === 'roll' || m.bossMove === 'charge' ? 0 : 1.1;
-    const hopY = m.hop ? Math.sin(Math.PI * Math.min(1, m.hop.t / m.hop.dur)) * hopH : 0;
+    const hopY = (m.hop ? Math.sin(Math.PI * Math.min(1, m.hop.t / m.hop.dur)) * hopH : 0) + (m.airY ?? 0);
     this.root.position.set(m.x, hopY, m.z);
-    if (this.shadow) this.shadow.position.y = 0.04 - hopY;
+    if (this.shadow) {
+      this.shadow.position.y = 0.04 - hopY;
+      // 2026-12-15 鏡の魔女の 分身の 一斉攻撃: 本物だけ 影が ある
+      this.shadow.visible = !m.rushClone;
+    }
+    // 鏡わたり: 消えている 間は 名前・体力も 見えない
+    if (m.act !== 'dead') this.root.visible = !m.vanish;
     this.body.rotation.y = -m.face;
     let sy = 0.85 + Math.sin(now * 6 + m.id) * 0.04;
     let sx = 1;
@@ -2657,6 +2663,37 @@ export class DungeonView {
   }
 
   /** 床に 広がる 輪(r まで) */
+  /** 2026-12-15 鏡の魔女: まわりに 立つ 鏡(r 秒 のこる)。dir = 中心を 向く */
+  private soulMirror(x: number, z: number, dir: number, life: number): void {
+    const t = this.soulMirrorTex ?? (this.soulMirrorTex = new THREE.TextureLoader().load(assetUrl('assets/adventure/w5_prop_mirror.webp')));
+    t.colorSpace = THREE.SRGBColorSpace;
+    const h = 2.4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(h * (238 / 384), h), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.set(x, h / 2, z);
+    m.rotation.y = Math.PI / 2 - dir;
+    this.addFx(m, life, (k) => {
+      const a = k < 0.1 ? k / 0.1 : k > 0.85 ? (1 - k) / 0.15 : 1;
+      (m.material as THREE.MeshBasicMaterial).opacity = a;
+    });
+    this.groundRing(x, z, 0.8, 0xc04aff, 0.4, 0.15);
+  }
+  private soulMirrorTex?: THREE.Texture;
+
+  /** 2026-12-15 光の 帯(鏡の 光線・魔王の 突き・恐竜の 突進/火の息) */
+  private soulLine(x: number, z: number, dir: number, len: number, w: number, color: number): void {
+    const geo = new THREE.PlaneGeometry(len, w);
+    geo.translate(len / 2, 0, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = -dir;
+    m.position.set(x, 0.9, z);
+    this.addFx(m, 0.35, (k) => {
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
+      m.scale.y = 1 - 0.6 * k;
+    });
+    this.shake = Math.max(this.shake, 0.25);
+  }
+
   private groundRing(x: number, z: number, r: number, color: number, life = 0.45, width = 0.25): void {
     const m = new THREE.Mesh(new THREE.RingGeometry(1 - width, 1, 48), this.glowMat(color));
     m.rotation.x = -Math.PI / 2;
@@ -2677,6 +2714,26 @@ export class DungeonView {
   }
   private bossWarn(e: Extract<AdvEvent, { kind: 'bossWarn' }>): void {
     if (e.move === 'spit' || e.move === 'summon' || e.move === 'wave3') return;
+    // 2026-12-15 ワールド5 ボス(魔女・魔王): 形を ボス側が 決める(扇・円・帯・輪)
+    if (e.shape) {
+      let sg: THREE.BufferGeometry;
+      const arc = e.arc ?? 0.8;
+      if (e.shape === 'arc') sg = arc >= Math.PI ? new THREE.CircleGeometry(e.r, 40) : new THREE.CircleGeometry(e.r, 24, -arc, arc * 2);
+      else if (e.shape === 'ring') sg = new THREE.RingGeometry(Math.max(0.1, e.r - 0.35), e.r, 48);
+      else if (e.shape === 'line') {
+        sg = new THREE.PlaneGeometry(e.r, e.w ?? 1.6);
+        sg.translate(e.r / 2, 0, 0);
+      } else sg = new THREE.CircleGeometry(e.r, 32);
+      const col = e.mob === 'kagami' || e.mob === 'kagamic' ? 0xc04aff : 0xff2a3a;
+      const sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+      sm.rotation.x = -Math.PI / 2;
+      sm.rotation.z = -e.dir;
+      sm.position.set(e.x, 0.06, e.z);
+      this.addFx(sm, e.time, (k) => {
+        (sm.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.34 * k;
+      });
+      return;
+    }
     let geo: THREE.BufferGeometry;
     if (e.move === 'club') geo = new THREE.CircleGeometry(e.r, 24, -0.8, 1.6);
     else if (e.move === 'quake') geo = new THREE.RingGeometry(e.r - 0.3, e.r, 48);
@@ -4886,6 +4943,17 @@ export class DungeonView {
         this.groundRing(e.x, e.z, 5, 0xb04aff, 1.0, 0.3);
         for (let i = 0; i < 14; i++) this.fxBill('spark', i % 2 ? 0xb04aff : 0xff3a3a, e.x + (Math.random() - 0.5) * 4, Math.random() * 5, e.z + (Math.random() - 0.5) * 4, 0.9, 0.9, 0.5);
       }
+      // 2026-12-15 ワールド5 ボス: 鏡が 出る・鏡わたりの 光・鏡の 光線・咆哮
+      else if (e.kind === 'mobFx' && e.style === 'mirror') this.soulMirror(e.x, e.z, e.dir, e.r);
+      else if (e.kind === 'mobFx' && e.style === 'mirrorglow') {
+        this.groundRing(e.x, e.z, 1.6, 0xc04aff, 0.5, 0.2);
+        this.fxBill('spark', 0xd08aff, e.x, 1.4, e.z, 2.4, 0.5, 0.5);
+      } else if (e.kind === 'mobFx' && e.style === 'soulLine') this.soulLine(e.x, e.z, e.dir, e.r, e.arc, e.mob === 'kagami' || e.mob === 'kagamic' ? 0xd08aff : 0xff6a2a);
+      else if (e.kind === 'mobFx' && e.style === 'roar') {
+        this.shake = Math.max(this.shake, 0.7);
+        this.groundRing(e.x, e.z, e.r, 0xff3a3a, 0.6, 0.35);
+        this.groundRing(e.x, e.z, e.r * 0.6, 0xffb03a, 0.45, 0.3);
+      }
       // ハタオバケの 巻きつき
       else if (e.kind === 'mobFx' && e.style === 'bind') {
         this.groundRing(e.x, e.z, 0.9, 0x3a5aff, 0.8, 0.15);
@@ -5397,7 +5465,11 @@ export class DungeonView {
               : { k: 'free' };
       // 2026-12-15 企画者「中ボスは 倒れた やつ 邪魔すぎ だから 消して」→ 鏡の魔女の 分身は 倒れたら すぐ 消える
       if (m.act === 'dead' && (m.actT > 1.6 || (m.mobKind === 'kagamic' && m.actT > 0.25))) b.rig.root.visible = false;
+      // 2026-12-15 鏡わたり: 消えている 間は 見えない
+      else if (m.act !== 'dead') b.rig.root.visible = !m.vanish;
       b.rig.update(f, dt);
+      // 跳びかかり: 空中の 高さ
+      if (m.airY) b.rig.root.position.y += m.airY;
     }
     // ワープ: ボスを たおすまで 暗い
     this.warpRing.visible = this.exit.visible = s.exitOpen;

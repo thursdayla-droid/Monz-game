@@ -59,6 +59,8 @@ export interface MobSpec {
   airGuard?: number;
   /** 2026-12-15 ワールド5 ミラーゴースト: every 秒 ごとに dur 秒 光る。光って いる 間は 攻撃を はね返す */
   reflect?: { every: number; dur: number };
+  /** 2026-12-15 ワールド5 の ボス: 専用の 動き(ダークソウルの ような 連続攻撃・すき)。moves は 使わない */
+  soul?: boolean;
   /** 2026-12-15 ワールド5 カゲボウシ: 暗い 所で 見えにくい(見た目 だけ) */
   shade?: boolean;
   /** 2つめの 技(2026-11-27 企画者「敵キャラに よって 技 変えて」)。every 回に 1回 */
@@ -196,13 +198,13 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   // 金のカギ(めずらしい 敵): 攻撃 しないで 逃げる。倒すと 宝
   kinkagi: { name: 'GOLDEN KEY', hp: 1.0, atk: 0.5, speed: 4.6, tough: 1, style: 'lunge', range: 1.2, arc: 1.0, windup: 0.5, cool: 2, knock: 1, flee: true },
   // ステージ45 中ボス 鏡の魔女(2026-12-15 企画者): 分身を 出して 入れかわる(本物を 当てる)・光の 玉・光の 柱・ビーム【仮】
-  kagami: { name: 'MIRROR WITCH', hp: 20, atk: 1.8, speed: 2.8, tough: 2.5, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.3, knock: 4, size: 1.3, bossKeep: 4.5, moves: ['summon', 'wave3', 'geyser', 'beam', 'summon', 'rain'] },
+  kagami: { name: 'MIRROR WITCH', hp: 20, atk: 1.8, speed: 3.4, tough: 2.5, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.3, knock: 4, size: 1.3, soul: true, moves: ['club'] },
   // 鏡の魔女の 分身: 弱い(1〜2回で われる)。光の 玉を 撃つ
   kagamic: { name: 'MIRROR WITCH', hp: 0.4, atk: 0.6, speed: 2.8, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.9, cool: 2.4, keep: 4.5, knock: 1, size: 1.3 },
   // ステージ50 ボス 魔王(2026-12-15 企画者): 大剣・突進・回転・闇の 玉 3連射・地ひびき。体力が なくなると 恐竜の 姿(maou2)に 変身して もう一度【仮】
-  maou: { name: 'MAOU', hp: 26, atk: 2.4, speed: 2.8, tough: 3, style: 'boss', range: 3.4, arc: 1.0, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'charge', 'wave3', 'spin', 'club', 'quake'] },
+  maou: { name: 'MAOU', hp: 26, atk: 2.4, speed: 3.0, tough: 3, style: 'boss', range: 3.4, arc: 1.0, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, soul: true, moves: ['club'] },
   // 変身後(恐竜): 大きい。かみつき・突進・ジャンプ・炎の 息(ビーム)・地ひびき・闇の 雨
-  maou2: { name: 'MAOU', hp: 30, atk: 2.8, speed: 3.0, tough: 3.5, style: 'boss', range: 3.8, arc: 1.1, windup: 0.9, cool: 1.1, knock: 7, size: 2.0, moves: ['club', 'charge', 'beam', 'press', 'quake', 'rain'] },
+  maou2: { name: 'MAOU', hp: 30, atk: 2.8, speed: 3.2, tough: 3.5, style: 'boss', range: 3.8, arc: 1.1, windup: 0.9, cool: 1.1, knock: 7, size: 2.0, soul: true, moves: ['club'] },
   // ステージ35 中ボス ツインガーゴイル(2026-12-13 企画者): 2体が 交代で 動く(片方は 石に なって 攻撃が 効かない)。あかは 近くで ツメ・回転・突進、あおは 岩を 投げる・ジャンプ【仮】
   garg_r: { name: 'GARGOYLE RED', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.2, knock: 5, size: 1.3, fly: true, moves: ['club', 'charge', 'spin', 'club', 'press'] },
   garg_b: { name: 'GARGOYLE BLUE', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.3, knock: 5, size: 1.3, fly: true, bossKeep: 4, moves: ['rock', 'press', 'rock', 'charge', 'club'] },
@@ -721,6 +723,18 @@ export interface Actor {
   /** ボス: 今の 技・何番目・ねらった 場所 */
   bossMove?: BossMove;
   bossStep?: number;
+  /** 2026-12-15 ワールド5 の ボスの 今の 技 */
+  soul?: SoulAct;
+  /** 次の 技を 出せる 時 */
+  soulNext?: number;
+  /** 鏡わたり の 間 かくれて いる(当たらない・見えない) */
+  vanish?: boolean;
+  /** 跳んで いる 高さ(見た目) */
+  airY?: number;
+  /** うしろに 回られて いる 時間(恐竜の しっぽ) */
+  behindT?: number;
+  /** 鏡の魔女の 一斉攻撃の 分身 */
+  rushClone?: boolean;
   tx?: number;
   tz?: number;
   /** 状態(時刻) */
@@ -905,7 +919,7 @@ export type AdvEvent =
   | { kind: 'press'; x: number; z: number }
   | { kind: 'key'; x: number; z: number }
   | { kind: 'boxReset'; x: number; z: number }
-  | { kind: 'bossWarn'; move: BossMove; x: number; z: number; dir: number; r: number; time: number; mob?: string }
+  | { kind: 'bossWarn'; move: BossMove; x: number; z: number; dir: number; r: number; time: number; mob?: string; shape?: 'arc' | 'circle' | 'line' | 'ring'; arc?: number; w?: number }
   | { kind: 'mobFx'; style: string; x: number; z: number; dir: number; r: number; arc: number; mob?: string }
   | { kind: 'tcombo'; n: number; x: number; z: number }
   | { kind: 'house'; state: 'wait' | 'locked' | 'done'; x: number; z: number }
@@ -4026,7 +4040,7 @@ function pickUp(s: AdvState): void {
 }
 
 function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, web = false): void {
-  if (to.calm) return;
+  if (to.calm || to.vanish) return;
   // 石に なって いる ガーゴイル: 攻撃が 効かない
   if (to.stone) {
     if (from.id === 0) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: false });
@@ -4413,6 +4427,8 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     const p = s.player;
     if (m.act === 'dead') continue;
     // 話す 前の 亀: その 場で こちらを 見て いる だけ
+    // 2026-12-15 鏡の魔女の 一斉攻撃の 分身: 魔女が 動かす
+    if (m.rushClone) continue;
     if (m.calm) {
       m.face = Math.atan2(p.z - m.z, p.x - m.x);
       m.act = 'free';
@@ -4477,6 +4493,11 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         m.pullFx = s.t + 0.5;
         s.events.push({ kind: 'mobFx', style: 'pull', x: m.x, z: m.z, dir: g, r: K0.pull.r, arc: 0 });
       }
+    }
+    // 2026-12-15 ワールド5 の ボス(鏡の魔女・魔王): 専用の 動き
+    if (K0.soul) {
+      stepSoul(s, m, p, d, g, dt, slow);
+      continue;
     }
     // 2つめの 技を 出して いる 間は その 技の 中身で
     const K: MobSpec = m.altNow && K0.alt ? { ...K0, style: K0.alt.style as MobSpec['style'], range: K0.alt.range, windup: K0.alt.windup, arc: Math.PI } : K0;
@@ -5139,6 +5160,572 @@ export function litAt(s: Pick<AdvState, 'candles' | 'player'>, x: number, z: num
   return (s.candles ?? []).some((c) => c.lit && Math.hypot(x - c.lx, z - c.lz) < c.lr);
 }
 
+/**
+ * 2026-12-15 ワールド5 の ボスの 技(企画者「中ボスと 最後の ボス、動きも 攻撃の パターンも 微妙」「ダークソウルの ような 動き。アクション性を もっと 上げたい」→ 案 A〜O を「全部」)。
+ * 大きな 技の あとに すき・ためて から おそく 来る 一撃・回りこむ 動き。数字は ぜんぶ【仮】
+ */
+export type SoulMove = 'drift' | 'mirrorWalk' | 'slash3' | 'mirrorRing' | 'cloneRush' | 'combo' | 'leap' | 'thrust' | 'bite' | 'tail' | 'charge' | 'roar' | 'breath' | 'stomp';
+export interface SoulAct {
+  mv: SoulMove;
+  t: number;
+  /** 終わった 合図(ビット) */
+  f: number;
+  dir: number;
+  x: number;
+  z: number;
+  sx?: number;
+  sz?: number;
+  len?: number;
+  wall?: boolean;
+  next?: number;
+  pts?: { x: number; z: number; dir: number }[];
+  ids?: number[];
+}
+/** 技と 技の 間・怒り(体力 半分 以下): 速さ・ため の 短さ【仮】 */
+export const SOUL = { gap: 0.85, witchGap: 0.7, rageGap: 0.45, rageSpeed: 1.3, rageWind: 0.8 };
+const SOUL_CODE: SoulMove[] = ['drift', 'mirrorWalk', 'slash3', 'mirrorRing', 'cloneRush', 'combo', 'leap', 'thrust', 'bite', 'tail', 'charge', 'roar', 'breath', 'stomp'];
+/** 連続攻撃(B 3連の 光の刃・F 大剣 3連・J かみつき 連続): 打つ 時・ため・広さ・強さ・前へ 出る 長さ */
+interface SoulHit {
+  at: number;
+  lead: number;
+  r: number;
+  arc: number;
+  mul: number;
+  step: number;
+  /** 前の 円(たたきつけ)・まわりの 円(回転) */
+  kind?: 'slam' | 'spin';
+}
+function soulCombo(m: Actor): SoulHit[] {
+  const A = m.soul!;
+  const W = soulWind(m);
+  if (A.mv === 'slash3')
+    return [
+      { at: 0.55, lead: 0.4, r: 3.0, arc: 1.0, mul: 0.8, step: 1.2 },
+      { at: 1.0, lead: 0.35, r: 3.0, arc: 1.0, mul: 0.8, step: 1.2 },
+      { at: 1.8, lead: 0.6, r: 3.4, arc: 1.1, mul: 1.3, step: 1.6 },
+    ].map((h) => ({ ...h, at: h.at * W, lead: h.lead * W }));
+  if (A.mv === 'combo') {
+    const L: SoulHit[] = [
+      { at: 0.6, lead: 0.45, r: 3.6, arc: 1.0, mul: 1.0, step: 1.0 },
+      { at: 1.15, lead: 0.4, r: 3.6, arc: 1.0, mul: 1.0, step: 1.0 },
+      { at: 2.1, lead: 0.75, r: 2.3, arc: 0, mul: 1.6, step: 0.6, kind: 'slam' },
+    ];
+    // I 怒り: 4つめ(回転 切り)
+    if (soulRage(m)) L.push({ at: 2.8, lead: 0.5, r: 3.6, arc: 0, mul: 1.1, step: 0, kind: 'spin' });
+    return L.map((h) => ({ ...h, at: h.at * W, lead: h.lead * W }));
+  }
+  // bite
+  const L: SoulHit[] = [
+    { at: 0.5, lead: 0.35, r: 2.8, arc: 0.7, mul: 0.7, step: 1.3 },
+    { at: 0.95, lead: 0.35, r: 2.8, arc: 0.7, mul: 0.7, step: 1.3 },
+    { at: 1.4, lead: 0.35, r: 2.8, arc: 0.7, mul: 0.7, step: 1.3 },
+    { at: 2.05, lead: 0.6, r: 3.5, arc: 0.9, mul: 1.6, step: 1.8 },
+  ];
+  return L.map((h) => ({ ...h, at: h.at * W, lead: h.lead * W }));
+}
+function soulRage(m: Actor): boolean {
+  return m.mobKind !== 'kagami' && m.hp < m.maxHp / 2;
+}
+function soulWind(m: Actor): number {
+  return soulRage(m) ? SOUL.rageWind : 1;
+}
+function soulWarn(s: AdvState, m: Actor, shape: 'arc' | 'circle' | 'line' | 'ring', x: number, z: number, dir: number, r: number, time: number, arc = 0, w = 0): void {
+  s.events.push({ kind: 'bossWarn', move: 'club', x, z, dir, r, time, mob: m.mobKind, shape, arc, w });
+}
+function soulInArc(p: Actor, x: number, z: number, dir: number, r: number, arc: number): boolean {
+  const d = Math.hypot(p.x - x, p.z - z);
+  if (d > r + ADV.player.r) return false;
+  return arc <= 0 || arc >= Math.PI || d < 0.8 || Math.abs(angDiff(Math.atan2(p.z - z, p.x - x), dir)) < arc;
+}
+function soulInLine(p: Actor, x: number, z: number, dir: number, len: number, w: number): boolean {
+  const dx = p.x - x;
+  const dz = p.z - z;
+  const along = dx * Math.cos(dir) + dz * Math.sin(dir);
+  const side = -dx * Math.sin(dir) + dz * Math.cos(dir);
+  return along > -0.5 && along < len + 0.5 && Math.abs(side) < w / 2 + ADV.player.r;
+}
+/** 3D の 体に 攻撃の 動きを させる(lead 秒 あとに 当たる) */
+function soulPose(m: Actor, lead: number): void {
+  m.act = 'attack';
+  m.actT = Math.max(0, 0.9 - lead);
+  m.struck = false;
+}
+function soulBit(A: SoulAct, b: number): boolean {
+  if (A.f & (1 << b)) return false;
+  A.f |= 1 << b;
+  return true;
+}
+function soulEnd(s: AdvState, m: Actor): void {
+  const A = m.soul;
+  if (A?.ids)
+    for (const id of A.ids) {
+      const c = s.mobs.find((o) => o.id === id);
+      if (c && c.act !== 'dead') {
+        c.hp = 0;
+        c.act = 'dead';
+        c.actT = 0;
+        s.events.push({ kind: 'mobFx', style: 'blink', x: c.x, z: c.z, dir: 0, r: 1.4, arc: 0 });
+      }
+    }
+  m.soul = undefined;
+  m.act = 'free';
+  m.airY = 0;
+  if (m.vanish) {
+    m.vanish = false;
+    s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 2, arc: 0 });
+  }
+  m.soulNext = s.t + (soulRage(m) ? SOUL.rageGap : m.mobKind === 'kagami' ? SOUL.witchGap : SOUL.gap);
+}
+/** 次の 技を えらぶ(同じ 技を 2回 つづけない) */
+function soulPick(s: AdvState, m: Actor, d: number): SoulMove | null {
+  const last = SOUL_CODE[m.bossStep ?? -1];
+  const r = () => s.rng();
+  const pickW = (L: [SoulMove, number][]): SoulMove | null => {
+    const C = L.filter(([k, w]) => w > 0 && k !== last);
+    const sum = C.reduce((a, [, w]) => a + w, 0);
+    if (!sum) return null;
+    let x = r() * sum;
+    for (const [k, w] of C) if ((x -= w) <= 0) return k;
+    return C[C.length - 1][0];
+  };
+  if (m.mobKind === 'kagami') {
+    if (d < 3.5 && last !== 'drift' && r() < 0.55) return 'drift';
+    return pickW([
+      ['mirrorWalk', 3],
+      ['slash3', d < 6.5 ? 3 : 0],
+      ['mirrorRing', 2],
+      ['cloneRush', 2.5],
+    ]);
+  }
+  if (m.mobKind === 'maou')
+    return d < 4.8
+      ? pickW([
+          ['combo', 5],
+          ['thrust', 2],
+          ['leap', 3],
+        ])
+      : pickW([
+          ['leap', 4.5],
+          ['thrust', 4],
+          ['combo', d < 7 ? 1 : 0],
+        ]);
+  // 恐竜: うしろに 回られて いると しっぽ
+  if ((m.behindT ?? 0) > 0.8 && last !== 'tail') return 'tail';
+  return d < 4.8
+    ? pickW([
+        ['bite', 4],
+        ['tail', 2.5],
+        ['roar', 1.5],
+        ['breath', 2],
+      ])
+    : pickW([
+        ['charge', 4],
+        ['stomp', 3.5],
+        ['breath', d < 7 ? 2.5 : 0],
+      ]);
+}
+function stepSoul(s: AdvState, m: Actor, p: Actor, d: number, g: number, dt: number, slow: number): void {
+  const R = mobR(m);
+  const spd = m.speed * slow * (soulRage(m) ? SOUL.rageSpeed : 1);
+  // うしろに 回られて いる 時間
+  m.behindT = Math.abs(angDiff(g, m.face)) > 2.2 && d < 5 ? (m.behindT ?? 0) + dt : 0;
+  if (!m.soul) {
+    m.face = g;
+    // 間あい を とって 回りこむ(魔女は 少し はなれて 浮かぶ)
+    const witch = m.mobKind === 'kagami';
+    const near = witch ? 4.2 : 3.2;
+    const far = witch ? 7 : 5;
+    const side = Math.floor(s.t / 2.2 + m.id) % 2 ? 1 : -1;
+    let mx = 0;
+    let mz = 0;
+    if (d > far) {
+      mx = Math.cos(g);
+      mz = Math.sin(g);
+    } else if (d < near && witch) {
+      mx = -Math.cos(g);
+      mz = -Math.sin(g);
+    } else {
+      mx = Math.cos(g + side * Math.PI / 2) * 0.6 + Math.cos(g) * (d > near ? 0.3 : 0);
+      mz = Math.sin(g + side * Math.PI / 2) * 0.6 + Math.sin(g) * (d > near ? 0.3 : 0);
+    }
+    moveBy(s, m, mx * spd * dt, mz * spd * dt, R);
+    if (s.t >= (m.soulNext ?? 0) && lineOfSight(s.floor, m.x, m.z, p.x, p.z)) {
+      const mv = soulPick(s, m, d);
+      if (mv) {
+        m.bossStep = SOUL_CODE.indexOf(mv);
+        m.soul = { mv, t: 0, f: 0, dir: g, x: p.x, z: p.z, sx: m.x, sz: m.z };
+        s.events.push({ kind: 'attack', id: m.id });
+      }
+    }
+    return;
+  }
+  const A = m.soul;
+  A.t += dt;
+  const t = A.t;
+  const W = soulWind(m);
+  const hit = (mul: number) => damage(s, m, p, mul);
+  switch (A.mv) {
+    case 'drift': {
+      // E ふわっと 下がる
+      m.face = g;
+      moveBy(s, m, -Math.cos(g) * 8 * dt, -Math.sin(g) * 8 * dt, R);
+      if (t > 0.55) soulEnd(s, m);
+      return;
+    }
+    case 'mirrorWalk': {
+      // A 鏡わたり: 消えて → 自分の うしろに 光 → 出て きて 切る
+      if (soulBit(A, 0)) {
+        s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 2, arc: 0 });
+        m.vanish = true;
+      }
+      if (t >= 0.5 * W && soulBit(A, 1)) {
+        let bx = p.x - Math.cos(p.face) * 2.2;
+        let bz = p.z - Math.sin(p.face) * 2.2;
+        if (!fits(s.floor, bx, bz, R)) {
+          bx = p.x + Math.cos(g) * 2.2;
+          bz = p.z + Math.sin(g) * 2.2;
+        }
+        if (!fits(s.floor, bx, bz, R)) {
+          bx = m.x;
+          bz = m.z;
+        }
+        A.x = bx;
+        A.z = bz;
+        s.events.push({ kind: 'mobFx', style: 'mirrorglow', x: bx, z: bz, dir: 0, r: 0.4 * W, arc: 0 });
+      }
+      if (t >= 0.9 * W && soulBit(A, 2)) {
+        m.x = A.x;
+        m.z = A.z;
+        m.vanish = false;
+        s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 2, arc: 0 });
+        A.dir = m.face = Math.atan2(p.z - m.z, p.x - m.x);
+        soulWarn(s, m, 'arc', m.x, m.z, A.dir, 3.0, 0.45 * W, 0.9);
+        soulPose(m, 0.45 * W);
+      }
+      if (t >= 1.35 * W && soulBit(A, 3)) {
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'club', x: m.x, z: m.z, dir: A.dir, r: 3.0, arc: 0.9, mob: m.mobKind });
+        if (soulInArc(p, m.x, m.z, A.dir, 3.0, 0.9)) hit(1.3);
+      }
+      if (t >= 2.0 * W) soulEnd(s, m);
+      return;
+    }
+    case 'slash3':
+    case 'combo':
+    case 'bite': {
+      // B 3連の 光の刃・F 大剣 3連(I 怒り で 4つめ)・J かみつき 連続: 1発ごとに ねらって 前へ 出る。さいごは おそい 大技
+      const L = soulCombo(m);
+      let busy = false;
+      for (let k = 0; k < L.length; k++) {
+        const h = L[k];
+        if (t >= h.at - h.lead && soulBit(A, k * 2)) {
+          A.dir = Math.atan2(p.z - m.z, p.x - m.x);
+          m.face = A.dir;
+          const cx = h.kind === 'slam' ? m.x + Math.cos(A.dir) * (2.2 + h.step) : m.x + Math.cos(A.dir) * h.step;
+          const cz = h.kind === 'slam' ? m.z + Math.sin(A.dir) * (2.2 + h.step) : m.z + Math.sin(A.dir) * h.step;
+          if (h.kind === 'slam') soulWarn(s, m, 'circle', cx, cz, 0, h.r, h.lead);
+          else if (h.kind === 'spin') soulWarn(s, m, 'circle', m.x, m.z, 0, h.r, h.lead);
+          else soulWarn(s, m, 'arc', cx, cz, A.dir, h.r, h.lead, h.arc);
+          soulPose(m, h.lead);
+        }
+        if (t >= h.at - h.lead && t < h.at) {
+          busy = true;
+          m.face = A.dir;
+          moveBy(s, m, (Math.cos(A.dir) * h.step * dt) / h.lead, (Math.sin(A.dir) * h.step * dt) / h.lead, R);
+        }
+        if (t >= h.at && soulBit(A, k * 2 + 1)) {
+          m.struck = true;
+          if (h.kind === 'slam') {
+            const cx = m.x + Math.cos(A.dir) * 2.2;
+            const cz = m.z + Math.sin(A.dir) * 2.2;
+            s.events.push({ kind: 'mobFx', style: 'press', x: cx, z: cz, dir: 0, r: h.r, arc: Math.PI, mob: m.mobKind });
+            s.events.push({ kind: 'mobFx', style: 'quake', x: cx, z: cz, dir: 0, r: h.r + 1, arc: Math.PI, mob: m.mobKind });
+            if (Math.hypot(p.x - cx, p.z - cz) < h.r + ADV.player.r) hit(h.mul);
+          } else if (h.kind === 'spin') {
+            s.events.push({ kind: 'mobFx', style: 'spintick', x: m.x, z: m.z, dir: 0, r: h.r, arc: Math.PI, mob: m.mobKind });
+            if (d < h.r + ADV.player.r) hit(h.mul);
+          } else {
+            s.events.push({ kind: 'mobFx', style: 'club', x: m.x, z: m.z, dir: A.dir, r: h.r, arc: h.arc, mob: m.mobKind });
+            if (soulInArc(p, m.x, m.z, A.dir, h.r, h.arc)) hit(h.mul);
+          }
+        }
+      }
+      if (!busy && !(m.act === 'attack' && m.actT < 1.2)) m.act = 'free';
+      // さいごの 技の あと 少し すき
+      if (t > L[L.length - 1].at + (A.mv === 'slash3' ? 0.65 : 0.9)) soulEnd(s, m);
+      return;
+    }
+    case 'mirrorRing': {
+      // C 鏡の 輪: 自分を 鏡で かこむ → 1枚ずつ まん中へ ビーム(輪の 外へ 出れば よけられる)
+      const N = 6;
+      const lead = 0.55 * W;
+      if (soulBit(A, 0)) {
+        A.pts = [];
+        const a0 = s.rng() * Math.PI * 2;
+        for (let k = 0; k < N; k++) {
+          const a = a0 + (k * Math.PI * 2) / N;
+          const x = p.x + Math.cos(a) * 4.5;
+          const z = p.z + Math.sin(a) * 4.5;
+          A.pts.push({ x, z, dir: a + Math.PI });
+          s.events.push({ kind: 'mobFx', style: 'mirror', x, z, dir: a + Math.PI, r: 0.9 + N * 0.35 + 0.3, arc: 0 });
+        }
+        soulPose(m, 0.6);
+      }
+      m.face = g;
+      A.pts!.forEach((q, k) => {
+        const at = (0.9 + k * 0.35) * W;
+        if (t >= at - lead && soulBit(A, 1 + k * 2)) soulWarn(s, m, 'line', q.x, q.z, q.dir, 9, lead, 0, 1.2);
+        if (t >= at && soulBit(A, 2 + k * 2)) {
+          s.events.push({ kind: 'mobFx', style: 'soulLine', x: q.x, z: q.z, dir: q.dir, r: 9, arc: 1.2, mob: m.mobKind });
+          if (soulInLine(p, q.x, q.z, q.dir, 9, 1.2)) hit(0.9);
+        }
+      });
+      if (t > (0.9 + N * 0.35 + 0.4) * W) soulEnd(s, m);
+      return;
+    }
+    case 'cloneRush': {
+      // D 分身の 一斉攻撃: 4か所から いっせいに 突っこむ。本物だけ 足もとに 影
+      const T0 = 0.9 * W;
+      const T1 = T0 + 0.45;
+      if (soulBit(A, 0)) {
+        const a0 = Math.atan2(m.z - p.z, m.x - p.x);
+        const spots: { x: number; z: number }[] = [];
+        for (let k = 0; k < 4; k++) {
+          const a = a0 + (k * Math.PI) / 2;
+          let rr = 5;
+          while (rr > 2 && !fits(s.floor, p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr, R)) rr -= 0.5;
+          spots.push({ x: p.x + Math.cos(a) * rr, z: p.z + Math.sin(a) * rr });
+        }
+        const me = Math.floor(s.rng() * 4);
+        const room = s.mobRoom[s.mobs.indexOf(m)];
+        A.ids = [];
+        A.pts = [];
+        spots.forEach((q, k) => {
+          const dir = Math.atan2(p.z - q.z, p.x - q.x);
+          let who: Actor = m;
+          if (k !== me) {
+            const c = actor(Math.max(...s.mobs.map((o) => o.id)) + 1, q.x, q.z);
+            const S = MOB_KINDS.kagamic;
+            c.mobKind = 'kagamic';
+            c.maxHp = c.hp = Math.round(ADV.mob.hp * S.hp * 0.6 * (1 + (s.floorNo - 1) * ADV.grow.hp));
+            c.atk = m.atk * 0.55;
+            c.tough = ADV.grow.tough * s.floorNo;
+            c.speed = S.speed;
+            c.awake = true;
+            c.rushClone = true;
+            c.face = dir;
+            s.mobs.push(c);
+            s.mobRoom.push(room);
+            A.ids!.push(c.id);
+            who = c;
+          } else {
+            m.x = q.x;
+            m.z = q.z;
+            m.face = dir;
+          }
+          A.pts!.push({ x: q.x, z: q.z, dir });
+          s.events.push({ kind: 'mobFx', style: 'blink', x: q.x, z: q.z, dir: 0, r: 1.6, arc: 0 });
+          soulWarn(s, m, 'line', q.x, q.z, dir, 10, T0, 0, 1.3);
+          who.face = dir;
+        });
+        soulPose(m, T0);
+      }
+      const all = [m, ...(A.ids ?? []).map((id) => s.mobs.find((o) => o.id === id)).filter((o): o is Actor => !!o && o.act !== 'dead')];
+      if (t >= T0 && t < T1) {
+        m.struck = true;
+        for (const c of all) {
+          const k = c === m ? -1 : A.ids!.indexOf(c.id);
+          const dir = c.face;
+          const v = 10 / 0.45;
+          moveBy(s, c, Math.cos(dir) * v * dt, Math.sin(dir) * v * dt, mobR(c));
+          const bit = 8 + (k < 0 ? 0 : k + 1);
+          if (Math.hypot(p.x - c.x, p.z - c.z) < mobR(c) + ADV.player.r + 0.3 && soulBit(A, bit)) damage(s, c, p, c === m ? 1.1 : 0.6);
+        }
+      }
+      if (t >= T1 + 0.5) soulEnd(s, m);
+      return;
+    }
+    case 'leap':
+    case 'stomp': {
+      // G 跳びかかり・O 踏みつけ: しゃがむ → 跳ぶ → 自分の 場所に 落ちる(衝撃波)→ すき
+      const big = A.mv === 'stomp';
+      const T0 = 0.35 * W;
+      const T1 = T0 + 0.8 * W;
+      const r = big ? 3.2 : 2.6;
+      const ring = big ? 6.5 : 4.5;
+      if (t < T0) m.face = g;
+      if (t >= T0 && soulBit(A, 0)) {
+        A.x = p.x;
+        A.z = p.z;
+        if (!fits(s.floor, A.x, A.z, R)) {
+          A.x = m.x;
+          A.z = m.z;
+        }
+        A.sx = m.x;
+        A.sz = m.z;
+        soulWarn(s, m, 'circle', A.x, A.z, 0, r, T1 - T0);
+        soulWarn(s, m, 'ring', A.x, A.z, 0, ring, T1 - T0);
+        soulPose(m, T1 - T0);
+      }
+      if (t >= T0 && t < T1) {
+        const k = (t - T0) / (T1 - T0);
+        m.x = A.sx! + (A.x - A.sx!) * k;
+        m.z = A.sz! + (A.z - A.sz!) * k;
+        m.airY = Math.sin(Math.PI * k) * (big ? 5 : 4);
+        m.face = Math.atan2(A.z - A.sz!, A.x - A.sx!);
+      }
+      if (t >= T1 && soulBit(A, 1)) {
+        m.x = A.x;
+        m.z = A.z;
+        m.airY = 0;
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'press', x: m.x, z: m.z, dir: 0, r, arc: Math.PI, mob: m.mobKind });
+        s.events.push({ kind: 'mobFx', style: 'quake', x: m.x, z: m.z, dir: 0, r: ring, arc: Math.PI, mob: m.mobKind });
+        mobHitsProps(s, m.x, m.z, r, true);
+        const dd = Math.hypot(p.x - m.x, p.z - m.z);
+        if (dd < r + ADV.player.r) hit(big ? 1.6 : 1.4);
+        else if (dd < ring + ADV.player.r) hit(big ? 0.6 : 0.5);
+      }
+      if (t >= T1 + (big ? 1.1 : 0.95)) soulEnd(s, m);
+      return;
+    }
+    case 'thrust': {
+      // H 下がって 突き
+      const T0 = 0.4;
+      const T1 = T0 + 0.55 * W;
+      if (t < T0) {
+        m.face = g;
+        moveBy(s, m, -Math.cos(g) * 7 * dt, -Math.sin(g) * 7 * dt, R);
+      }
+      if (t >= T0 && soulBit(A, 0)) {
+        A.dir = m.face = Math.atan2(p.z - m.z, p.x - m.x);
+        A.len = Math.max(1, wallDist(s, m.x, m.z, A.dir, 9) - 0.6);
+        soulWarn(s, m, 'line', m.x, m.z, A.dir, A.len, T1 - T0, 0, 1.6);
+        soulPose(m, T1 - T0);
+      }
+      if (t >= T1 && t < T1 + 0.3) {
+        m.struck = true;
+        m.face = A.dir;
+        const v = A.len! / 0.3;
+        moveBy(s, m, Math.cos(A.dir) * v * dt, Math.sin(A.dir) * v * dt, R);
+        if (Math.hypot(p.x - m.x, p.z - m.z) < R + ADV.player.r + 0.6 && soulBit(A, 1)) hit(1.3);
+        if (soulBit(A, 2)) s.events.push({ kind: 'mobFx', style: 'soulLine', x: m.x, z: m.z, dir: A.dir, r: A.len!, arc: 1.6, mob: m.mobKind });
+      }
+      if (t >= T1 + 1.1) soulEnd(s, m);
+      return;
+    }
+    case 'tail': {
+      // K しっぽ 回転: まわり 全部(うしろも)。怒ると 2回
+      const n = soulRage(m) ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const at = (0.75 + k * 0.65) * W;
+        const lead = k ? 0.45 * W : 0.75 * W;
+        if (t >= at - lead && soulBit(A, k * 2)) {
+          soulWarn(s, m, 'circle', m.x, m.z, 0, 4.4, lead);
+          soulPose(m, lead);
+        }
+        if (t >= at && soulBit(A, k * 2 + 1)) {
+          m.struck = true;
+          s.events.push({ kind: 'mobFx', style: 'spintick', x: m.x, z: m.z, dir: 0, r: 4.4, arc: Math.PI, mob: m.mobKind });
+          if (d < 4.4 + ADV.player.r) hit(1.2);
+        }
+      }
+      if (t >= (0.75 + (n - 1) * 0.65) * W + 0.7) soulEnd(s, m);
+      return;
+    }
+    case 'charge': {
+      // L 突進: 壁に ぶつかると しばらく ふらふら(攻撃の チャンス)
+      const T0 = 0.8 * W;
+      if (t < T0) m.face = g;
+      if (soulBit(A, 0)) {
+        A.dir = g;
+        const wd = wallDist(s, m.x, m.z, g, 14);
+        A.wall = wd < 14;
+        A.len = Math.max(1, wd - R);
+        soulWarn(s, m, 'line', m.x, m.z, g, A.len + R, T0, 0, 2.6);
+        soulPose(m, T0);
+      }
+      if (t < T0) A.dir = m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        // ため の 間に 向きを 合わせ なおす(さいごの 向きで 走る)
+        const wd = wallDist(s, m.x, m.z, A.dir, 14);
+        A.wall = wd < 14;
+        A.len = Math.max(1, wd - R);
+        A.sx = m.x;
+        A.sz = m.z;
+      }
+      if (t >= T0 && !(A.f & (1 << 3))) {
+        m.struck = true;
+        m.face = A.dir;
+        const ox = m.x;
+        const oz = m.z;
+        moveBy(s, m, Math.cos(A.dir) * 15 * dt, Math.sin(A.dir) * 15 * dt, R);
+        if (Math.hypot(p.x - m.x, p.z - m.z) < R + ADV.player.r + 0.4 && soulBit(A, 2)) hit(1.5);
+        const went = Math.hypot(m.x - A.sx!, m.z - A.sz!);
+        const stuck = Math.hypot(m.x - ox, m.z - oz) < 15 * dt * 0.3;
+        if (went >= A.len! || stuck) {
+          A.f |= 1 << 3;
+          if (A.wall || stuck) {
+            // 壁に ぶつかった: ふらふら
+            s.events.push({ kind: 'mobFx', style: 'press', x: m.x + Math.cos(A.dir) * R, z: m.z + Math.sin(A.dir) * R, dir: 0, r: 2.4, arc: Math.PI, mob: m.mobKind });
+            s.events.push({ kind: 'mobFx', style: 'bind', x: m.x, z: m.z, dir: 0, r: 1.6, arc: 0 });
+            m.stunUntil = s.t + 2.5;
+          }
+          soulEnd(s, m);
+        }
+      }
+      if (t > T0 + 2) soulEnd(s, m);
+      return;
+    }
+    case 'roar': {
+      // M 咆哮: 近くに いると はじきとばす
+      const T0 = 0.7 * W;
+      if (soulBit(A, 0)) {
+        soulWarn(s, m, 'ring', m.x, m.z, 0, 6, T0);
+        soulPose(m, T0);
+      }
+      m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'roar', x: m.x, z: m.z, dir: 0, r: 6, arc: 0, mob: m.mobKind });
+        if (d < 6 + ADV.player.r && (s.dodgeUntil ?? 0) <= s.t) {
+          hit(0.3);
+          for (let k = 0; k < 12; k++) moveBy(s, p, Math.cos(g) * 0.3, Math.sin(g) * 0.3, ADV.player.r);
+        }
+      }
+      if (t >= T0 + 0.8) soulEnd(s, m);
+      return;
+    }
+    case 'breath': {
+      // N 火の 息: 右から 左へ なぎはらう
+      const T0 = 0.7 * W;
+      const T1 = T0 + 1.2;
+      if (soulBit(A, 0)) {
+        A.dir = g;
+        soulWarn(s, m, 'arc', m.x, m.z, g, 6.5, T0, 1.1);
+        soulPose(m, T0);
+      }
+      if (t >= T0 && t < T1) {
+        m.struck = true;
+        const k = (t - T0) / (T1 - T0);
+        const a = A.dir + 1.0 - 2.0 * k;
+        m.face = a;
+        if (t >= (A.next ?? 0)) {
+          A.next = t + 0.12;
+          for (const rr of [2, 3.8, 5.6]) s.events.push({ kind: 'mobFx', style: 'fireburst', x: m.x + Math.cos(a) * rr, z: m.z + Math.sin(a) * rr, dir: a, r: 1, arc: 0 });
+          const pa = Math.atan2(p.z - m.z, p.x - m.x);
+          if (d < 6.5 + ADV.player.r && Math.abs(angDiff(pa, a)) < 0.32 && t >= (A.len ?? 0)) {
+            A.len = t + 0.3;
+            hit(0.4);
+          }
+        }
+      }
+      if (t >= T1 + 0.6) soulEnd(s, m);
+      return;
+    }
+  }
+}
+
 /** 2026-12-15 ミラーゴースト: いま 光って いるか(体の 番号で ずらす) */
 export function mirrorOn(s: Pick<AdvState, 't'>, m: Actor): boolean {
   const R = mobSpec(m).reflect;
@@ -5151,6 +5738,9 @@ export function maouChange(s: AdvState, m: Actor): void {
   m.atk *= MOB_KINDS.maou2.atk / MOB_KINDS.maou.atk;
   m.mobKind = 'maou2';
   m.bossStep = 0;
+  m.soul = undefined;
+  m.airY = 0;
+  m.soulNext = s.t + 2.2;
   m.act = 'free';
   m.actT = 0;
   m.hop = undefined;

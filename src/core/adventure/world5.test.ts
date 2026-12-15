@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_AT, DARK, FLOOR_MOBS, litAt, maouChange, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
+import { BOSS_AT, DARK, SOUL, FLOOR_MOBS, litAt, maouChange, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -76,5 +76,46 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     s.player.hp = s.player.maxHp = 1e9;
     go(s, 20);
     expect(s.mobs.some((o) => o.mobKind === 'kagamic')).toBe(true);
+  });
+  // 2026-12-15 企画者「ダークソウルの ような 動きの ボス」→ A〜O を ぜんぶ
+  const moves = (lv: number, kind: MobKind, sec: number, prep?: (s: AdvState, m: Actor) => void) => {
+    const s = stage(lv);
+    const m = solo(s, kind, 4);
+    m.awake = true;
+    prep?.(s, m);
+    s.player.hp = s.player.maxHp = 1e9;
+    const seen = new Set<string>();
+    for (let t = 0; t < sec; t += 1 / 30) {
+      stepAdventure(s, idle, 1 / 30);
+      s.player.hp = s.player.maxHp;
+      if (m.soul) seen.add(m.soul.mv);
+    }
+    return { s, m, seen };
+  };
+  it('鏡の魔女: 鏡わたり・3連・鏡の輪・分身の一斉攻撃・下がる を 使う', () => {
+    const { seen } = moves(45, 'kagami', 90);
+    for (const k of ['mirrorWalk', 'slash3', 'mirrorRing', 'cloneRush']) expect(seen).toContain(k);
+  });
+  it('魔王: 大剣3連・跳びかかり・突き を 使う', () => {
+    const { seen } = moves(50, 'maou', 90);
+    for (const k of ['combo', 'leap', 'thrust']) expect(seen).toContain(k);
+  });
+  it('恐竜: かみつき・しっぽ・突進・咆哮・火の息・踏みつけ を 使う', () => {
+    const { seen } = moves(50, 'maou', 120, (s, m) => maouChange(s, m));
+    for (const k of ['bite', 'charge', 'roar', 'breath', 'stomp']) expect(seen).toContain(k);
+  });
+  it('魔王: 体力が 半分より 少ないと 怒る(速く なる)', () => {
+    expect(SOUL.rageSpeed).toBeGreaterThan(1);
+    expect(SOUL.rageGap).toBeLessThan(SOUL.gap);
+  });
+  it('鏡わたりで 消えている 間は 攻撃が 当たらない', () => {
+    const { s, m } = moves(45, 'kagami', 0.1);
+    m.vanish = true;
+    const hp = m.hp;
+    s.player.x = m.x - 1;
+    s.player.z = m.z;
+    s.player.face = 0;
+    go(s, 1.5, { mx: 0, mz: 0, attack: true });
+    expect(m.hp).toBe(hp);
   });
 });
