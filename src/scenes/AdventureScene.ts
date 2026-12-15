@@ -203,7 +203,7 @@ const CSS = `
 /** 確認用ページかどうか(MONZ RUMBLE から 入った) */
 const isPreview = () => ['Battle3D', 'RumbleMode', 'Adventure'].includes((window as { __MONZ_START?: string }).__MONZ_START ?? '');
 /** 確認用: ためす レベルと 型 */
-const advDev: { level: number; type: string; species: string | null; w3?: boolean; w4?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
+const advDev: { level: number; type: string; species: string | null; w3?: boolean; w4?: boolean; w5?: boolean; open?: boolean } = { level: 1, type: 'power', species: null };
 const DEV_SPECIES = ['bunk', 'mofu', 'zipp', 'puni', 'klak', 'riot', 'snek', 'grit', 'vybe', 'shellz', 'crownie'];
 const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70, 100]; // 2026-12-15 企画者「確認で 100LV なれる ように」
 /**
@@ -528,7 +528,7 @@ export class AdventureScene extends Phaser.Scene {
       `<div class="mates"></div><div class="top"><button class="back">◀ もどる</button><div class="me"><div class="nm">${me.name}　Lv.${this.level}　<b style="color:#ffd23a">${this.state.place ? '' : `STAGE ${advRun.floor}`}</b></div><div class="bar"><i></i></div><div class="num"><span class="buffs" style="float:left;line-height:13px"></span><span class="hpn"></span></div></div><div class="goal"></div><button class="stampBtn">スタンプ</button><button class="bagBtn">持ち物&amp;技</button></div><div class="stampPal">${STAMPS.map((st, i) => (st.file ? `<button data-i="${i}" class="img"><img src="${assetUrl(st.file)}" alt="${st.text}"></button>` : `<button data-i="${i}" style="color:${st.color};text-shadow:0 0 2px #16101c,0 0 2px #16101c">${st.text}</button>`)).join('')}</div>
        <button class="back advSet" style="position:absolute;z-index:6;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 68px);font-size:12px;padding:5px 9px;opacity:.85">⚙ 設定</button>
        ${this.dexOn() ? '<button class="back advDex" style="position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 96px);font-size:12px;padding:5px 9px;opacity:.85">📖 図鑑</button>' : ''}
-       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 68px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
+       ${isPreview() ? `<div class="dev" style="position:absolute;z-index:5;left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 68px);right:calc(env(safe-area-inset-right) + 140px);display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start"><button class="back devTog" style="font-size:12px;padding:5px 9px">確認 ${advDev.open ? '▲' : '▼'}</button><button class="back devLv">確認 Lv.${advDev.level}</button><button class="back devTy">型：${STAT_LABELS[advDev.type as StatKey]}</button><button class="back devFl">確認 ST${advRun.floor}</button><button class="back devW3">${advDev.w3 ? 'W3 ためし ON' : 'W3 ためし'}</button><button class="back devW4">${advDev.w4 ? 'W4 ためし ON' : 'W4 ためし'}</button><button class="back devW5">${advDev.w5 ? 'W5 ためし ON' : 'W5 ためし'}</button><button class="back devSp">${rpgTest() ? `${rpgSp().toUpperCase()}（${roleLabel(roleSp())}）` : (advDev.species ?? '自分').toUpperCase()}</button>${rpgTest() ? `<button class="back devPx">見た目：${rpgPixel.on ? 'ドット' : '3D'}</button><button class="back devEco">省エネ：${ecoMode.on ? 'ON' : 'OFF'}</button><button class="back devFps">30コマ：${fps30.on ? 'ON' : 'OFF'}</button><button class="back devPr">細かさ：${devPixel.r}</button><button class="back devWr">ブキ ${this.state.gear.weapon?.rank ?? '-'}</button><button class="back devWn">${this.state.gear.weapon?.name ?? '-'}</button><button class="back devHd">頭：${this.state.gear.head?.name ?? 'なし'}</button><button class="back devBd">体：${this.state.gear.armor?.name ?? 'なし'}</button>` : ''}</div>` : ''}
        <div class="stickZone"><div class="stickBase"><div class="stickKnob"></div></div></div>
        <div class="stickHint">ここを<br>さわって<br>うごかす</div>
        <button class="atk">こうげき</button>
@@ -784,10 +784,22 @@ export class AdventureScene extends Phaser.Scene {
         }
         this.scene.restart();
       });
+      // 2026-12-15 確認用: ワールド5(闇の 魔王の城・ステージ 41〜50)へ
+      root.querySelector('.devW5')?.addEventListener('click', () => {
+        advDev.w5 = !advDev.w5;
+        if (advDev.w5) {
+          advDev.w4 = false;
+          advRun.floor = ALLEY_TOP * 4 + 1;
+          advRun.carry = null;
+          advPlace.kind = 'dungeon';
+          advPlace.from = '';
+        }
+        this.scene.restart();
+      });
       $('.devFl').addEventListener('click', () => {
         // 2026-12-02 確認用: ワールド2(ステージ 11〜20)も
         // 街に いる 時は 1つめを 押すと その ステージへ(街の 外へ)
-        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (advDev.w4 ? ALLEY_TOP * 4 : advDev.w3 ? ALLEY_TOP * 3 : OPEN_TOP)) + 1; // W3 ためし の 時は 30 まで・W4 ためし の 時は 40 まで
+        if (advPlace.kind === 'dungeon') advRun.floor = (advRun.floor % (advDev.w5 ? ALLEY_TOP * 5 : advDev.w4 ? ALLEY_TOP * 4 : advDev.w3 ? ALLEY_TOP * 3 : OPEN_TOP)) + 1; // W3 ためし の 時は 30 まで・W4 ためし の 時は 40 まで
         advRun.carry = null;
         advPlace.kind = 'dungeon';
         advPlace.from = '';

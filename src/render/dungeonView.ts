@@ -15,7 +15,7 @@ import { CELL, CRUMB, FIELD_PROPS, PIT, WALL } from '../core/adventure/dungeon';
 import { getTech } from '../core/battle3d/techTable';
 import { USE_ART } from '../core/rpg/gearInfo';
 import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_ICON, HEAD_MODEL, HEAD_DROP, HEAD_LINING, GLOVE_MODEL, isBow, isStaff, isGachaWeapon, isGlove, WEAPON_LIST, WEAPON_MODEL, WEAPON_MODEL_LEN, WEAPON_STYLE } from '../core/rpg/roles';
-import { ADV, ALLEY_TOP, CASTLE, TAME, isBoss, isCastle, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
+import { ADV, ALLEY_TOP, CASTLE, DARK, TAME, isBoss, isCastle, isDark, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 
@@ -1646,6 +1646,17 @@ const MOB_ART: Record<string, { file: string; h: number; fly: boolean }> = {
   garg_r: { file: 'assets/adventure/mob_garg_r.webp', h: 3.6, fly: true },
   garg_b: { file: 'assets/adventure/mob_garg_b.webp', h: 3.6, fly: true },
   raiwashi: { file: 'assets/adventure/mob_raiwashi.webp', h: 4.6, fly: true },
+  // ワールド5(2026-12-15 企画者の 絵)。大きさ【仮】
+  kageboshi: { file: 'assets/adventure/mob_kageboshi.webp', h: 1.6, fly: true },
+  rosoku: { file: 'assets/adventure/mob_rosoku.webp', h: 1.6, fly: false },
+  kanoke: { file: 'assets/adventure/mob_kanoke.webp', h: 1.7, fly: false },
+  kusari: { file: 'assets/adventure/mob_kusari.webp', h: 1.6, fly: false },
+  kasegolem: { file: 'assets/adventure/mob_kasegolem.webp', h: 2.2, fly: false },
+  mirror: { file: 'assets/adventure/mob_mirror.webp', h: 1.5, fly: true },
+  nabe: { file: 'assets/adventure/mob_nabe.webp', h: 1.7, fly: false },
+  kamakiri: { file: 'assets/adventure/mob_kamakiri.webp', h: 1.9, fly: false },
+  karakasa: { file: 'assets/adventure/mob_karakasa.webp', h: 1.6, fly: true },
+  kinkagi: { file: 'assets/adventure/mob_kinkagi.webp', h: 1.4, fly: false },
 };
 /** 【仮】絵が とどくまでの 仮の 形(色・大きさ・形) */
 const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | 'flat' | 'can' | 'block' | 'cap'; ghost?: boolean }> = {
@@ -1701,6 +1712,20 @@ const MOB_LOOK: Record<MobKind, { color: number; size: number; shape: 'ball' | '
   garg_r: { color: 0xa0a0a8, size: 2.2, shape: 'block' },
   garg_b: { color: 0xa0a0a8, size: 2.2, shape: 'block' },
   raiwashi: { color: 0x2a2a6a, size: 2.6, shape: 'ball' },
+  kageboshi: { color: 0x2a1a3a, size: 0.85, shape: 'cap', ghost: true },
+  rosoku: { color: 0xf0e8d8, size: 0.85, shape: 'can' },
+  kanoke: { color: 0x6a3a8a, size: 1.0, shape: 'block' },
+  kusari: { color: 0x6a1a2a, size: 0.85, shape: 'ball' },
+  kasegolem: { color: 0x8a8a90, size: 1.3, shape: 'block' },
+  mirror: { color: 0xc8b8ff, size: 0.8, shape: 'flat' },
+  nabe: { color: 0x3a3a3a, size: 1.0, shape: 'can' },
+  kamakiri: { color: 0x7a3a9a, size: 1.0, shape: 'cap' },
+  karakasa: { color: 0x9a3ab0, size: 0.85, shape: 'cap' },
+  kinkagi: { color: 0xffd23a, size: 0.7, shape: 'ball' },
+  kagami: { color: 0xb8a8e8, size: 2.0, shape: 'cap' },
+  kagamic: { color: 0xb8a8e8, size: 2.0, shape: 'cap', ghost: true },
+  maou: { color: 0x2a1a1a, size: 2.4, shape: 'block' },
+  maou2: { color: 0x2a1a1a, size: 3.0, shape: 'block' },
 };
 
 class MobView {
@@ -2095,6 +2120,11 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   koryu: { file: 'assets/rpg/boss_koryu.glb', h: 4.2 },
   // ワールド4(2026-12-14 企画者「40F の ボスは 3D に しよう」。Tripo・骨 あり)。高さ【仮】
   raiwashi: { file: 'assets/rpg/boss_raiwashi.glb', h: 5.0 },
+  // ワールド5(2026-12-15 企画者「中ボスと ラスボスは 3D」。Tripo・骨 なし)。分身も 同じ 3D(少し すける)。高さ【仮】
+  kagami: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
+  kagamic: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
+  maou: { file: 'assets/rpg/boss_maou.glb', h: 4.8 },
+  maou2: { file: 'assets/rpg/boss_maou2.glb', h: 6.2 },
 };
 
 export class DungeonView {
@@ -2178,7 +2208,7 @@ export class DungeonView {
     this.burst(x, z, 0x5ae06a, 8);
   }
   /** 3D の ボス(敵の 番号 → 体と 動かす 人形) */
-  private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon }>();
+  private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon; kind?: string }>();
   private mobs: MobView[] = [];
   private mobTex = new Map<string, MobArt>();
   private moon!: THREE.DirectionalLight;
@@ -2192,6 +2222,10 @@ export class DungeonView {
   private sea = false;
   /** 2026-12-07 ワールド4(天空の城) */
   private sky = false;
+  /** 2026-12-15 ワールド5(闇の 魔王の城): 暗やみ(上に かぶせる 黒い 板。明るい 所だけ 穴)と ロウソク台 */
+  private dark = false;
+  private darkMat: THREE.ShaderMaterial | null = null;
+  private candleObjs: { flame: THREE.Mesh; glow: THREE.Mesh; lit: boolean }[] = [];
   /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
   private crumbObjs = new Map<number, THREE.Mesh>();
   private w4Texs = new Map<string, THREE.Texture>();
@@ -2352,9 +2386,10 @@ export class DungeonView {
     const town = s.place === 'town' || (!s.place && isField(s.floorNo));
     this.field = !s.place && isField(s.floorNo);
     this.sky = !s.place && isCastle(s.floorNo);
+    this.dark = !s.place && isDark(s.floorNo);
     this.sea = !s.place && s.floorNo > ALLEY_TOP * 2 && !this.sky;
     // ワールド2 は 地図の 外を 森の 色に。ワールド4 は 空
-    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : this.sky ? 0x7ec4f4 : this.sea ? 0x0a2a4a : 0x0b0712);
+    this.scene.background = new THREE.Color(this.field ? 0x2f6a2a : town ? 0x9ad8ff : this.dark ? 0x07040c : this.sky ? 0x7ec4f4 : this.sea ? 0x0a2a4a : 0x0b0712);
     
     // 2026-11-07 企画者「もっと 2D 感」→ 光は 平らに(明るさの むらを なくす)。床は 光の 当たらない 絵の タイル
     // 2026-11-26 企画者「暗すぎて あんまり 見えない」→ あかりを 強く・床と 壁の 絵を 明るく
@@ -4273,7 +4308,7 @@ export class DungeonView {
       rig.useModel(o, B.h, 0, true, 1, 'auto');
       this.scene.add(rig.root);
       v.hidden = true;
-      this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0] });
+      this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0], kind: B.file });
     });
   }
   /** 2026-12-03 オンライン: 仲間を 出す・動かす(自分と 同じ 体・装備。動きは 送られて きた 場所へ なめらかに) */
@@ -4567,9 +4602,73 @@ export class DungeonView {
   }
 
   /** 1フレーム 描く */
+  /** 2026-12-15 ワールド5: 暗やみの 板と ロウソク台を 作る */
+  private buildDark(s: AdvState): void {
+    const W = s.floor.w * CELL;
+    const H = s.floor.h * CELL;
+    const N = 24;
+    this.darkMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { uL: { value: Array.from({ length: N }, () => new THREE.Vector3(0, 0, 0)) }, uN: { value: 0 }, uDir: { value: new THREE.Vector3(0, -1, 0) } },
+      vertexShader: `uniform vec3 uDir; varying vec2 vF; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vF = w.xz - uDir.xz * (w.y / uDir.y); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform vec3 uL[${N}]; uniform int uN; varying vec2 vF; void main(){ float a = 0.88; for (int i = 0; i < ${N}; i++) { if (i >= uN) break; float d = distance(vF, uL[i].xy); a = min(a, 0.88 * smoothstep(uL[i].z * 0.55, uL[i].z, d)); } gl_FragColor = vec4(0.02, 0.0, 0.05, a); }`,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(W + 80, H + 80), this.darkMat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(W / 2, 7.5, H / 2);
+    plane.renderOrder = 15;
+    plane.frustumCulled = false;
+    this.scene.add(plane);
+    const stick = new THREE.MeshToonMaterial({ color: 0x5a4a3a, gradientMap: this.grad });
+    const wax = new THREE.MeshToonMaterial({ color: 0xf4ecd8, gradientMap: this.grad });
+    for (const c of s.candles ?? []) {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.3, 8), stick);
+      pole.position.y = 0.65;
+      const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.1, 10), stick);
+      dish.position.y = 1.32;
+      const cdl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.35, 8), wax);
+      cdl.position.y = 1.55;
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb030 }));
+      flame.scale.set(1, 1.7, 1);
+      flame.position.y = 1.9;
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 20), new THREE.MeshBasicMaterial({ color: 0xff9a30, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = 0.05;
+      g.add(pole, dish, cdl, flame, glow);
+      g.position.set(c.x, 0, c.z);
+      this.scene.add(g);
+      flame.visible = glow.visible = c.lit;
+      this.candleObjs.push({ flame, glow, lit: c.lit });
+    }
+  }
+  /** 暗やみの 穴(自分の まわり・火の ついた 部屋)を 毎回 合わせる */
+  private darkStep(s: AdvState, now: number): void {
+    if (!this.darkMat) this.buildDark(s);
+    const U = this.darkMat!.uniforms;
+    const L = U.uL.value as THREE.Vector3[];
+    let n = 0;
+    L[n++].set(s.player.x, s.player.z, DARK.see);
+    const seen = new Set<string>();
+    (s.candles ?? []).forEach((c, i) => {
+      const o = this.candleObjs[i];
+      if (o && c.lit !== o.lit) o.lit = o.flame.visible = o.glow.visible = c.lit;
+      if (o?.lit) o.flame.scale.set(1 + Math.sin(now * 13 + i) * 0.12, 1.7 + Math.sin(now * 9 + i) * 0.25, 1);
+      const k = `${c.lx},${c.lz}`;
+      if (!c.lit || seen.has(k) || n >= L.length) return;
+      seen.add(k);
+      L[n++].set(c.lx, c.lz, c.lr);
+    });
+    U.uN.value = n;
+    this.camera.getWorldDirection(U.uDir.value as THREE.Vector3);
+  }
+
   render(s: AdvState, events: AdvEvent[], dt: number): void {
     const now = performance.now() / 1000;
     const p = s.player;
+    if (this.dark) this.darkStep(s, now);
     if (this.stampObjs.length) this.stampStep(s, dt);
     if (this.rumorBub?.visible && this.rumorBub.parent) this.rumorBub.position.y = 2.75 + Math.abs(Math.sin(now * 3)) * 0.15;
     // 2026-12-01 持ち物から 落とした 物(ボタンで 落とすと 知らせが 次の 歩みで 消える)→ 床の 物と 絵を 毎回 あわせる
@@ -4700,6 +4799,15 @@ export class DungeonView {
       else if (e.kind === 'mobFx' && (e.style === 'boltburst' || (e.style === 'smash' && e.mob === 'raiwashi'))) this.thunderHit(e.x, e.z, e.r);
       // ツムジの 吸いよせ: 水色の 風の 輪が ちぢむ
       else if (e.kind === 'mobFx' && e.style === 'pull') this.fxGround('ring', 0x9ae0ff, e.x, e.z, 3.2, 0.45, 0.45);
+      // 2026-12-15 ワールド5: ロウソク台に 火が ついた・魔王の 変身
+      else if (e.kind === 'mobFx' && e.style === 'candle') {
+        this.groundRing(e.x, e.z, 1.2, 0xffb040, 0.6, 0.1);
+        for (let i = 0; i < 6; i++) this.fxBill('spark', 0xffc060, e.x + (Math.random() - 0.5), 1.6 + Math.random(), e.z + (Math.random() - 0.5), 0.5, 0.5, 0.4);
+      } else if (e.kind === 'mobFx' && e.style === 'transform') {
+        this.shake = Math.max(this.shake, 0.8);
+        this.groundRing(e.x, e.z, 5, 0xb04aff, 1.0, 0.3);
+        for (let i = 0; i < 14; i++) this.fxBill('spark', i % 2 ? 0xb04aff : 0xff3a3a, e.x + (Math.random() - 0.5) * 4, Math.random() * 5, e.z + (Math.random() - 0.5) * 4, 0.9, 0.9, 0.5);
+      }
       // ハタオバケの 巻きつき
       else if (e.kind === 'mobFx' && e.style === 'bind') {
         this.groundRing(e.x, e.z, 0.9, 0x3a5aff, 0.8, 0.15);
@@ -5180,6 +5288,15 @@ export class DungeonView {
     for (const [id, b] of this.bossRigs) {
       const m = s.mobs.find((x) => x.id === id);
       if (!m) continue;
+      // 2026-12-15 魔王の 変身: 3D を 入れかえる
+      const want = BOSS_MODEL[m.mobKind ?? '']?.file;
+      if (want && b.kind && want !== b.kind) {
+        this.scene.remove(b.rig.root);
+        this.bossRigs.delete(id);
+        const i = s.mobs.indexOf(m);
+        if (i >= 0 && this.mobs[i]) this.bossModel(m, this.mobs[i]);
+        continue;
+      }
       const f = b.f;
       f.x = m.x;
       f.z = m.z;

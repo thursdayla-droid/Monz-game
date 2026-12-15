@@ -14,7 +14,7 @@ import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fit
  * 数値は ぜんぶ【仮】(HP・攻撃・速さは ADV.mob に かける 倍)。出る 階・数・ドロップは 未定
  * style: lunge 体当たり / bite かみつき / slash 剣 / smash 重い パンチ / shot 弾 / web 糸(おそくなる) / wave 超音波(前に 扇) / spore 胞子(まわり) / ambush 化けて 待つ → かみつき
  */
-export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu' | 'kame' | 'kumowata' | 'tsumuji' | 'karappo' | 'rappa' | 'kaminari' | 'tatemon' | 'fusen' | 'zenmai' | 'hata' | 'kujira' | 'garg_r' | 'garg_b' | 'raiwashi';
+export type MobKind = 'slime' | 'ratz' | 'pige' | 'batz' | 'ghost' | 'spider' | 'mimic' | 'shroom' | 'skele' | 'golem' | 'kingslime' | 'troll' | 'fountking' | 'titan' | 'acorn' | 'ducky' | 'beez' | 'sprinky' | 'statue' | 'armorbug' | 'bubble' | 'pixie' | 'fugu' | 'kani' | 'kurage' | 'tako' | 'utsubo' | 'hotate' | 'ebi' | 'umibozu' | 'tatsu' | 'same' | 'goldfugu' | 'shinju' | 'onigani' | 'ryuo' | 'koryu' | 'kame' | 'kumowata' | 'tsumuji' | 'karappo' | 'rappa' | 'kaminari' | 'tatemon' | 'fusen' | 'zenmai' | 'hata' | 'kujira' | 'garg_r' | 'garg_b' | 'raiwashi' | 'kageboshi' | 'rosoku' | 'kanoke' | 'kusari' | 'kasegolem' | 'mirror' | 'nabe' | 'kamakiri' | 'karakasa' | 'kinkagi' | 'kagami' | 'kagamic' | 'maou' | 'maou2';
 /** ボスの 技 */
 /** ボスの 技(2026-11-27 企画者「もう少し レパートリー」→ rain 毒の 雨・roll ころがり突進・charge 突進・rock 岩投げ を 追加) */
 export type BossMove = 'press' | 'spit' | 'summon' | 'club' | 'spin' | 'quake' | 'rain' | 'roll' | 'charge' | 'rock' | 'wave3' | 'geyser' | 'tornado' | 'vine' | 'beam';
@@ -57,6 +57,10 @@ export interface MobSpec {
   bind?: number;
   /** 2026-12-13 ワールド4 ボス: 攻撃して いない 間(飛んで いる 間)は 当たりにくい(受ける ダメージの 倍) */
   airGuard?: number;
+  /** 2026-12-15 ワールド5 ミラーゴースト: every 秒 ごとに dur 秒 光る。光って いる 間は 攻撃を はね返す */
+  reflect?: { every: number; dur: number };
+  /** 2026-12-15 ワールド5 カゲボウシ: 暗い 所で 見えにくい(見た目 だけ) */
+  shade?: boolean;
   /** 2つめの 技(2026-11-27 企画者「敵キャラに よって 技 変えて」)。every 回に 1回 */
   alt?: { style: MobAltStyle; range: number; windup: number; every: number };
 }
@@ -102,6 +106,13 @@ const ALT: Partial<Record<MobKind, MobSpec['alt']>> = {
   kaminari: { style: 'fire', range: 8, windup: 0.6, every: 2 }, // 足もとに 印 → 雷が 落ちる
   zenmai: { style: 'lunge', range: 7, windup: 0.6, every: 2 }, // 空から 急降下
   kumowata: { style: 'lunge', range: 4.5, windup: 0.5, every: 3 }, // 遠くから 体当たり
+  // ワールド5(闇の 魔王の城・2026-12-15 企画者が 選んだ Claude の 案・企画者の 絵)。動きは【仮】
+  kageboshi: { style: 'blink', range: 8, windup: 0.6, every: 2 }, // 影に 消えて うしろに 出る
+  rosoku: { style: 'fire', range: 8, windup: 0.7, every: 2 }, // 足もとに 印 → 火の 柱
+  kusari: { style: 'lunge', range: 7, windup: 0.5, every: 2 }, // 鎖の 長さまで 飛びかかる
+  nabe: { style: 'shot3', range: 7, windup: 0.8, every: 2 }, // 毒の スープを 3方向
+  kamakiri: { style: 'ring', range: 2.8, windup: 0.8, every: 3 }, // 両うでの 刃で まわりを 斬る
+  karakasa: { style: 'lunge', range: 6, windup: 0.5, every: 2 }, // 空から 舞いおりる
 };
 
 export const MOB_KINDS: Record<MobKind, MobSpec> = {
@@ -163,6 +174,35 @@ export const MOB_KINDS: Record<MobKind, MobSpec> = {
   hata: { name: 'HATA OBAKE', hp: 1.0, atk: 0.9, speed: 3.0, tough: 0.8, style: 'slash', range: 1.9, arc: 1.3, windup: 0.5, cool: 1.8, knock: 1, fly: true, bind: 1.0, resist: { blow: 1.3, magic: 0.8 } },
   // クモクジラ(めずらしい 敵): 大きくて 硬い。倒すと いい 物を 落としやすい
   kujira: { name: 'KUMOKUJIRA', hp: 2.0, atk: 1.2, speed: 1.8, tough: 2.5, style: 'smash', range: 2.6, arc: 1.4, windup: 1.0, cool: 2.0, knock: 7, size: 1.0, fly: true },
+  // ワールド5(闇の 魔王の城)の ふつうの 敵(2026-12-15 企画者が 選んだ Claude の 案・企画者の 絵)。英語の 名前と 数字は【仮】
+  // カゲボウシ: 影。暗い 所で 見えにくい。光(魔法)に 弱い
+  kageboshi: { name: 'KAGEBOSHI', hp: 0.9, atk: 1.1, speed: 3.4, tough: 0.8, style: 'slash', range: 2.0, arc: 1.3, windup: 0.45, cool: 1.3, knock: 2.5, fly: true, shade: true, resist: { blow: 0.8, magic: 1.4 } },
+  // ロウソクマン: 火の玉を 投げる
+  rosoku: { name: 'ROSOKUMAN', hp: 0.9, atk: 1.0, speed: 2.4, tough: 0.8, style: 'shot', range: 7, arc: 0, windup: 0.7, cool: 1.9, keep: 5, knock: 2 },
+  // カンオケ: 近づくと 開いて かみつく
+  kanoke: { name: 'KANOKE', hp: 1.5, atk: 1.5, speed: 3.4, tough: 1.6, style: 'ambush', range: 1.8, arc: 1.3, windup: 0.3, cool: 1.2, knock: 3.5 },
+  // クサリ番犬: すばやく かみつく・鎖の 長さまで 飛びかかる
+  kusari: { name: 'KUSARI BANKEN', hp: 1.0, atk: 1.1, speed: 4.2, tough: 1, style: 'bite', range: 1.5, arc: 1.0, windup: 0.3, cool: 1.0, knock: 2 },
+  // カセゴーレム: 鎖で 引きよせて なぐる。かたい(打撃に 強い)
+  kasegolem: { name: 'KASE GOLEM', hp: 2.2, atk: 1.5, speed: 1.7, tough: 2.5, style: 'smash', range: 2.1, arc: 1.3, windup: 1.0, cool: 2.1, knock: 5.5, size: 0.75, pull: { r: 6, k: 1.3 }, resist: { blow: 0.7, magic: 1.3 } },
+  // ミラーゴースト: ときどき 光る。光って いる 間は 攻撃を はね返す
+  mirror: { name: 'MIRROR GHOST', hp: 0.9, atk: 1.0, speed: 2.6, tough: 0.8, style: 'shot', range: 7, arc: 0, windup: 0.8, cool: 2.0, keep: 4.5, knock: 2, fly: true, reflect: { every: 4.5, dur: 1.5 } },
+  // ナベマジョ: 毒の スープを 投げる。魔法に 強い
+  nabe: { name: 'NABE MAJO', hp: 1.1, atk: 1.0, speed: 1.8, tough: 1, style: 'spore', range: 2.6, arc: Math.PI, windup: 0.9, cool: 2.2, knock: 2, resist: { blow: 1.3, magic: 0.7 } },
+  // ギロチンカマキリ: 大きな 刃を 振り下ろす(ためが 長くて 強い)
+  kamakiri: { name: 'GUILLOTINE MANTIS', hp: 1.3, atk: 1.7, speed: 3.0, tough: 1.3, style: 'slash', range: 2.5, arc: 1.0, windup: 0.75, cool: 1.5, knock: 4.5 },
+  // カラカサ: 空から 舞いおりて 体当たり
+  karakasa: { name: 'KARAKASA', hp: 0.8, atk: 1.0, speed: 3.6, tough: 0.7, style: 'lunge', range: 3.0, arc: 1.1, windup: 0.5, cool: 1.4, knock: 3, fly: true },
+  // 金のカギ(めずらしい 敵): 攻撃 しないで 逃げる。倒すと 宝
+  kinkagi: { name: 'GOLDEN KEY', hp: 1.0, atk: 0.5, speed: 4.6, tough: 1, style: 'lunge', range: 1.2, arc: 1.0, windup: 0.5, cool: 2, knock: 1, flee: true },
+  // ステージ45 中ボス 鏡の魔女(2026-12-15 企画者): 分身を 出して 入れかわる(本物を 当てる)・光の 玉・光の 柱・ビーム【仮】
+  kagami: { name: 'MIRROR WITCH', hp: 20, atk: 1.8, speed: 2.8, tough: 2.5, style: 'boss', range: 7, arc: 0, windup: 0.9, cool: 1.3, knock: 4, size: 1.3, bossKeep: 4.5, moves: ['summon', 'wave3', 'geyser', 'beam', 'summon', 'rain'] },
+  // 鏡の魔女の 分身: 弱い(1〜2回で われる)。光の 玉を 撃つ
+  kagamic: { name: 'MIRROR WITCH', hp: 0.4, atk: 0.6, speed: 2.8, tough: 0.5, style: 'shot', range: 7, arc: 0, windup: 0.9, cool: 2.4, keep: 4.5, knock: 1, size: 1.3 },
+  // ステージ50 ボス 魔王(2026-12-15 企画者): 大剣・突進・回転・闇の 玉 3連射・地ひびき。体力が なくなると 恐竜の 姿(maou2)に 変身して もう一度【仮】
+  maou: { name: 'MAOU', hp: 26, atk: 2.4, speed: 2.8, tough: 3, style: 'boss', range: 3.4, arc: 1.0, windup: 0.9, cool: 1.2, knock: 6, size: 1.5, moves: ['club', 'charge', 'wave3', 'spin', 'club', 'quake'] },
+  // 変身後(恐竜): 大きい。かみつき・突進・ジャンプ・炎の 息(ビーム)・地ひびき・闇の 雨
+  maou2: { name: 'MAOU', hp: 30, atk: 2.8, speed: 3.0, tough: 3.5, style: 'boss', range: 3.8, arc: 1.1, windup: 0.9, cool: 1.1, knock: 7, size: 2.0, moves: ['club', 'charge', 'beam', 'press', 'quake', 'rain'] },
   // ステージ35 中ボス ツインガーゴイル(2026-12-13 企画者): 2体が 交代で 動く(片方は 石に なって 攻撃が 効かない)。あかは 近くで ツメ・回転・突進、あおは 岩を 投げる・ジャンプ【仮】
   garg_r: { name: 'GARGOYLE RED', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.2, knock: 5, size: 1.3, fly: true, moves: ['club', 'charge', 'spin', 'club', 'press'] },
   garg_b: { name: 'GARGOYLE BLUE', hp: 13, atk: 1.6, speed: 3.2, tough: 2.5, style: 'boss', range: 3.0, arc: 1.0, windup: 0.9, cool: 1.3, knock: 5, size: 1.3, fly: true, bossKeep: 4, moves: ['rock', 'press', 'rock', 'charge', 'club'] },
@@ -240,6 +280,17 @@ export const FLOOR_MOBS: Record<number, MobKind[]> = {
   38: ['fusen', 'karappo', 'hata', 'kaminari', 'tatemon', 'tatemon'],
   39: ['tsumuji', 'fusen', 'karappo', 'hata', 'kaminari', 'tatemon', 'tatemon'],
   40: ['karappo', 'hata', 'kaminari', 'tatemon'],
+  // ワールド5(闇の 魔王の城・2026-12-15)。進むほど 強い 敵【仮】
+  41: ['kageboshi', 'kageboshi', 'rosoku', 'rosoku', 'karakasa'],
+  42: ['kageboshi', 'rosoku', 'karakasa', 'karakasa', 'kusari'],
+  43: ['kageboshi', 'rosoku', 'karakasa', 'kusari', 'kanoke', 'mirror'],
+  44: ['rosoku', 'karakasa', 'kusari', 'kanoke', 'mirror', 'nabe'],
+  45: ['kageboshi', 'karakasa', 'kusari', 'kanoke', 'nabe'],
+  46: ['kusari', 'kanoke', 'mirror', 'nabe', 'nabe', 'kamakiri'],
+  47: ['kageboshi', 'mirror', 'nabe', 'kamakiri', 'kamakiri', 'kasegolem'],
+  48: ['kusari', 'kanoke', 'mirror', 'kamakiri', 'kasegolem', 'kasegolem'],
+  49: ['karakasa', 'kanoke', 'nabe', 'kamakiri', 'kasegolem', 'kasegolem', 'mirror'],
+  50: ['kanoke', 'mirror', 'kamakiri', 'kasegolem'],
 };
 /** ワールド4 の 2体の 中ボス(交代で 動く)。swap = 交代 する 秒【仮】 */
 export const TWIN = { swap: 7, kinds: ['garg_r', 'garg_b'] as MobKind[] };
@@ -251,7 +302,7 @@ export const FIELD_MOB = { atk: 1.3, hp11: 1.0, hp20: 0.8 };
  */
 export const SEA_MOB = { atk: 1.3, hp: 0.5, bossAtk: 1.75, bossHp: 0.5 };
 /** ボスの 階(5階 中ボス・10階 ボス) */
-export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo', 35: 'garg_r', 40: 'raiwashi' };
+export const BOSS_AT: Record<number, MobKind> = { 5: 'kingslime', 10: 'troll', 15: 'fountking', 20: 'titan', 25: 'onigani', 30: 'ryuo', 35: 'garg_r', 40: 'raiwashi', 45: 'kagami', 50: 'maou' };
 /** 2体めの ボス(2026-12-04 企画者「30F の ボスは 2匹」) */
 export const BOSS_PAIR: Record<number, MobKind> = { 30: 'koryu', 35: 'garg_b' };
 /** 手下の ボスが 倒れた 時の 竜宮王の 怒り(攻撃 ×1.4・つぎの 技までの 間 ×0.6・ため ×0.75)【仮】 */
@@ -262,7 +313,7 @@ export const ALLEY_TOP = 10;
 export const mobR = (m: Actor): number => mobSpec(m).size ?? ADV.mob.r;
 export const isBoss = (m: Actor): boolean => mobSpec(m).style === 'boss';
 /** 階の さいごの ボス(中ボスは ふくまない) */
-export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2] || m.mobKind === BOSS_AT[ALLEY_TOP * 3] || m.mobKind === BOSS_PAIR[ALLEY_TOP * 3] || m.mobKind === BOSS_AT[ALLEY_TOP * 4]);
+export const isTopBoss = (m: Actor): boolean => isBoss(m) && (m.mobKind === BOSS_AT[ALLEY_TOP] || m.mobKind === BOSS_AT[ALLEY_TOP * 2] || m.mobKind === BOSS_AT[ALLEY_TOP * 3] || m.mobKind === BOSS_PAIR[ALLEY_TOP * 3] || m.mobKind === BOSS_AT[ALLEY_TOP * 4] || m.mobKind === 'maou' || m.mobKind === 'maou2');
 /** 敵の 弾(羽・エネルギー弾・クモの 糸) */
 export interface MobShot {
   id: number;
@@ -481,7 +532,7 @@ export const USE_ITEMS: Record<UseKind, { name: string; heal: number; buff?: Ite
  * base = 体力 満タンの 時の なりやすさ の もと。体力が 少ない ほど なりやすい(満タン ×0.4 → ほぼ 0 で ×1.6)。レアは ×0.3。数字は【仮】
  */
 export const TAME = {
-  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15, goldfugu: 0.5, shinju: 0.4, kumowata: 0.4, tsumuji: 0.3, karappo: 0.2, rappa: 0.35, kaminari: 0.25, tatemon: 0.12, fusen: 0.35, zenmai: 0.3, hata: 0.25, kujira: 0.3 } as Partial<Record<string, number>>,
+  base: { slime: 0.5, ratz: 0.5, pige: 0.45, batz: 0.45, ghost: 0.35, spider: 0.35, mimic: 0.2, shroom: 0.4, skele: 0.3, golem: 0.15, acorn: 0.4, ducky: 0.4, beez: 0.35, sprinky: 0.35, statue: 0.12, armorbug: 0.18, bubble: 0.3, pixie: 0.22, fugu: 0.4, kani: 0.2, kurage: 0.4, tako: 0.3, utsubo: 0.35, hotate: 0.18, ebi: 0.22, umibozu: 0.12, tatsu: 0.22, same: 0.15, goldfugu: 0.5, shinju: 0.4, kumowata: 0.4, tsumuji: 0.3, karappo: 0.2, rappa: 0.35, kaminari: 0.25, tatemon: 0.12, fusen: 0.35, zenmai: 0.3, hata: 0.25, kujira: 0.3, kageboshi: 0.3, rosoku: 0.35, kanoke: 0.15, kusari: 0.3, kasegolem: 0.12, mirror: 0.25, nabe: 0.3, kamakiri: 0.15, karakasa: 0.35, kinkagi: 0.4 } as Partial<Record<string, number>>,
   full: 0.4,
   low: 1.6,
   rare: 0.3,
@@ -925,6 +976,8 @@ export interface Rock {
   drop?: number;
 }
 export interface AdvState {
+  /** 2026-12-15 ワールド5: ロウソク台(近づくと 火が つく → 部屋 ぜんたいが 明るい)。lx・lz・lr = 明るく なる まん中と 広さ */
+  candles?: Candle[];
   /** 2026-12-07 天空の城: 穴に 落ちて いる(t = 落ち はじめた 時刻) */
   fall?: { t: number; x: number; z: number } | null;
   /** 崩れる 床: ゆれ はじめた 時刻・落ちた 時刻(マスの 番号 → 時刻) */
@@ -1157,7 +1210,9 @@ const WATER_JAB: AdvTech = { id: 'punch', kind: 'jab', power: 7, cooldown: 0, el
 /** ワールド2 か(ステージ 11〜20。2026-12-02 企画者「ワールド2 は 開放的な マップ・ギミックも 全く ちがう」) */
 export const isField = (stage: number): boolean => stage > ALLEY_TOP && stage <= ALLEY_TOP * 2;
 /** 2026-12-07 ワールド4「天空の城」(ステージ 31〜40) */
-export const isCastle = (stage: number): boolean => stage > ALLEY_TOP * 3 && stage <= ALLEY_TOP * 4;
+export const isCastle = (stage: number): boolean => stage > ALLEY_TOP * 3 && stage <= ALLEY_TOP * 5;
+/** 2026-12-15 ワールド5(闇の 魔王の城・ステージ 41〜50)。部屋の 作り方は 天空の城と 同じ(城)で 暗い */
+export const isDark = (stage: number): boolean => stage > ALLEY_TOP * 4 && stage <= ALLEY_TOP * 5;
 
 /** 部屋の 中の 歩ける マス(置き物の 上は さける) */
 function freeSpot(f: Floor, r: Room, rng: Rng, pad = 1): { x: number; z: number } {
@@ -1419,11 +1474,11 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     const c = field || castle ? freeSpot(floor, r, rng, field ? 2 : 1) : cellToWorld(r.x + 1 + Math.floor(rng() * (r.w - 2)), r.y + 1 + Math.floor(rng() * (r.h - 2)));
     const m = actor(mobs.length + 1, c.x, c.z);
     const M = ADV.mob;
-    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 4, Math.max(1, level))] ?? ALLEY_MOBS;
+    const list = FLOOR_MOBS[Math.min(ALLEY_TOP * 5, Math.max(1, level))] ?? ALLEY_MOBS;
     let kind = forceKind ?? list[Math.floor(rng() * list.length)];
     // 2026-12-04 レアモンスター(ワールド3 だけ): ふつうの 敵の 代わりに 黄金のフグ か 真珠姫
     const rare = kind !== 'kame' && MOB_KINDS[kind].style !== 'boss' && rareRng() < RARE.p && level > ALLEY_TOP * 2;
-    if (rare) kind = castle ? 'kujira' : rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
+    if (rare) kind = isDark(level) ? 'kinkagi' : castle ? 'kujira' : rareRng() < SEA_RARE.gold ? 'goldfugu' : 'shinju';
     forceKind = null;
     const K = MOB_KINDS[kind];
     m.mobKind = kind;
@@ -1530,6 +1585,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
     // 広場の 木・花だん・ベンチは こわせない
+    ...(isDark(level) ? { candles: makeCandles(floor, new Set([floor.rooms[0], ...(boss ? [floor.rooms[bossRoom]] : [])])) } : {}),
     ...(castle ? { rocks: [], rockNext: (floor.castle?.rocks ?? []).map((l) => l.phase), crumbAt: {}, crumbDown: {} } : {}),
     floor, crates: floor.props.map((pr, i) => ({ cx: pr.cx, cy: pr.cy, hp: ADV.breakable[pr.kind] ?? 20, prop: i, ...(FIELD_HITS[pr.kind] ? { hits: FIELD_HITS[pr.kind] } : {}) })).filter((c) => !FIELD_PROPS.includes(floor.props[c.prop].kind) || c.hits), puzzles, keys: 0, mobRoom, rng: castle ? mulberry32(seed ^ 0x9e3779b9) : rng, t: 0, player: p, mobs, tech: stats.tech, spd: stats.speed, exitOpen: true, floorNo: level, result: 'play', kills: 0, events: [],
     techs: ts, techCd: [0, 0, 0, 0], techSlot: -1, bag: [], gear: {}, drops: [], seq: 0,
@@ -3127,6 +3183,8 @@ function dropFrom(s: AdvState, m: Actor): void {
   if ((s.party ?? 1) > 1) for (const d of s.drops.slice(n0)) d.share = true;
 }
 function dropFrom0(s: AdvState, m: Actor): void {
+  // 鏡の魔女の 分身は 何も 落とさない
+  if (m.mobKind === 'kagamic') return;
   const tier: DropTier = !isBoss(m) ? 'mob' : isTopBoss(m) ? 'boss' : 'mid';
   const base = ADV.drop.table[tier];
   const want = ADV.drop.floorTotal[tier]?.[s.floorNo];
@@ -3159,7 +3217,8 @@ export function rollUse(s: AdvState): UseKind {
   // 2026-12-04 企画者「21-30 も 回復アイテムは 救急箱は まだ 出さないで」
   if (s.floorNo <= WEAPON_LOW.w3Floor) return s.rng() * (b + p) < b ? 'berry' : 'potion';
   // 2026-12-15 企画者「(ワールド4 は) きのみ じゃなくて、ポーションと 救急箱で 出やすく しようか」→ 木の実 なし・ポーション 70%・救急箱 30%【仮】
-  if (s.floorNo <= WEAPON_LOW.w4Floor) return r < W4_USE.potion ? 'potion' : 'kit';
+  // 2026-12-15 ワールド5 も 同じ【仮】
+  if (s.floorNo <= WEAPON_LOW.w5Floor) return r < W4_USE.potion ? 'potion' : 'kit';
   return r < b ? 'berry' : r < b + p ? 'potion' : 'kit';
 }
 
@@ -4018,6 +4077,13 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
       if (k !== 1) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: k > 1 });
     }
   }
+  // 2026-12-15 ミラーゴースト: 光って いる 間は はね返す(自分に 半分)
+  if (from.id === 0 && to.id !== 0 && mirrorOn(s, to)) {
+    s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: false });
+    s.events.push({ kind: 'mobFx', style: 'counter', x: to.x, z: to.z, dir: Math.atan2(from.z - to.z, from.x - to.x), r: 1, arc: 0 });
+    damage(s, to, from, 0.5);
+    return;
+  }
   // 2026-12-13 ワールド4: 盾の 前から(タテモン)・飛んで いる 間(雷の大ワシ)は 効きにくい
   if (from.id === 0 && to.id !== 0) {
     const T = mobSpec(to);
@@ -4057,6 +4123,11 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
   if (bind && to.hp > 0) {
     to.rootUntil = s.t + bind;
     s.events.push({ kind: 'mobFx', style: 'bind', x: to.x, z: to.z, dir: 0, r: 1, arc: 0 });
+  }
+  // 2026-12-15 魔王: 1回めに 倒れると 恐竜の 姿に 変身して 体力 もとどおり
+  if (to.hp <= 0 && to.mobKind === 'maou') {
+    maouChange(s, to);
+    return;
   }
   if (to.hp <= 0) {
     to.act = 'dead';
@@ -4955,7 +5026,7 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
       if (!fits(s.floor, x, z, ADV.mob.r)) continue;
       const c = actor(Math.max(...s.mobs.map((o) => o.id)) + 1, x, z);
       // ワールド2 の 中ボスは ACORN を 呼ぶ
-      const ck: MobKind = m.mobKind === 'fountking' ? 'acorn' : m.mobKind === 'onigani' ? 'kani' : 'slime';
+      const ck: MobKind = m.mobKind === 'fountking' ? 'acorn' : m.mobKind === 'onigani' ? 'kani' : m.mobKind === 'kagami' ? 'kagamic' : 'slime';
       const S = MOB_KINDS[ck];
       c.mobKind = ck;
       c.maxHp = c.hp = Math.round(ADV.mob.hp * S.hp * 0.6 * (1 + (s.floorNo - 1) * ADV.grow.hp));
@@ -4964,8 +5035,19 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
       c.speed = S.speed;
       c.awake = true;
       c.coolUntil = s.t + 1;
+      c.face = m.face;
       s.mobs.push(c);
       s.mobRoom.push(room);
+    }
+    // 2026-12-15 鏡の魔女: 分身を 出したら 分身と 入れかわる(どれが 本物か 当てる)
+    if (m.mobKind === 'kagami') {
+      const cl = s.mobs.filter((o, k) => s.mobRoom[k] === room && o.mobKind === 'kagamic' && o.act !== 'dead');
+      const o = cl[Math.floor(s.rng() * (cl.length + 1))];
+      if (o) {
+        [m.x, o.x] = [o.x, m.x];
+        [m.z, o.z] = [o.z, m.z];
+      }
+      s.events.push({ kind: 'mobFx', style: 'blink', x: m.x, z: m.z, dir: 0, r: 2, arc: 0 });
     }
   } else if (mv === 'wave3') {
     // 水の 玉 3連射(速さを かえて 順に とどく)
@@ -5021,6 +5103,61 @@ function bossStrike(s: AdvState, m: Actor, K: MobSpec): void {
     // 衝撃波: 広い 輪。近いほど 強い
     if (d() < r + P.r) damage(s, m, p, d() < 2.5 ? 1.0 : 0.6);
   }
+}
+
+export interface Candle {
+  x: number;
+  z: number;
+  lit: boolean;
+  lx: number;
+  lz: number;
+  lr: number;
+}
+/** 2026-12-15 ワールド5 の 暗やみ: 自分の まわりの 明るい 広さ・火を つける 近さ【仮】 */
+export const DARK = { see: 7, touch: 1.6 };
+/** 部屋ごとに ロウソク台 2つ(向かいの すみ)。はじまり・ボスの 部屋は はじめから 明るい */
+function makeCandles(f: Floor, lit: Set<Room>): Candle[] {
+  const out: Candle[] = [];
+  const rooms = [...f.rooms, ...f.sides.map((sd) => sd.room)];
+  for (const r of rooms) {
+    const c = cellToWorld(r.x + r.w / 2 - 0.5, r.y + r.h / 2 - 0.5);
+    const lr = (Math.max(r.w, r.h) / 2 + 1.5) * CELL;
+    for (const [ox, oy] of [[1, 1], [r.w - 2, r.h - 2], [r.w - 2, 1], [1, r.h - 2]]) {
+      const cx = r.x + ox;
+      const cy = r.y + oy;
+      if (f.tiles[cy * f.w + cx] !== FLOOR) continue;
+      const p = cellToWorld(cx, cy);
+      out.push({ x: p.x, z: p.z, lit: lit.has(r), lx: c.x, lz: c.z, lr });
+      if (out.filter((o) => o.lx === c.x && o.lz === c.z).length >= 2) break;
+    }
+  }
+  return out;
+}
+/** その 場所が 明るいか(自分の まわり・火の ついた 部屋) */
+export function litAt(s: Pick<AdvState, 'candles' | 'player'>, x: number, z: number): boolean {
+  if (Math.hypot(x - s.player.x, z - s.player.z) < DARK.see) return true;
+  return (s.candles ?? []).some((c) => c.lit && Math.hypot(x - c.lx, z - c.lz) < c.lr);
+}
+
+/** 2026-12-15 ミラーゴースト: いま 光って いるか(体の 番号で ずらす) */
+export function mirrorOn(s: Pick<AdvState, 't'>, m: Actor): boolean {
+  const R = mobSpec(m).reflect;
+  if (!R || m.act === 'dead') return false;
+  return (s.t + m.id * 1.37) % R.every < R.dur;
+}
+/** 2026-12-15 魔王の 変身(体力 もとどおり・大きく なる)。変身後の 体力 = はじめの 体力 × (maou2.hp / maou.hp)【仮】 */
+export function maouChange(s: AdvState, m: Actor): void {
+  m.maxHp = m.hp = Math.round(m.maxHp * (MOB_KINDS.maou2.hp / MOB_KINDS.maou.hp));
+  m.atk *= MOB_KINDS.maou2.atk / MOB_KINDS.maou.atk;
+  m.mobKind = 'maou2';
+  m.bossStep = 0;
+  m.act = 'free';
+  m.actT = 0;
+  m.hop = undefined;
+  m.beamUntil = 0;
+  m.spinUntil = 0;
+  m.coolUntil = s.t + 2.2;
+  s.events.push({ kind: 'mobFx', style: 'transform', x: m.x, z: m.z, dir: 0, r: 4, arc: 0 });
 }
 
 function stepMobShots(s: AdvState, dt: number): void {
@@ -5128,7 +5265,7 @@ export function adventureReward(s: AdvState): { exp: number; coins: number } {
  * ふつうの 敵: 弱い 1・ふつう 2・強い 3(ステージ 11〜20 は +1 で 2〜4)。
  * ボス: ステージ 5 = 15・10 = 25・15 = 30・20 = 50(同じ日「ステージで 増やす」)
  */
-export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3, goldfugu: 1, shinju: 2, kumowata: 1, rappa: 1, zenmai: 1, tsumuji: 2, fusen: 2, hata: 2, kaminari: 2, karappo: 3, tatemon: 3, kujira: 3 };
+export const EXP_TIER: Partial<Record<string, 1 | 2 | 3>> = { ratz: 1, pige: 1, batz: 1, ghost: 1, beez: 1, ducky: 1, slime: 2, shroom: 2, spider: 2, skele: 2, acorn: 2, bubble: 2, pixie: 2, sprinky: 2, mimic: 3, golem: 3, statue: 3, armorbug: 3, kurage: 1, tako: 1, utsubo: 1, fugu: 2, tatsu: 2, ebi: 2, kani: 3, hotate: 3, umibozu: 3, same: 3, goldfugu: 1, shinju: 2, kumowata: 1, rappa: 1, zenmai: 1, tsumuji: 2, fusen: 2, hata: 2, kaminari: 2, karappo: 3, tatemon: 3, kujira: 3 , kageboshi: 2, rosoku: 1, karakasa: 1, kusari: 2, mirror: 2, nabe: 2, kanoke: 3, kamakiri: 3, kasegolem: 3, kagamic: 1 };
 export const BOSS_EXP: Record<number, number> = { 5: 15, 10: 25, 15: 30, 20: 50 };
 export function killExp(floorNo: number, kind: string | undefined, boss: boolean): number {
   if (boss) return BOSS_EXP[floorNo] ?? (floorNo % 10 === 0 ? 25 : 15) + Math.floor((floorNo - 1) / 10) * 15;
@@ -5403,6 +5540,12 @@ function stepCastle(s: AdvState, dt: number): void {
   const C = f.castle!;
   const p = s.player;
   const alive = p.act !== 'dead';
+  // 2026-12-15 ワールド5: ロウソク台に 近づくと 火が つく(同じ 部屋の 台も いっしょに)
+  for (const c of s.candles ?? []) {
+    if (c.lit || !alive || Math.hypot(p.x - c.x, p.z - c.z) > DARK.touch) continue;
+    for (const o of s.candles!) if (o.lx === c.lx && o.lz === c.lz) o.lit = true;
+    s.events.push({ kind: 'mobFx', style: 'candle', x: c.x, z: c.z, dir: 0, r: c.lr, arc: 0 });
+  }
   // ふっとび
   if (s.shove) {
     if (s.t >= s.shove.until || !alive) s.shove = null;

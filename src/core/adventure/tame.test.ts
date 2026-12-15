@@ -31,7 +31,8 @@ describe('リンクベリー と 手下(2026-12-04)', () => {
     expect(at('titan', 1)).toBe(0);
     // ボス 以外は 全部 手下に できる
     // (2026-12-13 ワールド3 の 亀は できごとの 相手 なので 手下に できない)
-    for (const [k, K] of Object.entries(MOB_KINDS)) if (K.style !== 'boss' && k !== 'kame') expect(TAME.base[k], k).toBeGreaterThan(0);
+    // (2026-12-15 鏡の魔女の 分身も できない)
+    for (const [k, K] of Object.entries(MOB_KINDS)) if (K.style !== 'boss' && k !== 'kame' && k !== 'kagamic') expect(TAME.base[k], k).toBeGreaterThan(0);
     expect(at('kame', 1)).toBe(0);
   });
 
