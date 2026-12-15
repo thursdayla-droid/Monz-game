@@ -83,12 +83,12 @@ if B3D:
                 else:
                     paths = [q for q in paths if not wear(q) or os.path.basename(q) in core]
                 # 2026-12-14 雷の大ワシの 3D は ワールド4 の ページだけ(冒険の ページは 絵)。ワールド4 の ページには ほかの ボスの 3D を 入れない
-                W5B = ('assets/rpg/boss_kagami.glb', 'assets/rpg/boss_maou.glb', 'assets/rpg/boss_maou2.glb')
+                W5B = ('assets/rpg/boss_kagami.glb', 'assets/rpg/boss_maou.glb', 'assets/rpg/boss_maou2.glb', 'assets/rpg/maou_sword.glb')
                 if W4P:
-                    paths = [q for q in paths if not (q.startswith('assets/rpg/boss_') and 'raiwashi' not in q)]
+                    paths = [q for q in paths if not (q.startswith('assets/rpg/boss_') and 'raiwashi' not in q) and q != 'assets/rpg/maou_sword.glb']
                 elif W5P:
                     # 2026-12-15 ワールド5 の ページは 鏡の魔女・魔王(2つ)の 3D だけ
-                    paths = [q for q in paths if not q.startswith('assets/rpg/boss_') or q in W5B]
+                    paths = [q for q in paths if not q.startswith(('assets/rpg/boss_', 'assets/rpg/maou_sword')) or q in W5B]
                 else:
                     paths = [q for q in paths if q != 'assets/rpg/boss_raiwashi.glb' and q not in W5B]
     else:
@@ -158,7 +158,7 @@ for p in paths:
             # 2026-12-02 ボスの 3D は 冒険の ページ では 形を 0.25 に
             # 2026-12-04 ワールド3 の ボス 3D(3体)で 15MB を こえた → ボスは 形 0.25・色の 絵 384
             # 2026-12-15 ワールド5 の ボス(3つ)は 形が 細かい ので 0.15
-            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.15 if p.startswith(('assets/rpg/boss_kagami', 'assets/rpg/boss_maou')) else 0.25 if p.startswith('assets/rpg/boss_') else 0.5)
+            raw = lighter_glb(raw, 0.12 if p.startswith('assets/rpg/gear/') else 0.5 if p == 'assets/rpg/boss_maou.glb' else 0.25 if p == 'assets/rpg/maou_sword.glb' else 0.15 if p.startswith(('assets/rpg/boss_kagami', 'assets/rpg/boss_maou')) else 0.25 if p.startswith('assets/rpg/boss_') else 0.5)
         jlen = struct.unpack('<I', raw[12:16])[0]
         gj = json.loads(raw[20:20 + jlen])
         blen = struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]

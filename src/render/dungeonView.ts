@@ -2119,7 +2119,7 @@ function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng:
 /** ボスの 弾(下に 当たる 広さの 輪を 出す) */
 const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime', 'onigani', 'ryuo', 'koryu', 'raiwashi']);
 const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost', 'ryuo', 'raiwashi', 'kaminari']);
-const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
+const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: string; swordLen?: number }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
   titan: { file: 'assets/rpg/boss_titan.glb', h: 4.8 },
   // ワールド3(2026-12-04 企画者の 3D。骨 なし → 体 ぜんたいで 動く)。高さ【仮】
@@ -2131,9 +2131,17 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number }>> = {
   // ワールド5(2026-12-15 企画者「中ボスと ラスボスは 3D」。Tripo・骨 なし)。分身も 同じ 3D(少し すける)。高さ【仮】
   kagami: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
   kagamic: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
-  maou: { file: 'assets/rpg/boss_maou.glb', h: 4.8 },
+  // 2026-12-15 企画者「ボス、剣」→ 魔王は 骨 入り(Tripo)に 入れかえ・大剣を 右手に 持つ(剣の 長さ【仮】)
+  maou: { file: 'assets/rpg/boss_maou.glb', h: 4.8, sword: 'assets/rpg/maou_sword.glb', swordLen: 3.0 },
   maou2: { file: 'assets/rpg/boss_maou2.glb', h: 6.2 },
 };
+
+/** 2026-12-15 魔王の 連続攻撃: 何回め かで 左右の ふりを かえる */
+function soulHits(f: number): number {
+  let n = 0;
+  for (let b = f & 0xff; b; b >>= 1) n += b & 1;
+  return (n % 3) + 1;
+}
 
 export class DungeonView {
   private renderer: THREE.WebGLRenderer;
@@ -4429,6 +4437,15 @@ export class DungeonView {
       this.scene.add(rig.root);
       v.hidden = true;
       this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0], kind: B.file });
+      // 剣を 持つ ボス: 剣の 3D は 柄が 上 なので さかさまに して わたす(刃が 先)
+      if (B.sword)
+        this.loadGear(B.sword, () => this.bossRigs.get(m.id)?.rig === rig, (w) => {
+          if (!w) return;
+          const flip = new THREE.Group();
+          flip.rotation.z = Math.PI;
+          flip.add(w);
+          rig.setWeapon(flip, B.swordLen ?? 2);
+        });
     });
   }
   /** 2026-12-03 オンライン: 仲間を 出す・動かす(自分と 同じ 体・装備。動きは 送られて きた 場所へ なめらかに) */
@@ -5457,7 +5474,7 @@ export class DungeonView {
       const W = 0.9;
       f.act =
         m.act === 'attack'
-          ? { k: 'tech', id: 'punch', t: m.actT, dir: m.face, fired: !!m.struck, hit: false, tx: m.x, tz: m.z, windup: W, n: m.struck ? 1 : 0, next: W + 0.16 }
+          ? { k: 'tech', id: 'punch', t: m.actT, dir: m.face, fired: !!m.struck, hit: false, tx: m.x, tz: m.z, windup: W, n: m.soul ? soulHits(m.soul.f) : m.struck ? 1 : 0, next: W + 0.16 }
           : m.act === 'hurt'
             ? { k: 'hurt', t: m.actT, until: ADV.hurtTime }
             : m.act === 'dead'
