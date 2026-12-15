@@ -3973,7 +3973,7 @@ export class DungeonView {
           const z0 = Math.floor(c / f.w) * CELL;
           const x1 = x0 + CELL;
           const z1 = z0 + CELL;
-          const k = 1 / (CELL * 2);
+          const k = 1 / (CELL * 3);
           for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
             P.push(x, -0.35, z);
             UV.push(x * k, z * k);
