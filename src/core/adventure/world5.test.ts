@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
+import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, EAGLE, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -151,5 +151,44 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     expect(s.fall ?? null).toBeNull();
     expect(s.player.hp).toBeLessThan(hp);
     expect(stage(38).lava ?? []).toHaveLength(0);
+  });
+});
+
+describe('雷の大ワシ(2026-12-16 企画者「全部」)', () => {
+  const run = (sec: number, prep?: (s: AdvState, m: Actor) => void) => {
+    const s = stage(40);
+    const m = solo(s, 'raiwashi', 5);
+    m.awake = true;
+    prep?.(s, m);
+    s.player.hp = s.player.maxHp = 1e9;
+    const seen = new Set<string>();
+    for (let t = 0; t < sec; t += 1 / 30) {
+      stepAdventure(s, idle, 1 / 30);
+      s.player.hp = s.player.maxHp;
+      if (m.soul) seen.add(m.soul.mv);
+    }
+    return { s, m, seen };
+  };
+  it('急降下・突風・雷の輪・稲妻の道・雷をためる と 今までの 技を 使う', () => {
+    const { seen } = run(240);
+    for (const k of ['dive', 'gust', 'ring', 'streak', 'storm', 'charge', 'pillar', 'balls', 'bolts']) expect(seen).toContain(k);
+  });
+  it('雷を ためて いる 間に 強く 当てると ふらふら', () => {
+    const s = stage(40);
+    const m = solo(s, 'raiwashi', 5);
+    m.awake = true;
+    s.player.hp = s.player.maxHp = 1e9;
+    m.soul = { mv: 'storm', t: 0, f: 0, dir: 0, x: 0, z: 0 };
+    stepAdventure(s, idle, 1 / 30);
+    m.hp -= m.maxHp * (EAGLE.stormBreak + 0.01);
+    stepAdventure(s, idle, 1 / 30);
+    expect(m.soul).toBeUndefined();
+    expect(m.stunUntil ?? 0).toBeGreaterThan(s.t);
+  });
+  it('怒ると 技を 2つ つづける', () => {
+    const { s, m } = run(0.1, (_s, m) => (m.hp = m.maxHp * 0.3));
+    m.soul = { mv: 'balls', t: 5, f: 0xff, dir: 0, x: 0, z: 0 };
+    stepAdventure(s, idle, 1 / 30);
+    expect((m.soulNext ?? 0) - s.t).toBeLessThan(0.3);
   });
 });

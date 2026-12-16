@@ -19,6 +19,7 @@ import { ADV, ALLEY_TOP, CASTLE, DARK, TAME, isBoss, isCastle, isDark, isField, 
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
 import type { AttackPose } from './bunkBones';
+import { EagleWings } from './eagleWings';
 
 type ModelPick = ReturnType<typeof modelFor>;
 /** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
@@ -2263,7 +2264,7 @@ export class DungeonView {
     this.burst(x, z, 0x5ae06a, 8);
   }
   /** 3D の ボス(敵の 番号 → 体と 動かす 人形) */
-  private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon; kind?: string }>();
+  private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon; kind?: string; wings?: EagleWings; flap?: number; bank?: number; lastFace?: number }>();
   private mobs: MobView[] = [];
   private mobTex = new Map<string, MobArt>();
   private moon!: THREE.DirectionalLight;
@@ -2727,6 +2728,111 @@ export class DungeonView {
   }
   private soulMirrorTex?: THREE.Texture;
 
+  /**
+   * 2026-12-16 雷の大ワシの 動き【仮】: ふわふわ 浮く・羽ばたく(技の 時は 速く 大きく)・曲がる 時に 体を かたむける・
+   * 床に 降りると つばさを 下ろす・急降下は つばさを たたんで 頭から・雷を ためる 時は つばさを 広げて ふるえる
+   */
+  private eagleMotion(b: { rig: MonsterRig; wings?: EagleWings; flap?: number; bank?: number; lastFace?: number }, m: Actor, dt: number): void {
+    const now = performance.now() / 1000;
+    const mv = m.soul?.mv;
+    const air = m.airY ?? 0;
+    let speed = 6.5;
+    let amp = 0.7;
+    let spread = 0;
+    if (m.act === 'dead') {
+      amp = 0;
+      spread = -0.6;
+    } else if (m.land) {
+      speed = 3;
+      amp = 0.15;
+      spread = -0.5;
+    }
+    if (mv === 'storm') {
+      speed = 30;
+      amp = 0.08;
+      spread = 1;
+    } else if (mv === 'gust' && m.struck) {
+      speed = 15;
+      amp = 1;
+    } else if (mv === 'dive') {
+      // 上がる 時は 大きく 羽ばたき、落ちる 時は つばさを たたむ
+      const up = (m.soul?.t ?? 0) < 0.6;
+      speed = up ? 16 : 4;
+      amp = up ? 1 : 0.1;
+      spread = up ? 0 : 1;
+    } else if (mv === 'charge' || mv === 'streak') {
+      speed = 10;
+      amp = m.struck ? 0.15 : 0.9;
+      spread = m.struck ? 1 : 0;
+    } else if (m.soul) {
+      speed = 9;
+      amp = 0.9;
+    }
+    b.flap = (b.flap ?? 0) + speed * dt;
+    // 向きが かわる 速さ → 体の かたむき
+    const face = m.face;
+    const turn = b.lastFace === undefined || dt <= 0 ? 0 : Math.atan2(Math.sin(face - b.lastFace), Math.cos(face - b.lastFace)) / dt;
+    b.lastFace = face;
+    b.bank = (b.bank ?? 0) + (Math.max(-0.5, Math.min(0.5, turn * 0.12)) - (b.bank ?? 0)) * Math.min(1, dt * 6);
+    b.wings!.update(b.flap, amp, spread, Math.sin(now * 1.7) * 0.6 - b.bank, b.bank * 1.2, mv === 'storm' ? -0.6 : 0);
+    // 浮く(床に 降りて いる 時・倒れた 時は 浮かない)。羽ばたきに 合わせて 上下
+    const r = b.rig.root;
+    const hover = m.land || m.act === 'dead' ? 0 : 1.1 + Math.sin(now * 2.1 + m.id) * 0.25 - Math.cos(b.flap) * 0.18 * amp;
+    r.position.y += hover;
+    // かたむき(前の 向き = モデルの x)・急降下の 落ちる 時は 頭を 下へ
+    const qq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -b.bank);
+    r.quaternion.multiply(qq);
+    const pitch = mv === 'dive' && (m.soul?.t ?? 0) >= 0.6 && air > 0.3 ? -0.9 : (mv === 'charge' || mv === 'streak') && m.struck ? -0.35 : 0;
+    if (pitch) r.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), pitch));
+  }
+
+  /** 2026-12-16 雷の大ワシの 技の 見た目【仮】: 急降下の 影・突風・雷の 輪・雷を ためる 光・大きな 雷 */
+  private eagleFx(style: string, x: number, z: number, dir: number, r: number, arc: number): void {
+    if (style === 'diveShadow') {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.05, z);
+      this.addFx(m, 0.13, (k) => ((m.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - k * 0.5)));
+    } else if (style === 'gust') {
+      // 白い 風の すじが 前へ ながれる
+      for (let i = 0; i < 3; i++) {
+        const a = dir + (Math.random() * 2 - 1) * arc;
+        const d0 = 1.5 + Math.random() * 2;
+        const geo = new THREE.PlaneGeometry(2.2, 0.12);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = -a;
+        const y = 0.4 + Math.random() * 1.6;
+        this.addFx(m, 0.45, (k) => {
+          const dd = d0 + (r - d0) * k;
+          m.position.set(x + Math.cos(a) * dd, y, z + Math.sin(a) * dd);
+          (m.material as THREE.MeshBasicMaterial).opacity = 0.7 * Math.sin(Math.PI * k);
+        });
+      }
+    } else if (style === 'thunderRing') {
+      const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, r - 0.45), r, 72, 1, arc, Math.PI * 2 - arc * 2), this.glowMat(0xffe24a, 0.95, THREE.DoubleSide));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = -dir;
+      m.position.set(x, 0.12, z);
+      this.addFx(m, 0.16, (k) => ((m.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - k)));
+      if (Math.random() < 0.5) {
+        const a = dir + arc + Math.random() * (Math.PI * 2 - arc * 2);
+        this.fxBill('spark', 0xfff2a0, x + Math.cos(a) * r, 0.8, z + Math.sin(a) * r, 1.4, 0.25, 0.5);
+      }
+    } else if (style === 'stormGlow') {
+      this.fxBill('spark', 0xffe24a, x, 2.6, z, Math.min(6, r), 0.35, 0.4);
+      this.groundRing(x, z, Math.min(5, r * 0.6), 0xffe24a, 0.35, 0.12);
+      if (Math.random() < 0.6) {
+        const a = Math.random() * Math.PI * 2;
+        this.thunderHit(x + Math.cos(a) * (4 + Math.random() * 5), z + Math.sin(a) * (4 + Math.random() * 5), 0.5);
+      }
+    } else if (style === 'stormBlast') {
+      this.shake = Math.max(this.shake, 1.2);
+      this.groundRing(x, z, r, 0xffe24a, 0.7, 0.4);
+      this.fxBill('ex_thunder', 0xfff2a0, x, 3, z, 9, 0.5, 0.8);
+    }
+  }
+
   /** 2026-12-15 光の 帯(鏡の 光線・魔王の 突き・恐竜の 突進/火の息) */
   private soulLine(x: number, z: number, dir: number, len: number, w: number, color: number): void {
     const geo = new THREE.PlaneGeometry(len, w);
@@ -2768,11 +2874,14 @@ export class DungeonView {
       const arc = e.arc ?? 0.8;
       if (e.shape === 'arc') sg = arc >= Math.PI ? new THREE.CircleGeometry(e.r, 40) : new THREE.CircleGeometry(e.r, 24, -arc, arc * 2);
       else if (e.shape === 'ring') sg = new THREE.RingGeometry(Math.max(0.1, e.r - 0.35), e.r, 48);
+      // 2026-12-16 雷の 輪: すき間の ある 輪(すき間は 色なし)
+      else if (e.shape === 'ringgap') sg = new THREE.RingGeometry(e.w ?? 1, e.r, 72, 1, arc, Math.PI * 2 - arc * 2);
       else if (e.shape === 'line') {
         sg = new THREE.PlaneGeometry(e.r, e.w ?? 1.6);
         sg.translate(e.r / 2, 0, 0);
       } else sg = new THREE.CircleGeometry(e.r, 32);
-      const col = e.mob === 'kagami' || e.mob === 'kagamic' ? 0xc04aff : 0xff2a3a;
+      // 2026-12-16 雷の大ワシは 黄色・安全な 場所は 緑
+      const col = e.shape === 'safe' ? 0x3ad05a : e.mob === 'kagami' || e.mob === 'kagamic' ? 0xc04aff : e.mob === 'raiwashi' ? 0xffc21a : 0xff2a3a;
       const sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
       sm.rotation.x = -Math.PI / 2;
       sm.rotation.z = -e.dir;
@@ -4511,6 +4620,11 @@ export class DungeonView {
       this.scene.add(rig.root);
       v.hidden = true;
       this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0], kind: B.file });
+      // 2026-12-16 雷の大ワシ: つばさ・しっぽ・首を 動かす
+      if (m.mobKind === 'raiwashi') {
+        const w = new EagleWings(rig.root);
+        if (w.ok) this.bossRigs.get(m.id)!.wings = w;
+      }
       // 剣・杖を 持つ ボス: 剣の 3D は 柄が 上 なので さかさまに して わたす(刃が 先)
       if (B.sword)
         this.loadGear(B.sword, () => this.bossRigs.get(m.id)?.rig === rig, (w) => {
@@ -5045,7 +5159,8 @@ export class DungeonView {
       else if (e.kind === 'mobFx' && e.style === 'mirrorglow') {
         this.groundRing(e.x, e.z, 1.6, 0xc04aff, 0.5, 0.2);
         this.fxBill('spark', 0xd08aff, e.x, 1.4, e.z, 2.4, 0.5, 0.5);
-      } else if (e.kind === 'mobFx' && e.style === 'soulLine') this.soulLine(e.x, e.z, e.dir, e.r, e.arc, e.mob === 'kagami' || e.mob === 'kagamic' ? 0xd08aff : 0xff6a2a);
+      } else if (e.kind === 'mobFx' && e.style === 'soulLine') this.soulLine(e.x, e.z, e.dir, e.r, e.arc, e.mob === 'kagami' || e.mob === 'kagamic' ? 0xd08aff : e.mob === 'raiwashi' ? 0xffe24a : 0xff6a2a);
+      else if (e.kind === 'mobFx' && (e.style === 'diveShadow' || e.style === 'gust' || e.style === 'thunderRing' || e.style === 'stormGlow' || e.style === 'stormBlast')) this.eagleFx(e.style, e.x, e.z, e.dir, e.r, e.arc);
       else if (e.kind === 'mobFx' && e.style === 'roar') {
         this.shake = Math.max(this.shake, 0.7);
         this.groundRing(e.x, e.z, e.r, 0xff3a3a, 0.6, 0.35);
@@ -5571,6 +5686,7 @@ export class DungeonView {
       b.rig.update(f, dt);
       // 跳びかかり: 空中の 高さ
       if (m.airY) b.rig.root.position.y += m.airY;
+      if (b.wings) this.eagleMotion(b, m, dt);
       // 回転 切り・しっぽ 回転: 体ごと 1回転(当たった 瞬間から 0.4秒)
       const po = b.rig.poseOverride;
       if (po?.kind === 'heavy' && m.act === 'attack' && m.struck) {
