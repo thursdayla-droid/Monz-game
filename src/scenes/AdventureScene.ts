@@ -471,8 +471,8 @@ export class AdventureScene extends Phaser.Scene {
     if (inv) this.openHideout(false, inv);
     // 2026-12-04 企画者「冒険の BGM は これ。入った 時から ステージ 10 まで」(街・アジト・お店も)。ステージ 11〜 は 今までの 戦闘BGM【仮】
     // 2026-12-04 企画者: 街〜ステージ10 は adventure・11〜20 は adventure2・21〜30(ワールド3)は adventure3
-    // ワールド4(天空の城)は 曲が 来るまで adventure3【仮】
-    audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : 'adventure3');
+    // 2026-12-16 企画者「ワールド4 BGM」→ 31〜40 は adventure4。ワールド5 は 曲が 来るまで adventure4【仮】
+    audio.playBgm(advPlace.kind !== 'dungeon' || advRun.floor <= ALLEY_TOP ? 'adventure' : advRun.floor <= ALLEY_TOP * 2 ? 'adventure2' : advRun.floor <= ALLEY_TOP * 3 ? 'adventure3' : 'adventure4');
     window.addEventListener('resize', this.onResize);
     this.bindKeys();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
