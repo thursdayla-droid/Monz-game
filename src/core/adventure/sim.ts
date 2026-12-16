@@ -3179,10 +3179,16 @@ function stepTechs(s: AdvState, dt: number): void {
   s.fields = s.fields.filter((f) => f.t < f.life);
   // やけど・どく
   for (const m of s.mobs) {
-    if (m.act === 'dead' || !m.dotUntil || s.t > m.dotUntil || s.t < (m.dotTick ?? 0)) continue;
+    if (m.act === 'dead' || m.talk !== undefined || !m.dotUntil || s.t > m.dotUntil || s.t < (m.dotTick ?? 0)) continue;
     m.dotTick = s.t + ADV.status.dotEvery;
     m.hp = Math.max(0, m.hp - (m.dotDmg ?? 1));
     s.events.push({ kind: 'hit', target: m.id, x: m.x, z: m.z, dmg: m.dotDmg ?? 1, crit: false });
+    // 2026-12-16 企画者「ボス 倒れてから 変身しない」→ やけど・どくで 倒れても 魔王は 変身へ
+    if (m.hp <= 0 && m.mobKind === 'maou') {
+      m.dotUntil = 0;
+      maouTalk(s, m);
+      continue;
+    }
     if (m.hp <= 0) {
       m.act = 'dead';
       m.actT = 0;
@@ -6263,9 +6269,11 @@ export function dropAlly(s: AdvState, id: number): void {
 /** 仲間(ほかの スマホ)の 攻撃が 敵に 当たった(ホストで 敵の HP を へらす・倒したら ごほうび) */
 export function netMobHit(s: AdvState, id: number, dmg: number): void {
   const m = s.mobs.find((o) => o.id === id);
-  if (!m || m.act === 'dead') return;
+  if (!m || m.act === 'dead' || m.talk !== undefined) return;
   m.hp = Math.max(0, m.hp - dmg);
   m.awake = true;
+  // 仲間が とどめ でも 魔王は 変身へ
+  if (m.hp <= 0 && m.mobKind === 'maou') return maouTalk(s, m);
   if (m.hp <= 0) netKill(s, m);
 }
 

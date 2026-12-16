@@ -2264,6 +2264,8 @@ export class DungeonView {
     this.burst(x, z, 0x5ae06a, 8);
   }
   /** 3D の ボス(敵の 番号 → 体と 動かす 人形) */
+  /** 見た目を 作った 時の 敵の 種類(変身で かわったら 作り なおす) */
+  private mobKinds: (MobKind | undefined)[] = [];
   private bossRigs = new Map<number, { rig: MonsterRig; f: AnimeMon; kind?: string; wings?: EagleWings; flap?: number; bank?: number; lastFace?: number }>();
   private mobs: MobView[] = [];
   private mobTex = new Map<string, MobArt>();
@@ -5595,7 +5597,26 @@ export class DungeonView {
       this.scene.add(v.root);
       this.bossModel(m, v);
     }
-    s.mobs.forEach((m, i) => this.mobs[i].update(m, dt, this.camera, now));
+    // 2026-12-16 企画者「ボス 倒れてから 変身しない」→ 敵の 種類が かわったら(魔王の 変身)見た目を 作り なおす
+    s.mobs.forEach((m, i) => {
+      if (this.mobKinds[i] !== m.mobKind) {
+        const had = this.mobKinds[i] !== undefined;
+        this.mobKinds[i] = m.mobKind;
+        if (had) {
+          this.scene.remove(this.mobs[i].root);
+          const v = new MobView(this.grad, this.mobArt(m.mobKind), m.mobKind);
+          this.mobs[i] = v;
+          this.scene.add(v.root);
+          const old = this.bossRigs.get(m.id);
+          if (old) {
+            this.scene.remove(old.rig.root);
+            this.bossRigs.delete(m.id);
+          }
+          this.bossModel(m, v);
+        }
+      }
+      this.mobs[i].update(m, dt, this.camera, now);
+    });
     // レアモンスター: ときどき きらきら
     for (const m of s.mobs) if (m.rage && m.act !== 'dead' && Math.random() < 0.3) this.fxBill('spark', 0xff4a2a, m.x + (Math.random() - 0.5) * 2.4, 0.3 + Math.random() * 3.5, m.z + (Math.random() - 0.5) * 2.4, 0.5, 0.6, 0.35);
     for (const m of s.mobs) if (m.rare && m.act !== 'dead' && Math.random() < 0.15) this.fxBill('spark', 0xfff0a0, m.x + (Math.random() - 0.5) * 1.0, 0.3 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 1.0, 0.35, 0.5, 0.3);
@@ -5649,10 +5670,9 @@ export class DungeonView {
       // 2026-12-15 魔王の 変身: 3D を 入れかえる
       const want = BOSS_MODEL[m.mobKind ?? '']?.file;
       if (want && b.kind && want !== b.kind) {
+        // 新しい 3D は 敵の 見た目を 作り なおす 時に 読む(下の mobKinds)
         this.scene.remove(b.rig.root);
         this.bossRigs.delete(id);
-        const i = s.mobs.indexOf(m);
-        if (i >= 0 && this.mobs[i]) this.bossModel(m, this.mobs[i]);
         continue;
       }
       const f = b.f;

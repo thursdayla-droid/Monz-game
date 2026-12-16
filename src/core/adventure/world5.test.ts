@@ -88,6 +88,21 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     expect(m.mobKind).toBe('maou2');
     expect(m.talk).toBeUndefined();
   });
+  it('魔王: やけど・どくで 倒れても 変身する', () => {
+    const s = stage(50);
+    const m = solo(s, 'maou', 3);
+    m.awake = true;
+    s.player.hp = s.player.maxHp = 1e9;
+    m.hp = 1;
+    m.dotUntil = s.t + 5;
+    m.dotTick = 0;
+    m.dotDmg = 50;
+    go(s, 0.2);
+    expect(m.act).not.toBe('dead');
+    expect(m.talk).toBeDefined();
+    go(s, MAOU_TALK.auto + 0.5);
+    expect(m.mobKind).toBe('maou2');
+  });
   it('鏡の魔女: 分身を 出す', () => {
     const s = stage(45);
     const m = solo(s, 'kagami', 4);
