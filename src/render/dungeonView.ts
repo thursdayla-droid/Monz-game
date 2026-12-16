@@ -18,6 +18,7 @@ import { RPG_MODEL, BODY_BACKFILL, BODY_MIST, BODY_MODEL, GACHA_WEAPONS, GEAR_IC
 import { ADV, ALLEY_TOP, CASTLE, DARK, TAME, isBoss, isCastle, isDark, isField, MOB_KINDS, mobSpec, RANCH_SHOW, RANKS, SELF_KINDS, techWindup, type MobKind, type AimShape, type Actor, type AdvEvent, type AdvItem, type AdvState, type Rank } from '../core/adventure/sim';
 import type { modelFor } from '../core/roster';
 import { MonsterRig } from './monsterRig';
+import type { AttackPose } from './bunkBones';
 
 type ModelPick = ReturnType<typeof modelFor>;
 /** 2026-12-03 オンライン: 同じ 部屋の 人(送られて きた 今の 場所と 装備) */
@@ -2139,6 +2140,42 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: stri
 };
 
 /** 2026-12-15 魔王の 連続攻撃: 何回め かで 左右の ふりを かえる */
+/** 2026-12-16 ワールド5 の ボス: 技ごとの 体の 動き(何発目か で かえる)【仮】。act = 出して いる 秒 */
+function soulPoseOf(m: Actor): { kind: AttackPose['kind']; n: number; act: number } | null {
+  const A = m.soul;
+  if (!A) return null;
+  let k = -1;
+  for (let b = 0; b < 8; b += 2) if (A.f & (1 << b)) k++;
+  k = Math.max(0, k);
+  switch (A.mv) {
+    case 'combo':
+      return k < 2 ? { kind: 'combo', n: k + 1, act: 0.2 } : k === 2 ? { kind: 'overhead', n: 1, act: 0.3 } : { kind: 'heavy', n: 1, act: 0.4 };
+    case 'slash3':
+      return k < 2 ? { kind: 'combo', n: k + 1, act: 0.2 } : { kind: 'overhead', n: 1, act: 0.3 };
+    case 'leap':
+      return { kind: 'overhead', n: 1, act: 0.35 };
+    case 'thrust':
+    case 'cloneRush':
+      return { kind: 'thrust', n: 1, act: 0.35 };
+    case 'mirrorWalk':
+      return { kind: 'iai', n: 1, act: 0.3 };
+    case 'mirrorRing':
+      return { kind: 'raise', n: 1, act: 1.5 };
+    case 'bite':
+      return { kind: 'combo', n: k + 1, act: 0.25 };
+    case 'tail':
+      return { kind: 'heavy', n: 1, act: 0.4 };
+    case 'charge':
+      return { kind: 'rush', n: 1, act: 1.0 };
+    case 'roar':
+      return { kind: 'roar', n: 1, act: 1.0 };
+    case 'breath':
+      return { kind: 'shot', n: 1, act: 1.4 };
+    case 'stomp':
+      return { kind: 'slam', n: 1, act: 0.35 };
+  }
+  return null;
+}
 function soulHits(f: number): number {
   let n = 0;
   for (let b = f & 0xff; b; b >>= 1) n += b & 1;
@@ -5524,12 +5561,22 @@ export class DungeonView {
               ? { k: 'ko', t: m.actT }
               : { k: 'free' };
       // 2026-12-15 企画者「中ボスは 倒れた やつ 邪魔すぎ だから 消して」→ 鏡の魔女の 分身は 倒れたら すぐ 消える
-      if (m.act === 'dead' && (m.actT > 1.6 || (m.mobKind === 'kagamic' && m.actT > 0.25))) b.rig.root.visible = false;
+      if (m.act === 'dead' && (m.actT > 1.6 || m.mobKind === 'kagamic')) b.rig.root.visible = false;
       // 2026-12-15 鏡わたり: 消えている 間は 見えない
       else if (m.act !== 'dead') b.rig.root.visible = !m.vanish;
+      b.rig.poseOverride = soulPoseOf(m);
+      b.rig.bossStance = m.mobKind === 'maou';
+      // 変身 前の セリフ: ひざを ついて ふらつく(痛がる 形)
+      if (m.talk !== undefined) f.act = { k: 'hurt', t: 0.12, until: ADV.hurtTime };
       b.rig.update(f, dt);
       // 跳びかかり: 空中の 高さ
       if (m.airY) b.rig.root.position.y += m.airY;
+      // 回転 切り・しっぽ 回転: 体ごと 1回転(当たった 瞬間から 0.4秒)
+      const po = b.rig.poseOverride;
+      if (po?.kind === 'heavy' && m.act === 'attack' && m.struck) {
+        const k = Math.min(1, Math.max(0, (m.actT - 0.9) / 0.4));
+        b.rig.root.rotation.y -= Math.PI * 2 * (1 - (1 - k) * (1 - k));
+      }
     }
     // ワープ: ボスを たおすまで 暗い
     this.warpRing.visible = this.exit.visible = s.exitOpen;

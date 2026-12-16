@@ -731,6 +731,8 @@ export interface Actor {
   vanish?: boolean;
   /** 跳んで いる 高さ(見た目) */
   airY?: number;
+  /** 2026-12-16 魔王: 変身 前の セリフ(はじまった 時間)。この 間は 動かない・当たらない */
+  talk?: number;
   /** うしろに 回られて いる 時間(恐竜の しっぽ) */
   behindT?: number;
   /** 鏡の魔女の 一斉攻撃の 分身 */
@@ -936,7 +938,8 @@ export type AdvEvent =
   | { kind: 'bossRage'; id: number; x: number; z: number }
   | { kind: 'soul'; fx: 'out' | 'back' | 'none' | 'down'; x: number; z: number }
   /** 2026-12-13 ワールド3 の 亀: 話す・送り届けた・やられた */
-  | { kind: 'turtle'; what: 'talk' | 'saved' | 'dead' };
+  | { kind: 'turtle'; what: 'talk' | 'saved' | 'dead' }
+  | { kind: 'maouTalk'; id: number };
 
 /**
  * しかけ(2026-11-24 企画者「ギミックと 敵を どんどん 倒して いく」)。部屋 i の しかけを 解くと 扉 i(部屋 i → i+1)が ひらく。
@@ -4046,7 +4049,7 @@ function pickUp(s: AdvState): void {
 }
 
 function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, web = false): void {
-  if (to.calm || to.vanish) return;
+  if (to.calm || to.vanish || to.talk !== undefined) return;
   // 石に なって いる ガーゴイル: 攻撃が 効かない
   if (to.stone) {
     if (from.id === 0) s.events.push({ kind: 'resist', x: to.x, z: to.z, weak: false });
@@ -4145,8 +4148,9 @@ function damage(s: AdvState, from: Actor, to: Actor, mul = 1, tech?: AdvTech, we
     s.events.push({ kind: 'mobFx', style: 'bind', x: to.x, z: to.z, dir: 0, r: 1, arc: 0 });
   }
   // 2026-12-15 魔王: 1回めに 倒れると 恐竜の 姿に 変身して 体力 もとどおり
+  // 2026-12-16 企画者「いきなり なるんじゃなくて セリフ 入れてから」→ まず 止まって セリフ(画面が 話を 出し、おわったら maouChange)
   if (to.hp <= 0 && to.mobKind === 'maou') {
-    maouChange(s, to);
+    maouTalk(s, to);
     return;
   }
   if (to.hp <= 0) {
@@ -4502,6 +4506,12 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
     }
     // 2026-12-15 ワールド5 の ボス(鏡の魔女・魔王): 専用の 動き
     if (K0.soul) {
+      // 変身 前の セリフ: 動かない(画面が 止まらない 時の ため、少し たつと 変身)
+      if (m.talk !== undefined) {
+        m.face = g;
+        if (s.t - m.talk > MAOU_TALK.auto) maouChange(s, m);
+        continue;
+      }
       stepSoul(s, m, p, d, g, dt, slow);
       continue;
     }
@@ -5760,11 +5770,28 @@ export function mirrorOn(s: Pick<AdvState, 't'>, m: Actor): boolean {
   if (!R || m.act === 'dead') return false;
   return (s.t + m.id * 1.37) % R.every < R.dur;
 }
+/** 2026-12-16 変身 前の セリフ【仮】。auto = 画面が セリフを 出せない 時に 変身する までの 秒 */
+export const MAOU_TALK = {
+  auto: 6,
+  lines: ['ぐっ……！ この わたしが、ここまで 追いつめられる とは……。', 'よかろう。 もう 手かげんは せぬ。', 'この 城の 地の 底に ねむる 太古の 力……。 その 身で 思い知るが よい！'],
+};
+/** 2026-12-16 魔王が 倒れかけた: 体力 1 で 止まり、セリフ(画面へ 知らせる) */
+export function maouTalk(s: AdvState, m: Actor): void {
+  if (m.soul) soulEnd(s, m);
+  m.hp = 1;
+  m.talk = s.t;
+  m.act = 'free';
+  m.actT = 0;
+  m.vx = m.vz = 0;
+  m.airY = 0;
+  s.events.push({ kind: 'maouTalk', id: m.id });
+}
 /** 2026-12-15 魔王の 変身(体力 もとどおり・大きく なる)。変身後の 体力 = はじめの 体力 × (maou2.hp / maou.hp)【仮】 */
 export function maouChange(s: AdvState, m: Actor): void {
   m.maxHp = m.hp = Math.round(m.maxHp * (MOB_KINDS.maou2.hp / MOB_KINDS.maou.hp));
   m.atk *= MOB_KINDS.maou2.atk / MOB_KINDS.maou.atk;
   m.mobKind = 'maou2';
+  m.talk = undefined;
   m.bossStep = 0;
   m.soul = undefined;
   m.airY = 0;

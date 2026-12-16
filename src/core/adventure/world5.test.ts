@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
+import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -68,6 +68,25 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     expect(m.mobKind).toBe('maou2');
     expect(m.maxHp).toBeGreaterThan(hp);
     expect(m.act).not.toBe('dead');
+  });
+  it('魔王: 倒れかけると 止まって セリフ(当たらない)→ そのあと 変身', () => {
+    const s = stage(50);
+    const m = solo(s, 'maou', 2);
+    m.awake = true;
+    s.player.hp = s.player.maxHp = 1e9;
+    maouTalk(s, m);
+    expect(s.events.some((e) => e.kind === 'maouTalk')).toBe(true);
+    expect(m.mobKind).toBe('maou');
+    expect(m.hp).toBe(1);
+    // セリフの 間は 攻撃が 当たらない
+    s.player.face = 0;
+    go(s, 1, { mx: 0, mz: 0, attack: true });
+    expect(m.hp).toBe(1);
+    expect(m.soul).toBeUndefined();
+    // 画面が 止めない 時も、少し たつと 変身する
+    go(s, MAOU_TALK.auto + 0.5);
+    expect(m.mobKind).toBe('maou2');
+    expect(m.talk).toBeUndefined();
   });
   it('鏡の魔女: 分身を 出す', () => {
     const s = stage(45);

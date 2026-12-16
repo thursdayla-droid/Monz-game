@@ -187,6 +187,10 @@ export class MonsterRig {
   dino = false;
   /** 人の 形で 腕を 下ろす 角度(T ポーズの ボス 用) */
   armDown = 0.55;
+  /** 2026-12-16 ワールド5 の ボス: 技ごとの 体の 動き(dungeonView が 決める)。kind = 動き・n = 何発目・act = 出して いる 秒 */
+  poseOverride: { kind: AttackPose['kind']; n: number; act: number } | null = null;
+  /** 2026-12-16 魔王: ボスらしい 構え(足を 開いて 低く・剣を 前に・大きく 息)*/
+  bossStance = false;
   /** 通常攻撃を 突きで 見せる(ネオンレイピア。2026-11-28 企画者「切れなくて 良い 真っ直ぐ だけ」) */
   jabThrust = false;
   /** 通常攻撃を 弓で 見せる(弓矢) */
@@ -1763,7 +1767,15 @@ export class MonsterRig {
           : tech.kind === 'pillar' || tech.kind === 'field' ? 'slam'
           : tech.kind === 'debuff' ? 'roar'
           : null;
-        if (kind) {
+        const po = this.poseOverride;
+        if (po) {
+          const run = a.t - a.windup;
+          const wind = a.fired ? 0 : Math.min(1, a.t / a.windup);
+          const active = a.fired && run < po.act;
+          const recover = a.fired && !active ? Math.min(1, (run - po.act) / 0.45) : 0;
+          const punch = po.kind === 'combo' ? (a.fired ? Math.min(1, Math.max(0, run / 0.45)) : -0.3 * wind) : 0;
+          atk = { kind: po.kind, wind, active, recover, n: po.n, punch };
+        } else if (kind) {
           const wind = bigDrop && kind === 'rush' ? (f.vy > 0 ? 1 : 0) : a.fired ? 0 : Math.min(1, a.t / a.windup);
           const run = a.t - a.windup;
           const activeT = kind === 'shot' || kind === 'shot1' ? (tech.kind === 'beam' ? tech.duration : 0.35) : kind === 'slam' ? 0.3 : kind === 'roar' ? 0.6 : kind === 'bow' || kind === 'thrust' || kind === 'overhead' || kind === 'iai' || kind === 'raise' || kind === 'upper' || kind === 'heavy' ? 0.25 : 0;
@@ -1776,12 +1788,13 @@ export class MonsterRig {
       this.bones.human = this.human;
       this.bones.dino = this.dino;
       this.bones.armDown = this.armDown;
+      this.bones.boss = this.bossStance;
       this.bones.guard += (this.guard - this.bones.guard) * Math.min(1, dt * 14);
       this.bones.update(mode, this.hop, f.speed, now, dt, f.side * 1.3, atk, f.speed > 0.3 ? side / f.speed : 0);
       this.aimWeapon(atk?.kind, dt);
       // パンチに合わせて、体ごと前へ出る(腕だけだと小さく見えるため。2026-11-02)
       // パンチは体ごと前へは出ない(腕が前へ出るのを見せる)
-      const jabbing = a.k === 'tech' && (getTech(a.id).kind === 'jab' || getTech(a.id).kind === 'combo');
+      const jabbing = !this.poseOverride && a.k === 'tech' && (getTech(a.id).kind === 'jab' || getTech(a.id).kind === 'combo');
       this.lungeNow += ((atk && !jabbing ? this.bones.lunge : 0) - this.lungeNow) * Math.min(1, dt * 25);
     }
     if (this.creature) this.creature.update(now, Math.min(1, f.speed / 4), a.k === 'down' || a.k === 'ko', a.k === 'tech');

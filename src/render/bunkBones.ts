@@ -71,6 +71,9 @@ const clamp = (v: number, a: number) => Math.max(-a, Math.min(a, v));
 
 /** 人の 形の 体(擬人化RPG・2026-11-26)の 動きの 上限。人らしく 大きく 手足を 振る */
 const HUMAN_ATTACK: Record<string, number> = { L_Upperarm: 2.4, R_Upperarm: 2.4, L_Forearm: 2.0, R_Forearm: 2.0, L_Clavicle: 0.3, R_Clavicle: 0.3, Spine01: 0.45, Spine02: 0.35, Head: 0.25, L_Thigh: 0.9, R_Thigh: 0.9, L_Calf: 1.1, R_Calf: 1.1 };
+/** 2026-12-16 恐竜(魔王の 第2形態)だけ 動かす 骨と 上限: 腰(上体を 前へ)・骨盤(しっぽ)・首・足首 */
+const DINO_EXTRA = ['Waist', 'Pelvis', 'NeckTwist01', 'L_Foot', 'R_Foot'];
+const DINO_LIM: Record<string, number> = { Waist: 0.8, Pelvis: 0.7, NeckTwist01: 0.5, L_Foot: 0.7, R_Foot: 0.7, Spine01: 0.5, Spine02: 0.45, Head: 0.7, L_Thigh: 1.2, R_Thigh: 1.2, L_Calf: 1.4, R_Calf: 1.4 };
 const HUMAN_SAFE: Record<string, number> = { ...SAFE, L_Thigh: 0.9, R_Thigh: 0.9, L_Calf: 1.1, R_Calf: 1.1, L_Upperarm: 1.3, R_Upperarm: 1.3, L_Forearm: 0.9, R_Forearm: 0.9, Spine01: 0.25, Spine02: 0.2, Head: 0.2 };
 
 export class BunkBones {
@@ -80,6 +83,8 @@ export class BunkBones {
   sword = false;
   /** 2026-12-15 企画者「ボス 変身の やつは T ポーズ だから 直して。恐竜 みたいな 感じ」→ 前かがみ・小さな 腕を 前で 曲げる・のし のし 歩く・かみつく */
   dino = false;
+  /** 2026-12-16 企画者「ラストの ボス もう少し 動いてる 感じ。動きが チープ」→ 魔王の 構え: 足を 開いて 低く・剣を 前に・大きく 息を する・ときどき 肩を 回す【仮】 */
+  boss = false;
   /** 人の 形で 腕を 下ろす 角度(T ポーズの モデルは 大きく。2026-12-15 魔王) */
   armDown = 0.55;
   /** 構え(スウェイカウンター): 0〜1 */
@@ -101,7 +106,7 @@ export class BunkBones {
   constructor(private modelRoot: THREE.Object3D, private amp = 1) {
     modelRoot.updateMatrixWorld(true);
     const rootInv = modelRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
-    for (const name of Object.keys(SAFE)) {
+    for (const name of [...Object.keys(SAFE), ...DINO_EXTRA]) {
       const bone = modelRoot.getObjectByName(name) as THREE.Bone | undefined;
       if (!bone || !bone.parent) continue;
       // 親の向き(モデルから見た、骨を入れたときの向き)
@@ -125,7 +130,7 @@ export class BunkBones {
 
   /** 骨がそろっているか(足りないときは、骨を使わずに体全体だけで動かす) */
   get ok(): boolean {
-    return this.bones.size === Object.keys(SAFE).length;
+    return Object.keys(SAFE).every((k) => this.bones.has(k));
   }
 
   /**
@@ -152,7 +157,7 @@ export class BunkBones {
   private rot(name: string, axis: AxisName, angle: number): void {
     const d = this.bones.get(name);
     if (!d) return;
-    tmpQ.setFromAxisAngle(d.axis[axis], clamp(angle, this.limit[name] ?? SAFE[name]));
+    tmpQ.setFromAxisAngle(d.axis[axis], clamp(angle, this.limit[name] ?? SAFE[name] ?? 0));
     d.bone.quaternion.premultiply(tmpQ);
   }
 
@@ -167,7 +172,7 @@ export class BunkBones {
     // 攻撃はすばやく入る(もどりはゆっくり)
     this.wAtk += ((atk ? 1 : 0) - this.wAtk) * (1 - Math.exp(-dt * (atk ? 30 : 10)));
     const base = this.human ? HUMAN_SAFE : SAFE;
-    this.limit = this.human ? (this.wAtk > 0.05 || this.guard > 0.01 ? { ...base, ...HUMAN_ATTACK } : base) : this.wAtk > 0.05 ? { ...base, ...SAFE_ATTACK } : base;
+    this.limit = this.human && this.dino ? { ...base, ...HUMAN_ATTACK, ...DINO_LIM } : this.human ? (this.wAtk > 0.05 || this.guard > 0.01 ? { ...base, ...HUMAN_ATTACK } : base) : this.wAtk > 0.05 ? { ...base, ...SAFE_ATTACK } : base;
     for (const d of this.bones.values()) {
       d.bone.quaternion.copy(d.bind);
       d.bone.scale.copy(d.bindScale);
@@ -277,55 +282,190 @@ export class BunkBones {
    * 人の 形の 待機と 歩き(擬人化RPG)。歩き = 足を 交互に 前後・後ろの 足は ひざを 曲げて 前へ・腕は 足と 反対に 振る・体は 少し ひねる。
    * 待機 = 腕を 体の 横に 下ろして 息を する。hop = 歩きの 調子(1歩 = π)
    */
-  /** 恐竜の 形(立った 竜): 前かがみ・ひざを 曲げる・腕は 胸の 前で 曲げる【仮】 */
+  /**
+   * 恐竜の 形(2026-12-16 企画者「第二形態 ぜんぜん 恐竜ぽくない」): 腰から 上体を 前へ 大きく たおす・頭は 起こして 前を にらむ・
+   * しっぽ(骨盤)を 持ち上げて 左右に ゆらす・ひざを 深く 曲げる・小さな 腕は 胸の 前。歩きは 体を 上下・左右に ゆらして のし のし【仮】
+   */
   private dinoPose(hop: number, speed: number, t: number, seed: number): void {
     const wi = this.wIdle;
     const wm = this.wMove;
-    const br = Math.sin(t * 1.8 + seed);
-    // 腕: 下ろして 前へ 出し、ひじを 曲げる(小さな 腕)
-    this.rot('L_Upperarm', 'front', -1.15);
-    this.rot('R_Upperarm', 'front', 1.15);
-    this.rot('L_Upperarm', 'side', 0.45 + 0.05 * br * wi);
-    this.rot('R_Upperarm', 'side', 0.45 + 0.05 * br * wi);
-    this.rot('L_Forearm', 'side', 0.9);
-    this.rot('R_Forearm', 'side', 0.9);
-    // 体: 前かがみ・頭は 前を 見る・息で ゆれる
-    this.rot('Spine01', 'side', 0.22 + wi * br * 0.03);
-    this.rot('Spine02', 'side', 0.2);
-    this.rot('Head', 'side', -0.18 + wi * br * 0.05);
-    // ひざを 少し 曲げる
-    this.rot('L_Thigh', 'side', 0.18);
-    this.rot('R_Thigh', 'side', 0.18);
-    this.rot('L_Calf', 'side', -0.32);
-    this.rot('R_Calf', 'side', -0.32);
+    const br = Math.sin(t * 1.6 + seed);
+    const sway = Math.sin(t * 1.1 + seed);
+    // 上体: 腰から 前へ。息で 上下
+    this.rot('Waist', 'side', -0.7 - 0.04 * br * wi);
+    this.rot('Spine01', 'side', -0.1 - 0.03 * br * wi);
+    this.rot('Spine02', 'side', -0.05);
+    // 首・頭: 起こして 前を 見る。ゆっくり 左右を 見回す
+    this.rot('NeckTwist01', 'side', 0.3);
+    this.rot('Head', 'side', 0.4 + 0.05 * br * wi);
+    this.rot('Head', 'up', 0.18 * Math.sin(t * 0.7 + seed) * wi);
+    // しっぽ: 骨盤を 前へ かたむけて 持ち上げ、左右に ゆらす(足は 反対に もどす)
+    const tailUp = 0.3;
+    const tailSw = 0.16 * sway * wi;
+    this.rot('Pelvis', 'side', tailUp);
+    this.rot('Pelvis', 'up', tailSw);
+    this.rot('L_Thigh', 'up', -tailSw);
+    this.rot('R_Thigh', 'up', -tailSw);
+    // 足: ひざを 深く 曲げて 低く かまえる(骨盤の かたむきを もどして から)
+    this.rot('L_Thigh', 'side', -tailUp + 0.35);
+    this.rot('R_Thigh', 'side', -tailUp + 0.35);
+    this.rot('L_Calf', 'side', -0.6);
+    this.rot('R_Calf', 'side', -0.6);
+    this.rot('L_Foot', 'side', 0.25);
+    this.rot('R_Foot', 'side', 0.25);
+    // 小さな 腕: 胸の 前で 曲げ、指先を ひくつかせる
+    this.rot('L_Upperarm', 'front', -1.1);
+    this.rot('R_Upperarm', 'front', 1.1);
+    this.rot('L_Upperarm', 'side', 0.7 + 0.06 * br * wi);
+    this.rot('R_Upperarm', 'side', 0.7 + 0.06 * br * wi);
+    this.rot('L_Upperarm', 'up', -0.4);
+    this.rot('R_Upperarm', 'up', 0.4);
+    this.rot('L_Forearm', 'side', 1.1 + 0.1 * Math.sin(t * 3.1 + seed));
+    this.rot('R_Forearm', 'side', 1.1 + 0.1 * Math.sin(t * 3.1 + seed + 1));
     if (wm > 0.01) {
-      // のし のし: 大きく 足を 上げ、体を 左右に ゆらす
+      // のし のし: 足を 大きく 上げ、着く たびに 体が 沈む・頭は 前後・しっぽは 足と 反対に ふる
       const s = Math.sin(hop * 0.8);
       const c = Math.cos(hop * 0.8);
       const amp = wm * Math.min(1, 0.5 + speed / 5);
-      this.rot('L_Thigh', 'side', s * 0.45 * amp);
-      this.rot('R_Thigh', 'side', -s * 0.45 * amp);
-      this.rot('L_Calf', 'side', -Math.max(0, c) * 0.7 * amp);
-      this.rot('R_Calf', 'side', -Math.max(0, -c) * 0.7 * amp);
-      this.rot('Spine01', 'front', s * 0.08 * amp);
-      this.rot('Spine02', 'up', -s * 0.08 * amp);
-      this.rot('Head', 'up', s * 0.06 * amp);
+      const land = Math.abs(s);
+      this.rot('L_Thigh', 'side', s * 0.5 * amp);
+      this.rot('R_Thigh', 'side', -s * 0.5 * amp);
+      this.rot('L_Calf', 'side', -Math.max(0, c) * 0.8 * amp);
+      this.rot('R_Calf', 'side', -Math.max(0, -c) * 0.8 * amp);
+      this.rot('Waist', 'front', s * 0.1 * amp);
+      this.rot('Waist', 'side', -0.08 * land * amp);
+      this.rot('Head', 'side', 0.1 * land * amp);
+      this.rot('Pelvis', 'up', -s * 0.25 * amp);
+      this.rot('L_Thigh', 'up', s * 0.25 * amp);
+      this.rot('R_Thigh', 'up', s * 0.25 * amp);
+      this.rot('Spine02', 'up', s * 0.08 * amp);
     }
   }
 
-  /** 恐竜の 攻撃: ため = 体を うしろへ 起こす → 出す = 首ごと 前へ つっこむ(かみつき)【仮】 */
+  /**
+   * 恐竜の 攻撃(技ごと。2026-12-16): combo = かみつき(首を 引いて → 首ごと 前へ)・heavy = しっぽ ふり・rush = 頭を 下げて 突進・
+   * roar = 胸を そらして 天へ ほえる・shot = 首を 引いて 火を はく・slam = 足を 上げて 踏みつけ【仮】
+   */
   private dinoAttack(a: AttackPose, w: number): void {
-    const back = a.active ? 0 : a.wind * (1 - a.recover);
-    const go = a.active ? 1 : a.wind >= 1 ? 0 : 1 - a.recover;
-    const hit = a.active || a.recover > 0 ? go : 0;
-    this.rot('Spine01', 'side', (-0.25 * back + 0.35 * hit) * w);
-    this.rot('Spine02', 'side', (-0.15 * back + 0.2 * hit) * w);
-    this.rot('Head', 'side', (-0.2 * back + 0.25 * hit) * w);
-    // 腕: ため で ひろげ、出す 時に 前へ
-    this.rot('L_Upperarm', 'up', (-0.3 * back) * w);
-    this.rot('R_Upperarm', 'up', (0.3 * back) * w);
-    this.rot('L_Upperarm', 'side', 0.4 * hit * w);
-    this.rot('R_Upperarm', 'side', 0.4 * hit * w);
+    const ease = (x: number) => 1 - (1 - x) * (1 - x);
+    const go = a.active || (a.wind === 0 && a.recover > 0) ? (a.active ? 1 : 1 - ease(a.recover)) : 0;
+    const back = go > 0 ? 0 : ease(a.wind);
+    const tail = (v: number) => {
+      this.rot('Pelvis', 'up', v * w);
+      this.rot('L_Thigh', 'up', -v * w);
+      this.rot('R_Thigh', 'up', -v * w);
+    };
+    const arms = (k: number) => {
+      this.rot('L_Upperarm', 'up', -0.4 * k * w);
+      this.rot('R_Upperarm', 'up', 0.4 * k * w);
+      this.rot('L_Forearm', 'side', -0.5 * k * w);
+      this.rot('R_Forearm', 'side', -0.5 * k * w);
+    };
+    if (a.kind === 'combo') {
+      // かみつき: 首を 引いて 口を 上へ → 首ごと 前へ つっこむ(左右 交互に 少し ひねる)
+      const sd = a.n % 2 ? 1 : -1;
+      const p = a.punch < 0 ? 0 : a.punch < 0.35 ? ease(a.punch / 0.35) : 1 - ((a.punch - 0.35) / 0.65) * 0.7;
+      const pull = a.punch < 0 ? -a.punch / 0.3 : 0;
+      this.rot('Waist', 'side', -((-0.3 * pull + 0.3 * p) * w));
+      this.rot('Spine01', 'side', -((-0.1 * pull + 0.15 * p) * w));
+      this.rot('Head', 'side', -((-0.3 * pull + 0.5 * p) * w));
+      this.rot('NeckTwist01', 'side', -(0.25 * p * w));
+      this.rot('Waist', 'up', sd * 0.2 * p * w);
+      this.rot('Head', 'front', sd * 0.25 * p * w);
+      tail(-sd * 0.3 * p);
+      arms(p);
+      this.lunge = Math.max(this.lunge, p * w);
+    } else if (a.kind === 'heavy') {
+      // しっぽ ふり: 上体を ひねって ため → しっぽを 大きく 横へ ふりぬく
+      this.rot('Waist', 'up', (0.4 * back - 0.5 * go) * w);
+      this.rot('Spine01', 'up', (0.2 * back - 0.2 * go) * w);
+      tail(-0.5 * back + 0.7 * go);
+      this.rot('Head', 'up', (0.3 * back - 0.3 * go) * w);
+      this.rot('L_Thigh', 'side', 0.3 * go * w);
+      this.rot('L_Calf', 'side', -0.3 * go * w);
+    } else if (a.kind === 'rush') {
+      // 突進: 頭を 低く 下げ、しっぽを 高く。足を 大きく 前後
+      const k = a.active ? 1 : Math.max(back, go);
+      this.rot('Waist', 'side', -(0.25 * k * w));
+      this.rot('Head', 'side', -(0.4 * k * w));
+      this.rot('NeckTwist01', 'side', -(0.25 * k * w));
+      this.rot('Pelvis', 'side', 0.2 * k * w);
+      this.rot('L_Thigh', 'side', -0.2 * k * w);
+      this.rot('R_Thigh', 'side', -0.2 * k * w);
+      arms(-0.6 * k);
+    } else if (a.kind === 'roar') {
+      // ほえる: 息を 吸って 頭を 下げ → 胸を そらして 天を 向いて ほえる(体が ふるえる)
+      const shake = go > 0 ? Math.sin(performance.now() * 0.06) * 0.05 * go : 0;
+      this.rot('Waist', 'side', -((0.15 * back - 0.55 * go) * w));
+      this.rot('Spine01', 'side', -((-0.2 * go + shake) * w));
+      this.rot('Head', 'side', -((0.25 * back - 0.6 * go) * w));
+      this.rot('NeckTwist01', 'side', -(-0.3 * go * w));
+      this.rot('Head', 'up', shake * 2 * w);
+      arms(1.0 * go);
+      this.rot('Pelvis', 'side', 0.2 * go * w);
+      this.rot('L_Thigh', 'side', (-0.2 * go + 0.25 * go) * w);
+      this.rot('R_Thigh', 'side', (-0.2 * go + 0.25 * go) * w);
+    } else if (a.kind === 'shot') {
+      // 火の 息: 頭を 上へ 引いて 吸い込む → 首を のばして 前へ はく(少し 左右に ふる)
+      const sweep = go > 0 ? Math.sin(performance.now() * 0.004) * 0.25 : 0;
+      this.rot('Waist', 'side', -((-0.25 * back + 0.15 * go) * w));
+      this.rot('Head', 'side', -((-0.4 * back + 0.35 * go) * w));
+      this.rot('NeckTwist01', 'side', -(0.3 * go * w));
+      this.rot('Waist', 'up', sweep * w);
+      this.rot('Head', 'up', sweep * w);
+      arms(0.5 * back);
+    } else if (a.kind === 'slam') {
+      // 踏みつけ: 空中で 足を ちぢめ → 着地で 低く しずむ
+      const air = back;
+      this.rot('L_Thigh', 'side', (0.6 * air + 0.4 * go) * w);
+      this.rot('R_Thigh', 'side', (0.6 * air + 0.4 * go) * w);
+      this.rot('L_Calf', 'side', (-0.8 * air - 0.6 * go) * w);
+      this.rot('R_Calf', 'side', (-0.8 * air - 0.6 * go) * w);
+      this.rot('Waist', 'side', -((-0.2 * air + 0.25 * go) * w));
+      this.rot('Head', 'side', -((-0.2 * air + 0.2 * go) * w));
+      arms(0.8 * air);
+    } else {
+      // そのほか: かみつきと 同じ
+      const k = Math.max(back, go);
+      this.rot('Waist', 'side', -(0.3 * go * w - 0.2 * back * w));
+      this.rot('Head', 'side', -(0.4 * k * w));
+      this.lunge = Math.max(this.lunge, go * w);
+    }
+  }
+
+  private bossStance(t: number, seed: number, wi: number, wm: number): void {
+    const br = Math.sin(t * 1.4 + seed);
+    const k = wi + wm * 0.5;
+    // 低く 構える(ひざを 曲げ、足を 開く)
+    this.rot('L_Thigh', 'side', 0.5 * wi);
+    this.rot('R_Thigh', 'side', 0.5 * wi);
+    this.rot('L_Calf', 'side', -0.9 * wi);
+    this.rot('R_Calf', 'side', -0.9 * wi);
+    this.rot('L_Thigh', 'front', -0.12 * wi);
+    this.rot('R_Thigh', 'front', 0.12 * wi);
+    // 上体: 少し 前へ・大きく 息(肩が 上下)
+    this.rot('Spine01', 'side', (-0.15 + 0.05 * br) * k);
+    this.rot('Spine02', 'side', 0.04 * br * k);
+    this.rot('Head', 'side', 0.1 * k);
+    const sp = this.bones.get('Spine02');
+    if (sp) sp.bone.scale.multiplyScalar(1 + 0.025 * (0.5 + 0.5 * br) * k);
+    // 剣: 右手で 前へ 低く 突き出して 構える・左手は 少し 開く
+    this.rot('R_Upperarm', 'side', (0.7 + 0.06 * br) * k);
+    this.rot('R_Forearm', 'side', 0.8 * k);
+    this.rot('L_Upperarm', 'side', 0.3 * k);
+    this.rot('L_Upperarm', 'up', 0.15 * k);
+    this.rot('L_Forearm', 'side', 0.3 * k);
+    // ゆっくり 体を ひねって 相手を 見る(重さ)・6秒に 1回 首と 肩を 回す
+    const look = Math.sin(t * 0.6 + seed);
+    this.rot('Spine01', 'up', 0.12 * look * k);
+    this.rot('Head', 'up', -0.08 * look * k);
+    const ph = (t + seed) % 6;
+    if (ph < 1.2) {
+      const q = Math.sin((ph / 1.2) * Math.PI);
+      this.rot('Head', 'front', 0.15 * q * wi);
+      this.rot('R_Upperarm', 'side', 0.35 * q * wi);
+      this.rot('R_Forearm', 'side', 0.4 * q * wi);
+    }
   }
 
   private humanPose(hop: number, speed: number, t: number, seed: number): void {
@@ -338,6 +478,7 @@ export class BunkBones {
     this.rot('R_Upperarm', 'front', down);
     this.rot('L_Forearm', 'side', 0.18);
     this.rot('R_Forearm', 'side', 0.18);
+    if (this.boss) this.bossStance(t, seed, wi, this.wMove);
     // 待機: 息を する(背中を 少し)・頭を ゆらす
     this.rot('Spine01', 'side', wi * br * 0.03);
     this.rot('Head', 'side', wi * br * 0.04);

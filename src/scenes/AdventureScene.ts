@@ -7,7 +7,7 @@ import { showRewardedAd } from '../net/ads';
 import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
-import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut } from '../core/adventure/sim';
+import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut, MAOU_TALK, maouChange } from '../core/adventure/sim';
 import { CELL, FLOOR, roomAt } from '../core/adventure/dungeon';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
@@ -1028,7 +1028,7 @@ export class AdventureScene extends Phaser.Scene {
     }
     // 当てた 瞬間 少しだけ 止める(重い 手ごたえ。2026-11-26 企画者「攻撃に もう少し 重厚感」)
     // 亀と 話して いる 間は 止める
-    if (this.turtleOpen) {
+    if (this.turtleOpen || this.talkOpen) {
       this.view.render(s, [], 0);
       return;
     }
@@ -1133,7 +1133,8 @@ export class AdventureScene extends Phaser.Scene {
       else if (e.kind === 'bossRage') {
         audio.se('back');
         this.smallMsg(`${MOB_KINDS[this.state.mobs.find((m) => m.id === e.id)?.mobKind ?? 'ryuo'].name} が 怒った！ 攻撃が 速く 強く なった`);
-      } else if (e.kind === 'turtle') {
+      } else if (e.kind === 'maouTalk') this.maouTalkOpen(e.id);
+      else if (e.kind === 'turtle') {
         if (e.what === 'talk') this.turtleTalk();
         else if (e.what === 'saved') {
           audio.se('cheer');
@@ -2048,6 +2049,43 @@ export class AdventureScene extends Phaser.Scene {
       }
     });
     root.appendChild(ov);
+  }
+
+  /** 2026-12-16 魔王の 変身 前の セリフ(ゲームは 止まる)。おわると 変身して 2回めの 戦い【仮】 */
+  private talkOpen = false;
+  private maouTalkOpen(id: number): void {
+    const m = this.state.mobs.find((o) => o.id === id);
+    if (!this.root || this.talkOpen || !m) return;
+    this.talkOpen = true;
+    this.stick = { x: 0, y: 0 };
+    this.attack = false;
+    this.press = false;
+    this.techPress = null;
+    audio.se('back');
+    const ov = document.createElement('div');
+    ov.style.cssText = `position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:rgba(20,0,0,0.35);font-family:${UI_FONT_Q};touch-action:none`;
+    (this.root.querySelector('.adv') ?? this.root).appendChild(ov);
+    const B = `font:900 16px ${UI_FONT_Q};border:3px solid #16101c;border-radius:12px;padding:8px 16px;color:#16101c;cursor:pointer;background:#ff8a5a`;
+    let i = 0;
+    const step = () => {
+      if (i >= MAOU_TALK.lines.length) {
+        ov.remove();
+        this.talkOpen = false;
+        if (m.talk !== undefined) maouChange(this.state, m);
+        audio.se('cheer');
+        return;
+      }
+      ov.innerHTML = `<div style="width:min(620px,92vw);background:#1a0a0e;border:3px solid #ff4a3a;border-radius:16px;padding:12px 16px;color:#fff;box-shadow:0 6px 0 #000a">
+        <div style="font-weight:900;color:#ff6a5a;font-size:17px;margin-bottom:4px">${MOB_KINDS.maou.name}</div>
+        <div style="font-weight:900;font-size:16px;line-height:1.6;min-height:52px">${MAOU_TALK.lines[i]}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="nx" style="${B}">つぎへ</button></div></div>`;
+      ov.querySelector('.nx')?.addEventListener('click', () => {
+        audio.se('tap');
+        i++;
+        step();
+      });
+    };
+    step();
   }
 
   /** 2026-12-13 ワールド3 の 亀と 話す(ゲームは 止まる)。セリフは【仮】 */
