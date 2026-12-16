@@ -412,8 +412,8 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
     # 効果音は短いので、確認用ページでも音質をあまり落とさない(48kbps)
     # 2026-11-09: 麻雀クエストの ページは 軽いので 曲も 64kbps(企画者の 対戦BGM)
     se = p.startswith('assets/se/')
-    # 2026-12-16 ワールド4 の 曲が 来て 冒険の ページが 15MB を こえる → 冒険の ページの 冒険の 曲は 前の 100 秒だけ(さいごは 小さく。ゲーム本体は 1曲 ぜんぶ)
-    cut = ['-t', '100', '-af', 'afade=t=out:st=97:d=3'] if ADV and p.startswith('assets/bgm/adventure') else []
+    # 2026-12-16 ワールド4 の 曲が 来て 冒険の ページが 15MB を こえる → 冒険の ページの 冒険の 曲は 前の 70 秒だけ(さいごは 小さく。ゲーム本体は 1曲 ぜんぶ。2026-12-16 ワールド5 の 曲で 100 → 70)
+    cut = ['-t', '70', '-af', 'afade=t=out:st=67:d=3'] if ADV and p.startswith('assets/bgm/adventure') else []
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', pub + p, *cut, '-c:a', 'libmp3lame', '-ac', '1', '-ar', '32000' if se or MJ or SLOT else '12000' if ADV else ('16000' if (STORY and 'ending' in p) else '22050' if (B3D or MYTH) else '16000'), '-b:a', '48k' if se else ('8k' if ADV else '64k' if MJ else '32k' if SLOT else '12k' if (STORY and 'ending' in p) else '20k' if (B3D or MYTH) else '12k'), tmp], check=True)
     assets[p] = 'data:audio/mpeg;base64,' + base64.b64encode(open(tmp, 'rb').read()).decode()
     os.remove(tmp)
