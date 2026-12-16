@@ -2119,7 +2119,7 @@ function cachedGltf(url: string, ok: (g: { scene: THREE.Object3D }) => void, ng:
 /** ボスの 弾(下に 当たる 広さの 輪を 出す) */
 const BOSS_SHOT = new Set<string>(['fountking', 'titan', 'troll', 'kingslime', 'onigani', 'ryuo', 'koryu', 'raiwashi']);
 const ENEMY_MAGIC = new Set<string>(['pixie', 'bubble', 'fountking', 'titan', 'ghost', 'ryuo', 'raiwashi', 'kaminari']);
-const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: string; swordLen?: number; human?: boolean; dino?: boolean }>> = {
+const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: string; swordLen?: number; staff?: boolean; human?: boolean; dino?: boolean }>> = {
   fountking: { file: 'assets/rpg/boss_fountking.glb', h: 4.2 },
   titan: { file: 'assets/rpg/boss_titan.glb', h: 4.8 },
   // ワールド3(2026-12-04 企画者の 3D。骨 なし → 体 ぜんたいで 動く)。高さ【仮】
@@ -2129,8 +2129,9 @@ const BOSS_MODEL: Partial<Record<string, { file: string; h: number; sword?: stri
   // ワールド4(2026-12-14 企画者「40F の ボスは 3D に しよう」。Tripo・骨 あり)。高さ【仮】
   raiwashi: { file: 'assets/rpg/boss_raiwashi.glb', h: 5.0 },
   // ワールド5(2026-12-15 企画者「中ボスと ラスボスは 3D」。Tripo・骨 なし)。分身も 同じ 3D(少し すける)。高さ【仮】
-  kagami: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
-  kagamic: { file: 'assets/rpg/boss_kagami.glb', h: 4.4 },
+  // 2026-12-15 企画者が 骨 入りの 鏡の魔女と 鏡の 杖を 送って くれた → 入れかえ・杖を 右手に たてに 持つ(長さ【仮】)
+  kagami: { file: 'assets/rpg/boss_kagami.glb', h: 4.4, sword: 'assets/rpg/kagami_staff.glb', swordLen: 3.2, staff: true, human: true },
+  kagamic: { file: 'assets/rpg/boss_kagami.glb', h: 4.4, sword: 'assets/rpg/kagami_staff.glb', swordLen: 3.2, staff: true, human: true },
   // 2026-12-15 企画者「ボス、剣」→ 魔王は 骨 入り(Tripo)に 入れかえ・大剣を 右手に 持つ(剣の 長さ【仮】)
   maou: { file: 'assets/rpg/boss_maou.glb', h: 4.8, sword: 'assets/rpg/maou_sword.glb', swordLen: 3.0, human: true },
   // 2026-12-15 企画者「ボス 変身 3D」→ 骨 入り(Tripo・人の形の 骨。立った 竜)に 入れかえ
@@ -4473,10 +4474,12 @@ export class DungeonView {
       this.scene.add(rig.root);
       v.hidden = true;
       this.bossRigs.set(m.id, { rig, f: newAnimeBattle(this.entrant, this.entrant, 1).f[0], kind: B.file });
-      // 剣を 持つ ボス: 剣の 3D は 柄が 上 なので さかさまに して わたす(刃が 先)
+      // 剣・杖を 持つ ボス: 剣の 3D は 柄が 上 なので さかさまに して わたす(刃が 先)
       if (B.sword)
         this.loadGear(B.sword, () => this.bossRigs.get(m.id)?.rig === rig, (w) => {
           if (!w) return;
+          // 杖は 飾りの ある 方を 自動で 上に する
+          if (B.staff) return rig.setWeapon(w, B.swordLen ?? 2, 1, false, true);
           const flip = new THREE.Group();
           flip.rotation.z = Math.PI;
           flip.add(w);
