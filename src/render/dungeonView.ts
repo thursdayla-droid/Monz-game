@@ -2173,7 +2173,17 @@ function soulPoseOf(m: Actor): { kind: AttackPose['kind']; n: number; act: numbe
     case 'breath':
       return { kind: 'shot', n: 1, act: 1.4 };
     case 'stomp':
+    case 'crack':
       return { kind: 'slam', n: 1, act: 0.35 };
+    case 'meteor':
+    case 'fireRing':
+      return { kind: 'roar', n: 1, act: 1.0 };
+    case 'fireball':
+      return { kind: 'shot', n: 1, act: 0.5 };
+    case 'burrow':
+      return { kind: 'rush', n: 1, act: 0.6 };
+    case 'rocks':
+      return { kind: 'heavy', n: 1, act: 0.4 };
   }
   return null;
 }
@@ -2832,6 +2842,113 @@ export class DungeonView {
       this.shake = Math.max(this.shake, 1.2);
       this.groundRing(x, z, r, 0xffe24a, 0.7, 0.4);
       this.fxBill('ex_thunder', 0xfff2a0, x, 3, z, 9, 0.5, 0.8);
+    }
+  }
+
+  /** 2026-12-17 恐竜の 最後の 力: 部屋の 外がわから せまる マグマ(4枚の 板) */
+  private lavaEdge: { g: THREE.Group; p: THREE.Mesh[]; tex: THREE.Texture; mat: THREE.MeshBasicMaterial } | null = null;
+  private lavaEdgeStep(s: AdvState, now: number): void {
+    const E = s.lavaEdge;
+    if (!E) {
+      if (this.lavaEdge) {
+        this.scene.remove(this.lavaEdge.g);
+        this.lavaEdge = null;
+      }
+      return;
+    }
+    if (!this.lavaEdge) {
+      const tex = this.w4Tex('lava', () => skyTexture('floor')).clone();
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false });
+      const g = new THREE.Group();
+      const p: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+        m.rotation.x = -Math.PI / 2;
+        g.add(m);
+        p.push(m);
+      }
+      this.scene.add(g);
+      this.lavaEdge = { g, p, tex, mat };
+    }
+    const L = this.lavaEdge;
+    const W = E.x1 - E.x0;
+    const H = E.z1 - E.z0;
+    const k = Math.max(0.01, E.in);
+    const set = (m: THREE.Mesh, cx: number, cz: number, w: number, h: number) => {
+      m.position.set(cx, 0.06, cz);
+      m.scale.set(w, h, 1);
+    };
+    // 上下(はば いっぱい)・左右(あいだ だけ)
+    set(L.p[0], E.x0 + W / 2, E.z0 + k / 2, W, k);
+    set(L.p[1], E.x0 + W / 2, E.z1 - k / 2, W, k);
+    set(L.p[2], E.x0 + k / 2, E.z0 + H / 2, k, Math.max(0.01, H - 2 * k));
+    set(L.p[3], E.x1 - k / 2, E.z0 + H / 2, k, Math.max(0.01, H - 2 * k));
+    L.tex.repeat.set(W / 9, H / 9);
+    L.tex.offset.set(now * 0.02, -now * 0.012);
+    L.mat.color.setScalar(0.85 + Math.sin(now * 2.2) * 0.15);
+    // ふちで 火が はねる
+    if (Math.random() < 0.25) {
+      const side = Math.floor(Math.random() * 4);
+      const u = Math.random();
+      const x = side < 2 ? E.x0 + u * W : side === 2 ? E.x0 + k : E.x1 - k;
+      const z = side < 2 ? (side === 0 ? E.z0 + k : E.z1 - k) : E.z0 + u * H;
+      this.fxBill('flame', 0xff6a1a, x, 0.6, z, 1.2, 0.5, 0.5, 0, 0.7);
+    }
+  }
+
+  /** 2026-12-17 恐竜の 新しい 技の 見た目【仮】 */
+  private dinoFx(style: string, x: number, z: number, dir: number, r: number, arc: number): void {
+    if (style === 'meteorFall') {
+      // 空から 斜めに 落ちてくる 火の 岩(arc 秒で 着く)
+      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0x5a2a14 }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff7a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.set(2.2, 2.2, 1);
+      const g = new THREE.Group();
+      g.add(rock, glow);
+      const sx = x - 5;
+      const sz = z - 3;
+      this.addFx(g, Math.max(0.1, arc), (k) => {
+        const kk = k * k;
+        g.position.set(sx + (x - sx) * kk, 18 * (1 - kk) + 0.3, sz + (z - sz) * kk);
+        rock.rotation.x += 0.2;
+        rock.rotation.y += 0.15;
+        if (Math.random() < 0.5) this.fxBill('smoke', 0x6a5048, g.position.x, g.position.y, g.position.z, 1.0, 0.4, 0.6);
+      });
+    } else if (style === 'flamePatch') {
+      const a = Math.random() * Math.PI * 2;
+      const rr = Math.random() * r * 0.8;
+      this.fxBill('flame', 0xff5a10, x + Math.cos(a) * rr, 0.5, z + Math.sin(a) * rr, 1.2 + Math.random() * 0.6, 0.45, 0.4, 0, 0.7);
+      if (Math.random() < 0.4) this.groundRing(x, z, r, 0xff5a10, 0.35, 0.15);
+    } else if (style === 'burrowTrail') {
+      this.fxBill('smoke', 0x8a6a4a, x + (Math.random() - 0.5) * 0.8, 0.4, z + (Math.random() - 0.5) * 0.8, r, 0.6, 0.5);
+      if (Math.random() < 0.4) this.burst(x, z, 0x6a4a2a, 4);
+      this.shake = Math.max(this.shake, 0.12);
+    } else if (style === 'fireRingFx') {
+      const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, r - 0.55), r, 72, 1, arc, Math.PI * 2 - arc * 2), this.glowMat(0xff5a10, 0.9, THREE.DoubleSide));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = -dir;
+      m.position.set(x, 0.1, z);
+      this.addFx(m, 0.12, (k) => ((m.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k)));
+      for (let i = 0; i < 2; i++) {
+        const a = dir + arc + Math.random() * (Math.PI * 2 - arc * 2);
+        this.fxBill('flame', 0xff6a1a, x + Math.cos(a) * r, 0.9, z + Math.sin(a) * r, 1.6, 0.3, 0.4, 0, 0.6);
+      }
+    } else if (style === 'lob') {
+      // 山なりの 火の玉: (x,z) へ dir の 反対から r の 距離を arc 秒で とぶ
+      const sx = x + Math.cos(dir) * r;
+      const sz = z + Math.sin(dir) * r;
+      const ball = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff6a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      ball.scale.set(1.8, 1.8, 1);
+      this.addFx(ball, Math.max(0.1, arc), (k) => {
+        ball.position.set(sx + (x - sx) * k, 2.5 + Math.sin(Math.PI * k) * (3 + r * 0.25) - 2.2 * k, sz + (z - sz) * k);
+        if (Math.random() < 0.6) this.fxBill('flame', 0xff7a1a, ball.position.x, ball.position.y, ball.position.z, 0.9, 0.25, 0.3, 0, 0.7);
+      });
+    } else if (style === 'lastStand') {
+      this.shake = Math.max(this.shake, 1.2);
+      this.groundRing(x, z, r * 2, 0xff3a1a, 1.0, 0.4);
+      this.fxBill('flame', 0xff4a10, x, 2.5, z, 7, 0.8, 0.6, 0, 0.7);
     }
   }
 
@@ -4159,6 +4276,7 @@ export class DungeonView {
       this.w5Lava.tex.offset.set(now * 0.015, -now * 0.01);
       this.w5Lava.mat.color.setScalar(0.85 + Math.sin(now * 2.2) * 0.15);
     }
+    this.lavaEdgeStep(s, now);
     for (const e of events) {
       if (e.kind === 'crumb') {
         const m = this.crumbObjs.get(e.cell);
@@ -5163,6 +5281,7 @@ export class DungeonView {
         this.fxBill('spark', 0xd08aff, e.x, 1.4, e.z, 2.4, 0.5, 0.5);
       } else if (e.kind === 'mobFx' && e.style === 'soulLine') this.soulLine(e.x, e.z, e.dir, e.r, e.arc, e.mob === 'kagami' || e.mob === 'kagamic' ? 0xd08aff : e.mob === 'raiwashi' ? 0xffe24a : 0xff6a2a);
       else if (e.kind === 'mobFx' && (e.style === 'diveShadow' || e.style === 'gust' || e.style === 'thunderRing' || e.style === 'stormGlow' || e.style === 'stormBlast')) this.eagleFx(e.style, e.x, e.z, e.dir, e.r, e.arc);
+      else if (e.kind === 'mobFx' && (e.style === 'meteorFall' || e.style === 'flamePatch' || e.style === 'burrowTrail' || e.style === 'fireRingFx' || e.style === 'lob' || e.style === 'lastStand')) this.dinoFx(e.style, e.x, e.z, e.dir, e.r, e.arc);
       else if (e.kind === 'mobFx' && e.style === 'roar') {
         this.shake = Math.max(this.shake, 0.7);
         this.groundRing(e.x, e.z, e.r, 0xff3a3a, 0.6, 0.35);

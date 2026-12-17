@@ -731,6 +731,8 @@ export interface Actor {
   vanish?: boolean;
   /** 跳んで いる 高さ(見た目) */
   airY?: number;
+  /** 2026-12-17 恐竜: 最後の 力(部屋の 外がわが マグマ) */
+  lastStand?: boolean;
   /** 2026-12-16 雷の大ワシ: 床に 降りて いる(雷の 輪・雷を ためる)・前に 雷を ためた 時・怒りの 2つめ */
   land?: boolean;
   stormAt?: number;
@@ -1003,6 +1005,9 @@ export interface AdvState {
   lava?: number[];
   /** マグマの つぎの ダメージの 時刻 */
   lavaNext?: number;
+  /** 2026-12-17 恐竜の 炎の 床(のこる 火)・最後の 力で せまる マグマ(部屋の 外がわ。in = 外から 何まで) */
+  fires?: { x: number; z: number; r: number; until: number; next: number; fx: number }[];
+  lavaEdge?: { x0: number; x1: number; z0: number; z1: number; in: number; max: number };
   /** 2026-12-07 天空の城: 穴に 落ちて いる(t = 落ち はじめた 時刻) */
   fall?: { t: number; x: number; z: number } | null;
   /** 崩れる 床: ゆれ はじめた 時刻・落ちた 時刻(マスの 番号 → 時刻) */
@@ -4522,6 +4527,7 @@ export function stepAdventure(s: AdvState, inp: AdvInput, dt: number): void {
         if (s.t - m.talk > MAOU_TALK.auto) maouChange(s, m);
         continue;
       }
+      if (m.mobKind === 'maou2') dinoFrame(s, m, p, dt);
       stepSoul(s, m, p, d, g, dt, slow);
       continue;
     }
@@ -5179,6 +5185,8 @@ function makeLava(f: Floor): number[] {
 }
 /** その 場所が マグマか */
 export function onLava(s: AdvState, x: number, z: number): boolean {
+  const E = s.lavaEdge;
+  if (E && x >= E.x0 && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x < E.x0 + E.in || x > E.x1 - E.in || z < E.z0 + E.in || z > E.z1 - E.in)) return true;
   if (!s.lava?.length) return false;
   const f = s.floor;
   const c = Math.floor(z / CELL) * f.w + Math.floor(x / CELL);
@@ -5212,7 +5220,7 @@ export function litAt(s: Pick<AdvState, 'candles' | 'player'>, x: number, z: num
  * 2026-12-15 ワールド5 の ボスの 技(企画者「中ボスと 最後の ボス、動きも 攻撃の パターンも 微妙」「ダークソウルの ような 動き。アクション性を もっと 上げたい」→ 案 A〜O を「全部」)。
  * 大きな 技の あとに すき・ためて から おそく 来る 一撃・回りこむ 動き。数字は ぜんぶ【仮】
  */
-export type SoulMove = 'drift' | 'mirrorWalk' | 'slash3' | 'mirrorRing' | 'cloneRush' | 'combo' | 'leap' | 'thrust' | 'bite' | 'tail' | 'charge' | 'roar' | 'breath' | 'stomp' | 'pillar' | 'balls' | 'bolts' | 'dive' | 'gust' | 'ring' | 'streak' | 'storm';
+export type SoulMove = 'drift' | 'mirrorWalk' | 'slash3' | 'mirrorRing' | 'cloneRush' | 'combo' | 'leap' | 'thrust' | 'bite' | 'tail' | 'charge' | 'roar' | 'breath' | 'stomp' | 'pillar' | 'balls' | 'bolts' | 'dive' | 'gust' | 'ring' | 'streak' | 'storm' | 'crack' | 'meteor' | 'fireball' | 'burrow' | 'fireRing' | 'rocks';
 export interface SoulAct {
   mv: SoulMove;
   t: number;
@@ -5231,12 +5239,18 @@ export interface SoulAct {
 }
 /** 技と 技の 間・怒り(体力 半分 以下): 速さ・ため の 短さ【仮】 */
 export const SOUL = { gap: 0.85, witchGap: 0.7, rageGap: 0.45, rageSpeed: 1.3, rageWind: 0.8 };
-const SOUL_CODE: SoulMove[] = ['drift', 'mirrorWalk', 'slash3', 'mirrorRing', 'cloneRush', 'combo', 'leap', 'thrust', 'bite', 'tail', 'charge', 'roar', 'breath', 'stomp', 'pillar', 'balls', 'bolts', 'dive', 'gust', 'ring', 'streak', 'storm'];
+const SOUL_CODE: SoulMove[] = ['drift', 'mirrorWalk', 'slash3', 'mirrorRing', 'cloneRush', 'combo', 'leap', 'thrust', 'bite', 'tail', 'charge', 'roar', 'breath', 'stomp', 'pillar', 'balls', 'bolts', 'dive', 'gust', 'ring', 'streak', 'storm', 'crack', 'meteor', 'fireball', 'burrow', 'fireRing', 'rocks'];
 /**
  * 2026-12-16 雷の大ワシ(ステージ40)の 技【仮】。企画者「40 の ボスも もっと 動きと パターン ほしい」→ 案 A〜F「全部」。
  * dive = A 急降下・gust = B 羽ばたき 突風・ring = C 雷の 輪・streak = D 稲妻の 道・storm = E 雷を ためる・F 怒ると 技を 2つ つづける。
  * 今までの 突進(charge)・雷の 柱(pillar)・雷の 玉 3連射(balls)・雷の 雨(bolts)も のこす
  */
+/**
+ * 2026-12-17 魔王の 変身後(恐竜)の 新しい 技【仮】。企画者「変身後の ボスが 変身前と 攻撃が 似てる。バリエーション 増やして」→ 案 A〜G「全部」。
+ * crack = A 地割れ・meteor = B 隕石の 雨・fireball = C 火の玉と 炎の 床・burrow = D 地中もぐり・fireRing = E 炎の 柱の 輪・rocks = F 岩なげ・
+ * G 最後の 力(体力 1/4 より 少ないと 部屋の 外がわが マグマに なって せまる)。似て いた かみつき連続・踏みつけ・突進は 使わない(H)
+ */
+export const DINO = { crackLen: 12, crackW: 1.7, meteorT: 3.5, meteorEvery: 0.22, meteorR: 1.6, meteorGap: 14, fireR: 1.9, fireLife: 6, fireTick: 0.5, fireDmg: 0.25, burrowR: 2.6, ringR0: 7.5, ringR1: 1.2, ringT: 2.6, ringGap: 0.45, rockN: 5, lastHp: 0.25, edgeSpeed: 0.15, edgeKeep: 3.2 };
 export const EAGLE = { diveUp: 14, diveR: 2.8, diveRing: 5.5, gustR: 10.5, gustArc: 0.6, gustPush: 5.5, ringMax: 9.5, ringGap: 0.5, ringW: 0.75, safeR: 3.8, stormT: 3.2, stormBreak: 0.07, stormEvery: 18 };
 /** 連続攻撃(B 3連の 光の刃・F 大剣 3連・J かみつき 連続): 打つ 時・ため・広さ・強さ・前へ 出る 長さ */
 interface SoulHit {
@@ -5392,18 +5406,63 @@ function soulPick(s: AdvState, m: Actor, d: number): SoulMove | null {
         ]);
   // 恐竜: うしろに 回られて いると しっぽ
   if ((m.behindT ?? 0) > 0.8 && last !== 'tail') return 'tail';
+  // 2026-12-17 かみつき連続・踏みつけ・突進は 魔王(変身前)と 似て いるので 使わない
+  const meteor = s.t - (m.stormAt ?? -99) > DINO.meteorGap ? 2 : 0;
   return d < 4.8
     ? pickW([
-        ['bite', 4],
         ['tail', 2.5],
-        ['roar', 1.5],
+        ['roar', 1.2],
         ['breath', 2],
+        ['crack', 2.5],
+        ['burrow', 1.5],
+        ['fireRing', 2],
+        ['rocks', 2.5],
+        ['meteor', meteor * 0.6],
+        ['fireball', 1.2],
       ])
     : pickW([
-        ['charge', 4],
-        ['stomp', 3.5],
-        ['breath', d < 7 ? 2.5 : 0],
+        ['crack', 3],
+        ['meteor', meteor],
+        ['fireball', 3],
+        ['burrow', 3],
+        ['fireRing', 2],
+        ['rocks', 2.5],
+        ['breath', d < 7 ? 2 : 0],
       ]);
+}
+/** 2026-12-17 恐竜: 毎フレーム(炎の 床・最後の 力) */
+function dinoFrame(s: AdvState, m: Actor, p: Actor, dt: number): void {
+  // 炎の 床: 上に いると 少しずつ 痛い
+  if (s.fires?.length) {
+    s.fires = s.fires.filter((f) => f.until > s.t);
+    for (const f of s.fires) {
+      if (s.t >= f.fx) {
+        f.fx = s.t + 0.3;
+        s.events.push({ kind: 'mobFx', style: 'flamePatch', x: f.x, z: f.z, dir: 0, r: f.r, arc: 0, mob: m.mobKind });
+      }
+      if (s.t >= f.next && Math.hypot(p.x - f.x, p.z - f.z) < f.r + ADV.player.r * 0.5 && p.act !== 'dead') {
+        f.next = s.t + DINO.fireTick;
+        damage(s, m, p, DINO.fireDmg);
+      }
+    }
+  }
+  // G 最後の 力
+  if (!m.lastStand && m.hp < m.maxHp * DINO.lastHp) {
+    m.lastStand = true;
+    const ri = roomAt(s.floor, m.x, m.z);
+    const R = s.floor.rooms[ri];
+    if (R) {
+      const x0 = R.x * CELL;
+      const z0 = R.y * CELL;
+      const x1 = (R.x + R.w) * CELL;
+      const z1 = (R.y + R.h) * CELL;
+      s.lavaEdge = { x0, x1, z0, z1, in: 0.4, max: Math.max(0.4, Math.min(x1 - x0, z1 - z0) / 2 - DINO.edgeKeep) };
+    }
+    s.events.push({ kind: 'mobFx', style: 'lastStand', x: m.x, z: m.z, dir: 0, r: 6, arc: 0, mob: m.mobKind });
+    s.events.push({ kind: 'bossRage', id: m.id, x: m.x, z: m.z });
+  }
+  if (s.lavaEdge) s.lavaEdge.in = Math.min(s.lavaEdge.max, s.lavaEdge.in + DINO.edgeSpeed * dt);
+  if (m.lastStand && Math.random() < 0.15) s.events.push({ kind: 'mobFx', style: 'fireburst', x: m.x + (s.rng() - 0.5) * 2, z: m.z + (s.rng() - 0.5) * 2, dir: 0, r: 0.5, arc: 0, mob: 'aura' });
 }
 function stepSoul(s: AdvState, m: Actor, p: Actor, d: number, g: number, dt: number, slow: number): void {
   const R = mobR(m);
@@ -5756,6 +5815,216 @@ function stepSoul(s: AdvState, m: Actor, p: Actor, d: number, g: number, dt: num
         }
       }
       if (t > T0 + 2) soulEnd(s, m);
+      return;
+    }
+    case 'crack': {
+      // A 地割れ: 足を ふみならす → 割れ目が 3本(怒ると 5本)走る → 少し おくれて 炎が ふき出す
+      const T0 = 0.6 * W;
+      const T1 = T0 + 0.9;
+      if (soulBit(A, 0)) soulPose(m, T0);
+      if (t < T0) A.dir = m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'quake', x: m.x, z: m.z, dir: 0, r: 3, arc: Math.PI, mob: m.mobKind });
+        const offs = soulRage(m) ? [-0.9, -0.45, 0, 0.45, 0.9] : [-0.5, 0, 0.5];
+        A.pts = offs.map((o) => {
+          const dir = A.dir + o;
+          const len = Math.max(2, wallDist(s, m.x, m.z, dir, DINO.crackLen));
+          soulWarn(s, m, 'line', m.x, m.z, dir, len, T1 - T0, 0, DINO.crackW);
+          return { x: len, z: 0, dir };
+        });
+        A.sx = m.x;
+        A.sz = m.z;
+      }
+      if (t >= T1 && soulBit(A, 2)) {
+        let hitOnce = false;
+        for (const q of A.pts ?? []) {
+          s.events.push({ kind: 'mobFx', style: 'soulLine', x: A.sx!, z: A.sz!, dir: q.dir, r: q.x, arc: DINO.crackW, mob: m.mobKind });
+          for (let k = 1; k <= 3; k++) s.events.push({ kind: 'mobFx', style: 'fireburst', x: A.sx! + Math.cos(q.dir) * q.x * (k / 3), z: A.sz! + Math.sin(q.dir) * q.x * (k / 3), dir: 0, r: 1, arc: 0, mob: m.mobKind });
+          if (!hitOnce && soulInLine(p, A.sx!, A.sz!, q.dir, q.x, DINO.crackW) && (s.dodgeUntil ?? 0) <= s.t) {
+            hitOnce = true;
+            hit(1.2);
+          }
+        }
+      }
+      if (t >= T1 + 0.6) soulEnd(s, m);
+      return;
+    }
+    case 'meteor': {
+      // B 隕石の 雨: 天へ ほえる → 部屋じゅうに 隕石が ふる(自分の 足もとにも)
+      const T0 = 0.8 * W;
+      const lead = 0.8;
+      if (soulBit(A, 0)) {
+        m.stormAt = s.t;
+        soulPose(m, T0);
+        A.pts = [];
+        A.next = T0;
+      }
+      m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'roar', x: m.x, z: m.z, dir: 0, r: 4, arc: 0, mob: m.mobKind });
+      }
+      // 落とす 場所を 決める(半分は 自分の 近く)
+      if (t >= (A.next ?? 0) && t < T0 + DINO.meteorT) {
+        A.next = t + DINO.meteorEvery;
+        for (let k = 0; k < 4; k++) {
+          const near = s.rng() < 0.45;
+          const a = s.rng() * Math.PI * 2;
+          const rr = near ? s.rng() * 1.5 : 2 + s.rng() * 7;
+          const x = p.x + Math.cos(a) * rr;
+          const z = p.z + Math.sin(a) * rr;
+          if (!fits(s.floor, x, z, 0.3)) continue;
+          A.pts!.push({ x, z, dir: t + lead });
+          s.events.push({ kind: 'bossWarn', move: 'rain', x, z, dir: 0, r: DINO.meteorR, time: lead, mob: m.mobKind });
+          s.events.push({ kind: 'mobFx', style: 'meteorFall', x, z, dir: 0, r: DINO.meteorR, arc: lead, mob: m.mobKind });
+          break;
+        }
+      }
+      for (const q of A.pts ?? [])
+        if (q.dir > 0 && t >= q.dir) {
+          q.dir = -1;
+          s.events.push({ kind: 'mobFx', style: 'fireburst', x: q.x, z: q.z, dir: 0, r: DINO.meteorR, arc: 0, mob: m.mobKind });
+          if (Math.hypot(p.x - q.x, p.z - q.z) < DINO.meteorR + ADV.player.r && (s.dodgeUntil ?? 0) <= s.t) hit(0.8);
+        }
+      if (t >= T0 + DINO.meteorT + lead + 0.3) soulEnd(s, m);
+      return;
+    }
+    case 'fireball': {
+      // C 火の玉: 3つ(怒ると 5つ)を 山なりに はく → 落ちた 場所が しばらく 燃える
+      const T0 = 0.6 * W;
+      const fly = 0.9;
+      if (soulBit(A, 0)) soulPose(m, T0);
+      if (t < T0) m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        m.struck = true;
+        const n = soulRage(m) ? 5 : 3;
+        A.pts = [];
+        for (let k = 0; k < n; k++) {
+          const a = s.rng() * Math.PI * 2;
+          const rr = k === 0 ? 0 : 2.2 + s.rng() * 2.5;
+          const x = p.x + Math.cos(a) * rr;
+          const z = p.z + Math.sin(a) * rr;
+          A.pts.push({ x, z, dir: 0 });
+          s.events.push({ kind: 'bossWarn', move: 'rain', x, z, dir: 0, r: DINO.fireR, time: fly, mob: m.mobKind });
+          s.events.push({ kind: 'mobFx', style: 'lob', x, z, dir: Math.atan2(m.z - z, m.x - x), r: Math.hypot(m.x - x, m.z - z), arc: fly, mob: m.mobKind });
+        }
+      }
+      if (t >= T0 + fly && soulBit(A, 2)) {
+        let hitOnce = false;
+        for (const q of A.pts ?? []) {
+          s.events.push({ kind: 'mobFx', style: 'fireburst', x: q.x, z: q.z, dir: 0, r: DINO.fireR, arc: 0, mob: m.mobKind });
+          (s.fires ??= []).push({ x: q.x, z: q.z, r: DINO.fireR, until: s.t + DINO.fireLife, next: s.t + 0.6, fx: 0 });
+          if (!hitOnce && Math.hypot(p.x - q.x, p.z - q.z) < DINO.fireR + ADV.player.r && (s.dodgeUntil ?? 0) <= s.t) {
+            hitOnce = true;
+            hit(1.0);
+          }
+        }
+      }
+      if (t >= T0 + fly + 0.5) soulEnd(s, m);
+      return;
+    }
+    case 'burrow': {
+      // D 地中もぐり: 床の 中へ もぐる → 土けむりが 自分を 追う → 足もとから 突き上げる
+      const down = 0.45;
+      const T1 = down + 1.3 * W;
+      const up = 0.55;
+      if (soulBit(A, 0)) {
+        soulPose(m, down);
+        A.x = m.x;
+        A.z = m.z;
+        A.next = 0;
+        s.events.push({ kind: 'mobFx', style: 'quake', x: m.x, z: m.z, dir: 0, r: 3, arc: Math.PI, mob: m.mobKind });
+      }
+      if (t < down) m.airY = -6 * (t / down) * (t / down);
+      else if (t < T1) {
+        m.airY = -6;
+        if (!m.vanish) m.vanish = true;
+        const k = Math.min(1, dt * 2.6);
+        const nx = A.x + (p.x - A.x) * k;
+        const nz = A.z + (p.z - A.z) * k;
+        if (fits(s.floor, nx, nz, R)) {
+          A.x = nx;
+          A.z = nz;
+        }
+        if (t >= (A.next ?? 0)) {
+          A.next = t + 0.12;
+          s.events.push({ kind: 'mobFx', style: 'burrowTrail', x: A.x, z: A.z, dir: 0, r: 1.4, arc: 0, mob: m.mobKind });
+        }
+      }
+      if (t >= T1 && soulBit(A, 1)) {
+        soulWarn(s, m, 'circle', A.x, A.z, 0, DINO.burrowR, up);
+        m.x = A.x;
+        m.z = A.z;
+        soulPose(m, up);
+      }
+      if (t >= T1 + up && soulBit(A, 2)) {
+        m.vanish = false;
+        m.struck = true;
+        s.events.push({ kind: 'mobFx', style: 'fireburst', x: m.x, z: m.z, dir: 0, r: DINO.burrowR, arc: 0, mob: m.mobKind });
+        s.events.push({ kind: 'mobFx', style: 'quake', x: m.x, z: m.z, dir: 0, r: DINO.burrowR + 1.5, arc: Math.PI, mob: m.mobKind });
+        if (Math.hypot(p.x - m.x, p.z - m.z) < DINO.burrowR + ADV.player.r && (s.dodgeUntil ?? 0) <= s.t) {
+          hit(1.4);
+          shove(s, Math.atan2(p.z - m.z, p.x - m.x), 6);
+        }
+      }
+      if (t >= T1 + up) {
+        const k = Math.min(1, (t - T1 - up) / 0.35);
+        m.airY = Math.sin(Math.PI * k) * 2.5;
+      }
+      if (t >= T1 + up + 1.0) soulEnd(s, m);
+      return;
+    }
+    case 'fireRing': {
+      // E 炎の 柱の 輪: 自分の まわりを 炎が かこみ、輪が 小さく なる(すき間から 外へ にげる)
+      const T0 = 0.8 * W;
+      if (soulBit(A, 0)) {
+        soulPose(m, T0);
+        A.sx = p.x;
+        A.sz = p.z;
+        A.dir = s.rng() * Math.PI * 2;
+        A.next = 0;
+        soulWarn(s, m, 'ringgap', p.x, p.z, A.dir, DINO.ringR0, T0, DINO.ringGap, DINO.ringR0 - 0.6);
+      }
+      m.face = g;
+      if (t >= T0 && t < T0 + DINO.ringT) {
+        m.struck = true;
+        const k = (t - T0) / DINO.ringT;
+        const rad = DINO.ringR0 + (DINO.ringR1 - DINO.ringR0) * k;
+        // すき間は ゆっくり 回る
+        const gap = A.dir + k * 1.2;
+        if (t >= (A.next ?? 0)) {
+          A.next = t + 0.08;
+          s.events.push({ kind: 'mobFx', style: 'fireRingFx', x: A.sx!, z: A.sz!, dir: gap, r: rad, arc: DINO.ringGap, mob: m.mobKind });
+        }
+        const pd = Math.hypot(p.x - A.sx!, p.z - A.sz!);
+        const inGap = Math.abs(angDiff(Math.atan2(p.z - A.sz!, p.x - A.sx!), gap)) < DINO.ringGap;
+        if (Math.abs(pd - rad) < 0.7 && !inGap && (s.dodgeUntil ?? 0) <= s.t && soulBit(A, 1)) hit(1.1);
+      }
+      if (t >= T0 + DINO.ringT + 0.4) soulEnd(s, m);
+      return;
+    }
+    case 'rocks': {
+      // F 岩なげ: しっぽで 床の 岩を はね飛ばす(扇の 形に 5つ。怒ると 7つ)
+      const T0 = 0.75 * W;
+      if (soulBit(A, 0)) {
+        A.dir = g;
+        const n = soulRage(m) ? 7 : DINO.rockN;
+        soulWarn(s, m, 'arc', m.x, m.z, g, 9, T0, 0.15 * (n - 1) + 0.15);
+        soulPose(m, T0);
+      }
+      if (t < T0) A.dir = m.face = g;
+      if (t >= T0 && soulBit(A, 1)) {
+        m.struck = true;
+        const n = soulRage(m) ? 7 : DINO.rockN;
+        for (let k = 0; k < n; k++) {
+          const a = A.dir + (k - (n - 1) / 2) * 0.3;
+          const sp = 9 + (k % 2) * 2;
+          s.mobShots.push({ id: ++s.seq, kind: 'troll', x: m.x + Math.cos(a) * 1.8, z: m.z + Math.sin(a) * 1.8, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.7, life: 10 / sp, from: m, slow: false });
+        }
+        s.events.push({ kind: 'mobFx', style: 'quake', x: m.x, z: m.z, dir: 0, r: 2.5, arc: Math.PI, mob: m.mobKind });
+      }
+      if (t >= T0 + 0.8) soulEnd(s, m);
       return;
     }
     case 'pillar':
@@ -6474,6 +6743,8 @@ function stepCastle(s: AdvState, dt: number): void {
     if (s.t >= s.shove.until || !alive) s.shove = null;
     else moveOpen(s, p, s.shove.vx * dt, s.shove.vz * dt, ADV.player.r);
   }
+  // 恐竜が 倒れたら せまる マグマは 消える
+  if (s.lavaEdge && !s.mobs.some((o) => o.lastStand && o.act !== 'dead' && o.mobKind === 'maou2')) s.lavaEdge = undefined;
   // 穴に 落ちる(体の まん中が 穴の 上)
   if (s.fall) {
     if (s.t - s.fall.t >= CASTLE.fall) fallDown(s);

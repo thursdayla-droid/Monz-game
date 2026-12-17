@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, EAGLE, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
+import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, EAGLE, DINO, onLava, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
 const idle = { mx: 0, mz: 0, attack: false };
@@ -134,9 +134,48 @@ describe('ワールド5 闇・魔王の城(2026-12-15)', () => {
     const { seen } = moves(50, 'maou', 90);
     for (const k of ['combo', 'leap', 'thrust']) expect(seen).toContain(k);
   });
-  it('恐竜: かみつき・しっぽ・突進・咆哮・火の息・踏みつけ を 使う', () => {
-    const { seen } = moves(50, 'maou', 120, (s, m) => maouChange(s, m));
-    for (const k of ['bite', 'charge', 'roar', 'breath', 'stomp']) expect(seen).toContain(k);
+  // 2026-12-17 企画者「変身後が 変身前と 似てる」→ A〜G 全部・似た 技(かみつき連続・踏みつけ・突進)は 使わない
+  it('恐竜: 地割れ・隕石・火の玉・もぐり・炎の輪・岩なげ を 使い、似た 技は 使わない', () => {
+    const { s, m } = moves(50, 'maou', 0.1, (s, m) => maouChange(s, m));
+    const px = s.player.x;
+    const pz = s.player.z;
+    const seen = new Set<string>();
+    for (let t = 0; t < 200; t += 1 / 30) {
+      stepAdventure(s, idle, 1 / 30);
+      s.player.hp = s.player.maxHp;
+      s.player.x = px;
+      s.player.z = pz;
+      s.fall = undefined;
+      if (m.soul) seen.add(m.soul.mv);
+    }
+    for (const k of ['crack', 'meteor', 'fireball', 'burrow', 'fireRing', 'rocks', 'tail', 'breath']) expect(seen).toContain(k);
+    for (const k of ['bite', 'charge', 'stomp']) expect(seen).not.toContain(k);
+  });
+  it('恐竜: 火の玉の あとは 床が しばらく 燃える', () => {
+    const { s, m } = moves(50, 'maou', 0.1, (s, m) => maouChange(s, m));
+    m.soul = { mv: 'fireball', t: 0, f: 0, dir: 0, x: 0, z: 0 };
+    m.soulNext = 1e9;
+    go(s, 2.5);
+    expect(s.fires?.length ?? 0).toBeGreaterThan(0);
+    go(s, DINO.fireLife + 1);
+    expect(s.fires?.length ?? 0).toBe(0);
+  });
+  it('恐竜: 体力 1/4 より 少ないと 部屋の 外がわが マグマに なって せまる', () => {
+    const { s, m } = moves(50, 'maou', 0.1, (s, m) => maouChange(s, m));
+    m.hp = m.maxHp * (DINO.lastHp - 0.05);
+    go(s, 0.1);
+    const E = s.lavaEdge!;
+    expect(E).toBeDefined();
+    const in0 = E.in;
+    go(s, 3);
+    expect(s.lavaEdge!.in).toBeGreaterThan(in0);
+    expect(onLava(s, E.x0 + 0.1, (E.z0 + E.z1) / 2)).toBe(true);
+    expect(onLava(s, (E.x0 + E.x1) / 2, (E.z0 + E.z1) / 2)).toBe(false);
+    // 倒れたら 消える
+    m.hp = 0;
+    m.act = 'dead';
+    go(s, 0.1);
+    expect(s.lavaEdge).toBeUndefined();
   });
   it('魔王: 体力が 半分より 少ないと 怒る(速く なる)', () => {
     expect(SOUL.rageSpeed).toBeGreaterThan(1);
