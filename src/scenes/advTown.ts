@@ -357,13 +357,10 @@ export function showEnding(root: HTMLElement, done: () => void): void {
   const roll = (next: () => void) => {
     const el = document.createElement('div');
     el.className = 'credits';
-    // 【仮】名前は 企画者が 決めたら 入れる。遊んだ キャラは 出さない
+    // 2026-12-17 企画者「企画、絵は Shinji.K で」。遊んだ キャラは 出さない
     const rows: [string, string[]][] = [
-      ['企画', ['MONZ チーム']],
-      ['キャラクター・絵', ['MONZ チーム']],
-      ['音楽', ['MONZ チーム']],
-      ['プログラム', ['MONZ チーム']],
-      ['', ['遊んで くれた みんな']],
+      ['企画', ['Shinji.K']],
+      ['絵', ['Shinji.K']],
     ];
     el.innerHTML = `<div class="roll"><h2>MONZ</h2>${rows.map(([h, n]) => `${h ? `<h3>${h}</h3>` : '<h3>&nbsp;</h3>'}${n.map((x) => `<div>${x}</div>`).join('')}`).join('')}<div class="tbc">THANK YOU FOR PLAYING</div></div><small>タップで はやく</small>`;
     root.appendChild(el);

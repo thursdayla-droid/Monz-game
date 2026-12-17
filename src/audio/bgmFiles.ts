@@ -21,9 +21,10 @@
  * - adventure3: 冒険 ワールド3(ステージ 21〜30。2026-12-04 企画者「ワールド3の BGM」。元は music/adventure3.m4a)
  * - adventure4: 冒険 ワールド4(ステージ 31〜40。2026-12-16 企画者「ワールド4 BGM」。元は music/adventure4.m4a)
  * - adventure5: 冒険 ワールド5(ステージ 41〜50。2026-12-16 企画者「ワールド5 BGM」。元は music/adventure5.m4a)
+ * - adventureEnd: 冒険の エンディング(2026-12-17 企画者「エンディングの BGM」。元は music/adventure_end.m4a)
  * - battle: 「Combat Pulse」バトル(MONZ RUMBLE・オートバトルなど)(2026-11-04 企画者「これは戦闘BGMにしてください」。元は music/battle_Combat_Pulse.m4a)
  */
-export type BgmName = 'main' | 'home' | 'card' | 'dash' | 'slugger' | 'mythclash' | 'mythclashPack' | 'battle' | 'battle2' | 'battle3' | 'ending' | 'mahjong' | 'slot' | 'slotBonus' | 'slotJackpot' | 'slotJackpot2' | 'adventure' | 'adventure2' | 'adventure3' | 'adventure4' | 'adventure5';
+export type BgmName = 'main' | 'home' | 'card' | 'dash' | 'slugger' | 'mythclash' | 'mythclashPack' | 'battle' | 'battle2' | 'battle3' | 'ending' | 'mahjong' | 'slot' | 'slotBonus' | 'slotJackpot' | 'slotJackpot2' | 'adventure' | 'adventure2' | 'adventure3' | 'adventure4' | 'adventure5' | 'adventureEnd';
 
 export interface BgmFile {
   file: string;
@@ -58,4 +59,5 @@ export const BGM_FILES: Record<BgmName, BgmFile> = {
   adventure3: { file: 'adventure3.mp3', loop: true, volume: 0.55 },
   adventure4: { file: 'adventure4.mp3', loop: true, volume: 0.55 },
   adventure5: { file: 'adventure5.mp3', loop: true, volume: 0.55 },
+  adventureEnd: { file: 'adventure_end.mp3', loop: true, volume: 0.55 },
 };

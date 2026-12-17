@@ -412,6 +412,9 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
     # 効果音は短いので、確認用ページでも音質をあまり落とさない(48kbps)
     # 2026-11-09: 麻雀クエストの ページは 軽いので 曲も 64kbps(企画者の 対戦BGM)
     se = p.startswith('assets/se/')
+    # 2026-12-17 冒険の エンディングの 曲は ワールド5 の ページ だけ(冒険・擬人化RPG の ページは 15MB に 入らない)
+    if ADV and not W5P and p == 'assets/bgm/adventure_end.mp3':
+        continue
     # 2026-12-16 ワールド5 の ページは 15MB に 入れるため、ワールド2・3 の 曲(ステージ 11〜30)は 入れない
     if W5P and p in ('assets/bgm/adventure2.mp3', 'assets/bgm/adventure3.mp3'):
         continue

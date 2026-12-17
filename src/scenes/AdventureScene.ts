@@ -2797,6 +2797,8 @@ export class AdventureScene extends Phaser.Scene {
 
   /** エンディング → 街へ(確認用の ボタンからも) */
   private playEnding(): void {
+    // 2026-12-17 企画者「エンディングの BGM」(街へ もどると 街の 曲)
+    audio.playBgm('adventureEnd');
     showEnding(this.root!, () => {
       new LifeRecord(loadLife()).setAdv({ ending: true });
       advPlace.kind = 'town';
