@@ -13,7 +13,7 @@ import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
 import { takePendingJoin } from '../ui/friendUi';
 import { STAMPS, STAMP_COOL } from '../core/adventure/stamps';
-import { holdToInfo, showBox, showGacha, showHideout, showIntro, showRoleSelect, showShop, showStall, showRanch, showDex, showTour, TOWN_CSS, type TownCtx } from './advTown';
+import { holdToInfo, showBox, showGacha, showHideout, showIntro, showEnding, showRoleSelect, showShop, showStall, showRanch, showDex, showTour, TOWN_CSS, type TownCtx } from './advTown';
 import { showRumor } from './advDefense';
 import { DEF_UNITS } from '../core/defense/units';
 import { defReward } from '../core/defense/sim';
@@ -236,6 +236,8 @@ const DEV_LEVELS = [1, 10, 20, 25, 45, 50, 70, 100]; // 2026-12-15 企画者「�
 const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> | null; net?: { seed: number; party: number } } = { floor: 1, carry: null };
 /** 擬人化の 冒険で 今 いる 場所(2026-11-30 企画者「街・アジト・装備屋」)。from = どこから 来たか(出て きた 建物の 前に 立つ) */
 /** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
+/** 2026-12-17 エンディングが 出る ステージ(魔王) */
+const ENDING_STAGE = 50;
 const OPEN_TOP = 30; // 2026-12-04 企画者「ステージ21 開けて」
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 if (import.meta.env.DEV) (window as unknown as { __adv: unknown }).__adv = { advRun, advPlace }; // 動きの 確認用(開発中だけ)
@@ -568,7 +570,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="msg"></div>
        <button class="act"></button>
        <button class="stallBtn">海底の商人</button>
-       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div><button class="adGem" style="display:none">📺 +${AD_GEMS}</button>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button></div>' : ''}` : ''}
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div><button class="adGem" style="display:none">📺 +${AD_GEMS}</button>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button><button class="devEnd">エンディング</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
@@ -586,6 +588,7 @@ export class AdventureScene extends Phaser.Scene {
       });
       // 2026-12-07 企画者「広告を 見て ジェム」(ジェムの 数の よこ)
       root.querySelector('.adGem')?.addEventListener('click', () => void this.watchAdGems());
+      root.querySelector('.devEnd')?.addEventListener('click', () => this.playEnding());
       root.querySelector('.devStory')?.addEventListener('click', () => showIntro(root, rpgSp() !== me.species ? rpgSp().toUpperCase() : me.name, () => this.townTour(true), rpgSp()));
       this.wallet();
     }
@@ -2777,6 +2780,12 @@ export class AdventureScene extends Phaser.Scene {
       if ((rec.adv.reach ?? 0) < advRun.floor) rec.setAdv({ reach: advRun.floor });
     }
     this.saveInv();
+    // 2026-12-17 企画者「エンディング: 倒して 城を 出る 時」→ ステージ50 を ひとりで クリアした はじめの 1回(ワープに 入った 時)。おわったら 街へ
+    if (rpgTest() && s.result === 'clear' && advRun.floor === ENDING_STAGE && !this.netRun && !loadLife().adv?.ending) {
+      audio.se('cheer');
+      window.setTimeout(() => this.playEnding(), 900);
+      return;
+    }
     const res = this.root!.querySelector('.result') as HTMLElement;
     res.classList.toggle('lose', s.result === 'lose');
     (res.querySelector('h1') as HTMLElement).textContent = s.result === 'clear' ? (advRun.floor === ALLEY_TOP ? '路地裏 CLEAR' : advRun.floor === ALLEY_TOP * 2 ? '広場 CLEAR' : `STAGE ${advRun.floor} CLEAR`) : 'LOSE';
@@ -2784,6 +2793,17 @@ export class AdventureScene extends Phaser.Scene {
     // 2026-12-02 企画者「ややこしい から 入れないで いい」→ クリア画面の EXP・コインの 合計は 出さない(倒した 時に もう 入って いる)
     window.setTimeout(() => (res.style.display = 'flex'), 700);
     audio.se(s.result === 'clear' ? 'cheer' : 'back');
+  }
+
+  /** エンディング → 街へ(確認用の ボタンからも) */
+  private playEnding(): void {
+    showEnding(this.root!, () => {
+      new LifeRecord(loadLife()).setAdv({ ending: true });
+      advPlace.kind = 'town';
+      advRun.floor = 1;
+      advRun.carry = null;
+      this.scene.restart();
+    });
   }
 
   /** 倒した 敵で もらった ごほうびを 受け取る(1回 だけ)。2026-11-30 企画者「クリアしたら じゃなくて 雑魚キャラに コインと 経験値」→ 途中で もどっても もらえる */

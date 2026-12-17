@@ -66,6 +66,13 @@ export const TOWN_CSS = `
 .adv .story.pic{justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 18px);background-size:cover;background-position:center}
 .adv .story.pic>div{background:#000a;padding:8px 22px;border-radius:12px}
 .adv .story.pic small{background:#000a;padding:2px 10px;border-radius:8px;color:#c8bcd8}
+.adv .credits{position:absolute;inset:0;z-index:31;background:#000;overflow:hidden;color:#fff;text-align:center;font:700 18px ${UI_FONT}}
+.adv .credits .roll{position:absolute;left:0;right:0;top:100%;display:flex;flex-direction:column;gap:10px;animation:advRoll var(--rt,28s) linear forwards}
+.adv .credits h2{font:900 min(44px,9vh) ${UI_FONT};margin:0 0 30px;letter-spacing:4px;color:#ffd86a}
+.adv .credits h3{font-size:14px;color:#9a8fb0;margin:26px 0 0;font-weight:700}
+.adv .credits .tbc{margin-top:60px;font:900 min(30px,6vh) ${UI_FONT};color:#ff6a5a;letter-spacing:3px}
+.adv .credits small{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:12px;color:#6a6080}
+@keyframes advRoll{to{transform:translateY(calc(-100% - 100vh))}}
 .adv .act{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 40px);font:900 22px ${UI_FONT};padding:16px 26px;border-radius:18px;border:4px solid #16101c;background:#ffd23a;color:#16101c;box-shadow:0 6px 0 #16101c;display:none}
 /* 2026-12-01 企画者「コインと ジェムは 右上の 邪魔に ならない ところ 表示で いい」 */
 .adv .wallet{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);font:900 14px ${UI_FONT};color:#fff;background:#16101ccc;border:2px solid #ffffff50;border-radius:12px;padding:5px 12px;display:flex;gap:12px;align-items:center;pointer-events:none}
@@ -299,6 +306,101 @@ export function showIntro(root: HTMLElement, name: string, done: () => void, spe
       done();
     } else show();
   });
+}
+
+/** エンディングの 一枚絵で とどいた 物(ゲーム 本体用) */
+const ENDING_ART = new Set<string>([]);
+
+/**
+ * 冒険の エンディング(2026-12-17 企画者「倒して 城を 出る 時」「一枚絵＋文」「スタッフロール → 街」「エンディング 使用キャラは 入れないで いい」「続編が ありそうな 感じの 終わり方」)。
+ * 一枚絵: public/assets/adventure/ending_1〜5.webp(横長)。まだ ない 時は 文字と しるしの 仮。文は ぜんぶ【仮】
+ */
+export function showEnding(root: HTMLElement, done: () => void): void {
+  const has = (p: string) => {
+    const m = (window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS;
+    return m ? !!m[p] : ENDING_ART.has(p);
+  };
+  const art = (n: number) => `assets/adventure/ending_${n}.webp`;
+  const page = (n: number, mark: string, text: string) => ({ art: mark, pic: has(art(n)) ? art(n) : '', text });
+  const before = [
+    page(1, '🌅', '魔王の 城を あとに すると、<br>長い 夜が 明けて いった。'),
+    page(2, '🎉', '街に もどると、<br>みんなが 待って いた。'),
+    page(3, '👴', '「…ふん。やっと 帰って きたか。<br>よく やったな。」'),
+    page(4, '🛏️', 'わけも わからず 始まった 旅は、<br>こうして 終わった。'),
+  ];
+  // スタッフロールの あと: 続きが ありそうな 終わり方
+  const after = [
+    page(5, '👑', 'くずれた 魔王の 城の 奥で、<br>われた 王冠の かけらが 赤く 光った…'),
+    { art: '', pic: '', text: '「……まだ 終わりでは ない」' },
+  ];
+  const run = (pages: { art: string; pic: string; text: string }[], next: () => void) => {
+    const el = document.createElement('div');
+    el.className = 'story';
+    root.appendChild(el);
+    let i = 0;
+    const show = () => {
+      const p = pages[i];
+      el.classList.toggle('pic', !!p.pic);
+      el.style.backgroundImage = p.pic ? `url('${assetUrl(p.pic)}')` : '';
+      el.innerHTML = `${p.art && !p.pic ? `<div class="art">${p.art}</div>` : ''}<div>${p.text}</div><small>タップで つぎへ</small>`;
+    };
+    show();
+    el.addEventListener('click', () => {
+      audio.se('tap');
+      i++;
+      if (i >= pages.length) {
+        el.remove();
+        next();
+      } else show();
+    });
+  };
+  const roll = (next: () => void) => {
+    const el = document.createElement('div');
+    el.className = 'credits';
+    // 【仮】名前は 企画者が 決めたら 入れる。遊んだ キャラは 出さない
+    const rows: [string, string[]][] = [
+      ['企画', ['MONZ チーム']],
+      ['キャラクター・絵', ['MONZ チーム']],
+      ['音楽', ['MONZ チーム']],
+      ['プログラム', ['MONZ チーム']],
+      ['', ['遊んで くれた みんな']],
+    ];
+    el.innerHTML = `<div class="roll"><h2>MONZ</h2>${rows.map(([h, n]) => `${h ? `<h3>${h}</h3>` : '<h3>&nbsp;</h3>'}${n.map((x) => `<div>${x}</div>`).join('')}`).join('')}<div class="tbc">THANK YOU FOR PLAYING</div></div><small>タップで はやく</small>`;
+    root.appendChild(el);
+    const r = el.querySelector('.roll') as HTMLElement;
+    let fin = false;
+    const end = () => {
+      if (fin) return;
+      fin = true;
+      el.remove();
+      next();
+    };
+    r.addEventListener('animationend', end);
+    let fast = false;
+    el.addEventListener('click', () => {
+      // 1回めは はやく・2回めで とばす
+      if (fast) return end();
+      fast = true;
+      audio.se('tap');
+      for (const a of r.getAnimations()) a.playbackRate = 4;
+    });
+  };
+  run(before, () =>
+    roll(() =>
+      run(after, () => {
+        // さいごに「TO BE CONTINUED…」
+        const el = document.createElement('div');
+        el.className = 'story';
+        el.innerHTML = '<div style="color:#ff6a5a;letter-spacing:3px">TO BE CONTINUED…</div><small>タップで 街へ</small>';
+        root.appendChild(el);
+        el.addEventListener('click', () => {
+          audio.se('tap');
+          el.remove();
+          done();
+        });
+      }),
+    ),
+  );
 }
 
 /**

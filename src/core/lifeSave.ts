@@ -135,6 +135,8 @@ export interface LifeData {
 /** 冒険の 記録: はじめの ストーリーを 見たか・倒した ボスの いちばん 上の 階・ジェム(課金)・持ち物(キャラごと) */
 export interface AdvSave {
   intro?: boolean;
+  /** 2026-12-17 冒険の エンディングを 見た(ステージ50 クリア。はじめの 1回 だけ 出す) */
+  ending?: boolean;
   /** はじめて 街に ついた 時の 案内を 見たか(2026-12-02) */
   tour?: boolean;
   reach?: number;
