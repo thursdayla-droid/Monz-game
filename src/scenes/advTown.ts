@@ -1213,8 +1213,8 @@ const WORLDS = [
   { w: 1, x: 13, y: 60, name: '路地裏', open: true, need: 0 },
   { w: 2, x: 33, y: 33, name: '広場', open: true, need: 10 },
   { w: 3, x: 52, y: 52, name: '竜宮城', open: true, need: 20 }, // 2026-12-04 企画者「ステージ21 開けて」
-  { w: 4, x: 63, y: 8, name: '天空', open: false, need: 30 },
-  { w: 5, x: 86, y: 14, name: 'マグマ', open: false, need: 40 },
+  { w: 4, x: 63, y: 8, name: '天空', open: true, need: 30 }, // 2026-12-18 公開
+  { w: 5, x: 86, y: 14, name: 'マグマ', open: true, need: 40 }, // 2026-12-18 公開
 ];
 
 /** アジトの 襖の 前の 人: 遊び方 → 階 → 「気をつけてな。」→ 襖を あけて 入る */

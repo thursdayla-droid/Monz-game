@@ -238,7 +238,7 @@ const advRun: { floor: number; carry: Pick<AdvState, 'bag' | 'gear' | 'quick'> |
 /** 遊べる いちばん 上の ステージ(2026-12-02 ワールド2 まで) */
 /** 2026-12-17 エンディングが 出る ステージ(魔王) */
 const ENDING_STAGE = 50;
-const OPEN_TOP = 30; // 2026-12-04 企画者「ステージ21 開けて」
+const OPEN_TOP = 50; // 2026-12-04 企画者「ステージ21 開けて」→ 2026-12-18 企画者「公開して」でワールド4・5(ステージ50まで)
 const advPlace: { kind: 'town' | 'hideout' | 'shop' | 'dungeon'; from: string; openMap?: boolean } = { kind: 'town', from: '' };
 if (import.meta.env.DEV) (window as unknown as { __adv: unknown }).__adv = { advRun, advPlace }; // 動きの 確認用(開発中だけ)
 /** 建物の 前の ボタンの 文字 */
