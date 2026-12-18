@@ -357,8 +357,8 @@ export function showEnding(root: HTMLElement, done: () => void): void {
       'だれも いなくなった 魔王の 城。',
       '月の 光が さしこむ 玉座の 間で、<br>われた 王冠が かすかに ふるえた。',
       '割れ目から、<br>赤い 光が ゆっくりと もれだしていく…',
+      '……そして、光は ふっと 消えた。',
     ]),
-    { art: '', pic: '', text: '「……まだ 終わりでは ない」' },
   ];
   const run = (pages: { art: string; pic: string; text: string }[], next: () => void) => {
     const el = document.createElement('div');
@@ -412,10 +412,10 @@ export function showEnding(root: HTMLElement, done: () => void): void {
   run(before, () =>
     roll(() =>
       run(after, () => {
-        // さいごに「TO BE CONTINUED…」
+        // さいごに「THE END…?」(2026-12-18 企画者「まだ 終わりでは ない って 言わないで。意味深に 続きが あるかも みたいな」)
         const el = document.createElement('div');
         el.className = 'story';
-        el.innerHTML = '<div style="color:#ff6a5a;letter-spacing:3px">TO BE CONTINUED…</div><small>タップで 街へ</small>';
+        el.innerHTML = '<div style="letter-spacing:3px">THE END<span style="color:#ff6a5a">…?</span></div><small>タップで 街へ</small>';
         root.appendChild(el);
         el.addEventListener('click', () => {
           audio.se('tap');
