@@ -9,7 +9,7 @@ import { assetUrl } from '../assetUrl';
 import { UI_FONT } from '../ui/paint';
 import { flyNow, BASE_HP, DEF_STAGES, mapPaths, canCall, DEF_FOES, DEF_SKILLS, earlyBonus, foePos, guardOf, nearestOnPath, needsBranch, newDefense, pathAt, place, RALLY_R, sell, TWIN_RANGE, setRally, slotPos, startWave, stepDefense, THUNDER_R, towerPos, towerRange, unitOf, upgrade, useSkill, WAVE_GAP, type DefEvent, type DefState, type Pt, type Tower } from '../core/defense/sim';
 import { mulberry32 } from '../core/rng';
-import { boomFx, buffAura, burstFx, counterFx, FX_ART, groundFx, killFx, meleeFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
+import { bindFx, boomFx, buffAura, burstFx, counterFx, executeFx, FX_ART, groundFx, healFx, killFx, meleeFx, mirrorFx, sealFx, shotFx, thunderFx, type Fx, type FxCtx } from './defFx';
 import { BRANCHES, branchNote, DEF_MAX_LV, DEF_UNITS, lvAtk, lvRange, TEAM_MAX, unitWithBranch, upgradeCost } from '../core/defense/units';
 
 export interface DefenseIO {
@@ -1036,6 +1036,17 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
       burstFx(fc, e.at, e.area);
     } else if (e.kind === 'grounded') {
       groundFx(fc, e.at);
+    } else if (e.kind === 'seal') {
+      sealFx(fc, e.at);
+    } else if (e.kind === 'execute') {
+      executeFx(fc, e.at);
+      audio.se('koBlast');
+    } else if (e.kind === 'heal') {
+      healFx(fc, e.at);
+    } else if (e.kind === 'bind') {
+      bindFx(fc, e.at);
+    } else if (e.kind === 'mirror') {
+      mirrorFx(fc, e.from, e.to);
     } else if (e.kind === 'kill') {
       killFx(fc, e.at, !!DEF_FOES[e.foe]?.boss);
       fx.push({
@@ -1472,6 +1483,31 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
     }
     // カミナリが 落ちる 所(予告)
     for (const k of s.strikes) ringFx(ctx, k, THUNDER_R, '#ffd23a', 3);
+    // 2026-12-18 燃えて いる 道(ロウソクマン)
+    for (const fz of s.fires) {
+      const x = X(fz);
+      const y = Y(fz);
+      const a = Math.min(1, fz.t / 0.6);
+      ctx.globalAlpha = 0.45 * a;
+      ctx.fillStyle = '#ff5a1a';
+      ctx.beginPath();
+      ctx.ellipse(x, y, tile * fz.r, tile * fz.r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = a;
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + fz.x;
+        const px = x + Math.cos(ang) * tile * fz.r * 0.55;
+        const py = y + Math.sin(ang) * tile * fz.r * 0.27;
+        const fl = tile * (0.18 + 0.08 * Math.sin(performance.now() / 1000 * 12 + i * 2));
+        ctx.fillStyle = i % 2 ? '#ffd23a' : '#ff8a2a';
+        ctx.beginPath();
+        ctx.moveTo(px - fl * 0.4, py);
+        ctx.quadraticCurveTo(px, py - fl * 2.2, px + fl * 0.4, py);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     // 道の 上の もの(兵と 敵)を 下から じゅんに
     type Ent = { y: number; draw: () => void };
     const ents: Ent[] = [];
@@ -1570,7 +1606,38 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
           const blocker = f.block ? s.soldiers.find((m) => m.id === f.block) : undefined;
           const dx = blocker ? blocker.x - p.x : pathAt(s, f.d + 0.3, f.lane ?? 0).x - p.x;
           const flip = look(key, dx) < 0;
-          const filter = f.stunT > 0 ? 'brightness(1.6) sepia(1)' : f.slowT > 0 ? 'hue-rotate(180deg) saturate(1.5)' : f.dotT > 0 ? 'hue-rotate(80deg)' : '';
+          // 2026-12-18 カンオケに とじこめられて いる 間は 棺おけ だけ(中で ゆれる)
+          if ((f.sealT ?? 0) > 0) {
+            const w = h * 0.5;
+            const hh = h * 0.85;
+            const sh = Math.sin(now * 20) * h * 0.02;
+            ctx.save();
+            ctx.translate(x + sh, y);
+            ctx.fillStyle = '#4a2e22';
+            ctx.strokeStyle = '#16101c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.35, 0);
+            ctx.lineTo(w * 0.35, 0);
+            ctx.lineTo(w * 0.5, -hh * 0.7);
+            ctx.lineTo(w * 0.3, -hh);
+            ctx.lineTo(-w * 0.3, -hh);
+            ctx.lineTo(-w * 0.5, -hh * 0.7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#c8a060';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -hh * 0.85);
+            ctx.lineTo(0, -hh * 0.45);
+            ctx.moveTo(-w * 0.14, -hh * 0.72);
+            ctx.lineTo(w * 0.14, -hh * 0.72);
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
+          const filter = f.stunT > 0 && (f.bindT ?? 0) > 0 ? 'brightness(0.5) saturate(0.5)' : f.stunT > 0 ? 'brightness(1.6) sepia(1)' : f.slowT > 0 ? 'hue-rotate(180deg) saturate(1.5)' : f.dotT > 0 ? 'hue-rotate(80deg)' : '';
           if (!drawSprite(art(f.kind), x, y - lift, h, flip, filter)) {
             ctx.beginPath();
             ctx.arc(x, y - h / 2 - lift, h / 2.5, 0, Math.PI * 2);
@@ -1611,7 +1678,26 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
               ctx.fill();
             }
           }
-          if (f.stunT > 0) {
+          // 影しばり: 足もとの 影から 紫の 針
+          if ((f.bindT ?? 0) > 0) {
+            ctx.strokeStyle = '#a86aff';
+            ctx.lineWidth = 2;
+            for (let i = -1; i <= 1; i++) {
+              ctx.beginPath();
+              ctx.moveTo(x + i * h * 0.2, y);
+              ctx.lineTo(x + i * h * 0.2, y - h * 0.35);
+              ctx.stroke();
+            }
+          }
+          // 手かせ(攻撃が 弱い): 灰色の 輪
+          if ((f.weakT ?? 0) > 0) {
+            ctx.strokeStyle = '#b8b8c8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(x, y - lift - h * 0.45, h * 0.3, h * 0.09, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (f.stunT > 0 && !((f.bindT ?? 0) > 0)) {
             ctx.fillStyle = '#ffe23a';
             ctx.font = `900 ${Math.round(h * 0.28)}px ${F}`;
             ctx.textAlign = 'center';

@@ -77,6 +77,27 @@ export interface DefUnit {
   counter?: number;
   /** やられた 時 破裂(攻撃力の 何倍・広さ・押す マス) */
   burst?: { k: number; area: number; push: number };
+  /*
+   * ワールド5(闇・魔王の城)の 10体だけの 動き(2026-12-18 企画者「他の キャラにも 被らず、ゲットするの 大変だから 他の キャラ よりも 強めに」)。数字は【仮】
+   */
+  /** 影を ぬいとめて 完全に 止める 秒(ボスは 3割5分) */
+  bind?: number;
+  /** 落ちた 道が 燃える: 1秒の ダメージ・秒・広さ */
+  fire?: { dps: number; sec: number; r: number };
+  /** 範囲の 中の 仲間の 弾を はね返して、もう 1体にも 当てる(ダメージの 割合) */
+  mirror?: number;
+  /** 撃つ たびに 範囲の 中の 仲間の 兵を 回復(体力) */
+  heal?: number;
+  /** 敵を 棺おけに とじこめる: 秒 と 確率(ボスは むり) */
+  seal?: { sec: number; p: number };
+  /** 拠点に 近い 敵ほど 強く(さいごで ×1+この 数) */
+  nearBase?: number;
+  /** 敵の 攻撃を 弱く(へらす 割合 と 秒) */
+  weaken?: { v: number; sec: number };
+  /** 体力が この 割合より 少ない 敵を 一撃で 倒す(ボスは むり) */
+  execute?: number;
+  /** 置いて いる 間 倒した 時の ⭐ が ふえる 割合(重ならない) */
+  bounty?: number;
 }
 
 /** 企画書の 表(17種類)。白い鳥 = DUCKY と 読んだ【仮】 */
@@ -108,6 +129,17 @@ export const DEF_UNITS: Readonly<Record<string, DefUnit>> = {
   tatemon: { name: 'タテモン', cost: 140, atk: 8, every: 1.4, range: 1.8, attack: 'single', counter: 1.5, block: { n: 1, hp: 450, respawn: 12 }, note: 'とても かたい・たたかれると やり返す' },
   fusen: { name: 'フーセンブタ', cost: 110, atk: 14, every: 1.1, range: 1.8, attack: 'single', burst: { k: 5, area: 1.4, push: 1.0 }, block: { n: 1, hp: 90, respawn: 4 }, note: 'やられると 破裂して 敵を ふっとばす' },
   kujira: { name: 'クモクジラ', cost: 230, atk: 32, every: 1.6, range: 2.2, attack: 'circle', area: 1.3, push: 0.5, block: { n: 1, hp: 520, respawn: 14 }, note: '雲の 潮ふきで まとめて 押し流す' },
+  // ワールド5(2026-12-18 企画者「他の キャラにも 被らず、ゲットするの 大変だから 他の キャラ よりも 強めに」)。ワールド4 より 攻撃 約 1.5倍・値段 約 1.3倍【仮】
+  kageboshi: { name: 'カゲボウシ', cost: 170, atk: 34, every: 1.6, range: 3.4, attack: 'single', bind: 1.4, perch: true, note: '影を ぬいとめて 敵を 止める' },
+  rosoku: { name: 'ロウソクマン', cost: 160, atk: 24, every: 1.8, range: 3.6, attack: 'circle', area: 1.0, lob: 0.7, fire: { dps: 16, sec: 4, r: 0.9 }, perch: true, note: '火の玉で 道を 燃やす' },
+  mirror: { name: 'ミラーゴースト', cost: 180, atk: 22, every: 1.2, range: 3.2, attack: 'single', mirror: 0.8, perch: true, note: '近くの 仲間の 弾を はね返して もう 1体にも' },
+  nabe: { name: 'ナベマジョ', cost: 160, atk: 18, every: 1.6, range: 3.0, attack: 'circle', area: 0.9, lob: 0.7, heal: 30, perch: true, note: 'スープで 仲間の 兵を 回復' },
+  karakasa: { name: 'カラカサ', cost: 170, atk: 12, every: 1.0, range: 4.6, attack: 'nova', antiAir: 2.5, perch: true, note: 'とても 広い 雨・空の 敵に 強い' },
+  kanoke: { name: 'カンオケ', cost: 190, atk: 30, every: 1.5, range: 1.9, attack: 'single', seal: { sec: 3, p: 0.35 }, block: { n: 1, hp: 600, respawn: 12 }, note: '敵を 棺おけに とじこめる・かたい 足止め' },
+  kusari: { name: 'クサリ番犬', cost: 170, atk: 30, every: 0.7, range: 2.0, attack: 'single', nearBase: 2, block: { n: 2, hp: 200, respawn: 9 }, note: '拠点に 近い 敵ほど 強く かむ・足止め' },
+  kasegolem: { name: 'カセゴーレム', cost: 200, atk: 28, every: 1.4, range: 1.9, attack: 'circle', area: 0.9, weaken: { v: 0.5, sec: 4 }, block: { n: 1, hp: 650, respawn: 12 }, note: '手かせで 敵の 攻撃を 弱く・かたい 足止め' },
+  kamakiri: { name: 'ギロチンカマキリ', cost: 210, atk: 50, every: 1.3, range: 2.0, attack: 'fan', area: 1.0, execute: 0.25, block: { n: 2, hp: 220, respawn: 10 }, note: '弱った 敵を 一撃で・足止め' },
+  kinkagi: { name: '金のカギ', cost: 150, atk: 22, every: 0.6, range: 1.9, attack: 'single', bounty: 0.5, block: { n: 1, hp: 180, respawn: 8 }, note: '置いて いると 倒した ⭐ が ふえる・足止め' },
   shinju: { name: '真珠姫', cost: 130, atk: 0, every: 1, range: 2.2, attack: 'buff', buff: 1.3, note: 'まわりの 味方を 強く' },
 };
 
@@ -145,11 +177,30 @@ export const BRANCHES: Readonly<Record<string, readonly [a: string, b: string]>>
   tatemon: ['鉄の門', 'はね返し盾'],
   fusen: ['大玉ブタ', '花火ブタ'],
   kujira: ['嵐クジラ', '天空の母艦'],
+  kageboshi: ['闇の影', '影しばり'],
+  rosoku: ['大燭台', '業火の道'],
+  mirror: ['大鏡', '合わせ鏡'],
+  nabe: ['大魔女', '秘伝の スープ'],
+  karakasa: ['大傘', '嵐の 傘'],
+  kanoke: ['黒い 棺', '永遠の 眠り'],
+  kusari: ['地獄の 番犬', '鉄の 鎖'],
+  kasegolem: ['大ゴーレム', '重い 鎖'],
+  kamakiri: ['大鎌', '処刑の 刃'],
+  kinkagi: ['黄金の 扉', '宝の 山'],
 };
 /** 進化の 説明(画面に 出す) */
 export function branchNote(kind: string, b: 'a' | 'b'): string {
   const u = DEF_UNITS[kind];
   if (b === 'a') return u.attack === 'buff' ? '味方を もっと 強く' : u.block ? '攻撃と 体力 アップ' : '攻撃力 大アップ';
+  if (u.bind) return '止める 時間 アップ';
+  if (u.fire) return '炎が 強く 長く 広く';
+  if (u.mirror) return 'はね返しが 強く なる';
+  if (u.heal) return '回復が 2倍 近く';
+  if (u.seal) return 'とじこめる 時間と 確率 アップ';
+  if (u.nearBase) return '拠点の 近くで もっと 強く';
+  if (u.weaken) return '敵の 攻撃を もっと 弱く';
+  if (u.execute) return '一撃で 倒せる 体力 アップ';
+  if (u.bounty) return '⭐ が もっと ふえる';
   if (u.gather) return 'もっと 広く 引きよせる';
   if (u.shred) return 'かたさを もっと 下げる';
   if (u.bolt) return '落雷が 広がる';
@@ -177,6 +228,15 @@ export function unitWithBranch(kind: string, b: 'a' | 'b' | undefined): DefUnit 
     if (u.attack === 'buff') return { ...u, buff: (u.buff ?? 1) + 0.2 };
     return { ...u, atk: u.atk * 1.6, ...(u.block ? { block: { ...u.block, hp: Math.round(u.block.hp * 1.4) } } : {}) };
   }
+  if (u.bind) return { ...u, bind: u.bind * 1.6 };
+  if (u.fire) return { ...u, fire: { dps: u.fire.dps * 1.5, sec: u.fire.sec + 2, r: u.fire.r * 1.3 } };
+  if (u.mirror) return { ...u, mirror: u.mirror + 0.4 };
+  if (u.heal) return { ...u, heal: u.heal * 1.8 };
+  if (u.seal) return { ...u, seal: { sec: u.seal.sec * 1.5, p: Math.min(1, u.seal.p + 0.2) } };
+  if (u.nearBase) return { ...u, nearBase: u.nearBase * 1.75 };
+  if (u.weaken) return { ...u, weaken: { v: 0.7, sec: u.weaken.sec + 2 } };
+  if (u.execute) return { ...u, execute: 0.4 };
+  if (u.bounty) return { ...u, bounty: u.bounty + 0.5 };
   if (u.gather) return { ...u, gather: u.gather * 1.6, area: (u.area ?? 1) * 1.35 };
   if (u.shred) return { ...u, shred: { v: u.shred.v + 0.25, sec: u.shred.sec + 2 } };
   if (u.bolt) return { ...u, area: (u.area ?? 1) * 2 };

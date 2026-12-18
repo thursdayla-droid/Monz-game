@@ -294,3 +294,168 @@ describe('2026-12-15 ワールド4 の 10体', () => {
     expect(won).toBeGreaterThan(0);
   });
 });
+
+describe('2026-12-18 ワールド5 の 10体', () => {
+  const W5 = ['kageboshi', 'rosoku', 'mirror', 'nabe', 'karakasa', 'kanoke', 'kusari', 'kasegolem', 'kamakiri', 'kinkagi'];
+  const W4 = ['tsumuji', 'rappa', 'kaminari', 'zenmai', 'hata', 'kumowata', 'karappo', 'tatemon', 'fusen', 'kujira'];
+  const foeAt = (s: DefState, kind: string, d: number, hp = 500) => {
+    const f: Foe = { id: s.nextId++, kind, hp, maxHp: hp, d, slowMul: 1, slowT: 0, stunT: 0, dotDps: 0, dotT: 0, block: 0, cool: 0 };
+    s.foes.push(f);
+    s.phase = 'wave';
+    return f;
+  };
+  /** いちばん 近い 置き場 */
+  const nearSlot = (s: DefState, i: number) => {
+    const a = slotPos(s, i);
+    let best = -1;
+    let bd = Infinity;
+    s.map.slots.forEach((q, j) => {
+      const d = Math.hypot(q.x - a.x, q.y - a.y);
+      if (j !== i && d < bd) { bd = d; best = j; }
+    });
+    return best;
+  };
+  /** 点に いちばん 近い 道の 進み */
+  const closestD = (s: DefState, p: { x: number; y: number }) => {
+    let best = 0;
+    let bd = Infinity;
+    for (let d = 0; d < s.total; d += 0.1) {
+      const q = foePos(s, { d } as Foe);
+      const v = Math.hypot(q.x - p.x, q.y - p.y);
+      if (v < bd) { bd = v; best = d; }
+    }
+    return best;
+  };
+  const steps = (s: DefState, n: number, each?: () => boolean) => {
+    for (let i = 0; i < n; i++) {
+      stepDefense(s, 0.05);
+      if (each?.()) return true;
+      s.events.length = 0;
+    }
+    return false;
+  };
+  it('10体 とも 数字・進化の 名前が あり、進化の 説明も ちがう', () => {
+    for (const k of W5) {
+      expect(DEF_UNITS[k]).toBeTruthy();
+      expect(BRANCHES[k]).toHaveLength(2);
+    }
+  });
+  it('ワールド4 より 強い(1回の 攻撃・値段 とも 平均で 上)', () => {
+    const avg = (ks: string[], f: (k: string) => number) => ks.reduce((a, k) => a + f(k), 0) / ks.length;
+    expect(avg(W5, (k) => DEF_UNITS[k].atk)).toBeGreaterThan(avg(W4.filter((k) => k !== 'kaminari'), (k) => DEF_UNITS[k].atk) * 1.3);
+    expect(avg(W5, (k) => DEF_UNITS[k].cost)).toBeGreaterThan(avg(W4, (k) => DEF_UNITS[k].cost));
+  });
+  it('カゲボウシ: 当てた 敵を 止める', () => {
+    const s = newDefense(['kageboshi']);
+    s.points = 9999;
+    place(s, 'kageboshi', 2);
+    const f = foeAt(s, 'rhino', 0.2, 99999);
+    expect(steps(s, 400, () => (f.bindT ?? 0) > 0 && f.stunT > 0)).toBe(true);
+  });
+  it('ロウソクマン: 落ちた 道が 燃える', () => {
+    const s = newDefense(['rosoku']);
+    s.points = 9999;
+    place(s, 'rosoku', 2);
+    foeAt(s, 'rhino', 0.2, 99999);
+    expect(steps(s, 400, () => s.fires.length > 0)).toBe(true);
+  });
+  it('ミラーゴースト: 近くの 仲間の 弾が もう 1体にも 当たる', () => {
+    const s = newDefense(['mirror', 'pige']);
+    s.points = 9999;
+    const m = place(s, 'mirror', 2)!;
+    m.cool = 99;
+    const h = place(s, 'pige', nearSlot(s, 2))!;
+    // ハトを 鏡の となりに 立たせ、その 前に 2体
+    const mp = slotPos(s, 2);
+    for (const x of s.soldiers) if (x.tower === h.id) { x.x = x.hx = mp.x + 0.5; x.y = x.hy = mp.y; }
+    const d = closestD(s, mp);
+    foeAt(s, 'junk', d, 99999);
+    foeAt(s, 'junk', d + 0.4, 99999);
+    expect(steps(s, 200, () => s.events.some((e) => e.kind === 'mirror'))).toBe(true);
+  });
+  it('ナベマジョ: 仲間の 兵を 回復', () => {
+    const s = newDefense(['nabe', 'mimic']);
+    s.points = 9999;
+    place(s, 'nabe', 2);
+    const t = place(s, 'mimic', nearSlot(s, 2))!;
+    const m = s.soldiers.find((x) => x.tower === t.id)!;
+    const np = slotPos(s, 2);
+    m.x = m.hx = np.x + 0.5;
+    m.y = m.hy = np.y;
+    m.hp = 10;
+    steps(s, 60);
+    expect(m.hp).toBeGreaterThan(10);
+  });
+  it('カンオケ: とじこめた 敵は 動かない・ボスは とじこめない', () => {
+    const s = newDefense(['kanoke']);
+    s.points = 9999;
+    place(s, 'kanoke', 2);
+    const f = foeAt(s, 'rhino', 0, 99999);
+    expect(steps(s, 2000, () => (f.sealT ?? 0) > 0)).toBe(true);
+    const d = f.d;
+    stepDefense(s, 0.5);
+    expect(f.d).toBe(d);
+    const boss = 'oni';
+    {
+      const s2 = newDefense(['kanoke']);
+      s2.points = 9999;
+      place(s2, 'kanoke', 2);
+      const b = foeAt(s2, boss, 0, 999999);
+      steps(s2, 1500);
+      expect(b.sealT ?? 0).toBe(0);
+    }
+  });
+  it('クサリ番犬: 拠点に 近い 敵ほど 強く かむ', () => {
+    const dmg = (near: boolean) => {
+      const s = newDefense(['kusari']);
+      s.points = 9999;
+      const t = place(s, 'kusari', 2)!;
+      const m = s.soldiers.find((x) => x.tower === t.id)!;
+      const f = foeAt(s, 'rhino', near ? s.total - 0.6 : 0.5, 99999);
+      const p = foePos(s, f);
+      for (const x of s.soldiers) { x.hx = x.x = p.x; x.hy = x.y = p.y; }
+      f.stunT = 99;
+      void m;
+      steps(s, 30);
+      return 99999 - f.hp;
+    };
+    expect(dmg(true)).toBeGreaterThan(dmg(false) * 1.8);
+  });
+  it('カセゴーレム: 敵の 攻撃が 弱く なる', () => {
+    const s = newDefense(['kasegolem']);
+    s.points = 9999;
+    place(s, 'kasegolem', 2);
+    const f = foeAt(s, 'gorilla', 0, 99999);
+    expect(steps(s, 2000, () => (f.weakT ?? 0) > 0)).toBe(true);
+    expect(f.weak).toBeGreaterThan(0);
+  });
+  it('ギロチンカマキリ: 弱った 敵を 一撃で', () => {
+    const s = newDefense(['kamakiri']);
+    s.points = 9999;
+    place(s, 'kamakiri', 2);
+    const f = foeAt(s, 'gorilla', 0, 5000);
+    f.hp = 1000;
+    expect(steps(s, 2000, () => s.events.some((e) => e.kind === 'execute'))).toBe(true);
+  });
+  it('金のカギ: 置いて いると 倒した ⭐ が ふえる', () => {
+    const pts = (key: boolean) => {
+      const s = newDefense(key ? ['kinkagi'] : ['slime']);
+      s.points = 9999;
+      if (key) place(s, 'kinkagi', 0);
+      const f = foeAt(s, 'junk', 0.5, 1);
+      f.hp = 0;
+      let got = 0;
+      steps(s, 1, () => ((got = s.events.find((e) => e.kind === 'kill')?.pts ?? 0), true));
+      return got;
+    };
+    expect(pts(true)).toBeGreaterThan(pts(false));
+  });
+  it('10体だけで 1つめの ステージを 守れる', () => {
+    let won = 0;
+    for (const team of [W5.slice(0, 5), W5.slice(5)]) {
+      const s = run(newDefense(team, 3), greedy(team));
+      if (s.phase === 'won') won++;
+    }
+    expect(won).toBeGreaterThan(0);
+  });
+});

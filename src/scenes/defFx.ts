@@ -295,6 +295,17 @@ export function boomFx(f: FxCtx, unit: string, at: Pt, hits: Pt[], area: number)
       burst(f, G, ['#fff6a0', '#ffffff', '#ffd23a'], 12, 1.8, 0.5, 0.08, 0.9);
       f.shake(0.2, 5);
       break;
+    // ワールド5(2026-12-18)
+    case 'rosoku': // 火の玉が はじけて 道に 火が つく(燃える 道は 画面で 描く)
+      pop(f, A('shot_fire'), G, area * 0.9, 0.35, -Math.PI / 2, 0.6, 0.1);
+      ring(f, G, 0.1, area, '#ff8a2a', 0.3, 5);
+      burst(f, G, ['#ffd23a', '#ff8a2a', '#ff4a1a'], 12, 1.6, 0.5, 0.08, 0.7);
+      break;
+    case 'nabe': // 毒の スープが はねる
+      pop(f, A('shot_poison'), G, area * 0.9, 0.4, 0, 0.6, 0.05);
+      burst(f, G, ['#8aff6a', '#b86aff', '#e8ffd0'], 12, 1.4, 0.5, 0.08, 0.6);
+      ring(f, G, 0.1, area, '#a8ff7a', 0.3, 3);
+      break;
     default:
       ring(f, G, 0.2, area, '#ffffff', 0.3, 4);
   }
@@ -448,6 +459,85 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
     travel(f, from, to, { ...o, arc: 1.1, speed: Math.hypot(to.x - from.x, to.y - from.y) / LOB_SEC(unit) });
   switch (unit) {
     // ワールド4(2026-12-15 企画者「攻撃も 他と 被らない？」→ ほかと ちがう 見た目)
+    // ワールド5(2026-12-18 企画者「他の キャラにも 被らず」→ ほかと ちがう 見た目)
+    case 'kageboshi': // 地面を はう 黒い 影が のびて 敵の 影を ぬいとめる
+      f.push({
+        t: 0,
+        max: 0.4,
+        draw: (c, k) => {
+          const T = f.tile();
+          const x0 = f.X(from);
+          const y0 = f.Y(from);
+          const k2 = Math.min(1, k * 2);
+          const x1 = x0 + (f.X(to) - x0) * k2;
+          const y1 = y0 + (f.Y(to) - y0) * k2;
+          c.globalAlpha = 0.85 * (1 - Math.max(0, k - 0.5) * 2);
+          c.strokeStyle = '#1a0a2a';
+          c.lineCap = 'round';
+          c.lineWidth = T * 0.22;
+          c.beginPath();
+          c.moveTo(x0, y0);
+          c.quadraticCurveTo((x0 + x1) / 2 + Math.sin(k * 20) * T * 0.15, (y0 + y1) / 2, x1, y1);
+          c.stroke();
+          c.strokeStyle = '#8a4aff';
+          c.lineWidth = T * 0.06;
+          c.stroke();
+          c.lineCap = 'butt';
+          c.globalAlpha = 1;
+        },
+        end: () => {
+          // 影の 針(地面に ささる)
+          f.push({ t: 0, max: 0.5, draw: (c, k) => { const T = f.tile(); const x = f.X(to); const y = f.Y(to); c.globalAlpha = 1 - k; c.fillStyle = '#2a0a4a'; c.beginPath(); c.ellipse(x, y, T * 0.4, T * 0.15, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#b88aff'; c.lineWidth = 3; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(x + i * T * 0.18, y - T * 0.5 * (1 - k * 0.3)); c.lineTo(x + i * T * 0.18, y + T * 0.05); c.stroke(); } c.globalAlpha = 1; } });
+        },
+      });
+      return;
+    case 'rosoku': // 山なりの 火の玉
+      return lob({ file: A('shot_fire'), size: 0.55, spin: 8, trail: '#ff8a2a' });
+    case 'mirror': // 鏡の 光線
+      f.push({
+        t: 0,
+        max: 0.22,
+        draw: (c, k) => {
+          const T = f.tile();
+          c.globalAlpha = 1 - k;
+          c.strokeStyle = '#e8f8ff';
+          c.shadowColor = '#9ae8ff';
+          c.shadowBlur = 14;
+          c.lineWidth = T * 0.1 * (1 - k * 0.5);
+          c.beginPath();
+          c.moveTo(f.X(from), f.Y(from) - T * 0.7);
+          c.lineTo(f.X(to), f.Y(to) - T * BODY);
+          c.stroke();
+          c.shadowBlur = 0;
+          c.globalAlpha = 1;
+        },
+      });
+      return spark(f, to, '#e8f8ff', 0.45, 0.2);
+    case 'nabe': // 山なりの スープ
+      return lob({ file: A('shot_poison'), size: 0.5, spin: 3, trail: '#8aff6a' });
+    case 'karakasa': // 広い 範囲に 雨
+      ring(f, from, 0.3, range, '#7ab8ff', 0.5, 2);
+      return hitAll((p) =>
+        f.push({
+          t: 0,
+          max: 0.35,
+          draw: (c, k) => {
+            const T = f.tile();
+            c.strokeStyle = '#bfe0ff';
+            c.lineWidth = 2;
+            c.globalAlpha = 1 - k;
+            for (let i = 0; i < 4; i++) {
+              const x = f.X(p) + (i - 1.5) * T * 0.14;
+              const y = f.Y(p) - T * (1.2 - k * 1.1) - (i % 2) * T * 0.15;
+              c.beginPath();
+              c.moveTo(x, y);
+              c.lineTo(x - T * 0.05, y + T * 0.25);
+              c.stroke();
+            }
+            c.globalAlpha = 1;
+          },
+        }),
+      );
     case 'tsumuji': // 小さな 竜巻が 進んで 巻きこむ
       return travel(f, from, to, {
         size: 0.7,
@@ -628,6 +718,23 @@ export function shotFx(f: FxCtx, unit: string, attack: string, from: Pt, to: Pt,
 /** 近くで 戦う 攻撃(モンスターごと) */
 export function meleeFx(f: FxCtx, unit: string, at: Pt): void {
   switch (unit) {
+    // ワールド5(2026-12-18)
+    case 'kanoke': // ふたが ばたんと かみつく
+      pop(f, A('fx_bite'), at, 0.9, 0.28, rnd(-0.2, 0.2), 0.2);
+      return burst(f, at, ['#6a4a3a', '#ffffff'], 6, 1.0, 0.35, 0.06);
+    case 'kusari': // 鎖つきの かみつき
+      pop(f, A('fx_bite'), at, 0.7, 0.2, rnd(-0.4, 0.4), 0.3);
+      return spark(f, at, '#c8c8d8', 0.4, 0.15);
+    case 'kasegolem': // 手かせで たたきつける
+      ring(f, at, 0.2, 0.9, '#a8a8b8', 0.3, 5);
+      pop(f, A('fx_crack'), at, 0.9, 0.4, 0, 0.2, 0);
+      return f.shake(0.08, 2);
+    case 'kamakiri': // 大きな 鎌で 斬る
+      slash(f, at, '#d8ff6a', 0.95, 0.24);
+      return slash(f, at, '#ffffff', 0.7, 0.2, true);
+    case 'kinkagi': // 金色に 光って 突く
+      spark(f, at, '#ffd23a', 0.5, 0.2);
+      return burst(f, at, ['#ffd23a', '#fff6a0'], 6, 1.0, 0.35, 0.06, 0.4);
     case 'kumowata': // ふわっと 雲で ぶつかる
       cloud(f, at, 0.9, 0.4, 4);
       return ring(f, at, 0.2, 0.8, '#ffffff', 0.25, 3, BODY);
@@ -749,4 +856,66 @@ export function burstFx(f: FxCtx, at: Pt, area: number): void {
 export function groundFx(f: FxCtx, at: Pt): void {
   pop(f, A('fx_smoke'), at, 0.9, 0.45, 0, 0.6, 0.05);
   ring(f, at, 0.1, 0.7, '#c8a878', 0.3, 3);
+}
+
+/** ワールド5: 棺おけに とじこめた(ふたが しまる) */
+export function sealFx(f: FxCtx, at: Pt): void {
+  ring(f, at, 0.1, 0.7, '#8a5a3a', 0.3, 4);
+  burst(f, at, ['#6a4a3a', '#b88aff'], 8, 1.0, 0.4, 0.06, 0.4);
+}
+/** ワールド5: 一撃で 倒した(大きな 十字の 斬撃) */
+export function executeFx(f: FxCtx, at: Pt): void {
+  slash(f, at, '#ff3a3a', 1.1, 0.28);
+  slash(f, at, '#ffffff', 0.9, 0.24, true);
+  f.shake(0.12, 4);
+}
+/** ワールド5: 回復(緑の 十字が のぼる) */
+export function healFx(f: FxCtx, at: Pt): void {
+  f.push({
+    t: 0,
+    max: 0.7,
+    draw: (c, k) => {
+      const T = f.tile();
+      const x = f.X(at);
+      const y = f.Y(at) - T * (0.6 + k * 0.6);
+      const r = T * 0.12;
+      c.globalAlpha = 1 - k;
+      c.fillStyle = '#7dff8a';
+      c.strokeStyle = '#16101c';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.rect(x - r * 0.35, y - r, r * 0.7, r * 2);
+      c.rect(x - r, y - r * 0.35, r * 2, r * 0.7);
+      c.fill();
+      c.globalAlpha = 1;
+    },
+  });
+}
+/** ワールド5: 影しばり(紫の 輪) */
+export function bindFx(f: FxCtx, at: Pt): void {
+  ring(f, at, 0.6, 0.15, '#8a4aff', 0.35, 4);
+}
+/** ワールド5: 鏡で はね返った 光 */
+export function mirrorFx(f: FxCtx, from: Pt, to: Pt): void {
+  f.push({
+    t: 0,
+    max: 0.25,
+    draw: (c, k) => {
+      const T = f.tile();
+      c.globalAlpha = 1 - k;
+      c.strokeStyle = '#bff4ff';
+      c.shadowColor = '#7ae8ff';
+      c.shadowBlur = 12;
+      c.lineWidth = 4;
+      c.setLineDash([8, 5]);
+      c.beginPath();
+      c.moveTo(f.X(from), f.Y(from) - T * BODY);
+      c.lineTo(f.X(to), f.Y(to) - T * BODY);
+      c.stroke();
+      c.setLineDash([]);
+      c.shadowBlur = 0;
+      c.globalAlpha = 1;
+    },
+  });
+  spark(f, to, '#e8f8ff', 0.4, 0.18);
 }

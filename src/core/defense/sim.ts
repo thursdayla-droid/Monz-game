@@ -352,6 +352,13 @@ export interface Foe {
   shredT?: number;
   /** 地面に おろされて いる のこり 秒(ハタオバケ) */
   groundT?: number;
+  /** 棺おけに とじこめられて いる のこり 秒(カンオケ。動かない・ねらわれない) */
+  sealT?: number;
+  /** 攻撃を 弱く されて いる(カセゴーレム): へらす 割合 と のこり 秒 */
+  weak?: number;
+  weakT?: number;
+  /** 影を ぬいとめられて いる(カゲボウシ) */
+  bindT?: number;
 }
 /** 今 飛んで いるか(おろされて いる 間は 飛ばない) */
 export const flyNow = (f: Foe): boolean => !!DEF_FOES[f.kind]?.fly && !((f.groundT ?? 0) > 0);
@@ -373,6 +380,12 @@ export type DefEvent =
   | { kind: 'burst'; unit: string; at: Pt; area: number }
   /** 飛ぶ 敵が 地面に おろされた */
   | { kind: 'grounded'; at: Pt }
+  /** ワールド5: 影しばり・棺おけ・一撃・回復・はね返し */
+  | { kind: 'bind'; at: Pt }
+  | { kind: 'seal'; at: Pt }
+  | { kind: 'execute'; at: Pt }
+  | { kind: 'heal'; at: Pt }
+  | { kind: 'mirror'; at: Pt; from: Pt; to: Pt }
   | { kind: 'help'; at: Pt }
   | { kind: 'soldierDown'; at: Pt }
   | { kind: 'won' }
@@ -398,8 +411,10 @@ export interface DefState {
   skillCd: number[];
   /** これから 落ちる カミナリ */
   strikes: { x: number; y: number; t: number }[];
+  /** 燃えて いる 道(ロウソクマン) */
+  fires: { x: number; y: number; r: number; dps: number; t: number; lane: number; d: number }[];
   /** 投げて 飛んで いる 物 */
-  lobs: { x: number; y: number; t: number; unit: string; u: DefUnit; dmg: number }[];
+  lobs: { x: number; y: number; t: number; unit: string; u: DefUnit; dmg: number; lane?: number; d?: number }[];
   t: number;
   nextId: number;
   rng: Rng;
@@ -437,6 +452,7 @@ export function newDefense(team: string[], seed = 1, map: DefMap = ALLEY_MAP, wa
     queue: [],
     skillCd: DEF_SKILLS.map((k) => k.first),
     strikes: [],
+    fires: [],
     lobs: [],
     t: 0,
     nextId: 1,
@@ -671,7 +687,14 @@ function buffAt(s: DefState, p: Pt, self?: Tower): number {
 
 function hurt(s: DefState, f: Foe, u: DefUnit, dmg: number): void {
   const spec = DEF_FOES[f.kind];
+  // 棺おけの 中は 当たらない
+  if ((f.sealT ?? 0) > 0) return;
   let v = dmg * (flyNow(f) && u.antiAir ? u.antiAir : 1);
+  // クサリ番犬: 拠点に 近い ほど 強く
+  if (u.nearBase) {
+    const L = s.lanes[f.lane ?? 0].total || 1;
+    v *= 1 + u.nearBase * Math.max(0, Math.min(1, f.d / L));
+  }
   const armor = (f.shredT ?? 0) > 0 ? Math.max(-0.3, spec.armor - (f.shred ?? 0)) : spec.armor;
   v *= 1 - (armor > 0 ? armor * (1 - (u.pierce ?? 0)) : armor);
   f.hp -= v;
@@ -694,6 +717,44 @@ function hurt(s: DefState, f: Foe, u: DefUnit, dmg: number): void {
     f.dotDps = Math.max(f.dotT > 0 ? f.dotDps : 0, u.dot.dps);
     f.dotT = Math.max(f.dotT, u.dot.sec);
   }
+  // ワールド5
+  if (u.bind && f.hp > 0) {
+    const sec = u.bind * (spec.boss ? 0.35 : 1);
+    if (!((f.bindT ?? 0) > 0)) s.events.push({ kind: 'bind', at: foePos(s, f) });
+    f.bindT = Math.max(f.bindT ?? 0, sec);
+    f.stunT = Math.max(f.stunT, sec);
+  }
+  if (u.weaken) {
+    f.weak = Math.max((f.weakT ?? 0) > 0 ? f.weak ?? 0 : 0, u.weaken.v);
+    f.weakT = Math.max(f.weakT ?? 0, u.weaken.sec);
+  }
+  if (u.execute && !spec.boss && f.hp > 0 && f.hp < f.maxHp * u.execute) {
+    f.hp = 0;
+    s.events.push({ kind: 'execute', at: foePos(s, f) });
+  }
+  if (u.seal && !spec.boss && f.hp > 0 && s.rng() < u.seal.p) {
+    f.sealT = u.seal.sec;
+    s.events.push({ kind: 'seal', at: foePos(s, f) });
+  }
+}
+/** 棺おけの 中・ねらえない */
+const hidden = (f: Foe) => (f.sealT ?? 0) > 0;
+/** 置いた 金のカギの ⭐ の ふえ方(いちばん 大きい 1つ) */
+function bountyOf(s: DefState): number {
+  let b = 0;
+  for (const t of s.towers) b = Math.max(b, unitOf(t).bounty ?? 0);
+  return b;
+}
+/** ミラーゴースト: p から 撃った 弾を はね返す(いちばん 強い 1つ) */
+function mirrorAt(s: DefState, p: Pt, self: Tower): number {
+  let m = 0;
+  for (const o of s.towers) {
+    const u = unitOf(o);
+    if (o === self || !u.mirror) continue;
+    const q = towerPos(s, o);
+    if (q && dist(p, q) <= towerRange(o)) m = Math.max(m, u.mirror + 0.05 * (o.lv - 1));
+  }
+  return m;
 }
 
 /** うしろへ 押し返す(ボスは 3割) */
@@ -711,8 +772,18 @@ function fire(s: DefState, t: Tower): boolean {
   const R = towerRange(t);
   // 投げる 種類は 地面の 敵 だけ ねらう(空の 敵には 当たらない ため)
   // 急降下(ゼンマイドリ)は 範囲の 外の 敵も ねらう
-  const near = s.foes.filter((f) => f.hp > 0 && (u.dive || dist(foePos(s, f), p) <= R) && !(u.lob && !u.bolt && flyNow(f)));
-  if (!near.length) return false;
+  // ナベマジョ: 範囲の 中の 仲間の 兵を 回復(敵が いなくても)
+  let healed = false;
+  if (u.heal) {
+    for (const m of s.soldiers) {
+      if (m.deadT > 0 || m.hp >= m.maxHp || dist(m, p) > R) continue;
+      m.hp = Math.min(m.maxHp, m.hp + u.heal * lvAtk(t.lv));
+      s.events.push({ kind: 'heal', at: { x: m.x, y: m.y } });
+      healed = true;
+    }
+  }
+  const near = s.foes.filter((f) => f.hp > 0 && !hidden(f) && (u.dive || dist(foePos(s, f), p) <= R) && !(u.lob && !u.bolt && flyNow(f)));
+  if (!near.length) return healed;
   // いちばん 進んで いる 敵を ねらう(落雷は いちばん 体力の 多い 敵・ハタオバケは 飛ぶ 敵 から)
   const pool = u.ground && near.some((f) => flyNow(f)) ? near.filter((f) => flyNow(f)) : near;
   const target = u.strongest ? pool.reduce((a, b) => (b.hp > a.hp ? b : a)) : pool.reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
@@ -723,7 +794,7 @@ function fire(s: DefState, t: Tower): boolean {
     const spec = DEF_FOES[target.kind];
     const still = target.block || target.stunT > 0;
     const at = still ? tp : pathAt(s, Math.min(s.lanes[target.lane ?? 0].total, target.d + spec.speed * (target.slowT > 0 ? target.slowMul : 1) * u.lob), target.lane ?? 0);
-    s.lobs.push({ x: at.x, y: at.y, t: u.lob, unit: t.kind, u, dmg });
+    s.lobs.push({ x: at.x, y: at.y, t: u.lob, unit: t.kind, u, dmg, lane: target.lane ?? 0, d: target.d });
     s.events.push({ kind: 'shot', tower: t.id, unit: t.kind, attack: u.attack, from: p, to: { x: at.x, y: at.y }, hits: [] });
     return true;
   }
@@ -765,8 +836,20 @@ function fire(s: DefState, t: Tower): boolean {
       hit.push(cur);
     }
   }
+  if (u.attack !== 'single' || u.ground) hit = hit.filter((f) => !hidden(f));
   const pts = hit.map((f) => foePos(s, f));
   hit.forEach((f, i) => hurt(s, f, u, u.attack === 'chain' ? dmg * 0.8 ** i : dmg));
+  // ミラーゴースト: 近くで 撃った 弾が はね返って もう 1体にも
+  const mk = mirrorAt(s, p, t);
+  if (mk > 0) {
+    const used = new Set(hit);
+    const extra = s.foes.filter((f) => f.hp > 0 && !hidden(f) && !used.has(f) && dist(foePos(s, f), tp) <= 2.6).sort((a, b) => dist(foePos(s, a), tp) - dist(foePos(s, b), tp))[0];
+    if (extra) {
+      const ep = foePos(s, extra);
+      hurt(s, extra, { ...u, push: undefined, gather: undefined, seal: undefined }, dmg * mk);
+      s.events.push({ kind: 'mirror', at: tp, from: tp, to: ep });
+    }
+  }
   // ツムジ: 当たった 敵を ねらった 敵の 所へ 引きよせる(同じ 道だけ)
   if (u.gather) {
     for (const f of hit) {
@@ -803,7 +886,7 @@ function stepSoldiers(s: DefState, dt: number): void {
         if (foe && foe.block === m.id) foe.block = 0;
         foe = undefined;
         m.foe = 0;
-        const hit = s.foes.find((f) => f.hp > 0 && !f.block && !flyNow(f) && dist(foePos(s, f), m) <= 0.45);
+        const hit = s.foes.find((f) => f.hp > 0 && !hidden(f) && !f.block && !flyNow(f) && dist(foePos(s, f), m) <= 0.45);
         if (hit) {
           hit.block = m.id;
           m.foe = hit.id;
@@ -822,7 +905,7 @@ function stepSoldiers(s: DefState, dt: number): void {
     if (!foe) {
       m.foe = 0;
       const home = { x: m.hx, y: m.hy };
-      const cand = s.foes.filter((f) => f.hp > 0 && !flyNow(f) && dist(foePos(s, f), home) <= 1.3);
+      const cand = s.foes.filter((f) => f.hp > 0 && !hidden(f) && !flyNow(f) && dist(foePos(s, f), home) <= 1.3);
       if (cand.length) {
         const free = cand.filter((f) => !f.block);
         foe = (free.length ? free : cand).reduce((a, b) => (foeLeft(s, b) < foeLeft(s, a) ? b : a));
@@ -895,9 +978,17 @@ export function stepDefense(s: DefState, dt: number): void {
       const hit = s.foes.filter((f) => f.hp > 0 && (b.u.bolt || !flyNow(f)) && dist(foePos(s, f), b) <= area);
       for (const f of hit) hurt(s, f, b.u, b.dmg);
       s.events.push({ kind: 'boom', unit: b.unit, at: { x: b.x, y: b.y }, hits: hit.map((f) => foePos(s, f)), area });
+      // ロウソクマン: 落ちた 道が 燃える
+      if (b.u.fire) s.fires.push({ x: b.x, y: b.y, r: b.u.fire.r, dps: b.u.fire.dps * (b.dmg / b.u.atk), t: b.u.fire.sec, lane: b.lane ?? 0, d: b.d ?? 0 });
     }
   }
   s.lobs = s.lobs.filter((b) => b.t > 0);
+  // 燃えて いる 道: 上を 通る 地面の 敵が 痛い
+  for (const fz of s.fires) {
+    fz.t -= dt;
+    for (const f of s.foes) if (f.hp > 0 && !hidden(f) && !flyNow(f) && dist(foePos(s, f), fz) <= fz.r) f.hp -= fz.dps * dt * (1 - Math.max(0, DEF_FOES[f.kind].armor) * 0.5);
+  }
+  s.fires = s.fires.filter((fz) => fz.t > 0);
   stepSoldiers(s, dt);
   const soldierById = new Map(s.soldiers.map((m) => [m.id, m]));
   // 敵が 進む・毒・足止めの 兵と 戦う
@@ -910,6 +1001,14 @@ export function stepDefense(s: DefState, dt: number): void {
     if (f.slowT > 0) f.slowT -= dt;
     if ((f.shredT ?? 0) > 0) f.shredT! -= dt;
     if ((f.groundT ?? 0) > 0) f.groundT! -= dt;
+    if ((f.weakT ?? 0) > 0) f.weakT! -= dt;
+    if ((f.bindT ?? 0) > 0) f.bindT! -= dt;
+    if ((f.sealT ?? 0) > 0) {
+      // 棺おけの 中: 動かない
+      f.sealT! -= dt;
+      if (f.block) f.block = 0;
+      continue;
+    }
     f.cool -= dt;
     const m = f.block ? soldierById.get(f.block) : undefined;
     if (f.block && (!m || m.deadT > 0 || m.foe !== f.id)) f.block = 0;
@@ -921,7 +1020,7 @@ export function stepDefense(s: DefState, dt: number): void {
       // 止められて いる: 兵を たたく
       if (f.cool <= 0 && spec.atk > 0) {
         f.cool = spec.every;
-        m.hp -= spec.atk * waveHp(s.wave);
+        m.hp -= spec.atk * waveHp(s.wave) * ((f.weakT ?? 0) > 0 ? 1 - (f.weak ?? 0) : 1);
         s.events.push({ kind: 'foeHit', foe: f.id, at: { x: m.x, y: m.y } });
         const t = s.towers.find((x) => x.id === m.tower);
         const tu = t ? unitOf(t) : undefined;
@@ -963,9 +1062,11 @@ export function stepDefense(s: DefState, dt: number): void {
   for (const f of s.foes) {
     const spec = DEF_FOES[f.kind];
     if (f.hp <= 0) {
-      s.points += spec.pts;
+      // 金のカギ: 置いて いる 間 ⭐ が ふえる
+      const pts = Math.round(spec.pts * (1 + bountyOf(s)));
+      s.points += pts;
       s.kills++;
-      s.events.push({ kind: 'kill', foe: f.kind, at: foePos(s, f), pts: spec.pts });
+      s.events.push({ kind: 'kill', foe: f.kind, at: foePos(s, f), pts });
     } else if (foeLeft(s, f) <= 0) {
       s.baseHp = Math.max(0, s.baseHp - spec.leak);
       s.events.push({ kind: 'leak', foe: f.kind, dmg: spec.leak });
