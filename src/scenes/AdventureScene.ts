@@ -7,7 +7,7 @@ import { showRewardedAd } from '../net/ads';
 import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
-import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut, MAOU_TALK, maouChange } from '../core/adventure/sim';
+import { nearSpot, toPlace, RANCH_MAX, sortItems, openShortcut, openGate, MAOU_TALK, maouChange } from '../core/adventure/sim';
 import { CELL, FLOOR, roomAt } from '../core/adventure/dungeon';
 import { USE_CSS, useArtHtml } from './advIcons';
 import { SHOP } from '../core/adventure/shop';
@@ -1166,6 +1166,13 @@ export class AdventureScene extends Phaser.Scene {
         audio.se('select');
         this.smallMsg('近道の 扉が 開いた！');
       } else if (e.kind === 'rockHit') audio.se('slam');
+      // 2026-12-18 ワールド5 の 罠・鉄格子
+      else if (e.kind === 'trap') audio.se(e.style === 'blade' ? 'mcSlash' : e.style === 'spike' ? 'sting' : 'slam');
+      else if (e.kind === 'cage' && e.st === 'down') audio.se('slam');
+      else if (e.kind === 'gate') {
+        audio.se('select');
+        this.smallMsg('鉄格子が 開いた！');
+      }
     }
     // お守りを 付けかえた: スキルを 使える／使えない に
     if (rpgTest() && (s.gear.charm?.name ?? '') !== this.charmSeen) {
@@ -1623,6 +1630,7 @@ export class AdventureScene extends Phaser.Scene {
     }
     else if (d.t === 'chest') netChest(s);
     else if (d.t === 'short') openShortcut(s);
+    else if (d.t === 'gate') openGate(s);
     else if (d.t === 'house' && s.netGuest) netHouse(s, d.st as 'wait' | 'locked' | 'done');
     else if (d.t === 'v') this.netVis.set(from, { ...(d as unknown as NetVis), at: performance.now() });
     else if (d.t === 'dmg' && room.isHost) netMobHit(s, Number(d.id), Number(d.d));
@@ -1873,6 +1881,7 @@ export class AdventureScene extends Phaser.Scene {
       } else if (e.kind === 'house' && room.isHost) room.send({ t: 'house', st: e.state });
       else if (e.kind === 'chest') room.send({ t: 'chest' });
       else if (e.kind === 'shortcut') room.send({ t: 'short' });
+      else if (e.kind === 'gate') room.send({ t: 'gate' });
       else if (e.kind === 'hit' && s.netGuest && e.target > 0 && e.target < 100) {
         room.send({ t: 'dmg', id: e.target, d: e.dmg }, room.host);
         this.hitAt.set(e.target, performance.now());

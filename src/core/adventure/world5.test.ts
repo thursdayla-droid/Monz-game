@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TRAP } from './traps';
 import { BOSS_AT, DARK, LAVA, SOUL, FLOOR_MOBS, litAt, maouChange, maouTalk, MAOU_TALK, EAGLE, DINO, onLava, mirrorOn, newAdventure, stepAdventure, type AdvState, type Actor, type MobKind } from './sim';
 
 const ST = { hp: 60, power: 60, tough: 60, speed: 50, tech: 50 };
@@ -244,5 +245,71 @@ describe('雷の大ワシ(2026-12-16 企画者「全部」)', () => {
     m.soul = { mv: 'balls', t: 5, f: 0xff, dir: 0, x: 0, z: 0 };
     stepAdventure(s, idle, 1 / 30);
     expect((m.soulNext ?? 0) - s.t).toBeLessThan(0.3);
+  });
+});
+
+describe('ワールド5 の 罠と 鉄格子(2026-12-18)', () => {
+  const calm = (lv: number) => {
+    const s = stage(lv);
+    s.mobs = [];
+    s.mobRoom = [];
+    return s;
+  };
+  it('41〜50 は 罠が ある・ワールド4 には ない', () => {
+    for (let lv = 41; lv <= 50; lv++) {
+      const s = stage(lv);
+      expect(s.w5Traps!.length).toBeGreaterThanOrEqual(3);
+      expect(s.w5Traps!.some((t) => t.kind === 'cage')).toBe(true);
+    }
+    expect(stage(40).w5Traps).toBeUndefined();
+    expect(stage(40).gate).toBeUndefined();
+  });
+  it('同じ ステージは いつも 同じ 場所', () => {
+    expect(JSON.stringify(newAdventure(1, ST, 42).w5Traps)).toBe(JSON.stringify(newAdventure(99, ST, 42).w5Traps));
+  });
+  it('トゲ: 出て いる 時に 上に いると ケガ(1回 だけ)', () => {
+    const s = calm(42);
+    const t = s.w5Traps!.find((o) => o.kind === 'spike')!;
+    s.player.x = t.x;
+    s.player.z = t.z;
+    const hp = s.player.hp;
+    go(s, 3.6);
+    expect(s.player.hp).toBeLessThan(hp);
+    expect(hp - s.player.hp).toBeLessThanOrEqual(Math.round(s.player.maxHp * TRAP.spike.dmg) + 1);
+  });
+  it('刃: ふれる 道に いると 当たって はじかれる', () => {
+    const s = calm(41);
+    const t = s.w5Traps!.find((o) => o.kind === 'blade')!;
+    s.player.x = t.x;
+    s.player.z = t.z;
+    const hp = s.player.hp;
+    go(s, 3.2);
+    expect(s.player.hp).toBeLessThan(hp);
+  });
+  it('檻: ふむと 落ちて きて とじこめる', () => {
+    const s = calm(41);
+    const t = s.w5Traps!.find((o) => o.kind === 'cage')!;
+    s.player.x = t.x;
+    s.player.z = t.z;
+    const hp = s.player.hp;
+    go(s, TRAP.cage.warn + 0.2);
+    expect(s.player.hp).toBeLessThan(hp);
+    expect(s.player.rootUntil ?? 0).toBeGreaterThan(s.t);
+    // 動けない
+    go(s, 1, { mx: 1, mz: 0, attack: false });
+    expect(Math.hypot(s.player.x - t.x, s.player.z - t.z)).toBeLessThan(0.3);
+  });
+  it('鉄格子: しまって いて、レバーに さわると 開く。わき道に 宝箱', () => {
+    const s = calm(42);
+    const g = s.gate!;
+    expect(g).toBeTruthy();
+    for (const c of g.cells) expect(s.floor.tiles[c]).not.toBe(1);
+    const r = s.floor.sides[g.side].room;
+    expect(s.chest!.cx >= r.x && s.chest!.cx < r.x + r.w && s.chest!.cy >= r.y && s.chest!.cy < r.y + r.h).toBe(true);
+    s.player.x = g.lx;
+    s.player.z = g.lz;
+    go(s, 0.1);
+    expect(s.gateOpen).toBe(true);
+    for (const c of g.cells) expect(s.floor.tiles[c]).toBe(1);
   });
 });

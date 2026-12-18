@@ -8,6 +8,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { STAMPS, STAMP_LIFE, type Stamp } from '../core/adventure/stamps';
+import { TRAP, bladePos, spikeState } from '../core/adventure/traps';
 import { assetUrl } from '../assetUrl';
 import { mulberry32 } from '../core/rng';
 import { newAnimeBattle, type AnimeEntrant, type AnimeMon } from '../core/battle3d/anime';
@@ -2298,6 +2299,11 @@ export class DungeonView {
   private candleObjs: { flame: THREE.Mesh; glow: THREE.Mesh; lit: boolean }[] = [];
   /** 崩れる 床(マスの 番号 → 板)・転がる 岩・近道の 扉・雲 */
   private crumbObjs = new Map<number, THREE.Mesh>();
+  /** 2026-12-18 ワールド5 の 罠(トゲ・刃・檻)と 鉄格子・レバー */
+  private w5TrapObjs: { spikes?: THREE.Object3D; arm?: THREE.Object3D; cage?: THREE.Object3D; mark?: THREE.Mesh; y?: number }[] = [];
+  private gateObj: THREE.Object3D | null = null;
+  private leverObj: THREE.Object3D | null = null;
+  private gateUp = 0;
   private w4Texs = new Map<string, THREE.Texture>();
   private crumbShake = new Map<number, number>();
   private rockObjs = new Map<number, THREE.Mesh>();
@@ -4218,6 +4224,7 @@ export class DungeonView {
       this.scene.add(door);
       this.shortcutObj = door;
     }
+    if (s.w5Traps || s.gate) this.buildTraps(s);
     // 2026-12-15 ワールド5: 穴の 下は 雲 では なく 黒い 水(地下水路)
     if (this.dark) {
       const wt = this.w4Tex('water', () => skyTexture('floor'));
@@ -4268,6 +4275,246 @@ export class DungeonView {
     }
   }
 
+  /** 2026-12-18 ワールド5 の 罠と 鉄格子(絵は まだ ない ので 形で【仮】) */
+  private buildTraps(s: AdvState): void {
+    const iron = new THREE.MeshToonMaterial({ color: 0x4a4650, gradientMap: this.grad });
+    const dark = new THREE.MeshToonMaterial({ color: 0x24222a, gradientMap: this.grad });
+    const steel = new THREE.MeshToonMaterial({ color: 0xc8ccd8, gradientMap: this.grad, emissive: 0x302838 });
+    const shadowMat = () => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false });
+    for (const t of s.w5Traps ?? []) {
+      if (t.kind === 'spike') {
+        // 鉄の 板(穴が ならぶ)と トゲ 16本
+        const H = TRAP.spike.half;
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(H * 2 - 0.1, 0.06, H * 2 - 0.1), dark);
+        plate.position.set(t.x, 0.03, t.z);
+        plate.receiveShadow = true;
+        this.scene.add(plate);
+        const holes = new THREE.Group();
+        const spikes = new THREE.Group();
+        const cone = new THREE.ConeGeometry(0.26, 1.3, 6);
+        cone.translate(0, 0.65, 0);
+        const hole = new THREE.CircleGeometry(0.2, 8);
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 4; j++) {
+            const x = -H + (H / 2) * (i + 0.5);
+            const z = -H + (H / 2) * (j + 0.5);
+            const c = new THREE.Mesh(cone, steel);
+            c.position.set(x, 0, z);
+            c.castShadow = true;
+            spikes.add(c);
+            const hm = new THREE.Mesh(hole, new THREE.MeshBasicMaterial({ color: 0x000000 }));
+            hm.rotation.x = -Math.PI / 2;
+            hm.position.set(x, 0.065, z);
+            holes.add(hm);
+          }
+        holes.position.set(t.x, 0, t.z);
+        spikes.position.set(t.x, -1.4, t.z);
+        this.scene.add(holes, spikes);
+        this.w5TrapObjs.push({ spikes });
+      } else if (t.kind === 'blade') {
+        // 天井の 支点から さがる 棒と 三日月の 刃。床には ふれる 道の きず
+        const L = 5.6;
+        const pivot = new THREE.Group();
+        pivot.position.set(t.x, L + 0.6, t.z);
+        const arm = new THREE.Group();
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, L, 6), iron);
+        rod.position.y = -L / 2;
+        const shape = new THREE.Shape();
+        shape.absarc(0, 0.9, 1.5, Math.PI * 1.18, Math.PI * 1.82, false);
+        shape.absarc(0, 1.5, 1.4, Math.PI * 1.75, Math.PI * 1.25, true);
+        const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false }), steel);
+        blade.position.set(0, -L - 0.25, -0.04);
+        blade.castShadow = true;
+        arm.add(rod, blade);
+        // 刃の 面を ふれる 向きに
+        if (t.axis === 'z') arm.rotation.y = Math.PI / 2;
+        pivot.add(arm);
+        this.scene.add(pivot);
+        const amp = TRAP.blade.amp;
+        const mark = new THREE.Mesh(new THREE.PlaneGeometry(t.axis === 'x' ? amp * 2 + 1.6 : 0.5, t.axis === 'x' ? 0.5 : amp * 2 + 1.6), shadowMat());
+        mark.rotation.x = -Math.PI / 2;
+        mark.position.set(t.x, 0.04, t.z);
+        this.scene.add(mark);
+        this.w5TrapObjs.push({ arm: pivot, mark });
+      } else {
+        // 檻: 床に うすい 影(ふむと 落ちて くる)・鉄の 棒の かご
+        const mark = new THREE.Mesh(new THREE.CircleGeometry(TRAP.cage.hold + 0.2, 24), shadowMat());
+        mark.rotation.x = -Math.PI / 2;
+        mark.position.set(t.x, 0.04, t.z);
+        (mark.material as THREE.MeshBasicMaterial).opacity = 0.18;
+        this.scene.add(mark);
+        const cage = new THREE.Group();
+        const R = TRAP.cage.hold + 0.1;
+        const H = 2.6;
+        const bar = new THREE.CylinderGeometry(0.06, 0.06, H, 5);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const b = new THREE.Mesh(bar, iron);
+          b.position.set(Math.cos(a) * R, H / 2, Math.sin(a) * R);
+          b.castShadow = true;
+          cage.add(b);
+        }
+        for (const y of [0.05, H]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.08, 5, 24), iron);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = y;
+          cage.add(ring);
+        }
+        const top = new THREE.Mesh(new THREE.ConeGeometry(R + 0.1, 0.8, 12, 1, true), dark);
+        top.position.y = H + 0.4;
+        const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 4), iron);
+        chain.position.y = H + 3.6;
+        cage.add(top, chain);
+        cage.position.set(t.x, 0, t.z);
+        cage.visible = false;
+        this.scene.add(cage);
+        this.w5TrapObjs.push({ cage, mark, y: 9 });
+      }
+    }
+    const g = s.gate;
+    if (g) {
+      // 鉄格子: 入り口の はばに たての 鉄の 棒
+      const bars = new THREE.Group();
+      const n = 7;
+      const wide = CELL * 2;
+      const H = 2.8;
+      const bar = new THREE.CylinderGeometry(0.08, 0.08, H, 6);
+      for (let k = 0; k < n; k++) {
+        const b = new THREE.Mesh(bar, iron);
+        const o = -wide / 2 + (wide / (n - 1)) * k;
+        b.position.set(g.horiz ? 0 : o, H / 2, g.horiz ? o : 0);
+        b.castShadow = true;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 6), iron);
+        tip.position.set(b.position.x, H + 0.15, b.position.z);
+        bars.add(b, tip);
+      }
+      for (const y of [0.5, 1.6, 2.5]) {
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(g.horiz ? 0.12 : wide + 0.2, 0.12, g.horiz ? wide + 0.2 : 0.12), dark);
+        cross.position.y = y;
+        bars.add(cross);
+      }
+      bars.position.set(g.x, 0, g.z);
+      this.scene.add(bars);
+      this.gateObj = bars;
+      if (s.gateOpen) bars.visible = false;
+      // レバー(企画者の 絵。ない 時は 形)。壁ぎわに カメラ向きの 板
+      const lever = new THREE.Group();
+      const lp = 'assets/adventure/w5_prop_lever.webp';
+      const H2 = 1.9;
+      if (!((window as { __MONZ_ASSETS?: Record<string, string> }).__MONZ_ASSETS && assetUrl(lp) === lp)) {
+        const tex = new THREE.TextureLoader().load(assetUrl(lp));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const pg = new THREE.PlaneGeometry((H2 * 299) / 384, H2);
+        pg.translate(0, H2 / 2, 0);
+        const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35 }));
+        m.name = 'art';
+        lever.add(m);
+      } else {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.3), dark);
+        base.position.y = 0.9;
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), iron);
+        handle.position.set(0, 1.3, 0.2);
+        handle.rotation.x = 0.6;
+        handle.name = 'art';
+        lever.add(base, handle);
+      }
+      // 光る しるし(さわれる 場所)
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 24), new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.5, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+      ring.name = 'ring';
+      lever.add(ring);
+      lever.position.set(g.lx, 0, g.lz);
+      this.scene.add(lever);
+      this.leverObj = lever;
+      if (s.gateOpen) this.pullLever();
+    }
+  }
+  /** レバーを 引いた 見た目(絵を 左右 反対・しるしを 消す) */
+  private pullLever(): void {
+    const l = this.leverObj;
+    if (!l) return;
+    const art = l.getObjectByName('art');
+    if (art) art.scale.x = -1;
+    const ring = l.getObjectByName('ring');
+    if (ring) ring.visible = false;
+  }
+  private trapStep(s: AdvState, events: AdvEvent[], dt: number, now: number): void {
+    const st = s.t;
+    (s.w5Traps ?? []).forEach((t, i) => {
+      const o = this.w5TrapObjs[i];
+      if (!o) return;
+      if (t.kind === 'spike' && o.spikes) {
+        const k = spikeState(t, st);
+        const want = k === 2 ? 0 : k === 1 ? -0.95 : -1.4;
+        const y = o.spikes.position.y;
+        o.spikes.position.y = want > y ? Math.min(want, y + dt * 14) : Math.max(want, y - dt * 3);
+        o.spikes.visible = o.spikes.position.y > -1.38;
+      } else if (t.kind === 'blade' && o.arm) {
+        const b = bladePos(t, st);
+        const L = o.arm.position.y - 0.6;
+        const a = Math.asin(Math.max(-1, Math.min(1, (b.sw * TRAP.blade.amp) / L)));
+        if (t.axis === 'x') o.arm.rotation.z = a;
+        else o.arm.rotation.x = -a;
+      } else if (t.kind === 'cage' && o.cage && o.mark) {
+        const c = s.cages?.[i];
+        const mm = o.mark.material as THREE.MeshBasicMaterial;
+        const C = TRAP.cage;
+        if (!c) {
+          o.cage.visible = false;
+          o.y = 9;
+          mm.opacity = 0.18;
+        } else if (c.st === 'warn') {
+          // 上から さがって きて ゆれる・影が こく なる
+          const k = Math.min(1, (st - c.t) / C.warn);
+          o.cage.visible = true;
+          o.y = 7 - k * 2;
+          o.cage.position.x = t.x + Math.sin(now * 50) * 0.05;
+          mm.opacity = 0.18 + k * 0.45;
+        } else if (c.st === 'down') {
+          o.cage.visible = true;
+          o.y = Math.max(0, (o.y ?? 5) - dt * 40);
+          o.cage.position.x = t.x;
+          mm.opacity = 0.5;
+        } else if (c.st === 'rise') {
+          o.cage.visible = true;
+          o.y = ((st - c.t) / C.rise) * 7;
+          mm.opacity = 0.3;
+        } else {
+          o.cage.visible = false;
+          mm.opacity = 0.1;
+        }
+        o.cage.position.y = o.y ?? 9;
+      }
+    });
+    for (const e of events) {
+      if (e.kind === 'trap') {
+        this.burst(e.x, e.z, e.style === 'spike' ? 0xc8ccd8 : e.style === 'blade' ? 0xff4040 : 0x8a8a98, e.style === 'blade' ? 12 : 8);
+        this.shake = Math.max(this.shake, e.style === 'blade' ? 0.45 : 0.3);
+      }
+      if (e.kind === 'cage' && e.st === 'down') {
+        const t = s.w5Traps?.[e.i];
+        if (t) this.burst(t.x, t.z, 0x8a8478, 10);
+        this.shake = Math.max(this.shake, 0.3);
+      }
+      if (e.kind === 'gate') {
+        this.pullLever();
+        this.gateUp = 0.001;
+        if (s.gate) this.burst(s.gate.x, s.gate.z, 0xffe080, 14);
+      }
+    }
+    // オンライン: 仲間が レバーを 引いた
+    if (s.gateOpen && this.gateObj?.visible && !this.gateUp) {
+      this.pullLever();
+      this.gateUp = 0.001;
+    }
+    // 鉄格子が 上へ あがって 消える
+    if (this.gateUp && this.gateObj) {
+      this.gateUp += dt;
+      this.gateObj.position.y = this.gateUp * 3.5;
+      if (this.gateUp > 1) this.gateObj.visible = false;
+    }
+  }
   /** 天空の城: 崩れる 床・岩・近道・雲・落ちる(毎フレーム) */
   private skyStep(s: AdvState, events: AdvEvent[], dt: number, now: number): void {
     const f = s.floor;
@@ -4277,6 +4524,7 @@ export class DungeonView {
       this.w5Lava.mat.color.setScalar(0.85 + Math.sin(now * 2.2) * 0.15);
     }
     this.lavaEdgeStep(s, now);
+    if (this.w5TrapObjs.length || this.gateObj) this.trapStep(s, events, dt, now);
     for (const e of events) {
       if (e.kind === 'crumb') {
         const m = this.crumbObjs.get(e.cell);

@@ -7,6 +7,7 @@ import { mulberry32, type Rng } from '../rng';
 import type { StatBlock } from '../stats';
 import { BODY_LIST, BODY_MODEL, CHARM_LIST, GEAR_ICON, HEAD_LIST, HEAD_MODEL, isBow, isStaff, techIsMagic, PUNCH_TECHS, RPG_SPECIAL, WEAPON_LIST, WEAPON_LOW, WEAPON_POWER, WEAPON_REACH, WEAPON_STYLE, weaponRole } from '../rpg/roles';
 import { getTech } from '../battle3d/techTable';
+import { TRAP, bladePos, makeW5Traps, spikeRound, spikeState, type Gate, type Trap } from './traps';
 import { CELL, CRUMB, DOOR, FIELD_PROPS, FLOOR, PIT, PROP, WALL, castleSeed, fits, fitsOpen, generateCastle, generateField, generateFloor, isPit, lineOfSight, tileAt, passable, cellToWorld, placeFloor, roomAt, setDoor, type Floor, type PlaceKind, type SideRoom, type PlaceSpot, type Room } from './dungeon';
 
 /**
@@ -916,6 +917,9 @@ export type AdvEvent =
   | { kind: 'fall'; x: number; z: number }
   | { kind: 'crumb'; cell: number; st: 'shake' | 'drop' | 'back' }
   | { kind: 'shortcut' }
+  | { kind: 'trap'; style: 'spike' | 'blade' | 'cage'; x: number; z: number }
+  | { kind: 'cage'; i: number; st: 'warn' | 'down' | 'rise' | 'rest' }
+  | { kind: 'gate' }
   | { kind: 'rockHit'; x: number; z: number }
   /** 2026-12-15 転がる 岩が 壁に 当たって 砕けた */
   | { kind: 'rockBreak'; x: number; z: number }
@@ -1018,6 +1022,13 @@ export interface AdvState {
   rockNext?: number[];
   /** 近道の 扉を 開けた */
   shortcutOpen?: boolean;
+  /** 2026-12-18 ワールド5: 罠(トゲ・刃・檻)・鉄格子の 扉(レバーで 開く)。trapHit = 罠ごとに 最後に 当たった 回(トゲ)・時刻(刃) */
+  w5Traps?: Trap[];
+  gate?: Gate | null;
+  gateOpen?: boolean;
+  trapHit?: Record<number, number>;
+  /** 檻の 今(罠の 番号 → idle 待つ・warn ゆれる・down 落ちた・rise 上がる。t = その 時刻・caught = とじこめた) */
+  cages?: Record<number, { st: 'warn' | 'down' | 'rise' | 'rest'; t: number; caught?: boolean }>;
   /** ふっとび(天空の城: 敵の 攻撃・岩。穴へ 落ちる ことが ある) */
   shove?: { vx: number; vz: number; until: number } | null;
   /** 敵の 炎の 魔法の 場所(PIXIE・2026-12-02)。at = 燃え始める・until = 消える */
@@ -1353,9 +1364,9 @@ function makePuzzles(f: Floor, rng: Rng, boss: boolean, castle = false): Puzzle[
  */
 // 2026-12-03 企画者「ドア 多すぎる から 半分 までは いかなくても 今の 2/3 ぐらい」→ 0.5 → 0.33【仮】
 export const SIDE_DOOR_RATE = 0.33;
-function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number): void {
+function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number, gated = -1): void {
   const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
-  const cand = f.sides.filter((sd) => !(sd.house || sd.from === 0 || sd.from === f.rooms.length - 1 || sd.from === bossRoom || sd.door.length < 2));
+  const cand = f.sides.filter((sd, k) => !(k === gated || sd.house || sd.from === 0 || sd.from === f.rooms.length - 1 || sd.from === bossRoom || sd.door.length < 2));
   const pick = cand.filter(() => rng() < SIDE_DOOR_RATE);
   // 2026-12-03 企画者「ドアが ない 方が 正解の 道の 場合も ほしい」→ 正解の 道に 扉が ない 部屋の わき道に 扉を、できる 階では かならず 1つ
   // (数は ふやさない: ほかの わき道の 扉と 入れかえ)
@@ -1383,10 +1394,11 @@ function sideDoors(f: Floor, puzzles: Puzzle[], seed: number, bossRoom: number):
  * 10% の 階に 1つ【仮】。わき道の 部屋(モンスター部屋 以外)の 北の 壁ぎわ(なければ 横の 壁ぎわ)。べつの 乱数(部屋・敵は 変わらない)
  */
 export const CHEST_RATE = 0.1;
-function placeChest(f: Floor, seed: number): AdvState['chest'] {
+function placeChest(f: Floor, seed: number, force = -1): AdvState['chest'] {
   const rng = mulberry32((seed ^ 0x7f4a7c15) >>> 0);
-  if (rng() >= CHEST_RATE) return null;
-  const sides = f.sides.filter((sd) => !sd.house);
+  // 2026-12-18 ワールド5: 鉄格子の わき道には かならず 宝箱
+  if (rng() >= CHEST_RATE && force < 0) return null;
+  const sides = force >= 0 ? [f.sides[force]] : f.sides.filter((sd) => !sd.house);
   if (!sides.length) return null;
   const sd = sides[Math.floor(rng() * sides.length)];
   const r = sd.room;
@@ -1605,8 +1617,10 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     }
   }
   const ts = [0, 1, 2, 3].map((i) => techs[i] ?? null);
-  sideDoors(floor, puzzles, seed, boss ? bossRoom : -1);
-  const chest = placeChest(floor, seed);
+  // 2026-12-18 ワールド5: 罠(トゲ・刃・檻)と 鉄格子の 扉(レバー)。ステージごとに 決まった 場所
+  const w5 = castle && isDark(level) ? makeW5Traps(floor, castleSeed(level), boss ? bossRoom : -1) : null;
+  sideDoors(floor, puzzles, seed, boss ? bossRoom : -1, w5?.gate?.side ?? -1);
+  const chest = placeChest(floor, seed, w5?.gate?.side ?? -1);
   // 2026-12-04 企画者「海底の 商人も。露店を 出して リンクベリーと 装備を 買える」→ ワールド3 の ステージの 途中に たまに【仮】
   const stall = level > ALLEY_TOP * 2 && !castle && rareRng() < STALL.p ? stallSpot(floor, rareRng) : null;
   return {
@@ -1614,6 +1628,7 @@ export function newAdventure(seed: number, stats: StatBlock, level = 1, techs: (
     ...(turtleId ? { turtle: { state: 'wait' as const, id: turtleId } } : {}),
     house: floor.sides.find((sd) => sd.house) ? { state: 'idle', t: 0 } : null,
     ...(chest ? { chest } : {}),
+    ...(w5 ? { w5Traps: w5.traps, gate: w5.gate, gateOpen: false, trapHit: {}, cages: {} } : {}),
     // 広場の 木・花だん・ベンチは こわせない
     ...(isDark(level) ? { candles: makeCandles(floor, new Set([floor.rooms[0], ...(boss ? [floor.rooms[bossRoom]] : [])])), lava: makeLava(floor) } : {}),
     ...(castle ? { rocks: [], rockNext: (floor.castle?.rocks ?? []).map((l) => l.phase), crumbAt: {}, crumbDown: {} } : {}),
@@ -6793,6 +6808,7 @@ function stepCastle(s: AdvState, dt: number): void {
   // 近道の 扉: 奥の 部屋の 中から 近づくと 開く
   const sc = C.shortcut;
   if (sc && !s.shortcutOpen && alive && roomAt(f, p.x, p.z) === sc.room && Math.hypot(p.x - sc.x, p.z - sc.z) < CASTLE.door) openShortcut(s);
+  if (s.w5Traps || s.gate) stepTraps(s);
   // 転がる 岩
   const R = CASTLE.rock;
   const rocks = s.rocks ?? (s.rocks = []);
@@ -6861,4 +6877,99 @@ export function openShortcut(s: AdvState): void {
   s.shortcutOpen = true;
   for (const c of sc.cells) s.floor.tiles[c] = FLOOR;
   s.events.push({ kind: 'shortcut' });
+}
+
+/** 罠で ケガ(最大 HP の 割合)。倒れる ことも ある */
+function trapHurt(s: AdvState, k: number, style: 'spike' | 'blade' | 'cage', x: number, z: number): boolean {
+  const p = s.player;
+  const dmg = Math.max(1, Math.round(p.maxHp * k));
+  p.hp = Math.max(0, p.hp - dmg);
+  s.events.push({ kind: 'hit', target: 0, x: p.x, z: p.z, dmg, crit: false });
+  s.events.push({ kind: 'trap', style, x, z });
+  if (p.hp <= 0) {
+    p.act = 'dead';
+    p.actT = 0;
+    return false;
+  }
+  return true;
+}
+
+/** 2026-12-18 ワールド5 の 罠と レバー(毎フレーム) */
+function stepTraps(s: AdvState): void {
+  const p = s.player;
+  const alive = p.act !== 'dead' && !s.fall;
+  const safe = !alive || (s.dodgeUntil ?? 0) > s.t;
+  const hit = s.trapHit ?? (s.trapHit = {});
+  const cages = s.cages ?? (s.cages = {});
+  const C = TRAP.cage;
+  (s.w5Traps ?? []).forEach((t, i) => {
+    if (t.kind === 'spike') {
+      if (safe || spikeState(t, s.t) !== 2) return;
+      const h = TRAP.spike.half + ADV.player.r * 0.5;
+      if (Math.abs(p.x - t.x) > h || Math.abs(p.z - t.z) > h) return;
+      const round = spikeRound(t, s.t);
+      if (hit[i] === round) return;
+      hit[i] = round;
+      if (trapHurt(s, TRAP.spike.dmg, 'spike', p.x, p.z)) (p.act = 'hurt'), (p.actT = 0);
+    } else if (t.kind === 'blade') {
+      if (safe) return;
+      const b = bladePos(t, s.t);
+      if (Math.abs(b.sw) > TRAP.blade.low || s.t - (hit[i] ?? -9) < TRAP.blade.again) return;
+      const along = t.axis === 'x' ? p.x - b.x : p.z - b.z;
+      const perp = t.axis === 'x' ? p.z - b.z : p.x - b.x;
+      if (Math.abs(along) > TRAP.blade.len + ADV.player.r || Math.abs(perp) > TRAP.blade.wide + ADV.player.r) return;
+      hit[i] = s.t;
+      if (!trapHurt(s, TRAP.blade.dmg, 'blade', b.x, b.z)) return;
+      p.act = 'hurt';
+      p.actT = 0;
+      // 刃の 動く 向きへ はじかれる
+      const prev = bladePos(t, s.t - 0.02);
+      const dir = t.axis === 'x' ? (b.x >= prev.x ? 0 : Math.PI) : b.z >= prev.z ? Math.PI / 2 : -Math.PI / 2;
+      shove(s, dir, TRAP.blade.knock);
+    } else {
+      const c = cages[i];
+      const inside = Math.hypot(p.x - t.x, p.z - t.z) < C.r;
+      if (!c) {
+        if (alive && inside) {
+          cages[i] = { st: 'warn', t: s.t };
+          s.events.push({ kind: 'cage', i, st: 'warn' });
+        }
+        return;
+      }
+      if (c.st === 'warn' && s.t - c.t >= C.warn) {
+        cages[i] = { st: 'down', t: s.t };
+        s.events.push({ kind: 'cage', i, st: 'down' });
+        if (!safe && Math.hypot(p.x - t.x, p.z - t.z) < C.hold) {
+          cages[i].caught = true;
+          // とじこめる: 檻の まん中へ よせて しばらく 動けない
+          p.x = t.x;
+          p.z = t.z;
+          p.vx = p.vz = 0;
+          s.shove = null;
+          p.rootUntil = Math.max(p.rootUntil ?? 0, s.t + C.stuck);
+          trapHurt(s, C.dmg, 'cage', t.x, t.z);
+        }
+      } else if (c.st === 'down' && s.t - c.t >= C.stuck) {
+        cages[i] = { st: 'rise', t: s.t };
+        s.events.push({ kind: 'cage', i, st: 'rise' });
+      } else if (c.st === 'rise' && s.t - c.t >= C.rise) {
+        cages[i] = { st: 'rest', t: s.t };
+        s.events.push({ kind: 'cage', i, st: 'rest' });
+      } else if (c.st === 'rest' && s.t - c.t >= C.rest && !inside) {
+        delete cages[i];
+      }
+    }
+  });
+  // レバー: さわると 鉄格子が 開く
+  const g = s.gate;
+  if (g && !s.gateOpen && alive && Math.hypot(p.x - g.lx, p.z - g.lz) < TRAP.lever) openGate(s);
+}
+
+/** 鉄格子の 扉を 開ける(自分・オンラインの 仲間から) */
+export function openGate(s: AdvState): void {
+  const g = s.gate;
+  if (!g || s.gateOpen) return;
+  s.gateOpen = true;
+  for (const c of g.cells) s.floor.tiles[c] = FLOOR;
+  s.events.push({ kind: 'gate' });
 }
