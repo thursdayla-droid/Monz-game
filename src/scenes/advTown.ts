@@ -309,7 +309,7 @@ export function showIntro(root: HTMLElement, name: string, done: () => void, spe
 }
 
 /** エンディングの 一枚絵で とどいた 物(ゲーム 本体用) */
-const ENDING_ART = new Set<string>([]);
+const ENDING_ART = new Set<string>([1, 2, 3, 4, 5].map((n) => `assets/adventure/ending_${n}.webp`));
 
 /**
  * 冒険の エンディング(2026-12-17 企画者「倒して 城を 出る 時」「一枚絵＋文」「スタッフロール → 街」「エンディング 使用キャラは 入れないで いい」「続編が ありそうな 感じの 終わり方」)。

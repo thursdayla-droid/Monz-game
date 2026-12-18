@@ -26,6 +26,7 @@ RPG = '--rpg' in sys.argv[2:]
 # 2026-12-01 11こめ: 装備確認(--gear)。冒険の ページに 入りきらない 頭・体の 3D。剣・弓・杖の 3D は 入れない
 GEARP = '--gear' in sys.argv[2:]
 # 2026-12-02 12こめ: はじめの 話(--intro)。キャラが 起きる 一枚絵 ぜんぶ。冒険の ページに 入りきらない(冒険の ページは BUNK だけ)。装備の 3D は 入れない
+# 2026-12-18 企画者の エンディングの 一枚絵 5枚(ending_1〜5)と エンディングの 曲も この ページに 入れる(冒険・ワールド5 の ページには 入りきらない)
 INTRO = '--intro' in sys.argv[2:]
 # 2026-12-14 13こめ: ワールド4(--w4)。冒険の ページ + 雷の大ワシの 3D。15MB に 入れる ため ほかの ワールドの ボスの 3D は 入れない
 W4P = '--w4' in sys.argv[2:]
@@ -40,7 +41,7 @@ B3D2 = '--b3d2' in sys.argv[2:]
 CARE = '--care' in sys.argv[2:]
 NEW5 = ('riot', 'rioter', 'riotrax', 'grit', 'gritter', 'gritbull', 'snek', 'sneker', 'snekxus', 'vybe', 'vyga', 'vygard', 'shellz', 'sheld', 'sheldozer')
 if not os.path.exists(out):
-    open(out, 'w').write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + ('STREET KING 確認用' if STORY else 'はじめの話 確認用' if INTRO else 'ワールド4 確認用' if W4P else 'ワールド5 確認用' if W5P else '装備確認' if GEARP else '擬人化RPG 試作' if RPG else '冒険 確認用' if ADV else '3Dバトル 確認用2' if B3D2 else '3Dバトル 確認用' if B3D else 'MYTHCLASH 確認用' if MYTH else 'ROYAL JACKPOT 確認用' if SLOT else 'お世話 確認用' if CARE else 'MONZ') + '</title>'
+    open(out, 'w').write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + ('STREET KING 確認用' if STORY else 'はじめの話・エンディング 確認用' if INTRO else 'ワールド4 確認用' if W4P else 'ワールド5 確認用' if W5P else '装備確認' if GEARP else '擬人化RPG 試作' if RPG else '冒険 確認用' if ADV else '3Dバトル 確認用2' if B3D2 else '3Dバトル 確認用' if B3D else 'MYTHCLASH 確認用' if MYTH else 'ROYAL JACKPOT 確認用' if SLOT else 'お世話 確認用' if CARE else 'MONZ') + '</title>'
                          '<style>html,body{margin:0;height:100%;background:#1b1024;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#game{width:100%;height:100%}</style></head>'
                          '<body><div id="boot" style="color:#fff;font:20px sans-serif;text-align:center;padding-top:40vh">よみこみ中…</div><div id="game"></div>\n<script type="module"></script></body></html>')
 js = open(glob.glob(root + '/dist/assets/index-*.js')[0]).read()
@@ -75,7 +76,7 @@ if B3D:
                 # はじめの 話の 起きる 絵: 冒険の ページは BUNK だけ・はじめの 話の ページは ぜんぶ
                 # 2026-12-02 ボスの 3D で 15MB を こえた → 冒険の ページには はじめの 話の 一枚絵を 入れない(はじめの話の ページで 見る)
                 if not INTRO:
-                    paths = [q for q in paths if not os.path.basename(q).startswith('intro_')]
+                    paths = [q for q in paths if not os.path.basename(q).startswith(('intro_', 'ending_'))]
                 if INTRO:
                     paths = [q for q in paths if not (q.startswith('assets/rpg/gear/') and q.endswith('.glb'))]
                 elif GEARP:
@@ -295,7 +296,7 @@ for p in paths:
             bb = io.BytesIO()
             Image.open(pub + p).save(bb, 'WEBP', quality=45, method=6)
             data = bb.getvalue()
-        elif p == 'assets/adventure/world_map.webp' or p.startswith('assets/adventure/intro_'):
+        elif p == 'assets/adventure/world_map.webp' or p.startswith(('assets/adventure/intro_', 'assets/adventure/ending_')):
             # 2026-12-02 ワールドマップ・はじめの 話の 一枚絵(画面 いっぱい)は あまり 圧縮 しない。起きる 絵(キャラごと)は 枚数が 多いので 少し 軽く
             bb = io.BytesIO()
             im = Image.open(pub + p)
@@ -412,8 +413,8 @@ for p in sorted(os.path.relpath(f, pub) for f in glob.glob(pub + 'assets/bgm/*.m
     # 効果音は短いので、確認用ページでも音質をあまり落とさない(48kbps)
     # 2026-11-09: 麻雀クエストの ページは 軽いので 曲も 64kbps(企画者の 対戦BGM)
     se = p.startswith('assets/se/')
-    # 2026-12-17 冒険の エンディングの 曲は ワールド5 の ページ だけ(冒険・擬人化RPG の ページは 15MB に 入らない)
-    if ADV and not W5P and p == 'assets/bgm/adventure_end.mp3':
+    # 2026-12-17 冒険の エンディングの 曲は ワールド5 と はじめの話(エンディングも)の ページ だけ(冒険・擬人化RPG の ページは 15MB に 入らない)
+    if ADV and not (W5P or INTRO) and p == 'assets/bgm/adventure_end.mp3':
         continue
     # 2026-12-16 ワールド5 の ページは 15MB に 入れるため、ワールド2・3 の 曲(ステージ 11〜30)は 入れない
     if W5P and p in ('assets/bgm/adventure2.mp3', 'assets/bgm/adventure3.mp3'):
