@@ -11,12 +11,12 @@ def body(name):
 def img(m):
     p = S / m.group(1)
     return 'src="data:image/webp;base64,' + base64.b64encode(p.read_bytes()).decode() + '"'
-pages = ['index', 'terms', 'privacy', 'contact', 'operator']
+pages = ['index'] + sorted(x.stem for x in S.glob('*.html') if x.stem != 'index')
 parts = []
 for n in pages:
     b = body(n)
     b = re.sub(r'src="(img/[^"]+)"', img, b)
-    b = re.sub(r'href="(terms|privacy|contact|operator)\.html"', r'href="#p-\1"', b)
+    b = re.sub(r'href="([a-z0-9-]+)\.html"', r'href="#p-\1"', b)
     b = b.replace('href="./#', 'href="#').replace('href="./"', 'href="#p-index"').replace('href="play/"', 'href="https://thursdayla-droid.github.io/Monz-game/"')
     parts.append(f'<div class="pg" id="p-{n}">{b}</div>')
 html = f'''<title>MONZ 公式サイト</title>

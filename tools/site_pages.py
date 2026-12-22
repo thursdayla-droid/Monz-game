@@ -26,14 +26,14 @@ HEAD = '''<!doctype html>
 <body>
 <header class="top"><div class="in">
   <a class="logo" href="./">MONZ</a>
-  <nav><a href="./#modes">遊べること</a><a href="./#chars">キャラクター</a><a class="opt" href="./#how">遊び方</a><a class="opt" href="./#news">お知らせ</a></nav>
+  <nav><a href="characters.html">キャラクター</a><a href="guide.html">遊び方・攻略</a><a class="opt" href="news.html">お知らせ</a></nav>
   <a class="play" href="play/">今すぐ遊ぶ</a>
 </div></header>
 <main class="band"><div class="in doc">
 '''
 FOOT = '''</div></main>
 <footer><div class="in">
-  <nav><a href="./">トップ</a><a href="terms.html">利用規約</a><a href="privacy.html">プライバシーポリシー</a><a href="contact.html">お問い合わせ</a><a href="operator.html">運営者情報</a></nav>
+  <nav><a href="./">トップ</a><a href="characters.html">キャラクター</a><a href="guide.html">遊び方・攻略</a><a href="faq.html">よくある質問</a><a href="news.html">お知らせ</a><a href="terms.html">利用規約</a><a href="privacy.html">プライバシーポリシー</a><a href="contact.html">お問い合わせ</a><a href="operator.html">運営者情報</a></nav>
   <small>© 2026 MONZ</small>
 </div></footer>
 </body>

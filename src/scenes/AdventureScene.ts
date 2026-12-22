@@ -3,7 +3,7 @@ import { isPc, keyMove, listenKeys } from '../ui/keyInput';
 import { openKeyConfig } from '../ui/keyConfig';
 import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
-import { showRewardedAd } from '../net/ads';
+import { showRewardedAd, AD_OFF_ATTR, AD_OFF_STYLE, AD_READY } from '../net/ads';
 import { AD_GEMS } from '../core/adReward';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
@@ -45,7 +45,7 @@ const fps30 = { on: false };
 const devPixel = { r: 1.5 };
 /** みんなへの プレゼント(1人 1回。冒険に 入った 時)。2026-12-05 企画者「みんなに 2000 ジェム あげよう」 */
 const ALL_GIFTS: { id: string; gems: number; to?: string }[] = [
-  { id: 'gems2000_20261205', gems: 2000 },
+  { id: 'gems2000_20261205', gems: 1000 }, // 2026-12-22 企画者「2000 じゃなくて 1000 ジェム に しよう」(もう もらった 人は そのまま・2回 もらわない)
   // 2026-12-07 企画者「3261 5970 に 1000 ジェム 一回だけ プレゼント」(フレンドの 番号で 1人 だけ)
   { id: 'gems1000_32615970_20261207', gems: 1000, to: '32615970' },
   // 2026-12-10 企画者「1335 2714の友達に一回だけ1000ジェムプレゼントして」
@@ -570,7 +570,7 @@ export class AdventureScene extends Phaser.Scene {
        <div class="msg"></div>
        <button class="act"></button>
        <button class="stallBtn">海底の商人</button>
-       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div><button class="adGem" style="display:none">📺 +${AD_GEMS}</button>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button><button class="devEnd">エンディング</button></div>' : ''}` : ''}
+       ${this.state.place ? `<div class="wallet"><span class="wc"></span><span class="wg"></span></div><button class="adGem" ${AD_OFF_ATTR} style="display:none;${AD_OFF_STYLE}">📺 +${AD_GEMS}${AD_READY ? '' : '<small style="font-size:9px"> 準備中</small>'}</button>${isPreview() ? '<div class="walletDev"><button class="devGem">+1000 ジェム</button><button class="devStory">はじめの話</button><button class="devEnd">エンディング</button></div>' : ''}` : ''}
        <div class="result"><h1></h1><div class="row"><button class="again">もう一度</button><button class="leave">もどる</button></div></div>
        <div class="rot"><button class="rback">◀ もどる</button><div>スマホを 横にしてね<small>冒険は 横画面で あそびます</small></div></div>`,
     );
@@ -2663,7 +2663,7 @@ export class AdventureScene extends Phaser.Scene {
         <div style="font-size:14px;margin-bottom:8px">${team ? '仲間が 起こして くれるかも<small style="display:block;font-size:11px;color:#c8bcd8">みんな 倒れたら 60秒で ワールドへ</small>' : `<b style="color:#ffd23a;font-size:20px">${sec}</b> 秒で ワールドへ もどる`}</div>
         ${leaf > 0 ? `<button class="dLeaf" style="${B};background:#7aff9a;color:#16101c">${useArtHtml('leaf', 20)} よみがえりの葉<small style="display:block;font-size:11px">のこり ${leaf}こ</small></button>` : ''}
         <button class="dGem" ${gems >= SHOP.reviveGem ? '' : 'disabled'} style="${B};background:${gems >= SHOP.reviveGem ? '#7ad8ff' : '#5a5068'};color:${gems >= SHOP.reviveGem ? '#16101c' : '#c8bcd8'}">復活　💎 ${SHOP.reviveGem}<small style="display:block;font-size:11px">${gems >= SHOP.reviveGem ? `もっている ジェム ${gems}` : 'ジェムが たりない'}</small></button>
-        ${adOk ? `<button class="dAd" style="${B};background:#ffd23a;color:#16101c">📺 広告を 見て 復活<small style="display:block;font-size:11px">1日 1回</small></button>` : ''}
+        ${adOk ? `<button class="dAd" ${AD_OFF_ATTR} style="${B};${AD_OFF_STYLE}background:#ffd23a;color:#16101c">📺 広告を 見て 復活<small style="display:block;font-size:11px">${AD_READY ? '1日 1回' : '準備中'}</small></button>` : ''}
         <button class="dGive" style="${B};background:#2a2040;color:#fff;border-color:#ffffff60">あきらめる</button></div>`;
     }
     el.querySelector('.dOpen')?.addEventListener('click', () => {

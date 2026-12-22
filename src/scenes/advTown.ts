@@ -4,6 +4,7 @@
  */
 import { audio } from '../audio/engine';
 import { AD_GEMS } from '../core/adReward';
+import { AD_OFF_ATTR, AD_OFF_STYLE, AD_READY } from '../net/ads';
 import { RANKS, SLOT_NAMES, USE_ITEMS, BAG_LIMIT, gearPlus, addToBag, itemCount, takeFromBag, sortItems, type AdvItem } from '../core/adventure/sim';
 import { buyItem, gachaPullMany, sellPrice, SHOP, shopStock, type ShopItem, type StallItem } from '../core/adventure/shop';
 import { RANK_HEX } from '../render/dungeonView';
@@ -767,7 +768,7 @@ export function showShop(root: HTMLElement, ctx: TownCtx): void {
     const selSum = [...sel].reduce((a, i) => (bag[i] ? a + sellPrice(bag[i]) * itemCount(bag[i]) : a), 0);
     const sellAll = tab === 'sell' && bag.length ? `<div class="sellbar" style="display:flex;gap:8px;align-items:center;margin:4px 0 6px;flex-wrap:wrap"><button class="pkAll" style="background:#2a2040;color:#fff;border-color:#ffffff60">${sel.size ? 'えらぶのを やめる' : 'ぜんぶ えらぶ'}</button><button class="slAll" ${sel.size ? '' : 'disabled'} style="${askAll ? 'background:#ff4a5a;color:#fff' : ''}">${askAll ? '本当に 売る' : 'えらんだ 物を 売る'}（${sel.size}こ・${selSum} コイン）</button></div>` : '';
     // 2026-12-07 企画者「武器屋の ボタン じゃま。とじるの 左に じゃまに ならない ように」
-    const adBtn = ctx.adLeft && ctx.adLeft() > 0 ? `<button class="close adw" style="margin-right:6px;background:#7ad8ff;color:#16101c;border-color:#16101c">📺 💎${AD_GEMS}</button>` : '';
+    const adBtn = ctx.adLeft && ctx.adLeft() > 0 ? `<button class="close adw" ${AD_OFF_ATTR} style="margin-right:6px;${AD_OFF_STYLE}background:#7ad8ff;color:#16101c;border-color:#16101c">📺 💎${AD_GEMS}</button>` : '';
     pn.innerHTML = `<button class="close">とじる</button>${adBtn}<h2>装備屋</h2><div class="say">${msg}</div>
       <div class="tabs"><button data-t="weapon" class="${tab === 'weapon' ? 'on' : ''}">武器</button><button data-t="armor" class="${tab === 'armor' ? 'on' : ''}">防具</button><button data-t="use" class="${tab === 'use' ? 'on' : ''}">道具</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}" style="${tab === 'sell' ? '' : 'border-color:#7ad8ff;color:#7ad8ff'}">売る</button></div>
       ${tab === 'sell' ? sellAll + sellRows : items.map((x, i) => {
@@ -1075,7 +1076,7 @@ export function showGacha(root: HTMLElement, ctx: TownCtx, kind: 'weapon' | 'gea
     <div class="gside"><h2>${kind === 'weapon' ? '武器ガチャ' : '装備ガチャ'}</h2><div class="say"></div>
     <button class="bt go1">ハンドルを 回す<small>${SHOP.gachaCost} ジェム</small></button>
     <button class="bt go10">10連で 回す<small>${SHOP.gachaCost * SHOP.gachaTen} ジェム</small></button>
-    ${ctx.adGachaLeft ? '<button class="bt goAd">📺 広告を 見て 1回 無料<small>1日 1回</small></button>' : ''}
+    ${ctx.adGachaLeft ? `<button class="bt goAd" ${AD_OFF_ATTR} style="${AD_OFF_STYLE}">📺 広告を 見て 1回 無料<small>${AD_READY ? '1日 1回' : '準備中'}</small></button>` : ''}
     <div class="gem" style="font-weight:900;margin:6px 0"></div>
     ${dev ? '<button class="bt dev" style="background:#7ad8ff">確認用：ジェム +1000</button>' : ''}
     <button class="bt close" style="background:#2a2040;color:#fff;border-color:#ffffff60">とじる</button></div>`;

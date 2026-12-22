@@ -51,3 +51,4 @@
 - 引っ越しの ボタンは まだ main に 出して いない（企画者の「公開」待ち）
 
 【未確定】ドメイン名・リダイレクトを 入れる 日・GitHub Pages を いつまで 残すか
+- 2026-12-22 AdSense の 審査は「有用性の 低い コンテンツ」で 通らなかった → 読みもの ページを 足した（キャラクター `characters.html`・`chara-*.html` 10体・遊び方・攻略 `guide*.html`・`faq.html`・`news.html`・`sitemap.xml`・`robots.txt`。作るのは `python3 tools/site_content.py`）。企画者「クラウニーは ハテナ。シルエットだけ」→ CROWNIE は「？？？」の 黒い シルエット（`site/img/c_secret.webp`）。前の 絵 `c_crownie.webp` は `unused/site/` に 移した。進化した 姿の 名前・絵は 出さない（育ててのお楽しみ）。ページを 足して 公開した あと、しばらく 待ってから 再審査を たのむ

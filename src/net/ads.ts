@@ -6,6 +6,15 @@
  */
 import { UI_FONT } from '../ui/paint';
 
+/**
+ * 2026-12-22 企画者「広告を 見る ボタン まだ 使用 できない から、消さなくて いい から、押せなく しといて」
+ * → false の 間は 広告の ボタン(街の 📺・装備屋・ガチャ・復活)を 灰色で 押せなく する。広告が 使える ように なったら true
+ */
+export const AD_READY = false;
+/** 押せない 時の ボタンの 見た目(灰色・「準備中」) */
+export const AD_OFF_ATTR = AD_READY ? '' : 'disabled data-adoff="1"';
+export const AD_OFF_STYLE = AD_READY ? '' : 'filter:grayscale(1);opacity:.5;pointer-events:none;';
+
 type AdBreak = (o: { type: 'reward'; name: string; beforeAd?: () => void; afterAd?: () => void; beforeReward: (show: () => void) => void; adDismissed: () => void; adViewed: () => void; adBreakDone?: (p: { breakStatus: string }) => void }) => void;
 
 /** 広告を 最後まで 見たら true */
