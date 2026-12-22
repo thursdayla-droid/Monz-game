@@ -19,7 +19,8 @@ for n in pages:
     b = re.sub(r'href="([a-z0-9-]+)\.html"', r'href="#p-\1"', b)
     b = b.replace('href="./#', 'href="#').replace('href="./"', 'href="#p-index"').replace('href="play/"', 'href="https://thursdayla-droid.github.io/Monz-game/"')
     parts.append(f'<div class="pg" id="p-{n}">{b}</div>')
-html = f'''<title>MONZ 公式サイト</title>
+html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MONZ 公式サイト</title>
+<meta name="claude:search" content="ブラウザで遊べるモンスター育成ゲーム MONZ の公式サイトの確認用ページ。キャラクター紹介、遊び方・攻略、よくある質問、お知らせのページを切りかえて見られます。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
 <style>{css}
