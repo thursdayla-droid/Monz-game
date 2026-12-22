@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL, CRUMB, DOOR, FLOOR, PIT, cellToWorld, generateCastle } from './dungeon';
+import { CELL, CRUMB, DOOR, FLOOR, PIT, WALL, cellToWorld, generateCastle } from './dungeon';
 import { CASTLE, gearItem, isCastle, newAdventure, stepAdventure, type AdvState } from './sim';
 import { BODY_LIST, HEAD_LIST, WEAPON_LIST } from '../rpg/roles';
 
@@ -193,5 +193,27 @@ describe('転がる 岩(2026-12-15 企画者「穴が ある ところまで 転
     }
     expect(drops).toBeGreaterThan(0);
     expect(breaks).toBeGreaterThan(0);
+  });
+});
+
+describe('転がる 岩は はば 1マスの 橋には ない(2026-12-22)', () => {
+  it('31〜50: 岩の 道は どこも よける はばが ある', () => {
+    for (let lv = 31; lv <= 50; lv++) {
+      const f = generateCastle(lv, lv % 5 === 0);
+      for (const l of f.castle!.rocks) {
+        const horiz = Math.abs(l.bx - l.ax) > Math.abs(l.bz - l.az);
+        const x = (l.ax + l.bx) / 2;
+        const z = (l.az + l.bz) / 2;
+        let w = 0;
+        for (let d = -3; d <= 3; d++) {
+          const cx = Math.floor((horiz ? x : x + d * CELL) / CELL);
+          const cy = Math.floor((horiz ? z + d * CELL : z) / CELL);
+          const t = f.tiles[cy * f.w + cx];
+          if (t !== PIT && t !== WALL) w++;
+        }
+        expect(w).toBeGreaterThanOrEqual(2);
+      }
+    }
+    expect(generateCastle(32).castle!.rocks.length).toBe(0);
   });
 });

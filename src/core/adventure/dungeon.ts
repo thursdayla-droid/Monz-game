@@ -1096,7 +1096,18 @@ function castleTry(seed: number, boss: boolean): Floor {
     const a = b.horiz ? { x: Math.min(...lx) * CELL, z: cy * CELL } : { x: cx * CELL, z: Math.min(...ly) * CELL };
     const e = b.horiz ? { x: (Math.max(...lx) + 1) * CELL, z: cy * CELL } : { x: cx * CELL, z: (Math.max(...ly) + 1) * CELL };
     const [p, q] = flip ? [e, a] : [a, e];
-    rocks.push({ ax: p.x, az: p.z, bx: q.x, bz: q.z, every: 3 + rng() * 1.5, phase: rng() * 3 });
+    const every = 3 + rng() * 1.5;
+    const phase = rng() * 3;
+    // 2026-12-22 企画者「ステージ32で、一本道で岩が転がってきて通れなくて詰む」→ はば 1マスの 橋(よける 場所が ない)には 岩を 転がさない
+    // (乱数の 使い方は 前と 同じ = ほかの 形は 変わらない)
+    const perLine = new Map<number, number>();
+    for (const c of live) {
+      const k = b.horiz ? c % w : Math.floor(c / w);
+      perLine.set(k, (perLine.get(k) ?? 0) + 1);
+    }
+    const thin = [...perLine.values()].filter((n) => n < 2).length;
+    if (thin * 2 >= perLine.size) continue;
+    rocks.push({ ax: p.x, az: p.z, bx: q.x, bz: q.z, every, phase });
   }
   // 近道の 扉: 奥の 部屋(ワープ・ボスの 部屋の 前まで)から はじまりの 部屋(だめなら 2つめの 部屋)へ、空に かかる 細い 橋を かける。扉は 奥の 部屋の がわ
   const shortcut = makeShortcut(f, roomOf, boss);
