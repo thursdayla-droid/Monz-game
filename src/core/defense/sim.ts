@@ -27,6 +27,8 @@ export interface DefMap {
   slots: Pt[];
   /** 2本の 道の 間に ある 場所(slots の 番号。反対がわの 道も ねらえる) */
   twin?: number[];
+  /** 地面の 一枚絵(2026-12-23 下水道。企画者の 絵。道・入口・拠点も 絵に 入って いる) */
+  bg?: string;
 }
 
 /** なめらかな 道(Catmull-Rom で 点を 細かく とる) */
@@ -63,7 +65,7 @@ function distToPath(path: Pt[], p: Pt): number {
   return bd;
 }
 /** 置ける 場所: 道の 両がわに じゅんばんに(道から 少し はなれた 空き地) */
-function autoSlots(path: Pt[], w: number, h: number, others: Pt[][] = [], have: Pt[] = []): Pt[] {
+function autoSlots(path: Pt[], w: number, h: number, others: Pt[][] = [], have: Pt[] = [], pad = 0.9): Pt[] {
   const out: Pt[] = [];
   const near = (q: Pt) => Math.min(distToPath(path, q), ...others.map((o) => distToPath(o, q)));
   let acc = 0;
@@ -78,7 +80,7 @@ function autoSlots(path: Pt[], w: number, h: number, others: Pt[][] = [], have: 
     const ny = (b.x - a.x) / L;
     for (const sd of [side, -side]) {
       const q = { x: b.x + nx * 1.75 * sd, y: b.y + ny * 1.75 * sd };
-      if (q.x < 0.9 || q.y < 0.9 || q.x > w - 0.9 || q.y > h - 0.9) continue;
+      if (q.x < pad || q.y < pad || q.x > w - pad || q.y > h - pad) continue;
       if (near(q) < 1.45 || [...have, ...out].some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 2.1)) continue;
       out.push(q);
       acc = 0;
@@ -93,14 +95,14 @@ function autoSlots(path: Pt[], w: number, h: number, others: Pt[][] = [], have: 
  * 道の ちがう 所(道なりに 6マス 以上 はなれた 所)の 両方に 近い 場所。ここに 置くと 射程が のびる(TWIN_RANGE)。
  * 近くに もう 置き場が あれば それを 使い、なければ 足す。数は 6つまで【仮】
  */
-function twinSlots(path: Pt[], have: Pt[], w: number, h: number, others: Pt[][] = []): { add: Pt[]; mark: number[] } {
+function twinSlots(path: Pt[], have: Pt[], w: number, h: number, others: Pt[][] = [], pad = 1): { add: Pt[]; mark: number[] } {
   const cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
   // ほかの 入口の 道で、ふつうの 道と 重なって いない 所(合流の 前)
   const apart = others.flatMap((o) => o.filter((p) => distToPath(path, p) > 1.5));
   const cand: { q: Pt; sc: number }[] = [];
-  for (let y = 1; y <= h - 1; y += 0.25) {
-    for (let x = 1; x <= w - 1; x += 0.25) {
+  for (let y = pad; y <= h - pad; y += 0.25) {
+    for (let x = pad; x <= w - pad; x += 0.25) {
       const q = { x, y };
       if (distToPath(path, q) < 1.45 || others.some((o) => distToPath(o, q) < 1.45)) continue;
       const d = path.map((p) => Math.hypot(p.x - x, p.y - y));
@@ -174,42 +176,59 @@ export const ALLEY_MAP: DefMap = {
  * 下水道(2026-12-12 企画者「路地裏を クリア したら 行ける ように」。企画書「下水道（道が 何本か）」)。
  * 左の 上と 下の 2つの 入口から 来て、まん中で 合流して 右の 拠点へ。地図の 形・数字は【仮】
  */
+// 2026-12-23 企画者の 地図の 絵(design/defense/sewer_map.png・1672×941)に 道を 合わせた。1マス = 絵の 59.7px
+const SEWER_W = 28;
+const SEWER_H = 15.76;
 const SEWER_PATH = smooth([
-  { x: -1, y: 2.8 },
-  { x: 4.5, y: 2.8 },
-  { x: 8.5, y: 4.4 },
-  { x: 11.5, y: 7.5 },
-  { x: 14.5, y: 7.6 },
-  { x: 16.5, y: 11 },
-  { x: 20.5, y: 12 },
-  { x: 22.2, y: 8.4 },
-  { x: 20.6, y: 4.6 },
-  { x: 23.4, y: 2.6 },
-  { x: 26.2, y: 4.4 },
-  { x: 26.6, y: 7.8 },
+  { x: -1, y: 2.55 },
+  { x: 2, y: 2.55 },
+  { x: 4.5, y: 2.65 },
+  { x: 7, y: 3.4 },
+  { x: 9, y: 5.0 },
+  { x: 10.6, y: 6.7 },
+  { x: 11.6, y: 7.45 },
+  { x: 13.5, y: 7.5 },
+  { x: 15.0, y: 8.4 },
+  { x: 16.3, y: 10.6 },
+  { x: 17.7, y: 12.0 },
+  { x: 19.6, y: 12.45 },
+  { x: 21.2, y: 11.8 },
+  { x: 22.0, y: 10.0 },
+  { x: 21.6, y: 7.9 },
+  { x: 20.6, y: 6.0 },
+  { x: 20.5, y: 4.0 },
+  { x: 21.8, y: 2.8 },
+  { x: 23.8, y: 2.6 },
+  { x: 25.6, y: 3.6 },
+  { x: 26.4, y: 5.2 },
+  { x: 26.5, y: 7.0 },
+  { x: 26.2, y: 8.1 },
 ]);
-/** 下の 入口の 道: 合流(11.5, 7.5)までを 作って、あとは 上の 道と 同じ 点 */
-const SEWER_JOIN = SEWER_PATH.reduce((bi, p, i) => (Math.hypot(p.x - 11.5, p.y - 7.5) < Math.hypot(SEWER_PATH[bi].x - 11.5, SEWER_PATH[bi].y - 7.5) ? i : bi), 0);
+/** 下の 入口の 道: 合流(11.6, 7.45)までを 作って、あとは 上の 道と 同じ 点 */
+const SEWER_JOIN = SEWER_PATH.reduce((bi, p, i) => (Math.hypot(p.x - 11.6, p.y - 7.45) < Math.hypot(SEWER_PATH[bi].x - 11.6, SEWER_PATH[bi].y - 7.45) ? i : bi), 0);
 const SEWER_PATH2 = (() => {
   const J = SEWER_PATH[SEWER_JOIN];
   // 合流の 先の 点も 入れて なめらかに つなぐ(合流の 点で 切る)
-  const P = smooth([{ x: -1, y: 12.4 }, { x: 4.5, y: 12.4 }, { x: 8.5, y: 10.6 }, J, SEWER_PATH[Math.min(SEWER_PATH.length - 1, SEWER_JOIN + 3)]]);
+  const P = smooth([{ x: -1, y: 12.45 }, { x: 2, y: 12.45 }, { x: 4.5, y: 12.35 }, { x: 7, y: 11.6 }, { x: 9.3, y: 10.0 }, { x: 10.7, y: 8.6 }, J, SEWER_PATH[Math.min(SEWER_PATH.length - 1, SEWER_JOIN + 3)]]);
   const j = P.findIndex((p) => p.x === J.x && p.y === J.y);
   return [...P.slice(0, j), ...SEWER_PATH.slice(SEWER_JOIN)];
 })();
-const SEWER_BASE = autoSlots(SEWER_PATH, 28, 15, [SEWER_PATH2]);
-const SEWER_ALL = [...SEWER_BASE, ...autoSlots(SEWER_PATH2.filter((p) => distToPath(SEWER_PATH, p) > 0.5), 28, 15, [SEWER_PATH], SEWER_BASE)];
-const SEWER_TWIN = twinSlots(SEWER_PATH, SEWER_ALL, 28, 15, [SEWER_PATH2]);
+// 置き場は 上下の 壁・パイプに かからない ように(はしから 1.6マス)
+const SEWER_PAD = 1.6;
+const SEWER_BASE = autoSlots(SEWER_PATH, SEWER_W, SEWER_H, [SEWER_PATH2], [], SEWER_PAD);
+const SEWER_ALL = [...SEWER_BASE, ...autoSlots(SEWER_PATH2.filter((p) => distToPath(SEWER_PATH, p) > 0.5), SEWER_W, SEWER_H, [SEWER_PATH], SEWER_BASE, SEWER_PAD)];
+const SEWER_TWIN = twinSlots(SEWER_PATH, SEWER_ALL, SEWER_W, SEWER_H, [SEWER_PATH2], SEWER_PAD);
 export const SEWER_MAP: DefMap = {
   id: 'sewer',
   name: '下水道',
-  w: 28,
-  h: 15,
+  w: SEWER_W,
+  h: SEWER_H,
   path: SEWER_PATH,
   paths: [SEWER_PATH2],
-  hpMul: 1.25,
+  hpMul: 1.2,
   slots: [...SEWER_ALL, ...SEWER_TWIN.add],
   twin: [...SEWER_TWIN.mark, ...SEWER_TWIN.add.map((_, i) => SEWER_ALL.length + i)],
+  bg: 'assets/adventure/def_sewer.webp',
 };
 
 /**
@@ -227,7 +246,7 @@ export interface DefFoe {
   every: number;
   boss?: boolean;
 }
-export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
+const ALLEY_FOES: Readonly<Record<string, DefFoe>> = {
   mudimp: { hp: 30, speed: 1.0, armor: 0, pts: 5, leak: 1, atk: 4, every: 1.0 },
   boar: { hp: 20, speed: 1.8, armor: 0, pts: 5, leak: 1, atk: 3, every: 0.6 },
   crow: { hp: 26, speed: 1.3, armor: 0, fly: true, pts: 6, leak: 1, atk: 0, every: 1 },
@@ -238,6 +257,24 @@ export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
   gorilla: { hp: 90, speed: 0.8, armor: 0.3, pts: 12, leak: 2, atk: 14, every: 1.2 },
   junk: { hp: 180, speed: 0.6, armor: 0.5, pts: 20, leak: 2, atk: 22, every: 1.4 },
   oni: { hp: 1200, speed: 0.42, armor: 0.4, pts: 100, leak: 10, atk: 60, every: 1.5, boss: true },
+};
+/** 下水道の 敵 ← 路地裏の 同じ 役わりの 敵(ドブガエル=泥の小鬼 … ヘドロ大王=赤鬼魔人) */
+export const SEWER_OF: Readonly<Record<string, string>> = {
+  mudimp: 'frog',
+  boar: 'weasel',
+  crow: 'fly',
+  hornet: 'mosquito',
+  gargoyle: 'manhole',
+  gator: 'snakeplumber',
+  rhino: 'armadillo',
+  gorilla: 'catfish',
+  junk: 'centipede',
+  oni: 'sludge',
+};
+// 2026-12-23 下水道の 敵(企画者の 絵 10体)。強さは 路地裏の 同じ 役わりの 敵と 同じ【仮】
+export const DEF_FOES: Readonly<Record<string, DefFoe>> = {
+  ...ALLEY_FOES,
+  ...Object.fromEntries(Object.entries(SEWER_OF).map(([k, v]) => [v, { ...ALLEY_FOES[k] }])),
 };
 
 /** WAVE の 中身: [敵, 数, 間(秒)]。グループは じゅんばんに 出る */
@@ -256,18 +293,18 @@ export const ALLEY_WAVES: readonly WaveDef[] = [
   // 2026-12-11 敵は 企画者が 描いた 10体: 泥の小鬼・暴れイノシシ・カラス小僧・ハチの兵隊・石のガーゴイル・ワニの盗賊・サイの騎士・ゴリラ番長・鉄くずの巨人・赤鬼魔人。強さは 前の 敵の 数字を そのまま【仮】
   [['mudimp', 10, 0.5], ['oni', 1, 2.0], ['rhino', 8, 0.9]],
 ];
-/** 下水道の WAVE(2つの 入口から 交代で 来る)【仮】 */
+/** 下水道の WAVE(2つの 入口から 交代で 来る)【仮】。2026-12-23 敵は 下水道の 10体に */
 export const SEWER_WAVES: readonly WaveDef[] = [
-  [['mudimp', 10, 0.8]],
-  [['boar', 8, 0.6], ['mudimp', 8, 0.7]],
-  [['crow', 8, 0.8], ['gator', 6, 0.9]],
-  [['rhino', 8, 0.9], ['hornet', 8, 0.6]],
-  [['gator', 10, 0.7], ['gargoyle', 6, 0.9]],
-  [['gorilla', 6, 1.2], ['boar', 12, 0.4]],
-  [['junk', 4, 1.8], ['rhino', 10, 0.7]],
-  [['gargoyle', 8, 0.8], ['gorilla', 6, 1.0], ['hornet', 10, 0.5]],
-  [['junk', 8, 1.3], ['rhino', 12, 0.6], ['gorilla', 6, 1.0]],
-  [['mudimp', 12, 0.4], ['oni', 1, 2.0], ['junk', 4, 1.5], ['rhino', 10, 0.7]],
+  [['frog', 10, 0.8]],
+  [['weasel', 8, 0.6], ['frog', 8, 0.7]],
+  [['fly', 8, 0.8], ['snakeplumber', 6, 0.9]],
+  [['armadillo', 8, 0.9], ['mosquito', 8, 0.6]],
+  [['snakeplumber', 10, 0.7], ['manhole', 6, 0.9]],
+  [['catfish', 6, 1.2], ['weasel', 12, 0.4]],
+  [['centipede', 4, 1.8], ['armadillo', 10, 0.7]],
+  [['manhole', 8, 0.8], ['catfish', 6, 1.0], ['mosquito', 10, 0.5]],
+  [['centipede', 8, 1.3], ['armadillo', 12, 0.6], ['catfish', 6, 1.0]],
+  [['frog', 12, 0.4], ['sludge', 1, 2.0], ['centipede', 4, 1.5], ['armadillo', 10, 0.7]],
 ];
 /** ステージの 一覧(じゅんばん = 解放の じゅん) */
 export const DEF_STAGES: readonly { map: DefMap; waves: readonly WaveDef[] }[] = [

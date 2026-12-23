@@ -78,13 +78,14 @@ export function showRumor(root: HTMLElement, io: DefenseIO): void {
  * 下水道(2つめ)は 消さずに 残して いる。できたら 2 に する
  */
 const DEF_READY = 1;
-const SHOWN = DEF_STAGES.slice(0, DEF_READY);
 
 /** 編成(最大 6種類) */
 export function showTeam(root: HTMLElement, io: DefenseIO, stage = -1): void {
   const ov = overlay(root);
   // ステージ: 前の ステージを クリアしたら 次へ(確認用は ぜんぶ)
-  const open = (i: number) => i < DEF_READY && (i === 0 || io.dev || (io.cleared?.(DEF_STAGES[i - 1].map.id) ?? 0) > 0);
+  // 確認用(io.dev)は 作りかけの ステージも 出す(2026-12-23)
+  const SHOWN = io.dev ? DEF_STAGES : DEF_STAGES.slice(0, DEF_READY);
+  const open = (i: number) => i < SHOWN.length && (i === 0 || io.dev || (io.cleared?.(DEF_STAGES[i - 1].map.id) ?? 0) > 0);
   let st = stage >= 0 && open(stage) ? stage : DEF_STAGES.reduce((a, _x, i) => (open(i) ? i : a), 0);
   const can = io.caught();
   let team = io.team().filter((k) => can.includes(k)).slice(0, TEAM_MAX);
@@ -397,7 +398,7 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
   const Y = (p: Pt) => p.y * tile - camY;
 
   // ── 背景(1回 だけ 描いて おく)。街の 絵(床・れんが・樽・街灯・木)を 使う
-  const BG_ART = ['assets/adventure/tile_floor.webp', 'assets/adventure/w2_floor.webp', 'assets/adventure/tile_wall.webp', 'assets/adventure/tile_walltop.webp', 'assets/adventure/town_crates.webp', 'assets/adventure/town_lamp.webp', 'assets/adventure/town_tree.webp', 'assets/adventure/town_well.webp', 'assets/adventure/town_flowers.webp', 'assets/adventure/town_hay.webp'];
+  const BG_ART = ['assets/adventure/tile_floor.webp', 'assets/adventure/w2_floor.webp', 'assets/adventure/tile_wall.webp', 'assets/adventure/tile_walltop.webp', 'assets/adventure/town_crates.webp', 'assets/adventure/town_lamp.webp', 'assets/adventure/town_tree.webp', 'assets/adventure/town_well.webp', 'assets/adventure/town_flowers.webp', 'assets/adventure/town_hay.webp', ...(s.map.bg ? [s.map.bg] : [])];
   const paintBg = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = s.map.w * tile;
@@ -415,6 +416,18 @@ export function showBattle(root: HTMLElement, io: DefenseIO, team: string[], sta
       p?.setTransform(new DOMMatrix().scale(size / i.naturalWidth));
       return p;
     };
+    // 2026-12-23 企画者の 一枚絵(下水道): 絵を そのまま しく(道・入口・拠点も 絵の 中)
+    const art = s.map.bg ? im(s.map.bg) : undefined;
+    if (s.map.bg) {
+      if (art?.complete && art.naturalWidth) g.drawImage(art, 0, 0, W, H);
+      else {
+        g.fillStyle = '#2a2c34';
+        g.fillRect(0, 0, W, H);
+      }
+      bg = c;
+      bgDirty = false;
+      return;
+    }
     // 地面(路地裏の 石の 床)
     g.fillStyle = pat('assets/adventure/tile_floor.webp', tile * 2.2) ?? '#2c2a34';
     g.fillRect(0, 0, W, H);
