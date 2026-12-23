@@ -306,7 +306,15 @@ for p in paths:
                 # 2026-12-05 街の 絵で こえた → 1400 → 1100
                 im.thumbnail((1100, 1100), Image.LANCZOS)
             # 2026-12-02 ワールド2 の 絵で 15MB を こえた → 62 → 50
-            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 40, method=6)
+            # 2026-12-23 下水道で 15MB を こえた → 40 → 35
+            im.save(bb, 'WEBP', quality=44 if p.startswith('assets/adventure/intro_wake_') else 35, method=6)
+            data = bb.getvalue()
+        # 2026-12-23 ディフェンスの 地図の 一枚絵(下水道)で 15MB を こえた → 確認用ページ だけ 1000・quality 38(ゲーム本体は そのまま)
+        elif (ADV or RPG) and p.startswith('assets/adventure/def_'):
+            bb = io.BytesIO()
+            im = Image.open(pub + p)
+            im.thumbnail((1000, 1000), Image.LANCZOS)
+            im.save(bb, 'WEBP', quality=38, method=6)
             data = bb.getvalue()
         # 2026-12-02 ワールド2 の 敵の 絵も 同じく 軽く
         elif (ADV or RPG) and (p.startswith(('assets/adventure/shot_', 'assets/adventure/fx_')) or p in ('assets/adventure/mob_kingslime.webp', 'assets/adventure/mob_troll.webp', 'assets/adventure/foe_oni.webp', 'assets/adventure/mob_raiwashi.webp', 'assets/adventure/mob_garg_r.webp', 'assets/adventure/mob_garg_b.webp')):
@@ -320,8 +328,10 @@ for p in paths:
             # 2026-12-02 ワールド2 の 床・生けがき・置き物の 絵: 確認用ページ だけ 256・quality 60(ゲーム本体は そのまま)
             bb = io.BytesIO()
             im = Image.open(pub + p)
-            im.thumbnail((176, 176), Image.LANCZOS)
-            im.save(bb, 'WEBP', quality=40, method=6)
+            # 2026-12-23 下水道の 敵 10体で 15MB を こえた → ディフェンスの 敵(foe_)は 128(画面では 小さく 出す)
+            im.thumbnail((128, 128) if 'foe_' in p else (176, 176), Image.LANCZOS)
+            # 2026-12-23 下水道の 敵 10体で 15MB を こえた → 40 → 36
+            im.save(bb, 'WEBP', quality=36, method=6)
             data = bb.getvalue()
         elif (ADV or RPG) and (p.startswith('assets/rpg/gear/') or p.startswith('assets/adventure/item_')):
             # 2026-12-02 装備・アイテムの アイコン(約 60枚)で 冒険の ページが 15MB ぎりぎり → 確認用ページ だけ 160・quality 70(画面では 小さく 出すので 見た目の 大きさは 同じ。ゲーム本体は そのまま)
