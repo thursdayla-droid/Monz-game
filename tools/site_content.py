@@ -9,6 +9,13 @@ from pathlib import Path
 from site_pages import FOOT, HEAD
 
 OUT = Path(__file__).resolve().parent.parent / 'site'
+# 2026-12-23 企画者「お願い」(1ページ 1500字 以上に)→ 長い 文は tools/site_text/<ページ名>.html に 置く(あれば そちらを 使う)
+TEXT = Path(__file__).resolve().parent / 'site_text'
+
+
+def text(name: str):
+    f = TEXT / f'{name}.html'
+    return f.read_text(encoding='utf-8') if f.exists() else None
 
 # ---------------------------------------------------------------- キャラクター
 # 属性・得意・体の形は data/monz_species.csv(src/core/rosterData.ts)。冒険の ロールは src/core/rpg/roles.ts の ROLE_PICKS
@@ -104,6 +111,7 @@ def chara_page(c: dict) -> str:
         for o in CHARS if o['id'] != c['id']
     )
     about = ''.join(f'<p>{t}</p>' for t in c['about'])
+    long = text(f'chara-{c["id"]}')
     return f'''<p class="crumb"><a href="./">トップ</a> ＞ <a href="characters.html">キャラクター</a> ＞ {c["name"]}</p>
 <h1>{c["name"]}<small>（{c["kana"]}）</small></h1>
 <div class="prof">
@@ -116,7 +124,7 @@ def chara_page(c: dict) -> str:
     <dt>冒険での役割</dt><dd>{c["role"]}（{c["role_desc"]}）</dd>
   </dl>
 </div>
-<h2>どんな子？</h2>
+{long if long else f"""<h2>どんな子？</h2>
 {about}
 <h2>バトルでの戦い方</h2>
 <p>{c["battle"]}</p>
@@ -125,7 +133,7 @@ def chara_page(c: dict) -> str:
 <p>冒険では、モンズが人の姿になって旅をします。最初に好きな役割を選べるので、{c["name"]} 以外のモンズでも「{c["role"]}」として遊ぶことができます。くわしくは<a href="guide-adventure.html">冒険の遊び方</a>を見てください。</p>
 <h2>育て方のヒント</h2>
 <p>{c["tip"]}</p>
-<p>レベルが上がるとステータスにポイントをふれます。ポイントはあとからふり直せないので、どんなふうに育てたいかを考えてからふりましょう。大切に育てると、ある日とつぜん姿が変わる「進化」が起こります。どんな姿になるかは、育ててのお楽しみです。</p>
+<p>レベルが上がるとステータスにポイントをふれます。ポイントはあとからふり直せないので、どんなふうに育てたいかを考えてからふりましょう。大切に育てると、ある日とつぜん姿が変わる「進化」が起こります。どんな姿になるかは、育ててのお楽しみです。</p>"""}
 <h2>ほかのキャラクター</h2>
 <div class="grid small">{others}</div>
 '''
@@ -365,6 +373,15 @@ GUIDES = {
 '''),
 }
 
+# ミニゲーム 1つ ずつの ページ(2026-12-23)。本文は tools/site_text/<名前>.html
+MINI_PAGES = [
+    ('mini-card', 'MONZ CARD の遊び方'),
+    ('mini-dash', 'ダッシュモンズの遊び方'),
+    ('mini-slugger', 'MONZ SLUGGER の遊び方'),
+    ('mini-mahjong', '麻雀クエストの遊び方'),
+    ('mini-jackpot', 'ROYAL JACKPOT の遊び方'),
+]
+
 FAQ = '''<h1>よくある質問</h1>
 <h2>お金はかかりますか？</h2>
 <p>MONZ は無料で遊べます。ゲームの中には広告が表示されます。</p>
@@ -420,6 +437,11 @@ def guide_index() -> str:
         ('guide-battle', 'MONZ RUMBLE の遊び方', '育てた相棒で戦う3Dバトル'),
         ('guide-mythclash', 'MYTHCLASH の遊び方', 'カードを集めてデッキで戦う'),
         ('guide-minigames', 'ミニゲームの遊び方', '5つのミニゲームのルール'),
+        ('mini-card', 'MONZ CARD', 'トランプで同じ数字かマークを出していく'),
+        ('mini-dash', 'ダッシュモンズ', 'タップでジャンプ。どこまで走れるか'),
+        ('mini-slugger', 'MONZ SLUGGER', 'なぞってスイング。ホームランをねらう'),
+        ('mini-mahjong', '麻雀クエスト', '麻雀で敵と戦う RPG'),
+        ('mini-jackpot', 'ROYAL JACKPOT', '5つのリールのスロット'),
         ('faq', 'よくある質問', 'データの保存・引っ越し・フレンドなど'),
     ]
     lis = ''.join(f'<a class="gcard" href="{h}.html"><b>{t}</b><span>{d}</span></a>' for h, t, d in items)
@@ -445,8 +467,11 @@ if __name__ == '__main__':
         write(f'chara-{c["id"]}', f'{c["name"]}（{c["kana"]}）', chara_page(c))
     write('guide', '遊び方・攻略', guide_index())
     for name, (title, body) in GUIDES.items():
-        write(name, title, crumb(title) + body)
-    write('faq', 'よくある質問', crumb('よくある質問') + FAQ)
+        write(name, title, crumb(title) + (text(name) or body))
+    for name, title in MINI_PAGES:
+        if text(name):
+            write(name, title, crumb(title) + text(name))
+    write('faq', 'よくある質問', crumb('よくある質問') + (text('faq') or FAQ))
     # 2026-12-22 検索に 見つけて もらう ための 地図(sitemap.xml・robots.txt)
     names = sorted(x.stem for x in OUT.glob('*.html'))
     urls = ''.join(f'<url><loc>https://monzgame.com/{"" if n == "index" else n + ".html"}</loc></url>' for n in names)
