@@ -3,7 +3,7 @@ python3 tools/site_pages.py  → site/terms.html privacy.html contact.html opera
 運営者名・メールは ここで 直す(【仮】企画者が 決めたら 入れかえる)"""
 from pathlib import Path
 
-OPERATOR = 'MONZ 運営'          # 【仮】
+OPERATOR = 'Shinji.K'           # 2026-12-23 企画者「足そう。自分が 好きな ゲームを 1人で 作った」
 MAIL = 'contact@monzgame.com'   # 2026-12-08 Cloudflare の メール転送で 作った
 SITE = 'https://monzgame.com/'
 DATE = '2026年12月8日'
@@ -135,6 +135,11 @@ PAGES = {
 <dt>お問い合わせ</dt><dd>{MAIL}（<a href="contact.html">お問い合わせページ</a>）</dd>
 <dt>内容</dt><dd>ブラウザゲーム「MONZ」の企画・開発・運営</dd>
 </dl>
+<h2>作った人</h2>
+<p><b>Shinji.K</b>（企画・キャラクターの絵・開発）</p>
+<p>自分が好きなゲームを、1人で作りました。お世話をして相棒を育てる楽しさ、ダンジョンを冒険するわくわく、フレンドと遊ぶにぎやかさ。好きなものを全部つめこんだのが MONZ です。</p>
+<p>キャラクターはすべて自分で考えて描いています。ストリートの落書きのような、にぎやかでちょっと不思議なモンスターたちと、毎日を楽しんでもらえたらうれしいです。</p>
+<p>MONZ はこれからも少しずつ大きくしていきます。新しいワールドや遊びの追加は<a href="news.html">お知らせ</a>で紹介します。感想や不具合は<a href="contact.html">お問い合わせ</a>から気軽に送ってください。</p>
 <p style="margin-top:1.5em"><a href="terms.html">利用規約</a>・<a href="privacy.html">プライバシーポリシー</a></p>
 '''),
 }
