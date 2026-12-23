@@ -73,11 +73,18 @@ export function showRumor(root: HTMLElement, io: DefenseIO): void {
   draw();
 }
 
+/**
+ * 出す ステージの 数(2026-12-23 企画者「モンスターディフェンス ステージ２は まだ 完成して ないから 一回 出さないで」)。
+ * 下水道(2つめ)は 消さずに 残して いる。できたら 2 に する
+ */
+const DEF_READY = 1;
+const SHOWN = DEF_STAGES.slice(0, DEF_READY);
+
 /** 編成(最大 6種類) */
 export function showTeam(root: HTMLElement, io: DefenseIO, stage = -1): void {
   const ov = overlay(root);
   // ステージ: 前の ステージを クリアしたら 次へ(確認用は ぜんぶ)
-  const open = (i: number) => i === 0 || io.dev || (io.cleared?.(DEF_STAGES[i - 1].map.id) ?? 0) > 0;
+  const open = (i: number) => i < DEF_READY && (i === 0 || io.dev || (io.cleared?.(DEF_STAGES[i - 1].map.id) ?? 0) > 0);
   let st = stage >= 0 && open(stage) ? stage : DEF_STAGES.reduce((a, _x, i) => (open(i) ? i : a), 0);
   const can = io.caught();
   let team = io.team().filter((k) => can.includes(k)).slice(0, TEAM_MAX);
@@ -95,8 +102,8 @@ export function showTeam(root: HTMLElement, io: DefenseIO, stage = -1): void {
     const hint = pend ? `<span style="color:#8aff9a">${DEF_UNITS[pend].name} と 入れかえる モンスターを 上で タップ</span>` : pick >= 0 && team[pick] ? `<span style="color:#8aff9a">${DEF_UNITS[team[pick]].name} と 入れかえる モンスターを 下で タップ（もう一度 タップで はずす）</span>` : team.length >= TEAM_MAX ? '入れかえ：下の モンスター → 上の モンスター の じゅんに タップ' : '';
     ov.innerHTML = `<div style="position:absolute;inset:0;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px);display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;gap:10px"><button class="back" style="${BTN};background:#c8bcd8">◀ もどる</button><b style="font-size:20px;color:#ffd23a">MONZ DEFENSE</b><span style="font-weight:900;font-size:14px">連れて いく モンスターを ${TEAM_MAX}種類まで えらぶ</span></div>
-      <div style="display:flex;gap:6px;align-items:center">${DEF_STAGES.map((x, i) => `<button class="stg" data-i="${i}" style="${BTN};font-size:13px;padding:4px 10px;background:${i === st ? '#ffd23a' : open(i) ? '#c8bcd8' : '#4a3a5a'};${open(i) ? '' : 'color:#9a8aaa'}">${open(i) ? '' : '🔒 '}${i + 1}. ${x.map.name}${(io.cleared?.(x.map.id) ?? 0) > 0 ? ' ★' : ''}</button>`).join('')}
-        <span style="font-weight:900;font-size:12px;color:#c8bcd8">${(() => { const nx = DEF_STAGES.findIndex((_x, i) => !open(i)); return nx > 0 ? `${DEF_STAGES[nx - 1].map.name}を クリアすると ${DEF_STAGES[nx].map.name}へ 行ける` : ''; })()}</span></div>
+      <div style="display:flex;gap:6px;align-items:center">${SHOWN.map((x, i) => `<button class="stg" data-i="${i}" style="${BTN};font-size:13px;padding:4px 10px;background:${i === st ? '#ffd23a' : open(i) ? '#c8bcd8' : '#4a3a5a'};${open(i) ? '' : 'color:#9a8aaa'}">${open(i) ? '' : '🔒 '}${i + 1}. ${x.map.name}${(io.cleared?.(x.map.id) ?? 0) > 0 ? ' ★' : ''}</button>`).join('')}
+        <span style="font-weight:900;font-size:12px;color:#c8bcd8">${(() => { const nx = SHOWN.findIndex((_x, i) => !open(i)); return nx > 0 ? `${SHOWN[nx - 1].map.name}を クリアすると ${SHOWN[nx].map.name}へ 行ける` : ''; })()}</span></div>
       <div style="display:flex;gap:8px;align-items:center">${slots.map((k, i) => `<button class="ts" data-i="${i}" style="width:58px;height:58px;padding:0;border-radius:10px;border:${pick === i ? '3px solid #8aff9a' : pend && k ? '2px dashed #8aff9a' : `2px solid ${k ? '#ffd23a' : '#ffffff30'}`};background:${pick === i ? '#8aff9a33' : '#2a2040'};display:flex;align-items:center;justify-content:center">${k ? img(k, 50) : ''}</button>`).join('')}
         <span style="font-weight:900;font-size:12px;line-height:1.3;max-width:240px">${hint}</span>
         <button class="go" style="${BTN};background:${team.length ? '#ffd23a' : '#6a5a7a'};margin-left:auto;font-size:18px;padding:10px 22px" ${team.length ? '' : 'disabled'}>出撃！</button></div>

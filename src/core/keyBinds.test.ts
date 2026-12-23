@@ -29,3 +29,30 @@ describe('キーボードの 設定', () => {
     expect(keyName('KeyU')).toBe('U');
   });
 });
+
+describe('コントローラーの 設定', () => {
+  it('はじめの ボタンは かぶらない', async () => {
+    const { fixPad, DEFAULT_PAD } = await import('./keyBinds');
+    const b = fixPad(null);
+    expect(b).toEqual(DEFAULT_PAD);
+    const v = Object.values(b).filter((x) => x >= 0);
+    expect(new Set(v).size).toBe(v.length);
+  });
+  it('こわれた 保存・同じ ボタンが 2つ でも 読める', async () => {
+    const { fixPad } = await import('./keyBinds');
+    const b = fixPad({ attack: 3, tech2: 3, up: 'x', jump: 99 });
+    expect(b.attack).toBe(3);
+    expect(b.tech2).toBe(-1);
+    expect(b.up).toBe(12);
+    expect(b.jump).toBe(1);
+  });
+  it('ほかで 使って いる ボタンに すると 入れかえ・十字キーは いつも 移動', async () => {
+    const { setPad, padAction, DEFAULT_PAD, padName } = await import('./keyBinds');
+    const b = setPad(DEFAULT_PAD, 'attack', 2);
+    expect(b.attack).toBe(2);
+    expect(b.tech1).toBe(0);
+    expect(padAction(b, 2)).toBe('attack');
+    expect(padAction({ ...b, up: -1 }, 12)).toBe('up');
+    expect(padName(0)).toBe('下ボタン');
+  });
+});

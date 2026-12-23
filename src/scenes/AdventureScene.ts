@@ -1,5 +1,5 @@
 import { friends as friendData } from '../net/friends';
-import { isPc, keyMove, listenKeys } from '../ui/keyInput';
+import { hasPad, isPc, keyMove, listenKeys } from '../ui/keyInput';
 import { openKeyConfig } from '../ui/keyConfig';
 import type { KeyAction } from '../core/keyBinds';
 import * as Phaser from 'phaser';
@@ -2030,7 +2030,7 @@ export class AdventureScene extends Phaser.Scene {
       box.innerHTML = `<div style="font-weight:900;font-size:22px;margin-bottom:4px">設定</div>${row('bgm', 'BGM')}${row('se', '効果音')}
         <div style="display:flex;align-items:center;gap:10px;margin:12px 0 4px"><div style="text-align:left;flex:1"><b style="font-size:17px">省エネ</b><div style="font-size:11px;color:#6a5a7a">スマホが 熱く なりにくい（少し ぼやける）</div></div>
         <button class="eco" style="font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:4px 16px;color:#fff;background:${ecoMode.on ? '#2fae5a' : '#8a7a9a'}">${ecoMode.on ? 'ON' : 'OFF'}</button></div>
-        ${isPc() ? `<button class="keys" style="margin-top:10px;margin-right:8px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 18px;background:#8a35e0;color:#fff">キーの 設定</button>` : ''}<button class="shut" style="margin-top:10px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 26px;background:#ffd23a;color:#16101c">とじる</button>`;
+        ${isPc() || hasPad() ? `<button class="keys" style="margin-top:10px;margin-right:8px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 18px;background:#8a35e0;color:#fff">キーと ボタンの 設定</button>` : ''}<button class="shut" style="margin-top:10px;font:900 18px ${UI_FONT};border:3px solid #16101c;border-radius:10px;padding:5px 26px;background:#ffd23a;color:#16101c">とじる</button>`;
     };
     draw();
     ov.addEventListener('pointerdown', (e) => {

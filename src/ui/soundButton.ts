@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { VOLUME_STEPS } from '../audio/settings';
 import { UI_FONT } from './paint';
-import { isPc } from './keyInput';
+import { hasPad, isPc } from './keyInput';
 import { openMovePanel } from '../net/move';
 import { openKeyConfig } from './keyConfig';
 
@@ -98,8 +98,8 @@ export function openSoundSettings(scene: Phaser.Scene, onChange: () => void = ()
   row('se', '効果音', py + 270);
 
   // 2026-12-05 パソコンだけ: キーの 設定
-  if (isPc()) {
-    const kb = label(width / 2, py + 350, '  キーの 設定  ', 30, '#ffffff').setBackgroundColor('#8a35e0').setPadding(16, 8, 16, 10).setInteractive({ useHandCursor: true });
+  if (isPc() || hasPad()) {
+    const kb = label(width / 2, py + 350, '  キーと ボタンの 設定  ', 30, '#ffffff').setBackgroundColor('#8a35e0').setPadding(16, 8, 16, 10).setInteractive({ useHandCursor: true });
     kb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       audio.se('tap');
