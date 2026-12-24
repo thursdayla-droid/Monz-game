@@ -30,11 +30,13 @@ h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
 .line #erase,.line #mirror{display:none}.line #tools{grid-template-columns:repeat(3,1fr)}
 .line #shapes{display:flex}#shapes button{flex:none;width:86px;font-size:13px;color:var(--dim)}#shapes canvas{display:block;width:86px;height:50px;border-radius:8px;border:2px solid var(--line);margin-bottom:3px}
 #shapes [aria-pressed=true]{color:var(--gold)}#shapes [aria-pressed=true] canvas{border-color:var(--gold)}
-#colors{display:flex;gap:4px;justify-content:space-between;padding:10px 14px 0}
-#colors button{flex:1;display:grid;place-items:center;min-height:52px}
-#colors i{display:block;width:36px;height:36px;background:linear-gradient(145deg,#fff5,#fff0 45%,#0002),var(--c);box-shadow:0 0 0 1px #0008,0 0 0 2px var(--line);border-radius:50%}
+#colors{display:grid;grid-template-columns:repeat(6,1fr);padding:8px 14px 0}
+#colors.cheek{grid-template-columns:repeat(5,1fr)}#colors.found,#colors.liner{grid-template-columns:repeat(8,1fr)}
+#colors button{display:grid;place-items:center;min-height:44px}
+#colors.liner button{min-height:52px}
+#colors i{display:block;width:32px;height:32px;background:linear-gradient(145deg,#fff5,#fff0 45%,#0002),var(--c);box-shadow:0 0 0 1px #0008,0 0 0 2px var(--line);border-radius:50%}
 #colors [aria-pressed=true] i{box-shadow:0 0 0 2px var(--black),0 0 0 4px var(--gold)}
-#colors.shadow i{border-radius:6px}#colors.lip i{width:26px;height:44px;border-radius:14px 14px 3px 3px/24px 10px 3px 3px}
+#colors.shadow i{border-radius:6px}#colors.lip i{width:24px;height:36px;border-radius:12px 12px 3px 3px/20px 8px 3px 3px}
 #colors.liner i{width:14px;height:44px;border-radius:8px 8px 3px 3px}
 #name{display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:14px;color:var(--ink)}
 #finish #blend{color:var(--gold);border:1px solid var(--gold);border-radius:22px;padding:0 16px;min-height:38px}
@@ -79,14 +81,14 @@ const mk=()=>{const c=document.createElement('canvas');c.width=W*K;c.height=H*K;
 const wipe=g=>g.clearRect(X,Y,W,H),put=(g,s,op='source-over',a=1)=>{g.globalCompositeOperation=op;g.globalAlpha=a;g.drawImage(s.canvas||s,X,Y,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1};
 
 const STEPS={
- found:{n:'ファンデ',hint:'顔をなぞって、肌を整える',r:34,flow:.2,soft:1,op:70,view:[512,630,540,680],colors:[['#fbe3d8','ピンクアイボリー'],['#f8dcc6','ナチュラル'],['#f1ccae','ヘルシーベージュ'],['#e2b08c','サンベージュ']]},
- shadow:{n:'シャドウ',hint:'まぶたをなぞる。色は重ねられる',multi:1,r:10,flow:.16,soft:1,op:80,fin:['マット','ラメ'],view:[386,548,215,170],colors:[['#d9a08c','コーラルベージュ'],['#cf8592','くすみローズ'],['#a8705c','テラコッタ'],['#8a5a4c','ショコラ'],['#a07a9c','モーヴ'],['#7d8794','スモーキーブルー']]},
- liner:{n:'ライン',hint:'ラインの形をえらぶ',r:5,pick:0,inner:1,op:95,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#50302a','ブラウン'],['#6d2536','ボルドー'],['#34405e','ネイビー']]},
- cheek:{n:'チーク',hint:'頬をくるくるなぞる。色は重ねられる',multi:1,r:36,flow:.035,soft:1,op:65,view:[512,660,520,480],colors:[['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d88795','ローズ'],['#cf8768','アプリコット'],['#bd6f86','プラム']]},
- lip:{n:'リップ',hint:'唇をなぞる。色は重ねられる',multi:1,coat:.8,r:8,flow:.3,soft:.7,op:80,fin:['マット','グロス'],view:[514,805,235,150],colors:[['#dd8c88','ヌードピンク'],['#d66f7b','ローズピンク'],['#d8604f','コーラル'],['#b92f3c','レッド'],['#8f2c42','ボルドー'],['#a3584a','ブラウンベージュ']]}
+ found:{n:'ファンデ',hint:'顔をなぞって、肌を整える',r:34,flow:.2,soft:1,op:70,view:[512,630,540,680],colors:[['#fff0e8','ポーセリン'],['#fbe3d8','ピンクアイボリー'],['#f8dcc6','ナチュラル'],['#fbd5bf','ピーチ'],['#f1ccae','ヘルシーベージュ'],['#ecc09c','ハニー'],['#e2b08c','サンベージュ'],['#c98f69','モカ']],first:'#fbe3d8'},
+ shadow:{n:'シャドウ',hint:'まぶたをなぞる。色は重ねられる',multi:1,r:10,flow:.16,soft:1,op:80,fin:['マット','ラメ'],view:[386,548,215,170],colors:[['#d8b57e','シャンパンゴールド'],['#eaa183','ピーチ'],['#d9a08c','コーラルベージュ'],['#cf8592','くすみローズ'],['#a07a9c','モーヴ'],['#a3938a','グレージュ'],['#a8705c','テラコッタ'],['#8a5a4c','ショコラ'],['#7d3b48','バーガンディ'],['#8b8558','オリーブ'],['#7d8794','スモーキーブルー'],['#4a5474','ネイビー']],first:'#d9a08c'},
+ liner:{n:'ライン',hint:'ラインの形をえらぶ',r:5,pick:0,inner:1,op:95,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#5d585c','グレー'],['#50302a','ブラウン'],['#7d5240','ライトブラウン'],['#6d2536','ボルドー'],['#56304f','プラム'],['#34405e','ネイビー'],['#4c4a33','カーキ']],first:'#1d1517'},
+ cheek:{n:'チーク',hint:'頬をくるくるなぞる。色は重ねられる',multi:1,r:36,flow:.035,soft:1,op:65,view:[512,660,520,480],colors:[['#f5b0b8','ベビーピンク'],['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d9a084','ベージュ'],['#cf8768','アプリコット'],['#cf9ac0','ラベンダーピンク'],['#d88795','ローズ'],['#d9605f','レッド'],['#b96a52','テラコッタ'],['#bd6f86','プラム']],first:'#ee9d9c'},
+ lip:{n:'リップ',hint:'唇をなぞる。色は重ねられる',multi:1,coat:.8,r:8,flow:.3,soft:.7,op:80,fin:['マット','グロス'],view:[514,805,235,150],colors:[['#e2a087','ピーチベージュ'],['#ea94a4','ベビーピンク'],['#dd8c88','ヌードピンク'],['#d66f7b','ローズピンク'],['#c93a78','フューシャ'],['#7c3157','プラム'],['#d8604f','コーラル'],['#df6a35','オレンジ'],['#b92f3c','レッド'],['#8f2c42','ボルドー'],['#a3584a','ブラウンベージュ'],['#87493d','モカ']],first:'#dd8c88'}
 };
 const IDS=Object.keys(STEPS);
-for(const id of IDS){const s=STEPS[id];Object.assign(s,{id,g:mk(),out:mk(),color:s.colors[0][0],size:100,gloss:0,dirty:true})}
+for(const id of IDS){const s=STEPS[id];Object.assign(s,{id,g:mk(),out:mk(),color:s.first,size:100,gloss:0,dirty:true})}
 
 // 目と唇の形（左の目。右は AXIS で反転）
 // 目のきわ（目じり→目頭）
