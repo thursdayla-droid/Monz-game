@@ -25,7 +25,7 @@
 | `docs/TECHS_ALL_DRAFT.md` | 全10種族・170技の設計案（BUNK 以外の9種族×17技。【案】・ゲームには未反映。企画者の答えは 2026-11-02 に記録）。一覧は `data/monz_techs_draft.csv`（`tools/techs_draft.py` で作る）。キャラクターの絵（RIOT・SNEK・GRIT・VYBE・SHELLZ）は `design/species/`。2026-11-02 |
 | `docs/DEFENSE.md` | MONZ DEFENSE（タワーディフェンス・2026-12-09〜。ワールド3 クリア後に 街の 左下の 女の人から。闘技場は 中止）。決まった こと・仮の 数字・作った 所 |
 | `docs/MOVE.md` | 新しい 住所（monzgame.com・Cloudflare Pages）と 公式サイト（`site/`）・今の しくみの 調べ・データの 引っ越し・手順（2026-12-08） |
-| `docs/newgame/PLAN.md` | **MONZ とは別の新作 Viella（ヴィエラ）**（恋愛×着せ替え×メイク×育成）の企画書と進め方（2026-12-24〜。メイクの試作の絵を待っている所。頼み文は `docs/newgame/ART_PROMPTS.md`） |
+| `docs/newgame/PLAN.md` | **MONZ とは別の新作 Viella（ヴィエラ）**（恋愛×着せ替え×メイク×育成）の企画書と進め方（2026-12-24〜。メイクの試作 `viella/makeup.html` を企画者が確認中。頼み文は `docs/newgame/ART_PROMPTS.md`） |
 | `design/bunk/README.md` | BUNKの絵の作り方（元の絵を切り出す・描き直さない） |
 
 ---

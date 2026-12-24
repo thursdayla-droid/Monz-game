@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>Viella メイク試作</title>
+<meta name="claude:search" content="縦画面のメイク体験ゲームの試作。イラストの女性の顔を指でなぞって、ファンデーション、アイシャドウ、アイライン、チーク、リップを塗る。くすみピンク、シャンパンゴールド、黒の上品な画面。Makeup game, beauty simulator, dress-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Italiana&display=swap">
+<style>
+:root{color-scheme:dark;--black:#171214;--line:#4a3d3b;--gold:#dcc29a;--pink:#d9a9ae;--ink:#f6ebe6;--dim:#bfaaa5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--black);overscroll-behavior:none}
+body{color:var(--ink);font:15px/1.4 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{position:relative;height:100%;max-width:max(360px,66vh);margin:auto;overflow:hidden;background:#e7cbd1}
+#face{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:8px 16px 22px;color:#2a1c1f;background:linear-gradient(#e7cbd1 45%,#e7cbd100);pointer-events:none}
+header button{pointer-events:auto}
+h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
+#done{background:var(--black);color:var(--gold);padding:0 22px;border-radius:22px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 12px);background:#171214d9;padding:7px 16px;border-radius:18px;white-space:nowrap;font-size:14px;pointer-events:none;transition:opacity .3s}
+#panel{position:absolute;inset:auto 0 0;background:var(--black);border-top:1px solid var(--gold);transition:transform .35s}
+#eyes{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);display:flex;gap:6px}
+.eye #hint{bottom:calc(100% + 62px)}
+#eyes button{white-space:nowrap;background:#171214d9;border-radius:22px;padding:0 14px;font-size:13px}
+#eyes [aria-pressed=true]{background:var(--gold);color:var(--black)}
+#steps{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+#steps button{font-size:13px;color:var(--dim);border-bottom:2px solid transparent;margin-bottom:-1px}
+#steps [aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#colors{display:flex;gap:4px;justify-content:space-between;padding:10px 14px 0}
+#colors button{flex:1;display:grid;place-items:center;min-height:52px}
+#colors i{display:block;width:36px;height:36px;background:linear-gradient(145deg,#fff5,#fff0 45%,#0002),var(--c);box-shadow:0 0 0 1px #0008,0 0 0 2px var(--line);border-radius:50%}
+#colors [aria-pressed=true] i{box-shadow:0 0 0 2px var(--black),0 0 0 4px var(--gold)}
+#colors.shadow i{border-radius:6px}#colors.lip i{width:26px;height:44px;border-radius:14px 14px 3px 3px/24px 10px 3px 3px}
+#colors.liner i{width:14px;height:44px;border-radius:8px 8px 3px 3px}
+#name{display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:14px;color:var(--ink)}
+#finish button{padding:0 12px;color:var(--dim);font-size:14px}#finish [aria-pressed=true]{color:var(--gold);text-decoration:underline;text-underline-offset:6px}
+#name{min-height:44px}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:0 16px}
+.sl label{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;width:0;height:44px;margin:0;background:linear-gradient(var(--line),var(--line)) center/100% 3px no-repeat;touch-action:none}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--gold)}
+input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--gold)}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 12px max(12px,env(safe-area-inset-bottom))}
+#tools button{border:1px solid var(--line);border-radius:22px;font-size:13px;white-space:nowrap}
+#tools [aria-pressed=true]{background:var(--pink);color:var(--black);border-color:var(--pink)}
+#tools button:disabled{opacity:.4}
+#end{position:absolute;inset:auto 0 0;display:none;padding:14px 16px max(18px,env(safe-area-inset-bottom));background:var(--black);border-top:1px solid var(--gold);text-align:center}
+#end p{margin:0 0 10px}#end div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#end button{border:1px solid var(--gold);border-radius:22px;color:var(--gold)}#end #back{background:var(--gold);color:var(--black)}
+.fin #panel{transform:translateY(130%);visibility:hidden}.fin #end{display:block}.fin #done{visibility:hidden}
+@media(max-height:640px){#name{min-height:30px}#finish button{min-height:30px}#colors{padding-top:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="app">
+<canvas id="face" role="img" aria-label="メイクをする女性の顔。指でなぞって塗る"></canvas>
+<header><h1>Viella</h1><button id="done">完成</button></header>
+<section id="panel">
+ <div id="hint"></div><div id="eyes"></div>
+ <nav id="steps"></nav>
+ <div id="colors"></div>
+ <div id="name"><span id="cname"></span><span id="finish"></span></div>
+ <div class="sl"><label>濃さ<input id="op" type="range" min="10" max="100"></label><label>太さ<input id="size" type="range" min="50" max="200"></label></div>
+ <div id="tools"><button id="undo">1つ戻す</button><button id="erase" aria-pressed="false">落とす</button><button id="mirror" aria-pressed="true">左右いっしょ</button><button id="before">メイク前</button></div>
+</section>
+<section id="end"><p>線を左右に動かすと、メイク前とくらべられます</p><div><button id="reset">最初から</button><button id="back">つづける</button></div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),IMG={face:'%%FACE%%',skin:'%%SKIN%%'};
+// 絵の座標は 1024×1536。メイクする範囲（X,Y,W,H）を K 倍の細かさで持つ
+const X=240,Y=290,W=550,H=670,K=2,AXIS=512;
+const mk=()=>{const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const g=c.getContext('2d');g.setTransform(K,0,0,K,-X*K,-Y*K);return g};
+const wipe=g=>g.clearRect(X,Y,W,H),put=(g,s,op='source-over',a=1)=>{g.globalCompositeOperation=op;g.globalAlpha=a;g.drawImage(s.canvas||s,X,Y,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1};
+
+const STEPS={
+ found:{n:'ファンデ',hint:'顔をなぞって、肌を整える',r:34,flow:.2,soft:1,op:70,view:[512,630,540,680],colors:[['#fbe3d8','ピンクアイボリー'],['#f8dcc6','ナチュラル'],['#f1ccae','ヘルシーベージュ'],['#e2b08c','サンベージュ']]},
+ shadow:{n:'シャドウ',hint:'まぶたをなぞる。色は重ねられる',r:10,flow:.16,soft:1,op:80,fin:['マット','ラメ'],view:[386,548,215,170],colors:[['#d9a08c','コーラルベージュ'],['#cf8592','くすみローズ'],['#a8705c','テラコッタ'],['#8a5a4c','ショコラ'],['#a07a9c','モーヴ'],['#7d8794','スモーキーブルー']]},
+ liner:{n:'ライン',hint:'目のきわを、目じりまでなぞる',r:2.1,flow:.8,soft:0,op:95,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#50302a','ブラウン'],['#6d2536','ボルドー'],['#34405e','ネイビー']]},
+ cheek:{n:'チーク',hint:'頬をくるくるなぞる',r:36,flow:.05,soft:1,op:65,view:[512,660,520,480],colors:[['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d88795','ローズ'],['#cf8768','アプリコット'],['#bd6f86','プラム']]},
+ lip:{n:'リップ',hint:'唇をなぞる。はみ出さない',r:8,flow:.3,soft:.7,op:80,fin:['マット','グロス'],view:[514,805,235,150],colors:[['#dd8c88','ヌードピンク'],['#d66f7b','ローズピンク'],['#d8604f','コーラル'],['#b92f3c','レッド'],['#8f2c42','ボルドー'],['#a3584a','ブラウンベージュ']]}
+};
+const IDS=Object.keys(STEPS);
+for(const id of IDS){const s=STEPS[id];Object.assign(s,{id,g:mk(),out:mk(),color:s.colors[0][0],size:100,gloss:0,dirty:true})}
+
+// 目と唇の形（左の目。右は AXIS で反転）
+const UP=[[306,569],[312,567],[330,557],[345,549],[360,541],[375,536.5],[392,534],[410,536],[425,541],[440,551],[450,565],[458,580]];
+const LOW=[[330,569],[340,577],[352,585],[370,590],[395,592],[420,590],[440,586]];
+const OPEN=[[340,563],[350,555],[372,546],[395,543],[423,550],[440,562],[450,573],[457,580],[440,583],[420,585],[395,588],[370,587],[352,579],[342,570]];
+const LID=[[294,566],[304,536],[330,512],[372,503],[420,506],[458,518],[470,548],[466,584],[440,597],[395,603],[345,597],[312,582]];
+const LIP=[[443,797],[462,790],[480,784],[493,780],[502,780],[514,783],[526,780],[536,780],[550,784],[568,790],[587,797],[577,809],[562,820],[545,829],[530,833.5],[514,834.5],[498,833.5],[482,829],[465,820],[451,808]];
+const flip=p=>p.map(([x,y])=>[AXIS*2-x,y]);
+function shape(g,p){g.beginPath();const n=p.length,m=i=>[(p[i%n][0]+p[(i+1)%n][0])/2,(p[i%n][1]+p[(i+1)%n][1])/2];g.moveTo(...m(0));for(let i=1;i<=n;i++)g.quadraticCurveTo(...p[i%n],...m(i));g.closePath()}
+// ふちをぼかした塗り（影を使う。iPhone でも動く）
+function soft(g,p,blur,op='source-over'){g.save();g.globalCompositeOperation=op;g.shadowColor='#000';g.shadowBlur=blur*K;g.shadowOffsetX=4000;g.fillStyle='#000';g.translate(-4000/K,0);shape(g,p);g.fill();g.restore()}
+const R={};
+function regions(skin){
+ for(const id of IDS)R[id]=mk();
+ const eyes=[OPEN,flip(OPEN)];
+ put(R.found,skin);put(R.cheek,skin);
+ for(const g of[R.found,R.cheek])soft(g,LIP,3,'destination-out');
+ soft(R.shadow,LID,16);soft(R.shadow,flip(LID),16);
+ R.liner.fillRect(X,Y,W,H);
+ soft(R.lip,LIP,2.5);
+ for(const e of eyes)for(const id of['found','cheek','shadow','liner'])soft(R[id],e,1.2,'destination-out');
+}
+
+// すっぴんの色むら（ファンデで消える）
+const bare=mk(),speck=mk(),shine=mk();
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function blob(g,x,y,rx,ry,c,a){g.save();g.translate(x,y);g.scale(rx,ry);const q=g.createRadialGradient(0,0,0,0,0,1);q.addColorStop(0,c);q.addColorStop(.5,c+'88');q.addColorStop(1,c+'00');g.globalAlpha=a;g.fillStyle=q;g.fillRect(-1,-1,2,2);g.restore()}
+function textures(skin){
+ for(const m of[1,-1]){const x=d=>AXIS+m*d;
+  blob(bare,x(136),668,80,58,'#e08a78',.3);blob(bare,x(118),606,60,20,'#a87a78',.32);blob(bare,x(34),712,26,30,'#dd8370',.36);
+  for(let i=0;i<26;i++)blob(bare,x(70+rnd()*120),628+rnd()*70,1.2+rnd()*1.3,1.2+rnd()*1.2,'#a8624a',.25+rnd()*.35)}
+ blob(bare,512,880,60,34,'#e09078',.3);blob(bare,470,390,70,40,'#e2a088',.25);
+ for(const [x,y]of[[448,868],[590,408],[668,742]])blob(bare,x,y,6,6,'#d0604f',.6);
+ put(bare,skin,'destination-in');
+ for(let i=0;i<2600;i++){speck.fillStyle=`rgba(255,${236+rnd()*19|0},${205+rnd()*50|0},${.25+rnd()*.75})`;const s=.35+rnd()*.75;speck.fillRect(290+rnd()*444,500+rnd()*108,s,s)}
+ for(const x of[392,632])blob(speck,x,524,34,12,'#fff0d8',.45);
+ blob(shine,514,814,42,7,'#ffffff',.75);blob(shine,488,813,15,4,'#ffffff',.6);blob(shine,540,812,13,3.5,'#ffffff',.6);blob(shine,496,786,14,2.6,'#ffffff',.4);blob(shine,533,786,14,2.6,'#ffffff',.4);
+}
+
+// 筆
+const dabs={};
+function dabImg(c,s){const k=c+s;if(dabs[k])return dabs[k];const v=document.createElement('canvas');v.width=v.height=128;const g=v.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);
+ const f=t=>s===0?(t<.6?1:1-(t-.6)/.4):Math.pow(Math.cos(t*Math.PI/2),s<1?1.1:2);
+ for(let i=0;i<=12;i++)q.addColorStop(i/12,c+Math.round(255*f(i/12)).toString(16).padStart(2,'0'));g.fillStyle=q;g.fillRect(0,0,128,128);return dabs[k]=v}
+// シャドウは1なでを黒1色で塗ってから色をつける（うすい色を重ねると色がずれるため）
+const SC=mk(),TN=mk();
+const tint=c=>{wipe(TN);put(TN,SC);TN.globalCompositeOperation='source-in';TN.fillStyle=c;TN.fillRect(X,Y,W,H);TN.globalCompositeOperation='source-over';return TN};
+const viaSC=it=>it.l==='shadow'&&!it.e;
+const commit=(s,it)=>{if(viaSC(it)){put(s.g,tint(it.c));wipe(SC)}};
+function dab(s,it,x,y){const v=viaSC(it),g=v?SC:s.g,im=dabImg(v?'#000000':it.c,s.soft);let r=it.r;
+ if(it.l==='liner'&&!it.e){const l=x>AXIS?AXIS*2-x:x;r*=l<318?Math.max(.35,1-(318-l)/26):l>430?Math.max(.45,1-(l-430)/40):1}g.globalAlpha=it.e?Math.max(.35,s.flow):s.flow;g.globalCompositeOperation=it.e?'destination-out':'source-over';
+ g.drawImage(im,x-r,y-r,r*2,r*2);if(it.m)g.drawImage(im,AXIS*2-x-r,y-r,r*2,r*2);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+function seg(s,it,i){const p=it.p;if(i===0){dab(s,it,p[0],p[1]);it.left=0;return}
+ const ax=p[i*2-2],ay=p[i*2-1],bx=p[i*2],by=p[i*2+1],d=Math.hypot(bx-ax,by-ay),st=Math.max(.5,it.r*.2);let t=st-it.left;
+ for(;t<=d;t+=st)dab(s,it,ax+(bx-ax)*t/d,ay+(by-ay)*t/d);it.left=d-(t-st)}
+// ラインは目のきわに吸いつく。目じりの外は自由
+function snap(x,y){const right=x>AXIS;if(right)x=AXIS*2-x;let best=null,bd=1e9;
+ for(const [c,off]of[[UP,-1.2],[LOW,0]])for(let i=0;i<c.length-1;i++){const [ax,ay]=c[i],[bx,by]=c[i+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy))),qx=ax+dx*t,qy=ay+dy*t+off,d=Math.hypot(x-qx,y-qy);if(d<bd){bd=d;best=[qx,qy]}}
+ const out=Math.max(0,Math.min(1,(322-x)/12)),k=(bd<20?.88:bd<34?.88*(34-bd)/14:0)*(1-out);x+=(best[0]-x)*k;y+=(best[1]-y)*k;return[right?AXIS*2-x:x,y]}
+
+// 記録。1つ戻す＝最後を消して描き直す
+let st=null,hist=[],cur='found',erase=false,mirror=true,peek=false,fin=false,cut=.5;
+const KEY='viella:makeup-trial-1';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({hist,set:IDS.map(i=>{const s=STEPS[i];return[s.color,+s.op,+s.size,s.gloss]})}))}catch(e){}};
+const painted=id=>{let n=0;for(const h of hist)if(h.l===id)n=h.k==='x'?0:h.k==='s'&&!h.e?n+1:n;return n>0};
+function replay(id){const s=STEPS[id];wipe(s.g);for(const h of hist)if(h.l===id){if(h.k==='x')wipe(s.g);else if(h.k==='s')for(let i=0;i<h.p.length/2;i++)seg(s,h,i);if(h.k==='s')commit(s,h)}s.dirty=true}
+
+const F=mk(),T=mk();let base,need=true;
+function layer(id){const s=STEPS[id];if(s.dirty){const o=s.out;wipe(o);put(o,s.g);if(st&&st.l===id&&viaSC(st))put(o,tint(st.c));if(id!=='shadow'){o.globalCompositeOperation='source-in';o.fillStyle=s.color;o.fillRect(X,Y,W,H);o.globalCompositeOperation='source-over'}put(o,R[id],'destination-in');s.dirty=false}return s.out}
+function compose(){
+ for(const id of IDS)layer(id);const S=STEPS,o=id=>S[id].op/100;
+ F.drawImage(base,X,Y,W,H,X,Y,W,H);
+ wipe(T);put(T,bare);put(T,S.found.out,'destination-out',Math.min(1,.55+o('found')*.6));put(F,T,'multiply');
+ put(F,S.found.out,'source-over',o('found')*.5);
+ put(F,S.cheek.out,'multiply',o('cheek')*.95);
+ put(F,S.shadow.out,'multiply',o('shadow'));
+ if(S.shadow.gloss){wipe(T);put(T,speck);put(T,S.shadow.out,'destination-in');put(F,T,'screen',.45+o('shadow')*.5)}
+ put(F,S.lip.out,'multiply',o('lip'));put(F,S.lip.out,'source-over',o('lip')*.28);
+ if(S.lip.gloss){wipe(T);put(T,shine);put(T,S.lip.out,'destination-in');put(F,T,'screen',.8)}
+ put(F,S.liner.out,'source-over',o('liner'));
+}
+const B=mk();
+
+const cv=$('face'),g=cv.getContext('2d');let vw=1,vh=1,dpr=1,view={x:512,y:600,s:1},goal=null,eye=0,ring=null;
+function freeH(){return vh-(fin?$('end').offsetHeight:$('panel').offsetHeight)}
+function target(){let v=STEPS[cur].view;if(fin)v=[512,540,700,980];else if(cur==='shadow'||cur==='liner'){if(eye===1)v=[AXIS*2-v[0],v[1],v[2],v[3]];if(eye===2)v=[AXIS,548,460,190]}
+ const top=56,h=freeH()-top-(!fin&&(cur==='shadow'||cur==='liner')?56:0),s=Math.min(vw/v[2],h/v[3]),y=v[1]+(vh/2-(top+h/2))/s;
+ return clamp({x:v[0],y,s})}
+function clamp(v){v.s=Math.max(vw/1024,Math.min(6,v.s));const hw=vw/2/v.s;v.x=Math.max(hw,Math.min(1024-hw,v.x));v.y=Math.max(vh/2/v.s-60,Math.min(1536-freeH()/v.s+vh/2/v.s,v.y));return v}
+function go(now){goal=target();if(now||matchMedia('(prefers-reduced-motion:reduce)').matches){view=goal;goal=null}need=true}
+function size(){dpr=Math.min(3,devicePixelRatio||1);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;go(true)}
+function paint(){
+ if(goal){for(const k of['x','y','s'])view[k]+=(goal[k]-view[k])*.2;if(Math.abs(goal.s-view.s)<.002&&Math.hypot(goal.x-view.x,goal.y-view.y)<.3){view=goal;goal=null}need=true}
+ if(!need)return;need=false;compose();
+ const s=view.s*dpr;g.setTransform(1,0,0,1,0,0);g.fillStyle='#e7cbd1';g.fillRect(0,0,cv.width,cv.height);
+ g.setTransform(s,0,0,s,cv.width/2-view.x*s,cv.height/2-view.y*s);g.imageSmoothingQuality='high';
+ g.drawImage(base,0,-60,1024,2,0,-61,1024,62);g.drawImage(base,0,0);
+ const px=1/view.s;
+ if(peek)g.drawImage(B.canvas,X,Y,W,H);
+ else if(fin){g.drawImage(F.canvas,X,Y,W,H);const cx=view.x+(cut-.5)*vw/view.s;g.save();g.beginPath();g.rect(0,-80,cx,1700);g.clip();g.drawImage(B.canvas,X,Y,W,H);g.restore();
+  g.fillStyle='#fff';g.fillRect(cx-px,-80,2*px,1700);const hy=view.y+vh*.12/view.s;g.beginPath();g.arc(cx,hy,20*px,0,7);g.fill();g.fillStyle='#171214';for(const m of[-1,1]){g.beginPath();g.moveTo(cx+m*13*px,hy);g.lineTo(cx+m*5*px,hy-6*px);g.lineTo(cx+m*5*px,hy+6*px);g.fill()}
+ }else g.drawImage(F.canvas,X,Y,W,H);
+ if(ring&&!fin){g.lineWidth=1.5*px;g.strokeStyle='#fffc';const r=Math.max(ring.r,7*px);for(const x of mirror?[ring.x,AXIS*2-ring.x]:[ring.x]){g.beginPath();g.arc(x,ring.y,r,0,7);g.stroke()}}
+}
+const loop=()=>{paint();requestAnimationFrame(loop)};
+
+// 指
+const pt=new Map();let pinch=null;
+const at=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]},toImg=([x,y])=>[(x-vw/2)/view.s+view.x,(y-vh/2)/view.s+view.y];
+function add(e){const s=STEPS[cur];let [x,y]=toImg(at(e));if(cur==='liner'&&!st.e)[x,y]=snap(x,y);x=Math.round(x*10)/10;y=Math.round(y*10)/10;const p=st.p,n=p.length;if(n&&Math.hypot(x-p[n-2],y-p[n-1])<.3)return;p.push(x,y);seg(s,st,p.length/2-1);s.dirty=true;ring={x,y,r:st.r};need=true}
+function endStroke(keep){if(!st)return;const l=st.l;if(keep){commit(STEPS[l],st);STEPS[l].dirty=true;hist.push(st);save()}else wipe(SC);st=null;ring=null;need=true;if(!keep)replay(l);ui()}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,at(e));
+ if(fin){cut=at(e)[0]/vw;need=true;return}
+ if(pt.size===2){endStroke(st&&st.p.length>24);const[a,b]=[...pt.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s,at:toImg([(a[0]+b[0])/2,(a[1]+b[1])/2])};goal=null;return}
+ if(pt.size>2)return;if(goal){view=goal;goal=null}
+ const s=STEPS[cur];st={k:'s',l:cur,c:s.color,r:Math.round(s.r*(erase&&cur==='liner'?2:1)*s.size)/100,p:[]};if(erase)st.e=1;if(mirror)st.m=1;$('hint').style.opacity=0;add(e)});
+cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;pt.set(e.pointerId,at(e));
+ if(fin){cut=Math.max(0,Math.min(1,at(e)[0]/vw));need=true;return}
+ if(pinch&&pt.size>=2){const[a,b]=[...pt.values()],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(vw/1024,Math.min(6,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));view=clamp({s,x:pinch.at[0]-(m[0]-vw/2)/s,y:pinch.at[1]-(m[1]-vh/2)/s});need=true;return}
+ if(st){const c=e.getCoalescedEvents?.()||[];for(const q of c.length?c:[e])add(q)}});
+const up=e=>{if(!pt.delete(e.pointerId))return;if(!pt.size)pinch=null;endStroke(true)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ボタン
+function ui(){const s=STEPS[cur],on=b=>`aria-pressed="${!!b}"`;
+ $('steps').innerHTML=IDS.map(i=>`<button data-i="${i}" ${on(i===cur)}>${STEPS[i].n}</button>`).join('');
+ $('colors').className=cur;$('colors').innerHTML=s.colors.map(([c,n])=>`<button data-c="${c}" aria-label="${n}" ${on(c===s.color)}><i style="--c:${c}"></i></button>`).join('');
+ $('cname').textContent=s.colors.find(c=>c[0]===s.color)[1];
+ $('finish').innerHTML=(s.fin||[]).map((n,i)=>`<button data-g="${i}" ${on(i===s.gloss)}>${n}</button>`).join('');
+ const e=cur==='shadow'||cur==='liner';$('app').classList.toggle('eye',e);$('eyes').innerHTML=e?['左の目','右の目','両目'].map((n,i)=>`<button data-e="${i}" ${on(i===eye)}>${n}</button>`).join(''):'';
+ $('op').value=s.op;$('size').value=s.size;$('undo').disabled=!hist.length;$('erase').setAttribute('aria-pressed',erase);$('mirror').setAttribute('aria-pressed',mirror)}
+const hint=()=>{$('hint').textContent=STEPS[cur].hint;$('hint').style.opacity=1};
+const tap=(id,k,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){f(b.dataset[k]);ui();need=true}});
+tap('steps','i',i=>{cur=i;erase=false;go();hint()});
+tap('eyes','e',i=>{eye=+i;go()});
+tap('finish','g',i=>{STEPS[cur].gloss=+i;save()});
+// シャドウ以外は、塗ったあとでも色を選ぶと全体の色が変わる
+tap('colors','c',c=>{const s=STEPS[cur];erase=false;if(c===s.color)return;if(cur!=='shadow'&&painted(cur))hist.push({k:'c',l:cur,f:s.color});s.color=c;s.dirty=true;save()});
+$('op').oninput=e=>{STEPS[cur].op=+e.target.value;need=true;save()};
+$('size').oninput=e=>{STEPS[cur].size=+e.target.value;ring={x:view.x,y:toImg([0,(56+freeH())/2])[1],r:STEPS[cur].r*STEPS[cur].size/100};need=true};
+$('size').onchange=()=>{ring=null;need=true;save()};
+$('undo').onclick=()=>{const h=hist.pop();if(!h)return;if(h.k==='c'){STEPS[h.l].color=h.f;STEPS[h.l].dirty=true}else if(h.k==='all')hist=h.old;if(h.k==='all')IDS.forEach(replay);else replay(h.l);
+ if(h.l&&h.l!==cur){cur=h.l;go();hint()}save();ui();need=true};
+$('erase').onclick=()=>{erase=!erase;$('hint').textContent=erase?'なぞった所だけ落とす':STEPS[cur].hint;$('hint').style.opacity=1;ui()};
+$('mirror').onclick=()=>{mirror=!mirror;ui()};
+const pk=v=>{peek=v;need=true;$('before').setAttribute('aria-pressed',v)};
+$('before').addEventListener('pointerdown',e=>{$('before').setPointerCapture(e.pointerId);pk(true)});for(const n of['pointerup','pointercancel','blur'])$('before').addEventListener(n,()=>pk(false));
+$('before').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')pk(true)});$('before').addEventListener('keyup',()=>pk(false));
+const mode=v=>{fin=v;cut=.5;$('app').classList.toggle('fin',v);go();ui()};
+$('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
+$('reset').onclick=()=>{hist=[{k:'all',old:hist}];IDS.forEach(replay);cur='found';eye=0;save();mode(false);$('hint').textContent='メイクを落としました。「1つ戻す」で元に戻せます';$('hint').style.opacity=1};
+
+const load=s=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=j;i.src=s});
+Promise.all([load(IMG.face),load(IMG.skin)]).then(([f,k])=>{base=f;regions(k);textures(k);
+ B.drawImage(base,X,Y,W,H,X,Y,W,H);put(B,bare,'multiply');
+ try{const d=JSON.parse(localStorage.getItem(KEY));if(d){hist=d.hist;d.set.forEach((v,i)=>{const s=STEPS[IDS[i]];[s.color,s.op,s.size,s.gloss]=v});IDS.forEach(replay)}}catch(e){hist=[]}
+ ui();hint();size();const ro=new ResizeObserver(size);ro.observe(cv);loop()}).catch(()=>{$('hint').textContent='絵を読みこめませんでした。開き直してください'});
+}
+</script></body></html>
