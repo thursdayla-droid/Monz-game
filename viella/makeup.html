@@ -37,6 +37,7 @@ h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
 #colors.shadow i{border-radius:6px}#colors.lip i{width:26px;height:44px;border-radius:14px 14px 3px 3px/24px 10px 3px 3px}
 #colors.liner i{width:14px;height:44px;border-radius:8px 8px 3px 3px}
 #name{display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:14px;color:var(--ink)}
+#finish #blend{color:var(--gold);border:1px solid var(--gold);border-radius:22px;padding:0 16px;min-height:38px}
 #finish button{padding:0 12px;color:var(--dim);font-size:14px}#finish [aria-pressed=true]{color:var(--gold);text-decoration:underline;text-underline-offset:6px}
 #name{min-height:44px}
 .sl{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:0 16px}
@@ -44,7 +45,7 @@ h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:1;width:0;height:44px;margin:0;background:linear-gradient(var(--line),var(--line)) center/100% 3px no-repeat;touch-action:none}
 input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--gold)}
 input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--gold)}
-#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 12px max(12px,env(safe-area-inset-bottom))}
+#tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px 12px max(12px,env(safe-area-inset-bottom))}
 #tools button{border:1px solid var(--line);border-radius:22px;font-size:13px;white-space:nowrap}
 #tools [aria-pressed=true]{background:var(--pink);color:var(--black);border-color:var(--pink)}
 #tools button:disabled{opacity:.4}
@@ -65,7 +66,7 @@ input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;backgr
  <div id="colors"></div>
  <div id="name"><span id="cname"></span><span id="finish"></span></div>
  <div class="sl"><label>濃さ<input id="op" type="range" min="10" max="100"></label><label>太さ<input id="size" type="range" min="50" max="200"></label></div>
- <div id="tools"><button id="undo">1つ戻す</button><button id="erase" aria-pressed="false">落とす</button><button id="mirror" aria-pressed="true">左右いっしょ</button><button id="before">メイク前</button></div>
+ <div id="tools"><button id="undo">1つ戻す</button><button id="blur" aria-pressed="false">ぼかす</button><button id="erase" aria-pressed="false">落とす</button><button id="mirror" aria-pressed="true">左右同時</button><button id="before">メイク前</button></div>
 </section>
 <section id="end"><p>線を左右に動かすと、メイク前とくらべられます</p><div><button id="reset">最初から</button><button id="back">つづける</button></div></section>
 </main>
@@ -81,7 +82,7 @@ const STEPS={
  found:{n:'ファンデ',hint:'顔をなぞって、肌を整える',r:34,flow:.2,soft:1,op:70,view:[512,630,540,680],colors:[['#fbe3d8','ピンクアイボリー'],['#f8dcc6','ナチュラル'],['#f1ccae','ヘルシーベージュ'],['#e2b08c','サンベージュ']]},
  shadow:{n:'シャドウ',hint:'まぶたをなぞる。色は重ねられる',r:10,flow:.16,soft:1,op:80,fin:['マット','ラメ'],view:[386,548,215,170],colors:[['#d9a08c','コーラルベージュ'],['#cf8592','くすみローズ'],['#a8705c','テラコッタ'],['#8a5a4c','ショコラ'],['#a07a9c','モーヴ'],['#7d8794','スモーキーブルー']]},
  liner:{n:'ライン',hint:'ラインの形をえらぶ',pick:0,op:95,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#50302a','ブラウン'],['#6d2536','ボルドー'],['#34405e','ネイビー']]},
- cheek:{n:'チーク',hint:'頬をくるくるなぞる',r:36,flow:.05,soft:1,op:65,view:[512,660,520,480],colors:[['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d88795','ローズ'],['#cf8768','アプリコット'],['#bd6f86','プラム']]},
+ cheek:{n:'チーク',hint:'頬をくるくるなぞる',r:36,flow:.035,soft:1,op:65,view:[512,660,520,480],colors:[['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d88795','ローズ'],['#cf8768','アプリコット'],['#bd6f86','プラム']]},
  lip:{n:'リップ',hint:'唇をなぞる。はみ出さない',r:8,flow:.3,soft:.7,op:80,fin:['マット','グロス'],view:[514,805,235,150],colors:[['#dd8c88','ヌードピンク'],['#d66f7b','ローズピンク'],['#d8604f','コーラル'],['#b92f3c','レッド'],['#8f2c42','ボルドー'],['#a3584a','ブラウンベージュ']]}
 };
 const IDS=Object.keys(STEPS);
@@ -134,12 +135,23 @@ function dabImg(c,s){const k=c+s;if(dabs[k])return dabs[k];const v=document.crea
 // シャドウは1なでを黒1色で塗ってから色をつける（うすい色を重ねると色がずれるため）
 const SC=mk(),TN=mk();
 const tint=c=>{wipe(TN);put(TN,SC);TN.globalCompositeOperation='source-in';TN.fillStyle=c;TN.fillRect(X,Y,W,H);TN.globalCompositeOperation='source-over';return TN};
-const viaSC=it=>it.l==='shadow'&&!it.e;
+const viaSC=it=>it.l==='shadow'&&!it.e&&!it.b;
 const commit=(s,it)=>{if(viaSC(it)){put(s.g,tint(it.c));wipe(SC)}};
-function dab(s,it,x,y){const v=viaSC(it),g=v?SC:s.g,im=dabImg(v?'#000000':it.c,s.soft);const r=it.r;g.globalAlpha=it.e?Math.max(.35,s.flow):s.flow;g.globalCompositeOperation=it.e?'destination-out':'source-over';
+// ぼかし：半分ずつ小さくしてから大きくもどす（iPhone でも速い）
+const small=new Map(),cvs=(w,h,k)=>{const n=w+'x'+h+k;let g=small.get(n);if(!g){if(small.size>60)small.clear();const c=document.createElement('canvas');c.width=w;c.height=h;g=c.getContext('2d');g.imageSmoothingEnabled=true;small.set(n,g)}g.globalCompositeOperation='copy';return g};
+const levels=r=>Math.max(1,Math.min(6,Math.round(Math.log2(r*K*.6))));
+function blurred(src,x,y,w,h,L){let a=cvs(w/2,h/2,'d');a.drawImage(src,-x/2,-y/2,src.width/2,src.height/2);
+ for(let i=2;i<=L;i++){const b=cvs(w>>i,h>>i,'d');b.drawImage(a.canvas,0,0,w>>i,h>>i);a=b}
+ for(let i=L-1;i>=0;i--){const b=cvs(w>>i,h>>i,'u');b.drawImage(a.canvas,0,0,w>>i,h>>i);a=b}return a}
+function smudge(s,it,x){const [px,py]=x,L=levels(it.r),m=1<<L,w=Math.ceil(it.r*2*K/m)*m,ox=Math.round((px-X)*K-w/2),oy=Math.round((py-Y)*K-w/2),b=blurred(s.g.canvas,ox,oy,w,w,L),im=dabImg('#000000',1),g=s.g;
+ b.globalCompositeOperation='destination-in';b.globalAlpha=.75;b.drawImage(im,0,0,w,w);b.globalAlpha=1;
+ g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.75;g.globalCompositeOperation='destination-out';g.drawImage(im,ox,oy,w,w);g.globalAlpha=1;g.globalCompositeOperation='lighter';g.drawImage(b.canvas,ox,oy);g.restore()}
+function blendAll(s,r){const L=levels(r),m=1<<L,c=s.g.canvas,b=blurred(c,0,0,Math.ceil(c.width/m)*m,Math.ceil(c.height/m)*m,L),g=s.g;g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='copy';g.drawImage(b.canvas,0,0);g.restore()}
+function dab(s,it,x,y){if(it.b){smudge(s,it,[x,y]);if(it.m)smudge(s,it,[AXIS*2-x,y]);return}
+ const v=viaSC(it),g=v?SC:s.g,im=dabImg(v?'#000000':it.c,s.soft);const r=it.r;g.globalAlpha=it.e?Math.max(.35,s.flow):s.flow;g.globalCompositeOperation=it.e?'destination-out':'source-over';
  g.drawImage(im,x-r,y-r,r*2,r*2);if(it.m)g.drawImage(im,AXIS*2-x-r,y-r,r*2,r*2);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
 function seg(s,it,i){const p=it.p;if(i===0){dab(s,it,p[0],p[1]);it.left=0;return}
- const ax=p[i*2-2],ay=p[i*2-1],bx=p[i*2],by=p[i*2+1],d=Math.hypot(bx-ax,by-ay),st=Math.max(.5,it.r*.2);let t=st-it.left;
+ const ax=p[i*2-2],ay=p[i*2-1],bx=p[i*2],by=p[i*2+1],d=Math.hypot(bx-ax,by-ay),st=Math.max(.5,it.r*(it.b?.35:.2));let t=st-it.left;
  for(;t<=d;t+=st)dab(s,it,ax+(bx-ax)*t/d,ay+(by-ay)*t/d);it.left=d-(t-st)}
 // ラインの形。from=描き始め（0が目頭）、mid・out=まん中と目じりの太さ、tip=はねの先、low=下まぶたの線 [始め,終わり,太さ]
 const LINES=[{n:'なし'},
@@ -163,11 +175,11 @@ function drawLine(g,L,k,color){if(!L.tip)return;const n=LASH.length-1,s0=Math.ro
 const lineK=()=>.5+STEPS.liner.size/200;
 
 // 記録。1つ戻す＝最後を消して描き直す
-let st=null,hist=[],cur='found',erase=false,mirror=true,peek=false,fin=false,cut=.5;
+let st=null,hist=[],cur='found',tool='',mirror=true,peek=false,fin=false,cut=.5;
 const KEY='viella:makeup-trial-1';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({hist,set:IDS.map(i=>{const s=STEPS[i];return[s.color,+s.op,+s.size,s.gloss,s.pick||0]})}))}catch(e){}};
-const painted=id=>{if(id==='liner')return STEPS.liner.pick>0;let n=0;for(const h of hist)if(h.l===id)n=h.k==='x'?0:h.k==='s'&&!h.e?n+1:n;return n>0};
-function replay(id){const s=STEPS[id];wipe(s.g);if(id==='liner'){drawLine(s.g,LINES[s.pick],lineK(),'#000');s.dirty=true;return}for(const h of hist)if(h.l===id){if(h.k==='x')wipe(s.g);else if(h.k==='s')for(let i=0;i<h.p.length/2;i++)seg(s,h,i);if(h.k==='s')commit(s,h)}s.dirty=true}
+const painted=id=>{if(id==='liner')return STEPS.liner.pick>0;let n=0;for(const h of hist)if(h.l===id)n=h.k==='x'?0:h.k==='s'&&!h.e&&!h.b?n+1:n;return n>0};
+function replay(id){const s=STEPS[id];wipe(s.g);if(id==='liner'){drawLine(s.g,LINES[s.pick],lineK(),'#000');s.dirty=true;return}for(const h of hist)if(h.l===id){if(h.k==='x')wipe(s.g);else if(h.k==='n')blendAll(s,h.r);else if(h.k==='s')for(let i=0;i<h.p.length/2;i++)seg(s,h,i);if(h.k==='s')commit(s,h)}s.dirty=true}
 
 const F=mk(),T=mk();let base,need=true;
 function layer(id){const s=STEPS[id];if(s.dirty){const o=s.out;wipe(o);put(o,s.g);if(st&&st.l===id&&viaSC(st))put(o,tint(st.c));if(id!=='shadow'){o.globalCompositeOperation='source-in';o.fillStyle=s.color;o.fillRect(X,Y,W,H);o.globalCompositeOperation='source-over'}put(o,R[id],'destination-in');s.dirty=false}return s.out}
@@ -217,7 +229,8 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.
  if(fin){cut=at(e)[0]/vw;need=true;return}
  if(pt.size===2){endStroke(st&&st.p.length>24);const[a,b]=[...pt.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s,at:toImg([(a[0]+b[0])/2,(a[1]+b[1])/2])};goal=null;return}
  if(pt.size>2||cur==='liner')return;if(goal){view=goal;goal=null}
- const s=STEPS[cur];st={k:'s',l:cur,c:s.color,r:Math.round(s.r*s.size)/100,p:[]};if(erase)st.e=1;if(mirror)st.m=1;$('hint').style.opacity=0;add(e)});
+ if(tool==='blur'&&!painted(cur)){say('先に色を塗ってから、ぼかします');return}
+ const s=STEPS[cur];st={k:'s',l:cur,c:s.color,r:Math.round(s.r*s.size)/100,p:[]};if(tool==='erase')st.e=1;if(tool==='blur'){st.b=1;st.r=Math.round(st.r*160)/100}if(mirror)st.m=1;$('hint').style.opacity=0;add(e)});
 cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;pt.set(e.pointerId,at(e));
  if(fin){cut=Math.max(0,Math.min(1,at(e)[0]/vw));need=true;return}
  if(pinch&&pt.size>=2){const[a,b]=[...pt.values()],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(vw/1024,Math.min(6,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));view=clamp({s,x:pinch.at[0]-(m[0]-vw/2)/s,y:pinch.at[1]-(m[1]-vh/2)/s});need=true;return}
@@ -233,32 +246,33 @@ function shapes(){$('app').classList.toggle('line',cur==='liner');if(cur!=='line
 function ui(){const s=STEPS[cur],on=b=>`aria-pressed="${!!b}"`;
  $('steps').innerHTML=IDS.map(i=>`<button data-i="${i}" ${on(i===cur)}>${STEPS[i].n}</button>`).join('');
  $('colors').className=cur;$('colors').innerHTML=s.colors.map(([c,n])=>`<button data-c="${c}" aria-label="${n}" ${on(c===s.color)}><i style="--c:${c}"></i></button>`).join('');
- shapes();$('erase').disabled=$('mirror').disabled=cur==='liner';
- $('cname').textContent=s.colors.find(c=>c[0]===s.color)[1];
- $('finish').innerHTML=(s.fin||[]).map((n,i)=>`<button data-g="${i}" ${on(i===s.gloss)}>${n}</button>`).join('');
+ shapes();for(const i of['blur','erase','mirror'])$(i).disabled=cur==='liner';
+ $('cname').textContent=tool==='blur'?'なぞった所がぼける':s.colors.find(c=>c[0]===s.color)[1];
+ $('finish').innerHTML=tool==='blur'?'<button id="blend">全体をなじませる</button>':(s.fin||[]).map((n,i)=>`<button data-g="${i}" ${on(i===s.gloss)}>${n}</button>`).join('');
  const e=cur==='shadow'||cur==='liner';$('app').classList.toggle('eye',e);$('eyes').innerHTML=e?['左の目','右の目','両目'].map((n,i)=>`<button data-e="${i}" ${on(i===eye)}>${n}</button>`).join(''):'';
- $('op').value=s.op;$('size').value=s.size;$('undo').disabled=!hist.length;$('erase').setAttribute('aria-pressed',erase);$('mirror').setAttribute('aria-pressed',mirror)}
-const hint=()=>{$('hint').textContent=STEPS[cur].hint;$('hint').style.opacity=1};
+ $('op').value=s.op;$('size').value=s.size;$('undo').disabled=!hist.length;for(const i of['blur','erase'])$(i).setAttribute('aria-pressed',tool===i);$('mirror').setAttribute('aria-pressed',mirror)}
+const say=t=>{$('hint').textContent=t;$('hint').style.opacity=1},hint=()=>say(STEPS[cur].hint);
 const tap=(id,k,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){f(b.dataset[k]);ui();need=true}});
-tap('steps','i',i=>{cur=i;erase=false;ui();go();hint()});
+tap('steps','i',i=>{cur=i;tool='';ui();go();hint()});
 tap('shapes','p',i=>{const s=STEPS.liner;i=+i;if(i===s.pick)return;hist.push({k:'p',l:'liner',f:s.pick});s.pick=i;replay('liner');$('hint').style.opacity=0;save()});
 tap('eyes','e',i=>{eye=+i;go()});
-tap('finish','g',i=>{STEPS[cur].gloss=+i;save()});
+tap('finish','g',i=>{const s=STEPS[cur];if(tool!=='blur')s.gloss=+i;else if(!painted(cur))say('先に色を塗ってから、ぼかします');else{const r=s.r*s.size/100;blendAll(s,r);s.dirty=true;hist.push({k:'n',l:cur,r});$('hint').style.opacity=0}save()});
 // シャドウ以外は、塗ったあとでも色を選ぶと全体の色が変わる
-tap('colors','c',c=>{const s=STEPS[cur];erase=false;if(c===s.color)return;if(cur!=='shadow'&&painted(cur))hist.push({k:'c',l:cur,f:s.color});s.color=c;s.dirty=true;save()});
+tap('colors','c',c=>{const s=STEPS[cur];tool='';if(c===s.color)return;if(cur!=='shadow'&&painted(cur))hist.push({k:'c',l:cur,f:s.color});s.color=c;s.dirty=true;save()});
 $('op').oninput=e=>{STEPS[cur].op=+e.target.value;need=true;save()};
 $('size').oninput=e=>{STEPS[cur].size=+e.target.value;if(cur==='liner'){replay(cur);need=true;return}ring={x:view.x,y:toImg([0,(56+freeH())/2])[1],r:STEPS[cur].r*STEPS[cur].size/100};need=true};
 $('size').onchange=()=>{ring=null;shapes();need=true;save()};
 $('undo').onclick=()=>{const h=hist.pop();if(!h)return;if(h.k==='p'){STEPS.liner.pick=h.f;replay('liner')}else if(h.k==='c'){STEPS[h.l].color=h.f;STEPS[h.l].dirty=true}else if(h.k==='all'){hist=h.old;STEPS.liner.pick=h.pick||0}if(h.k==='all')IDS.forEach(replay);else replay(h.l);
- if(h.l&&h.l!==cur){cur=h.l;ui();go();hint()}save();ui();need=true};
-$('erase').onclick=()=>{erase=!erase;$('hint').textContent=erase?'なぞった所だけ落とす':STEPS[cur].hint;$('hint').style.opacity=1;ui()};
+ if(h.l&&h.l!==cur){cur=h.l;tool='';ui();go();hint()}save();ui();need=true};
+const TIP={erase:'なぞった所だけ落とす',blur:'色のふちをなぞって、なじませる'};
+for(const i of['blur','erase'])$(i).onclick=()=>{tool=tool===i?'':i;say(TIP[tool]||STEPS[cur].hint);ui()};
 $('mirror').onclick=()=>{mirror=!mirror;ui()};
 const pk=v=>{peek=v;need=true;$('before').setAttribute('aria-pressed',v)};
 $('before').addEventListener('pointerdown',e=>{$('before').setPointerCapture(e.pointerId);pk(true)});for(const n of['pointerup','pointercancel','blur'])$('before').addEventListener(n,()=>pk(false));
 $('before').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')pk(true)});$('before').addEventListener('keyup',()=>pk(false));
 const mode=v=>{fin=v;cut=.5;$('app').classList.toggle('fin',v);go();ui()};
 $('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
-$('reset').onclick=()=>{hist=[{k:'all',old:hist,pick:STEPS.liner.pick}];STEPS.liner.pick=0;IDS.forEach(replay);cur='found';eye=0;save();ui();mode(false);$('hint').textContent='メイクを落としました。「1つ戻す」で元に戻せます';$('hint').style.opacity=1};
+$('reset').onclick=()=>{hist=[{k:'all',old:hist,pick:STEPS.liner.pick}];STEPS.liner.pick=0;IDS.forEach(replay);cur='found';tool='';eye=0;save();ui();mode(false);$('hint').textContent='メイクを落としました。「1つ戻す」で元に戻せます';$('hint').style.opacity=1};
 
 const load=s=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=j;i.src=s});
 Promise.all([load(IMG.face),load(IMG.skin)]).then(([f,k])=>{base=f;regions(k);textures(k);
