@@ -2,6 +2,7 @@
 
 元の絵 design/viella/face_f_base.png は変えない。design/viella/face_f_bare.png を作る。
 消した所は、すぐ上のまぶたの色でうめて、目のきわに細い茶色の線だけ残す。
+眉は、元の毛の流れのまま別の絵（brow_f.png。白いほど濃い）に取り出し、下の肌をうめる。
 """
 from pathlib import Path
 import numpy as np
@@ -77,4 +78,39 @@ def bare(img):
 
 im = Image.open(ROOT / "design/viella/face_f_base.png").convert("RGB")
 flip = lambda i: i.transpose(Image.FLIP_LEFT_RIGHT)
-bare(flip(bare(flip(im)))).save(ROOT / "design/viella/face_f_bare.png")
+face = bare(flip(bare(flip(im))))
+
+BROW = (286, 466, 738, 530)  # makeup.html の BROW と同じ
+SHAPE = [(293,517),(293,505),(312,489),(335,479),(380,474),(430,476),(470,485),(486,512),(480,524),(440,518),(400,509),(350,504),(312,512)]
+
+
+def brows(img):
+    """眉を取り出す。戻り値は（眉のない顔、眉の濃さ、眉の色）"""
+    a = np.asarray(img).astype(float)
+    x0, y0, x1, y1 = BROW
+    c = a[y0:y1, x0:x1]
+    m = Image.new("L", (x1 - x0, y1 - y0))
+    for poly in (SHAPE, [(1024 - x, y) for x, y in SHAPE]):
+        ImageDraw.Draw(m).polygon([(x - x0, y - y0) for x, y in poly], fill=255)
+    area = np.asarray(m) > 0
+    lum = c @ [.299, .587, .114]
+    dark = Image.fromarray(((lum < 205) & area).astype("uint8") * 255).filter(ImageFilter.MaxFilter(7))
+    hole = (np.asarray(dark) > 0) & area
+    # まわりの肌の色を、なめらかに中へ広げる
+    bg = c.copy()
+    bg[hole] = c[~hole & area].mean(0)
+    for _ in range(1500):
+        q = np.pad(bg, ((1, 1), (1, 1), (0, 0)), "edge")
+        bg[hole] = ((q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4)[hole]
+    lb = bg @ [.299, .587, .114]
+    tone = c[hole & (lum < np.percentile(lum[hole], 6))].mean(0)
+    al = np.clip((lb - lum - 3) / (lb - tone @ [.299, .587, .114] - 3), 0, 1) * hole
+    out = a.copy()
+    out[y0:y1, x0:x1] = bg
+    return Image.fromarray(out.clip(0, 255).round().astype("uint8")), Image.fromarray((al * 255).astype("uint8")), tone
+
+
+face, hair, tone = brows(face)
+face.save(ROOT / "design/viella/face_f_bare.png")
+hair.save(ROOT / "design/viella/brow_f.png")
+print("眉の色 #%02x%02x%02x" % tuple(int(v) for v in tone))
