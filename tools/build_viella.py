@@ -1,6 +1,6 @@
 """Viella メイク試作のページを作る。
 
-元の絵（design/viella/face_f_base.png）は変えず、軽くした絵と「肌の範囲」の絵を
+すっぴんの目にした絵（design/viella/face_f_bare.png。tools/viella_bare_eyes.py で元の絵から作る）を軽くした絵と「肌の範囲」の絵を
 viella/makeup.html に埋め込んで 1つのページにする。
 使い方: python3 tools/build_viella.py 出力先.html
 """
@@ -21,7 +21,7 @@ def uri(im, fmt, mime, **kw):
     return f"data:{mime};base64," + base64.b64encode(b.getvalue()).decode()
 
 
-im = Image.open(ROOT / "design/viella/face_f_base.png").convert("RGB")
+im = Image.open(ROOT / "design/viella/face_f_bare.png").convert("RGB")
 a = np.asarray(im).astype(float)
 # 明るい所＝肌。髪・眉・目の線は暗いので外れる
 lum = a @ [0.299, 0.587, 0.114]

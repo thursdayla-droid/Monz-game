@@ -88,7 +88,8 @@ const IDS=Object.keys(STEPS);
 for(const id of IDS){const s=STEPS[id];Object.assign(s,{id,g:mk(),out:mk(),color:s.colors[0][0],size:100,gloss:0,dirty:true})}
 
 // 目と唇の形（左の目。右は AXIS で反転）
-const UP=[[306,569],[312,567],[330,557],[345,549],[360,541],[375,536.5],[392,534],[410,536],[425,541],[440,551],[450,565],[458,580]];
+// 目のきわ（目じり→目頭）
+const EDGE=[[334,562.5],[340,560.5],[350,554],[360,549],[372,545],[384,542.5],[396,542],[410,544],[423,549],[432,554.5],[440,561],[450,572],[457,580]];
 const LOW=[[330,569],[340,577],[352,585],[370,590],[395,592],[420,590],[440,586]];
 const OPEN=[[340,563],[350,555],[372,546],[395,543],[423,550],[440,562],[450,573],[457,580],[440,583],[420,585],[395,588],[370,587],[352,579],[342,570]];
 const LID=[[294,566],[304,536],[330,512],[372,503],[420,506],[458,518],[470,548],[466,584],[440,597],[395,603],[345,597],[312,582]];
@@ -142,20 +143,20 @@ function seg(s,it,i){const p=it.p;if(i===0){dab(s,it,p[0],p[1]);it.left=0;return
  for(;t<=d;t+=st)dab(s,it,ax+(bx-ax)*t/d,ay+(by-ay)*t/d);it.left=d-(t-st)}
 // ラインの形。from=描き始め（0が目頭）、mid・out=まん中と目じりの太さ、tip=はねの先、low=下まぶたの線 [始め,終わり,太さ]
 const LINES=[{n:'なし'},
- {n:'ナチュラル',from:.35,mid:1.6,out:2.6,tip:[304,561]},
- {n:'はね上げ',from:.15,mid:2.8,out:4.5,tip:[290,540]},
- {n:'たれ目',from:.3,mid:2.2,out:3.4,tip:[299,577],low:[0,.45,2]},
- {n:'切れ長',from:0,mid:2,out:3.2,tip:[284,557]},
- {n:'太め',from:.05,mid:5.5,out:6.2,tip:[295,551]},
- {n:'囲み',from:0,mid:3,out:3.8,tip:[303,560],low:[0,1,2]}];
+ {n:'ナチュラル',from:.35,mid:3,out:4,tip:[312,561]},
+ {n:'はね上げ',from:.15,mid:6,out:8.5,tip:[292,541]},
+ {n:'たれ目',from:.3,mid:5,out:6.5,tip:[302,577],low:[0,.45,2]},
+ {n:'切れ長',from:0,mid:4.4,out:6.2,tip:[285,556]},
+ {n:'太め',from:.05,mid:10.5,out:11.5,tip:[296,551]},
+ {n:'囲み',from:0,mid:6.5,out:7.5,tip:[306,560],low:[0,1,2]}];
 function smooth(p,n=10){const o=[];for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||c;for(let j=0;j<n;j++){const t=j/n;o.push([0,1].map(k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t)))}}o.push(p[p.length-1]);return o}
-const LASH=smooth([...UP.slice(3).reverse(),[326,559.5]]),UNDER=smooth(LOW);
+const LASH=smooth([...EDGE].reverse()),UNDER=smooth(LOW);
 const off=(c,i,h)=>{const a=c[Math.max(0,i-1)],b=c[Math.min(c.length-1,i+1)],d=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let nx=(b[1]-a[1])/d,ny=-(b[0]-a[0])/d;if(ny>0){nx=-nx;ny=-ny}return[c[i][0]+nx*h,c[i][1]+ny*h]};
 function drawLine(g,L,k,color){if(!L.tip)return;const n=LASH.length-1,s0=Math.round(L.from*n),top=[],bot=[];
- for(let i=s0;i<=n;i++){const u=i/n,q=(i-s0)/(n-s0),h=(u<.6?L.mid:L.mid+(L.out-L.mid)*(u-.6)/.4)*Math.min(1,Math.sqrt(q*2.2));top.push(off(LASH,i,h*k));bot.unshift(off(LASH,i,-3*Math.min(1,q*3)))}
- const e=top[top.length-1],t=L.tip,lo=[325,567];
+ for(let i=s0;i<=n;i++){const u=i/n,q=(i-s0)/(n-s0),h=(u<.6?L.mid:L.mid+(L.out-L.mid)*(u-.6)/.4)*Math.min(1,Math.sqrt(q*2.2));top.push(off(LASH,i,h*k));bot.unshift(off(LASH,i,-1.5))}
+ top.splice(-7);const e=top[top.length-1],f=top[top.length-7],fd=Math.hypot(e[0]-f[0],e[1]-f[1]),cl=(e[0]-L.tip[0])*.42,cx=e[0]+(e[0]-f[0])/fd*cl,cy=e[1]+(e[1]-f[1])/fd*cl,t=L.tip,lo=[331,567.5];
  for(const m of[0,1]){g.save();if(m){g.translate(AXIS*2,0);g.scale(-1,1)}g.fillStyle=color;g.beginPath();top.forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));
-  g.quadraticCurveTo(314,e[1]+(568-e[1])*.45,...t);g.quadraticCurveTo(314,567,...lo);bot.forEach(p=>g.lineTo(...p));g.closePath();g.fill();
+  g.quadraticCurveTo(cx,cy,...t);g.quadraticCurveTo(319,567,...lo);bot.forEach(p=>g.lineTo(...p));g.closePath();g.fill();
   if(L.low){const N=UNDER.length-1,[a,b,w]=L.low,A=Math.round(a*N),Z=Math.round(b*N),x=[],y=[];for(let i=A;i<=Z;i++){const q=(i-A)/(Z-A),h=w*k*Math.min(1,(1-q)*2.5+.15)/2;x.push(off(UNDER,i,h));y.unshift(off(UNDER,i,-h))}
    g.beginPath();g.moveTo(...lo);for(const p of[...x,...y])g.lineTo(...p);g.closePath();g.fill()}
   g.restore()}}
