@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 S = 8  # なめらかに塗るための倍率
-X0, Y0, X1, Y1 = 296, 515, 476, 600
+X0, Y0, X1, Y1 = 296, 505, 476, 600
 # 左の目（右は左右反転して同じ処理）。TOP＝元の線の上のふち、EDGE＝目のきわ
 TOP = [(300,566),(312,564),(320,560),(330,555),(345,547),(360,539),(375,534.5),(392,532),(410,534),(425,539),(440,549),(450,562),(460,579)]
 EDGE = [(336,565),(340,561.5),(350,554.5),(360,549.5),(372,545.5),(384,543),(396,542.5),(410,544.5),(423,549.5),(432,555),(440,561.5),(450,572.5),(457,580)]
@@ -38,11 +38,18 @@ def small(im, blur):
     return np.asarray(im).astype(float)[..., None] / 255
 
 
-def bare(img):
+# 男性の目
+TOP_M = [(306,545),(322,542),(332,538),(342,532),(355,526.5),(370,522.5),(392,520),(410,521.5),(425,526.5),(440,537),(450,548),(460,560)]
+EDGE_M = [(340,544),(346,541),(356,535.5),(366,532),(378,530),(398,529),(412,530.5),(422,533),(432,538),(442,545),(450,553),(457,560)]
+
+
+def bare(img, TOP=TOP, EDGE=EDGE, low_y=573.0):
+    e0 = EDGE[0][0]
+    b = low_y - 573  # 目の高さの差
     a = np.asarray(img).astype(float)
     crop = a[Y0:Y1, X0:X1].copy()
     xs = np.arange(X0, X1)
-    top = curve(TOP, np.clip(xs, 300, 460))
+    top = curve(TOP, np.clip(xs, TOP[0][0], 460))
     # 線のすぐ上と、目じりではすぐ下の肌の色
     pick = lambda ys: np.array([a[int(round(y)) - 1:int(round(y)) + 2, x].mean(0) for x, y in zip(xs, ys)])
     k = np.hanning(17); k /= k.sum()
@@ -52,21 +59,21 @@ def bare(img):
         c = a[int(y) - 14:int(y), x]
         return c[np.argsort(c.sum(1))[-4:]].mean(0)
     up = flat(np.array([bright(x, y) for x, y in zip(xs, top)]))
-    low = flat(pick(np.full(len(xs), 573.0)))
+    low = flat(pick(np.full(len(xs), low_y)))
     yy = np.arange(Y0, Y1)[:, None]
     t = np.clip((yy - top[None]) / 10, 0, 1)[..., None]
-    side = np.clip((342 - xs) / 10, 0, 1)[None, :, None]
+    side = np.clip((e0 + 6 - xs) / 10, 0, 1)[None, :, None]
     fill = up[None] * (1 - t * side) + low[None] * t * side
     fill = fill * (1 - .05 * t * (1 - side))  # 目のきわは少しだけ暗く
     # 消す範囲：元の線の上のふち〜目のきわ
-    ex = np.linspace(336, 457, 200)
-    tx = np.linspace(300, 460, 240)
-    band = [(x, y - .8 - 3 * np.exp(-((x - 344) / 16) ** 2)) for x, y in zip(tx, curve(TOP, tx))] + [(460, 582)] + \
-           [(x, y) for x, y in zip(ex, curve(EDGE, ex))][::-1] + [(330, 568.5), (318, 570.5), (300, 570)]
+    ex = np.linspace(e0, 457, 200)
+    tx = np.linspace(TOP[0][0], 460, 240)
+    band = [(x, y - .8 - 3 * np.exp(-((x - 344) / 16) ** 2)) for x, y in zip(tx, curve(TOP, tx))] + [(460, 582 + b)] + \
+           [(x, y) for x, y in zip(ex, curve(EDGE, ex))][::-1] + [(e0 - 6, 568.5 + b), (e0 - 18, 570.5 + b), (TOP[0][0], 570 + b)]
     m = small(mask(band), .5)
     crop = crop * (1 - m) + fill * m
     # 目のきわの細い線
-    u = (ex - 336) / 121
+    u = (ex - e0) / (457 - e0)
     w = 3.0 * np.minimum(1, np.minimum(u * 5 + .25, (1 - u) * 4 + .3))
     y = curve(EDGE, ex)
     line = [(p, q - r) for p, q, r in zip(ex, y, w)] + [(p, q + .6) for p, q in zip(ex, y)][::-1]
@@ -76,15 +83,16 @@ def bare(img):
     return Image.fromarray(a.clip(0, 255).round().astype("uint8"))
 
 
-im = Image.open(ROOT / "design/viella/face_f_base.png").convert("RGB")
 flip = lambda i: i.transpose(Image.FLIP_LEFT_RIGHT)
-face = bare(flip(bare(flip(im))))
-
 BROW = (286, 466, 738, 530)  # makeup.html の BROW と同じ
 SHAPE = [(293,517),(293,505),(312,489),(335,479),(380,474),(430,476),(470,485),(486,512),(480,524),(440,518),(400,509),(350,504),(312,512)]
 
 
-def brows(img):
+BROW_M = (286, 460, 738, 524)
+SHAPE_M = [(298,503),(299,490),(318,477),(345,466),(395,471),(445,478),(470,484),(487,510),(481,521),(440,514),(400,505.5),(350,499),(312,502)]
+
+
+def brows(img, BROW=BROW, SHAPE=SHAPE):
     """眉を取り出す。戻り値は（眉のない顔、眉の濃さ、眉の色）"""
     a = np.asarray(img).astype(float)
     x0, y0, x1, y1 = BROW
@@ -110,7 +118,11 @@ def brows(img):
     return Image.fromarray(out.clip(0, 255).round().astype("uint8")), Image.fromarray((al * 255).astype("uint8")), tone
 
 
-face, hair, tone = brows(face)
-face.save(ROOT / "design/viella/face_f_bare.png")
-hair.save(ROOT / "design/viella/brow_f.png")
-print("眉の色 #%02x%02x%02x" % tuple(int(v) for v in tone))
+if __name__ == "__main__":
+    for g, eye, brow in (("f", {}, {}), ("m", dict(TOP=TOP_M, EDGE=EDGE_M, low_y=551.0), dict(BROW=BROW_M, SHAPE=SHAPE_M))):
+        im = Image.open(ROOT / f"design/viella/face_{g}_base.png").convert("RGB")
+        face = bare(flip(bare(flip(im), **eye)), **eye)
+        face, hair, tone = brows(face, **brow)
+        face.save(ROOT / f"design/viella/face_{g}_bare.png")
+        hair.save(ROOT / f"design/viella/brow_{g}.png")
+        print(g, "眉の色 #%02x%02x%02x" % tuple(int(v) for v in tone))

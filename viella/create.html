@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>Viella キャラクター作成</title>
+<meta name="claude:search" content="縦画面のキャラクター作成ゲームの試作。女性か男性を選び、輪郭、肌、目、眉、鼻、口、髪の形と色を変えて、大人っぽいイラストの顔を作る。くすみピンク、シャンパンゴールド、黒の画面。Character creator, avatar maker, face customization.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Italiana&display=swap">
+<style>
+:root{color-scheme:dark;--black:#171214;--line:#4a3d3b;--gold:#dcc29a;--pink:#d9a9ae;--ink:#f6ebe6;--dim:#bfaaa5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--black);overscroll-behavior:none}
+body{color:var(--ink);font:15px/1.4 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{position:relative;height:100%;max-width:max(360px,66vh);margin:auto;overflow:hidden;background:#ebd0d6}
+#face{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:8px 16px 22px;color:#2a1c1f;background:linear-gradient(#ebd0d6 45%,#ebd0d600);pointer-events:none}
+header button{pointer-events:auto}
+h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
+#done{background:var(--black);color:var(--gold);padding:0 22px;border-radius:22px}
+#panel,#end{position:absolute;inset:auto 0 0;background:var(--black);border-top:1px solid var(--gold);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#tabs{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+#tabs button{font-size:14px;color:var(--dim);border-bottom:2px solid transparent;margin-bottom:-1px}
+#tabs [aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#shapes{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0;scrollbar-width:none}#shapes::-webkit-scrollbar{display:none}#shapes:empty{display:none}
+#shapes button{flex:none;width:86px;font-size:13px;color:var(--dim)}#shapes canvas{display:block;width:86px;border-radius:8px;border:2px solid var(--line);margin-bottom:3px}
+#shapes [aria-pressed=true]{color:var(--gold)}#shapes [aria-pressed=true] canvas{border-color:var(--gold)}
+#colors{display:grid;padding:8px 14px 0}#colors:empty{display:none}
+#colors button{display:grid;place-items:center}
+#colors i{display:block;width:32px;height:32px;border-radius:50%;background:linear-gradient(145deg,#fff5,#fff0 45%,#0002),var(--c);box-shadow:0 0 0 1px #0008,0 0 0 2px var(--line)}
+#colors [aria-pressed=true] i{box-shadow:0 0 0 2px var(--black),0 0 0 4px var(--gold)}
+#cname{padding:4px 16px 0;font-size:14px}#cname:empty{display:none}
+#sl{display:grid;gap:0 18px;padding:0 16px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#sl label{font-size:13px;color:var(--dim);padding-top:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:36px;margin:0;background:linear-gradient(var(--line),var(--line)) center/100% 3px no-repeat;touch-action:none}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--gold)}
+input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--gold)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 14px 0}
+.row button{border:1px solid var(--line);border-radius:22px;font-size:14px}.row button:disabled{opacity:.4}
+#end{display:none;padding:14px 14px max(18px,env(safe-area-inset-bottom));text-align:center}
+#end p{margin:0 0 8px}#end .row{grid-template-columns:1fr 1fr;padding:0}#end button{border-color:var(--gold);color:var(--gold)}#end #back{background:var(--gold);color:var(--black)}
+.fin #panel,.fin #done{visibility:hidden}.fin #end{display:block}
+#start{position:absolute;inset:0;display:grid;grid-template:1fr auto/1fr 1fr;background:var(--black)}
+#start[hidden]{display:none}
+#start button{position:relative;overflow:hidden;background:#ebd0d6}#start button+button{border-left:1px solid var(--gold)}
+#start canvas{position:absolute;inset:0;width:100%;height:100%}
+#start b{position:absolute;inset:auto 0 0;padding:44px 0 16px;font-weight:400;font-size:20px;background:linear-gradient(#17121400,#171214)}
+#start div{grid-column:1/3;text-align:center;padding:14px 16px max(26px,env(safe-area-inset-bottom));border-top:1px solid var(--gold)}
+#start h2{font:400 46px/1.1 Italiana,"Times New Roman",serif;margin:0;color:var(--gold)}#start p{margin:6px 0 0}
+</style></head><body>
+<main id="app">
+<canvas id="face" role="img" aria-label="作っているキャラクターの顔"></canvas>
+<header><h1>Viella</h1><button id="done">完成</button></header>
+<section id="panel"><nav id="tabs"></nav><div id="shapes"></div><div id="colors"></div><div id="cname"></div><div id="sl"></div>
+<div class="row"><button id="undo">1つ戻す</button><button id="rand">おまかせ</button><button id="orig">もとに戻す</button></div></section>
+<section id="end"><p>この人で始めますか？</p><div class="row"><button id="again">性別を選び直す</button><button id="back">もう少し直す</button></div></section>
+<section id="start"><button data-g="f"><canvas></canvas><b>女性</b></button><button data-g="m"><canvas></canvas><b>男性</b></button><div><h2>Viella</h2><p id="msg">読みこんでいます…</p></div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),SRC=%%SRC%%;
+const PW=1024,PH=1536,AX=512;
+// 性別ごとの、顔のパーツの場所（絵の座標）
+const G={f:{eye:[386,563],mouth:[514,804],lip:80,brow:[286,466],bx:[298,312,330,350,380,410,440,462,478],bc:[511,503,496,491.5,491,494,499,503.5,507],tone:'#6e493e',hairs:['up','long']},
+ m:{eye:[390,543],mouth:[514,798],lip:88,brow:[286,460],bx:[302,318,340,360,390,420,445,465,480],bc:[498,489,483.5,484,488.5,494,498,502,508],tone:'#603f34',hairs:['up']}};
+const HAIR={up:'まとめ髪',long:'ロング'};
+// 形の数字【仮】。輪郭：ch頬 jawえら（px）chinあご（px） 目：sx sy 倍率 rot目じりの上げ（度） 鼻・口も同じ
+const SHAPE={
+ line:[{n:'もとの形'},{n:'丸顔',ch:9,jaw:15,chin:-13},{n:'面長',ch:-5,jaw:-3,chin:17},{n:'ほっそり',ch:-9,jaw:-13,chin:3},{n:'ベース型',ch:2,jaw:17,chin:-2},{n:'逆三角',ch:6,jaw:-15,chin:2}],
+ eye:[{n:'もとの目'},{n:'ぱっちり',sx:1.05,sy:1.18},{n:'切れ長',sx:1.12,sy:.85,rot:3},{n:'つり目',rot:7},{n:'たれ目',rot:-7},{n:'まんまる',sx:.95,sy:1.22},{n:'すずしげ',sx:1.02,sy:.8}],
+ brow:[{n:'もとの眉'},{n:'平行',d:[-7,-2,2.5,5.5,5.5,3.5,.5,-2,-4],t:1.1},{n:'アーチ',d:[3,0,-4,-6,-6.5,-4,-1,.5,1],t:.95},{n:'上がり',d:[-16,-12,-8.5,-5,-1,2.5,4,4.5,4],t:.95},{n:'たれ',d:[10,8,6.5,4.5,1,-2.5,-5,-6.5,-7]},{n:'太め',d:[-3,-1.5,.5,2,2,1,-.5,-2,-3],t:1.45},{n:'細め',d:[0,-1,-2.5,-3,-3,-2,-1,-.5,-.5],t:.6},{n:'短め',d:[-7,-3,1,4,4.5,3,.5,-1.5,-3],t:1.15,cut:24}],
+ nose:[{n:'もとの鼻'},{n:'小さめ',sx:.84,sy:.92},{n:'すっと',sx:.8,sy:1.07},{n:'丸め',sx:1.14,sy:.93},{n:'しっかり',sx:1.2,sy:1.06},{n:'短め',sx:.95,sy:.95,dy:-9}],
+ mouth:[{n:'もとの口'},{n:'小さめ',sx:.83,sy:.95},{n:'ふっくら',sy:1.28},{n:'うすめ',sx:1.02,sy:.74},{n:'ワイド',sx:1.15},{n:'ほほえみ',sx:1.05,up:6}]};
+const COL={
+ skin:[['','もとの肌','#fad6c3'],['#ffeae1','色白'],['#fcd2c6','ピンク系'],['#f0cba9','ベージュ'],['#e0b48c','健康的'],['#cb946c','小麦'],['#a87251','褐色'],['#805540','ダーク']],
+ hair:[['','こげ茶','#4f3732'],['#2a2528','黒'],['#7d4c36','栗色'],['#a0714f','ライトブラウン'],['#c4a382','ミルクティー'],['#dfba76','ゴールド'],['#8f8b8d','アッシュ'],['#d5d2d6','シルバー'],['#d48fa0','ピンク'],['#96333a','赤'],['#3d5180','青'],['#74528a','紫']],
+ iris:[['','ブラウン','#7d5138'],['#3b2b28','黒茶'],['#a57c48','ヘーゼル'],['#8f949c','グレー'],['#5f8bbd','ブルー'],['#6d9468','グリーン'],['#8a6eac','バイオレット'],['#b06d6e','ピンクブラウン']],
+ brow:[['','もとの色','#6e493e'],['#33241d','ブラック'],['#4a322b','ダークブラウン'],['#94664c','ライトブラウン'],['#b08455','キャメル'],['#8a7566','アッシュグレー'],['#8a5a5c','ピンクブラウン'],['#8c4a35','カッパー']]};
+// 工程。sl：[名前, 項目, −の幅, ＋の幅]
+const TABS={line:{n:'輪郭',view:[512,650,560,640],box:[262,560,500,420],sl:[['顔の幅','w',12,12],['あごの長さ','c',16,16]]},
+ skin:{n:'肌',view:[512,600,700,860],col:'skin'},
+ eye:{n:'目',view:[512,545,470,230],box:[288,490,200,120],col:'iris',sl:[['大きさ','s',.14,.14],['間隔','g',9,9],['高さ','y',10,10]]},
+ brow:{n:'眉',view:[512,520,470,220],box:[284,446,206,124],col:'brow',sl:[['太さ','t',.4,.4],['間隔','g',9,9],['高さ','y',9,9]]},
+ nose:{n:'鼻',view:[512,665,330,280],box:[414,600,200,150],sl:[['幅','w',.2,.2],['長さ','y',12,12]]},
+ mouth:{n:'口',view:[512,800,330,220],box:[409,745,210,120],sl:[['大きさ','s',.16,.16],['厚み','h',.3,.3],['高さ','y',10,10]]},
+ hair:{n:'髪',view:[512,400,1000,720],box:[132,40,760,760],col:'hair'}};
+const fresh=()=>({hair:'up',line:0,eye:0,brow:0,nose:0,mouth:0,c:{skin:'',hair:'',iris:'',brow:''},v:{}});
+const KEY='viella:create-1';let all={f:fresh(),m:fresh()},gen='f',cur='line',hist=[],fin=false;
+const S=()=>all[gen],val=(s,t,k)=>{const d=TABS[t].sl.find(a=>a[1]===k),v=s.v[t+k]||0;return v<0?v*d[2]:v*d[3]};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({all,gen}))}catch(e){}};
+
+const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const pix={};// 読みこんだ絵の画素
+
+// 色を変える
+function tone(kind,hex,r,g,b){const l=r*.299+g*.587+b*.114,c=rgb(hex);if(kind==='skin'){const f=[250,214,195];return[r*c[0]/f[0],g*c[1]/f[1],b*c[2]/f[2]]}
+ const t=l/(kind==='hair'?78:88),d=Math.pow(Math.min(t,1),kind==='hair'?.75:.9),w=t>1?Math.min(.45,(t-1)*.4):0;const e=kind==='hair'?[.8,1.05,1.12]:[1,1,1];return c.map((v,i)=>v*d**e[i]*(1-w)+255*w)}
+const cache={};
+function colored(g,s){const n=g+'_'+s.hair,key=n+s.c.skin+s.c.hair+s.c.iris;if(cache[g]?.key===key)return cache[g];
+ const a=pix[n],m=pix[n+'_mask'],o=new Uint8ClampedArray(a),ks=[['hair',s.c.hair],['skin',s.c.skin],['iris',s.c.iris]].map((k,i)=>[...k,i]).filter(k=>k[1]);
+ if(ks.length)for(let i=0;i<a.length;i+=4)for(const [k,h,j]of ks){const w=m[i+j]/255;if(w>.01){const c=tone(k,h,a[i],a[i+1],a[i+2]);for(let q=0;q<3;q++)o[i+q]+=(c[q]-a[i+q])*w}}
+ let bangs=null;const q=pix[n+'_bangs'];
+ if(q){bangs=cvs(550,370);const im=bangs.createImageData(550,370),d=im.data;d.set(q);if(s.c.hair)for(let i=0;i<d.length;i+=4)if(d[i+3]){const c=tone('hair',s.c.hair,d[i],d[i+1],d[i+2]);d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2]}bangs.putImageData(im,0,0)}
+ return cache[g]={key,px:o,bangs}}
+
+// 顔の形を変える：出す場所 (x,y) の色を、もとの絵のどこから取るか
+const HW=[[560,238],[620,234],[700,222],[780,185],[840,150],[900,88],[935,40],[1000,60]];
+const half=y=>{if(y<=HW[0][0])return HW[0][1];for(let i=1;i<HW.length;i++)if(y<HW[i][0]){const[a,b]=HW[i-1],[c,d]=HW[i];return b+(d-b)*(y-a)/(c-a)}return 60};
+const bell=(y,c,w)=>Math.exp(-(((y-c)/w)**2));
+function field(g,s){const P=G[g],L=SHAPE.line[s.line],E=SHAPE.eye[s.eye],N=SHAPE.nose[s.nose],M=SHAPE.mouth[s.mouth];
+ const w=val(s,'line','w'),ch=(L.ch||0)+w,jaw=(L.jaw||0)+w,chin=(L.chin||0)+val(s,'line','c');
+ const es=1+val(s,'eye','s'),ex=(E.sx||1)*es,ey=(E.sy||1)*es,er=(E.rot||0)*Math.PI/180,ec=Math.cos(er),en=Math.sin(er),eg=val(s,'eye','g'),eh=-val(s,'eye','y');
+ const nx=(N.sx||1)+val(s,'nose','w'),ny=N.sy||1,nd=(N.dy||0)+val(s,'nose','y');
+ const ms=1+val(s,'mouth','s'),mx=(M.sx||1)*ms,my=((M.sy||1)+val(s,'mouth','h'))*ms,md=-val(s,'mouth','y'),mu=M.up||0;
+ return(x,y,o)=>{let dx=0,dy=0;const u=x-AX,au=Math.abs(u),sg=u<0?-1:1;
+  if(y>520&&y<1060){const h=half(y),r=au/h,n=1.9-.62*ss(740,800,y),p=ss(.3,1,r)*(1-ss(1.02,n,r)),k=ch*bell(y,680,95)+jaw*bell(y,835,62);dx-=sg*k*p; // 首の線は動かさない
+   if(chin&&y>790)dy-=chin*ss(790,905,y)*(1-ss(940,1060,y))*bell(au,0,170)}
+  {const cx=AX-P.eye[0]+eg,a=-(au-cx),b=y-P.eye[1]-eh,r=Math.hypot(a/80,b/46),w=1-ss(1,1.5,r);// a：目頭側が＋
+   if(w>0){const p=(a*ec+b*en)/ex,q=(-a*en+b*ec)/ey,sx=AX-P.eye[0]-p;dx+=w*sg*(sx-au);dy+=w*(P.eye[1]+q-y)}}
+  {const a=x-514,b=y-690-nd,w=1-ss(1,1.65,Math.hypot(a/50,b/62));if(w>0){dx+=w*(a/nx-a);dy+=w*(690+b/ny-y)}}
+  {const a=x-P.mouth[0],b=y-P.mouth[1]-md,w=1-ss(1,1.5,Math.hypot(a/(P.lip+8),b/40));if(w>0){dx+=w*(a/mx-a);dy+=w*(P.mouth[1]+b/my+mu*Math.min(1.2,(a/P.lip)**2)-y)}}
+  o[0]=x+dx;o[1]=y+dy}}
+function sample(px,x,y,d,j){const xi=Math.max(0,Math.min(PW-2,Math.floor(x))),yi=Math.max(0,Math.min(PH-2,Math.floor(y))),fx=x-xi,fy=y-yi,i=(yi*PW+xi)*4,a=(1-fx)*(1-fy),b=fx*(1-fy),c=(1-fx)*fy,e=fx*fy;for(let q=0;q<3;q++)d[j+q]=px[i+q]*a+px[i+4+q]*b+px[i+PW*4+q]*c+px[i+PW*4+4+q]*e;d[j+3]=255}
+
+// 眉（元の毛の流れを曲げる）
+function curve(X,c){const o=[],x0=X[0]-12,s=j=>{const a=Math.max(0,j-1),b=Math.min(8,j+1);return(c[b]-c[a])/(X[b]-X[a])};for(let x=x0;x<=X[8]+10;x+=.5){let i=0;while(i<7&&x>X[i+1])i++;const h=X[i+1]-X[i],t=(x-X[i])/h;o.push(t<0?c[0]+s(0)*(x-X[0]):t>1?c[8]+s(8)*(x-X[8]):(2*t**3-3*t*t+1)*c[i]+(t**3-2*t*t+t)*h*s(i)+(3*t*t-2*t**3)*c[i+1]+(t**3-t*t)*h*s(i+1))}return o}
+function brow(g,q,s,K=2){const P=G[g],B=SHAPE.brow[s.brow],X=P.bx,A=pix[g+'_brow'],[ox,oy]=P.brow,sw=452,sh=64,W=480,H=120,x1=272,top=434,o=cvs(W*K,H*K),im=o.createImageData(W*K,H*K),d=im.data;
+ const c0=curve(X,P.bc),c1=curve(X,P.bc.map((v,i)=>v+(B.d?B.d[i]:0))),t=(B.t||1)*(1+val(s,'brow','t')),gp=val(s,'brow','g'),up=-val(s,'brow','y'),x0=X[0]-12,sc=(X[8]-X[0])/(X[8]-X[0]-(B.cut||0)),v=rgb(s.c.brow||P.tone);
+ for(let i=0;i<W*K;i++){const x=x1+i/K,R=x>AX,m=(R?AX*2-x:x)+gp,sx=X[8]+(m-X[8])*sc,n=Math.round((sx-x0)*2);if(n<0||n>=c0.length||(R?x<AX+1:x>AX-1))continue;const rx=(R?AX*2-sx:sx)-ox,xi=Math.floor(rx),fx=rx-xi;if(xi<0||xi>=sw-1)continue;
+  for(let j=0;j<H*K;j++){const ry=c0[n]+(top+j/K-up-c1[n])/t-oy,yi=Math.floor(ry);if(yi<0||yi>=sh-1)continue;const fy=ry-yi,k=(yi*sw+xi)*4+3,a=(A[k]*(1-fx)+A[k+4]*fx)*(1-fy)+(A[k+sw*4]*(1-fx)+A[k+sw*4+4]*fx)*fy;if(a>0){const e=(j*W*K+i)*4;d[e]=v[0];d[e+1]=v[1];d[e+2]=v[2];d[e+3]=a}}}
+ o.putImageData(im,0,0);q.imageSmoothingQuality='high';q.drawImage(o.canvas,x1,top,W,H)}
+
+// 全体を1枚にする
+const RX=192,RY=440,RW=640,RH=624;
+function compose(q,g,s){const C=colored(g,s),im=new ImageData(C.px,PW,PH);q.putImageData(im,0,0);
+ const f=field(g,s),st=8,gw=RW/st+1,gh=RH/st+1,M=new Float32Array(gw*gh*2),o=[0,0];for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const x=RX+i*st,y=RY+j*st;f(x,y,o);M[(j*gw+i)*2]=o[0]-x;M[(j*gw+i)*2+1]=o[1]-y}
+ const r=q.createImageData(RW,RH),d=r.data;
+ for(let y=0;y<RH;y++){const gy=y/st|0,b=y/st-gy;for(let x=0;x<RW;x++){const gx=x/st|0,a=x/st-gx,k=(gy*gw+gx)*2,n=k+gw*2,w0=(1-a)*(1-b),w1=a*(1-b),w2=(1-a)*b,w3=a*b;
+  const dx=M[k]*w0+M[k+2]*w1+M[n]*w2+M[n+2]*w3,dy=M[k+1]*w0+M[k+3]*w1+M[n+1]*w2+M[n+3]*w3,j=(y*RW+x)*4;
+  if(dx===0&&dy===0){const i=((RY+y)*PW+RX+x)*4;d[j]=C.px[i];d[j+1]=C.px[i+1];d[j+2]=C.px[i+2];d[j+3]=255}else sample(C.px,RX+x+dx,RY+y+dy,d,j)}}
+ q.putImageData(r,RX,RY);brow(g,q,s);if(C.bangs)q.drawImage(C.bangs.canvas,240,270)}
+
+const full=cvs(PW,PH),cv=$('face'),g=cv.getContext('2d');let vw,vh,dpr,view=null,goal=null,need=true,dirty=true;
+const freeH=()=>vh-(fin?$('end'):$('panel')).offsetHeight;
+function target(){const v=fin?[512,740,900,1430]:TABS[cur].view,top=fin?40:52,h=freeH()-top,s=Math.max(vw/PW,Math.min(vw/v[2],h/v[3])),hw=vw/2/s;return{s,x:Math.max(hw,Math.min(PW-hw,v[0])),y:v[1]+(vh/2-top-h/2)/s}}
+function go(now){goal=target();if(now||!view||matchMedia('(prefers-reduced-motion:reduce)').matches){view=goal;goal=null}need=true}
+function size(){dpr=Math.min(3,devicePixelRatio||1);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;go(true);portraits()}
+function paint(){requestAnimationFrame(paint);if(!$('start').hidden)return;
+ if(goal){for(const k of['x','y','s'])view[k]+=(goal[k]-view[k])*.2;if(Math.abs(goal.s-view.s)<.002&&Math.hypot(goal.x-view.x,goal.y-view.y)<.3){view=goal;goal=null}need=true}
+ if(dirty){compose(full,gen,S());dirty=false;need=true}
+ if(!need)return;need=false;const s=view.s*dpr;g.setTransform(1,0,0,1,0,0);g.fillStyle='#ebd0d6';g.fillRect(0,0,cv.width,cv.height);g.setTransform(s,0,0,s,cv.width/2-view.x*s,cv.height/2-view.y*s);g.imageSmoothingQuality='high';
+ g.drawImage(full.canvas,0,0,PW,2,0,-400,PW,402);g.drawImage(full.canvas,0,0)}
+
+const tmp=cvs(PW,PH);
+function portraits(){if($('start').hidden||!pix.f_brow)return;for(const b of $('start').querySelectorAll('button')){const c=b.firstChild,k=b.dataset.g;c.width=c.clientWidth*dpr;c.height=c.clientHeight*dpr;compose(tmp,k,all[k]);const h=Math.min(1440,620*c.height/c.width),w=h*c.width/c.height;c.getContext('2d').drawImage(tmp.canvas,512-w/2,h>1300?0:30,w,h,0,0,c.width,c.height)}}
+
+// 画面
+const on=b=>`aria-pressed="${!!b}"`;
+function options(){return cur==='hair'?G[gen].hairs.map(h=>[h,HAIR[h]]):SHAPE[cur]?SHAPE[cur].map((o,i)=>[i,o.n]):[]}
+function thumbs(){const [x,y,w,h]=TABS[cur].box||[],s=S();$('shapes').querySelectorAll('button').forEach((b,i)=>{const c=b.firstChild.getContext('2d'),v=options()[i][0],t={...s,[cur]:v};b.setAttribute('aria-pressed',s[cur]===v);
+  const W=c.canvas.width,H=c.canvas.height,z=W/w;
+  if(cur==='hair'){compose(tmp,gen,t);c.imageSmoothingQuality='high';c.drawImage(tmp.canvas,x,y,w,h,0,0,W,H);return}
+  const C=colored(gen,t),f=field(gen,t),im=c.createImageData(W,H),o=[0,0];for(let j=0;j<H;j++)for(let k=0;k<W;k++){f(x+(k+.5)/z,y+(j+.5)/z,o);sample(C.px,o[0],o[1],im.data,(j*W+k)*4)}
+  c.setTransform(1,0,0,1,0,0);c.putImageData(im,0,0);c.setTransform(z,0,0,z,-x*z,-y*z);brow(gen,c,t,1);if(C.bangs)c.drawImage(C.bangs.canvas,240,270)})}
+let shown='';
+function ui(){const T=TABS[cur],s=S(),k=T.col;
+ $('tabs').innerHTML=Object.keys(TABS).map(t=>`<button data-t="${t}" ${on(t===cur)}>${TABS[t].n}</button>`).join('');
+ if(shown!==gen+cur){shown=gen+cur;const b=T.box,h=b?Math.round(172*b[3]/b[2]):0;$('shapes').innerHTML=options().map(([v,n])=>`<button data-v="${v}"><canvas width="172" height="${h}"></canvas>${n}</button>`).join('');$('shapes').scrollLeft=0;
+  $('sl').innerHTML=(T.sl||[]).map(a=>`<label>${a[0]}<input id="s-${a[1]}" data-k="${a[1]}" type="range" min="-100" max="100"></label>`).join('')}
+ $('colors').style.gridTemplateColumns=`repeat(${k==='hair'?6:8},1fr)`;$('colors').innerHTML=k?COL[k].map(([c,n,d],i)=>`<button data-c="${i}" aria-label="${n}" ${on(s.c[k]===c)}><i style="--c:${d||c}"></i></button>`).join(''):'';
+ $('cname').textContent=k?COL[k].find(c=>c[0]===s.c[k])[1]:'';
+ for(const i of $('sl').querySelectorAll('input'))i.value=Math.round((s.v[cur+i.dataset.k]||0)*100);
+ $('undo').disabled=!hist.length;thumbs()}
+const push=()=>{hist.push(JSON.stringify(S()));if(hist.length>80)hist.shift()},done=()=>{dirty=true;save();ui()};
+const tap=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)f(b.dataset)});
+tap('tabs',d=>{cur=d.t;ui();go()});
+tap('shapes',d=>{const v=cur==='hair'?d.v:+d.v;if(S()[cur]===v)return;push();S()[cur]=v;done()});
+tap('colors',d=>{const k=TABS[cur].col,c=COL[k][d.c][0];if(S().c[k]===c)return;push();S().c[k]=c;done()});
+let drag=false;
+$('sl').addEventListener('input',e=>{if(!drag){push();drag=true}S().v[cur+e.target.dataset.k]=Math.abs(e.target.value)<6?0:e.target.value/100;dirty=true});
+$('sl').addEventListener('change',()=>{drag=false;done()});
+$('undo').onclick=()=>{if(hist.length){all[gen]=JSON.parse(hist.pop());done()}};
+$('orig').onclick=()=>{push();all[gen]=fresh();done()};
+$('rand').onclick=()=>{push();const r=n=>Math.random()*n|0,s=S();for(const k of Object.keys(SHAPE))s[k]=r(SHAPE[k].length);s.hair=G[gen].hairs[r(G[gen].hairs.length)];s.v={};
+ for(const t in TABS)for(const a of TABS[t].sl||[])s.v[t+a[1]]=Math.round((Math.random()+Math.random()-1)*60)/100;
+ s.c={skin:COL.skin[r(6)][0],hair:COL.hair[r(Math.random()<.85?6:12)][0],iris:COL.iris[r(Math.random()<.8?3:8)][0],brow:COL.brow[r(4)][0]};done()};
+const mode=v=>{fin=v;$('app').classList.toggle('fin',v);go()};
+$('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
+$('again').onclick=()=>{mode(false);$('start').hidden=false;portraits()};
+$('start').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!pix.f_brow)return;gen=b.dataset.g;hist=[];cur='line';$('start').hidden=true;save();dirty=true;ui();view=null;go(true)});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
+
+Promise.all(Object.entries(SRC).map(([k,u])=>new Promise((r,j)=>{const i=new Image;i.onload=()=>{const c=cvs(i.width,i.height);c.drawImage(i,0,0);pix[k]=c.getImageData(0,0,i.width,i.height).data;r()};i.onerror=j;i.src=u}))).then(()=>{
+ try{const d=JSON.parse(localStorage.getItem(KEY));if(d)for(const k of['f','m'])all[k]={...fresh(),...d.all[k]}}catch(e){}
+ $('msg').textContent='どちらで始めますか？';const ro=new ResizeObserver(size);ro.observe(cv);size();paint()}).catch(()=>{$('msg').textContent='絵を読みこめませんでした。開き直してください'});
+}
+</script></body></html>
