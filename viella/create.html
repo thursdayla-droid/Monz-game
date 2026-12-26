@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
-<title>Viella キャラクター作成</title>
-<meta name="claude:search" content="縦画面のキャラクター作成ゲームの試作。女性か男性を選び、輪郭、肌、目、眉、鼻、口、髪の形と色を変えて、大人っぽいイラストの顔を作る。くすみピンク、シャンパンゴールド、黒の画面。Character creator, avatar maker, face customization.">
+<title>Viella キャラクター作成とメイク</title>
+<meta name="claude:search" content="縦画面のキャラクター作成ゲームの試作。女性か男性を選び、輪郭、肌、目、眉、鼻、口、髪の形と色を変えて、大人っぽいイラストの顔を作り、そのままメイクする。くすみピンク、シャンパンゴールド、黒の画面。Character creator, avatar maker, makeup game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Italiana&display=swap">
 <style>
@@ -37,7 +37,8 @@ input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;backgr
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 14px 0}
 .row button{border:1px solid var(--line);border-radius:22px;font-size:14px}.row button:disabled{opacity:.4}
 #end{display:none;padding:14px 14px max(18px,env(safe-area-inset-bottom));text-align:center}
-#end p{margin:0 0 8px}#end .row{grid-template-columns:1fr 1fr;padding:0}#end button{border-color:var(--gold);color:var(--gold)}#end #back{background:var(--gold);color:var(--black)}
+#end p{margin:0 0 8px}#end .row{grid-template-columns:1fr 1fr 1fr;padding:0}#end button{border-color:var(--gold);color:var(--gold)}#end #make{background:var(--gold);color:var(--black)}
+.mkhost{position:fixed;inset:0;z-index:5;background:var(--black)}
 .fin #panel,.fin #done{visibility:hidden}.fin #end{display:block}
 #start{position:absolute;inset:0;display:grid;grid-template:1fr auto/1fr 1fr;background:var(--black)}
 #start[hidden]{display:none}
@@ -52,9 +53,10 @@ input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;backgr
 <header><h1>Viella</h1><button id="done">完成</button></header>
 <section id="panel"><nav id="tabs"></nav><div id="shapes"></div><div id="colors"></div><div id="cname"></div><div id="sl"></div>
 <div class="row"><button id="undo">1つ戻す</button><button id="rand">おまかせ</button><button id="orig">もとに戻す</button></div></section>
-<section id="end"><p>この人で始めますか？</p><div class="row"><button id="again">性別を選び直す</button><button id="back">もう少し直す</button></div></section>
+<section id="end"><p>この顔にメイクをしますか？</p><div class="row"><button id="again">性別を選ぶ</button><button id="back">顔を直す</button><button id="make">メイクする</button></div></section>
 <section id="start"><button data-g="f"><canvas></canvas><b>女性</b></button><button data-g="m"><canvas></canvas><b>男性</b></button><div><h2>Viella</h2><p id="msg">読みこんでいます…</p></div></section>
 </main>
+%%MAKEUP%%
 <script>
 {
 const $=i=>document.getElementById(i),SRC=%%SRC%%;
@@ -124,28 +126,28 @@ function sample(px,x,y,d,j){const xi=Math.max(0,Math.min(PW-2,Math.floor(x))),yi
 
 // 眉（元の毛の流れを曲げる）
 function curve(X,c){const o=[],x0=X[0]-12,s=j=>{const a=Math.max(0,j-1),b=Math.min(8,j+1);return(c[b]-c[a])/(X[b]-X[a])};for(let x=x0;x<=X[8]+10;x+=.5){let i=0;while(i<7&&x>X[i+1])i++;const h=X[i+1]-X[i],t=(x-X[i])/h;o.push(t<0?c[0]+s(0)*(x-X[0]):t>1?c[8]+s(8)*(x-X[8]):(2*t**3-3*t*t+1)*c[i]+(t**3-2*t*t+t)*h*s(i)+(3*t*t-2*t**3)*c[i+1]+(t**3-t*t)*h*s(i+1))}return o}
-function brow(g,q,s,K=2){const P=G[g],B=SHAPE.brow[s.brow],X=P.bx,A=pix[g+'_brow'],[ox,oy]=P.brow,sw=452,sh=64,W=480,H=120,x1=272,top=434,o=cvs(W*K,H*K),im=o.createImageData(W*K,H*K),d=im.data;
- const c0=curve(X,P.bc),c1=curve(X,P.bc.map((v,i)=>v+(B.d?B.d[i]:0))),t=(B.t||1)*(1+val(s,'brow','t')),gp=val(s,'brow','g'),up=-val(s,'brow','y'),x0=X[0]-12,sc=(X[8]-X[0])/(X[8]-X[0]-(B.cut||0)),v=rgb(s.c.brow||P.tone);
+function brow(g,q,s,K=2,tk=1){const P=G[g],B=SHAPE.brow[s.brow],X=P.bx,A=pix[g+'_brow'],[ox,oy]=P.brow,sw=452,sh=64,W=480,H=120,x1=272,top=434,o=cvs(W*K,H*K),im=o.createImageData(W*K,H*K),d=im.data;
+ const c0=curve(X,P.bc),c1=curve(X,P.bc.map((v,i)=>v+(B.d?B.d[i]:0))),t=(B.t||1)*(1+val(s,'brow','t'))*tk,gp=val(s,'brow','g'),up=-val(s,'brow','y'),x0=X[0]-12,sc=(X[8]-X[0])/(X[8]-X[0]-(B.cut||0)),v=rgb(s.c.brow||P.tone);
  for(let i=0;i<W*K;i++){const x=x1+i/K,R=x>AX,m=(R?AX*2-x:x)+gp,sx=X[8]+(m-X[8])*sc,n=Math.round((sx-x0)*2);if(n<0||n>=c0.length||(R?x<AX+1:x>AX-1))continue;const rx=(R?AX*2-sx:sx)-ox,xi=Math.floor(rx),fx=rx-xi;if(xi<0||xi>=sw-1)continue;
   for(let j=0;j<H*K;j++){const ry=c0[n]+(top+j/K-up-c1[n])/t-oy,yi=Math.floor(ry);if(yi<0||yi>=sh-1)continue;const fy=ry-yi,k=(yi*sw+xi)*4+3,a=(A[k]*(1-fx)+A[k+4]*fx)*(1-fy)+(A[k+sw*4]*(1-fx)+A[k+sw*4+4]*fx)*fy;if(a>0){const e=(j*W*K+i)*4;d[e]=v[0];d[e+1]=v[1];d[e+2]=v[2];d[e+3]=a}}}
  o.putImageData(im,0,0);q.imageSmoothingQuality='high';q.drawImage(o.canvas,x1,top,W,H)}
 
 // 全体を1枚にする
 const RX=192,RY=440,RW=640,RH=624;
-function compose(q,g,s,keep){const C=colored(g,s,keep),im=new ImageData(C.px,PW,PH);q.putImageData(im,0,0);
+function compose(q,g,s,keep,plain){const C=colored(g,s,keep),im=new ImageData(C.px,PW,PH);q.putImageData(im,0,0);
  const f=field(g,s),st=8,gw=RW/st+1,gh=RH/st+1,M=new Float32Array(gw*gh*2),o=[0,0];for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const x=RX+i*st,y=RY+j*st;f(x,y,o);M[(j*gw+i)*2]=o[0]-x;M[(j*gw+i)*2+1]=o[1]-y}
  const r=q.createImageData(RW,RH),d=r.data;
  for(let y=0;y<RH;y++){const gy=y/st|0,b=y/st-gy;for(let x=0;x<RW;x++){const gx=x/st|0,a=x/st-gx,k=(gy*gw+gx)*2,n=k+gw*2,w0=(1-a)*(1-b),w1=a*(1-b),w2=(1-a)*b,w3=a*b;
   const dx=M[k]*w0+M[k+2]*w1+M[n]*w2+M[n+2]*w3,dy=M[k+1]*w0+M[k+3]*w1+M[n+1]*w2+M[n+3]*w3,j=(y*RW+x)*4;
   if(dx===0&&dy===0){const i=((RY+y)*PW+RX+x)*4;d[j]=C.px[i];d[j+1]=C.px[i+1];d[j+2]=C.px[i+2];d[j+3]=255}else sample(C.px,RX+x+dx,RY+y+dy,d,j)}}
- q.putImageData(r,RX,RY);brow(g,q,s);if(C.bangs)q.drawImage(C.bangs.canvas,240,270)}
+ q.putImageData(r,RX,RY);if(plain)return;brow(g,q,s);if(C.bangs)q.drawImage(C.bangs.canvas,240,270)}
 
 const full=cvs(PW,PH),cv=$('face'),g=cv.getContext('2d');let vw,vh,dpr,view=null,goal=null,need=true,dirty=true;
 const freeH=()=>vh-(fin?$('end'):$('panel')).offsetHeight;
 function target(){const v=fin?[512,740,900,1430]:TABS[cur].view,top=fin?40:52,h=freeH()-top,s=Math.max(vw/PW,Math.min(vw/v[2],h/v[3])),hw=vw/2/s;return{s,x:Math.max(hw,Math.min(PW-hw,v[0])),y:v[1]+(vh/2-top-h/2)/s}}
 function go(now){goal=target();if(now||!view||matchMedia('(prefers-reduced-motion:reduce)').matches){view=goal;goal=null}need=true}
 function size(){dpr=Math.min(3,devicePixelRatio||1);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;go(true);portraits()}
-function paint(){requestAnimationFrame(paint);if(!$('start').hidden)return;
+function paint(){requestAnimationFrame(paint);if(!$('start').hidden||making)return;
  if(goal){for(const k of['x','y','s'])view[k]+=(goal[k]-view[k])*.2;if(Math.abs(goal.s-view.s)<.002&&Math.hypot(goal.x-view.x,goal.y-view.y)<.3){view=goal;goal=null}need=true}
  if(dirty){compose(full,gen,S());dirty=false;need=true}
  if(!need)return;need=false;const s=view.s*dpr;g.setTransform(1,0,0,1,0,0);g.fillStyle='#ebd0d6';g.fillRect(0,0,cv.width,cv.height);g.setTransform(s,0,0,s,cv.width/2-view.x*s,cv.height/2-view.y*s);g.imageSmoothingQuality='high';
@@ -188,7 +190,7 @@ $('rand').onclick=()=>{push();const r=n=>Math.random()*n|0,s=S();for(const k of 
 const mode=v=>{fin=v;$('app').classList.toggle('fin',v);go()};
 $('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
 // 画素は大きいので、選んだ性別の分だけ持つ
-let ready=false;const style=(g,h)=>Object.keys(SRC).filter(k=>k===g+'_brow'||k===g+'_'+h||k.startsWith(g+'_'+h+'_'));
+let ready=false,making=false;const style=(g,h)=>Object.keys(SRC).filter(k=>k===g+'_brow'||k===g+'_'+h||k.startsWith(g+'_'+h+'_'));
 const load=ks=>Promise.all(ks.filter(k=>!pix[k]).map(k=>new Promise((r,j)=>{const i=new Image;i.onload=()=>{const c=cvs(i.width,i.height);c.drawImage(i,0,0);pix[k]=c.getImageData(0,0,i.width,i.height).data;c.canvas.width=0;r()};i.onerror=j;i.src=SRC[k]})));
 const fail=()=>{$('msg').textContent='絵を読みこめませんでした。開き直してください'};
 const begin=()=>load(['f','m'].flatMap(g=>style(g,all[g].hair))).then(()=>{ready=true;$('msg').textContent='どちらで始めますか？';portraits()},fail);
@@ -196,6 +198,22 @@ $('again').onclick=()=>{mode(false);ready=false;$('msg').textContent='読みこ�
 $('start').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!ready)return;ready=false;gen=b.dataset.g;$('msg').textContent='準備しています…';const o=gen==='f'?'m':'f';for(const k in pix)if(k.startsWith(o+'_'))delete pix[k];delete cache[o];
  try{for(const h of G[gen].hairs)await load(style(gen,h))}catch(x){return fail()}
  hist=[];cur='line';shown='';$('start').hidden=true;save();dirty=true;ui();view=null;go(true)});
+// メイクへ。作った顔の絵と、元の顔⇔作った顔の場所の対応を渡す
+const MK='viella:makeup-1';let mks={};try{mks=JSON.parse(localStorage.getItem(MK))||{}}catch(e){}
+const FACE=[[262,560],[275,470],[320,390],[380,320],[450,285],[537,280],[610,290],[680,340],[735,430],[765,560],[740,690],[705,775],[645,858],[575,914],[517,930],[460,914],[385,850],[325,775],[290,690]];
+const FACEM=[[262,560],[275,470],[320,390],[380,320],[450,285],[537,280],[610,290],[680,340],[735,430],[765,560],[738,690],[722,770],[690,832],[585,922],[520,928],[450,922],[340,832],[304,770],[288,690]];
+$('make').onclick=()=>{if(making)return;making=true;const s=S(),k=gen,f=field(k,s),o=[0,0],inv=([x,y])=>{f(x,y,o);return[o[0],o[1]]};
+ const fwd=p=>{let x=p[0],y=p[1];for(let i=0;i<9;i++){f(x,y,o);x+=p[0]-o[0];y+=p[1]-o[1]}return[x,y]};
+ compose(full,k,s);const base=cvs(PW,PH);compose(base,k,s,true,true);
+ const w=550,h=670,sk=cvs(w,h),im=sk.createImageData(w,h),m=pix[k+'_'+s.hair+'_mask'],t=[0,0,0,0];for(let y=0;y<h;y++)for(let x=0;x<w;x++){f(240+x,290+y,o);sample(m,o[0],o[1],t,0);im.data[(y*w+x)*4+3]=t[1]}sk.putImageData(im,0,0);
+ const po=cvs(w,h);po.shadowColor='#000';po.shadowBlur=6;po.shadowOffsetX=3000;po.beginPath();(k==='f'?FACE:FACEM).map(fwd).forEach(([x,y],i)=>po[i?'lineTo':'moveTo'](x-240-3000,y-290));po.fill();
+ sk.globalCompositeOperation='destination-in';sk.drawImage(po.canvas,0,0);po.canvas.width=0;
+ for(const n in pix)if(n!==k+'_brow'&&!n.startsWith(k+'_'+s.hair))delete pix[n];
+ const c=s.c.skin?rgb(s.c.skin):[250,214,195];
+ openMakeup({base:base.canvas,full:full.canvas,skin:sk.canvas,bangs:cache[k].bangs?.canvas,male:k==='m',fwd,inv,tone:[c[0]/250,c[1]/214,c[2]/195],
+  brows:SHAPE.brow,pick:s.brow,color:s.c.brow||'#6e493e',browTone:G[k].tone,brow:(g,i,col,tk)=>brow(k,g,{...s,brow:i,c:{...s.c,brow:col}},2,tk),
+  data:mks[k],save:d=>{mks[k]=d;try{localStorage.setItem(MK,JSON.stringify(mks))}catch(e){}},
+  close:async()=>{base.canvas.width=sk.canvas.width=0;for(const h of G[k].hairs)await load(style(k,h));making=false;mode(false);dirty=true;ui()}})};
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
 
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d)for(const k of['f','m'])all[k]={...fresh(),...d.all[k]}}catch(e){}

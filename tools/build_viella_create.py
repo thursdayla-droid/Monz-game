@@ -1,4 +1,4 @@
-"""Viella キャラクター作成のページを作る（絵を viella/create.html に埋め込む）。
+"""Viella キャラクター作成のページを作るとメイク（絵と viella/makeup_in.html を viella/create.html に埋め込む）。
 
 先に tools/viella_bare_eyes.py → tools/viella_parts.py。
 使い方: python3 tools/build_viella_create.py 出力先.html
@@ -28,6 +28,6 @@ for g in "fm":
     i = Image.new("RGBA", a.size)
     i.putalpha(a)
     src[g + "_brow"] = uri(i, "PNG", optimize=True)
-html = (ROOT / "viella/create.html").read_text().replace("%%SRC%%", json.dumps(src))
+html = (ROOT / "viella/create.html").read_text().replace("%%MAKEUP%%", (ROOT / "viella/makeup_in.html").read_text()).replace("%%SRC%%", json.dumps(src))
 open(sys.argv[1], "w").write(html)
 print(sys.argv[1], len(html) // 1024, "KB")
