@@ -6,6 +6,7 @@
 import base64, io, json, sys
 from PIL import Image
 from viella_bare_eyes import ROOT
+from viella_parts import STYLES
 
 D = ROOT / "design/viella"
 
@@ -17,10 +18,11 @@ def uri(im, fmt, **kw):
 
 
 src = {}
-for n in ("f_up", "f_long", "m_up"):
+for n in ("f_up", "m_up", *STYLES):
     src[n] = uri(Image.open(D / f"parts/{n}.png").convert("RGB"), "JPEG", quality=92, subsampling=0)
     src[n + "_mask"] = uri(Image.open(D / f"parts/{n}_mask.png"), "PNG", optimize=True)
-src["f_long_bangs"] = uri(Image.open(D / "parts/f_long_bangs.png"), "PNG", optimize=True)
+for n in STYLES:
+    src[n + "_bangs"] = uri(Image.open(D / f"parts/{n}_bangs.png"), "PNG", optimize=True)
 for g in "fm":
     a = Image.open(D / f"brow_{g}.png").convert("L")
     i = Image.new("RGBA", a.size)
