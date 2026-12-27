@@ -9,7 +9,7 @@
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from viella_bare_eyes import ROOT
+from viella_bare_eyes import EDGE, EDGE_M, ROOT
 
 D = ROOT / "design/viella"
 OUT = D / "parts"
@@ -49,8 +49,10 @@ def masks(a, iris, ymax, extra=(), band=False):
     hair = dark * ok * (1 - inner)
     eye = np.zeros_like(lum)
     yy, xx = np.mgrid[:1536, :1024]
-    for x, y, r in iris:
-        eye = np.maximum(eye, ramp(np.hypot(xx - x, yy - y), r + 1, r - .5) * ramp(lum, 185, 150))
+    ax = lambda x: np.arange(1024.) if x < 512 else 1024 - np.arange(1024.)
+    for x, y, r, edge, low in iris:
+        eye = np.maximum(eye, ramp(np.hypot(xx - x, yy - y), r + 1, r - .5) * ramp(lum, 185, 150)
+                         * ramp(yy - np.interp(ax(x), *np.array(edge).T)[None], .2, 1.6) * ramp(yy, low + 1, low))  # まぶたの線は入れない
     skin = skin * (1 - hair) * (1 - eye)
     nose = np.zeros_like(lum)
     nose[655:725, 498:535] = 1  # 鼻先の光も肌の色といっしょに変える
@@ -65,8 +67,8 @@ def save(name, a, m):
     Image.fromarray((np.stack(m, 2).clip(0, 1) * 255).round().astype("uint8")).save(OUT / f"{name}_mask.png")
 
 
-IF = [(397.5, 559, 30), (628.5, 559, 30)]
-IM = [(399.5, 541, 25.5), (626, 541, 25.5)]
+IF = [(397.5, 559, 30, EDGE, 588.5), (628.5, 559, 30, EDGE, 588.5)]
+IM = [(399.5, 541, 25.5, EDGE_M, 563.5), (626, 541, 25.5, EDGE_M, 563.5)]
 FACE_M = [(262,560),(275,470),(320,390),(380,320),(450,270),(537,262),(610,275),(680,340),(735,430),(765,560),
           (738,690),(722,770),(690,832),(585,922),(520,928),(450,922),(340,832),(304,770),(288,690)]
 WHO = {"f": dict(face=FACE, iris=IF, ymax=1010, brow=(286, 466, 738, 530), eyes=[(524, 1536, 318, 708), (545, 584, 300, 726)]),

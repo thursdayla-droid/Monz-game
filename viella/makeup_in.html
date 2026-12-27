@@ -80,7 +80,7 @@ const STEPS={
  found:{n:'ファンデ',hint:'顔をなぞって、肌を整える',r:34,flow:.2,soft:1,op:70,view:[512,630,540,680],colors:[['#fff0e8','ポーセリン'],['#fbe3d8','ピンクアイボリー'],['#f8dcc6','ナチュラル'],['#fbd5bf','ピーチ'],['#f1ccae','ヘルシーベージュ'],['#ecc09c','ハニー'],['#e2b08c','サンベージュ'],['#c98f69','モカ']],first:'#fbe3d8'},
  brow:{n:'眉',hint:'眉の形と色をえらぶ',r:6,pick:0,op:100,view:[386,522,225,160],colors:[['#33241d','ブラック'],['#4a322b','ダークブラウン'],['#6e493e','ナチュラル'],['#94664c','ライトブラウン'],['#b08455','キャメル'],['#8a7566','アッシュグレー'],['#8a5a5c','ピンクブラウン'],['#8c4a35','カッパー']],first:'#6e493e'},
  shadow:{n:'シャドウ',hint:'まぶたをなぞる。色は重ねられる',multi:1,r:10,flow:.16,soft:1,op:80,fin:['マット','ラメ'],view:[386,548,215,170],colors:[['#d8b57e','シャンパンゴールド'],['#eaa183','ピーチ'],['#d9a08c','コーラルベージュ'],['#cf8592','くすみローズ'],['#a07a9c','モーヴ'],['#a3938a','グレージュ'],['#a8705c','テラコッタ'],['#8a5a4c','ショコラ'],['#7d3b48','バーガンディ'],['#8b8558','オリーブ'],['#7d8794','スモーキーブルー'],['#4a5474','ネイビー']],first:'#d9a08c'},
- liner:{n:'ライン',hint:'ラインの形をえらぶ',r:5,pick:0,inner:1,op:95,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#5d585c','グレー'],['#50302a','ブラウン'],['#7d5240','ライトブラウン'],['#6d2536','ボルドー'],['#56304f','プラム'],['#34405e','ネイビー'],['#4c4a33','カーキ']],first:'#1d1517'},
+ liner:{n:'ライン',hint:'ラインの形をえらぶ',r:5,pick:0,inner:1,op:70,view:[386,553,205,150],colors:[['#1d1517','ブラック'],['#5d585c','グレー'],['#50302a','ブラウン'],['#7d5240','ライトブラウン'],['#6d2536','ボルドー'],['#56304f','プラム'],['#34405e','ネイビー'],['#4c4a33','カーキ']],first:'#1d1517'},
  cheek:{n:'チーク',hint:'頬をくるくるなぞる。色は重ねられる',multi:1,r:36,flow:.035,soft:1,op:65,view:[512,660,520,480],colors:[['#f5b0b8','ベビーピンク'],['#ee9d9c','ピーチピンク'],['#e88a7a','コーラル'],['#d9a084','ベージュ'],['#cf8768','アプリコット'],['#cf9ac0','ラベンダーピンク'],['#d88795','ローズ'],['#d9605f','レッド'],['#b96a52','テラコッタ'],['#bd6f86','プラム']],first:'#ee9d9c'},
  lip:{n:'リップ',hint:'唇をなぞる。色は重ねられる',multi:1,coat:.8,r:8,flow:.3,soft:.7,op:80,fin:['マット','グロス'],view:[514,805,235,150],colors:[['#e2a087','ピーチベージュ'],['#ea94a4','ベビーピンク'],['#dd8c88','ヌードピンク'],['#d66f7b','ローズピンク'],['#c93a78','フューシャ'],['#7c3157','プラム'],['#d8604f','コーラル'],['#df6a35','オレンジ'],['#b92f3c','レッド'],['#8f2c42','ボルドー'],['#a3584a','ブラウンベージュ'],['#87493d','モカ']],first:'#dd8c88'}
 };
@@ -183,7 +183,7 @@ function drawLine(g,L,k,color){if(!L.tip)return;const at=STEPS.liner.inner,inner
   if(L.low){const N=UNDER.length-1,[a,b,w]=L.low,A=Math.round(a*N),Z=Math.round(b*N),x=[],y=[];for(let i=A;i<=Z;i++){const q=(i-A)/(Z-A),h=w*k*Math.min(1,(1-q)*2.5+.15)/2;x.push(off(UNDER,i,h));y.unshift(off(UNDER,i,-h))}
    g.beginPath();mv(...lo);for(const p of[...x,...y])ln(...p);g.closePath();g.fill()}
   g.restore()}}
-const lineK=()=>.5+STEPS.liner.size/200;
+const lineK=()=>(.5+STEPS.liner.size/200)*.75;
 
 const BROWS=host.brows,browK=()=>.5+STEPS.brow.size/200,NAT='#6e493e',ink=c=>c===NAT?host.browTone:c;
 const drawBrow=(g,i,k,c)=>host.brow(g,i,ink(c),k);
@@ -194,14 +194,15 @@ const KIND={liner:{list:LINES,box:[276,host.male?482:503,196,114],draw:(g,i,c)=>
 let st=null,hist=[],cur='found',tool='',mirror=true,peek=false,fin=false,cut=.5;
 const DEF=[host.pick,host.color];
 // 眉は、キャラクター作成と同じなら null（あとで顔を直したら、眉も付いてくる）
-const save=()=>host.save({hist,set:SAVE.map(i=>{const s=STEPS[i],w=i==='brow';return[w&&s.color===DEF[1]?null:s.color,+s.op,+s.size,s.gloss,w&&s.pick===DEF[0]?null:s.pick||0,s.inner??1]})});
+const save=()=>host.save({v:2,hist,set:SAVE.map(i=>{const s=STEPS[i],w=i==='brow';return[w&&s.color===DEF[1]?null:s.color,+s.op,+s.size,s.gloss,w&&s.pick===DEF[0]?null:s.pick||0,s.inner??1]})});
 const painted=id=>{if(id==='brow')return true;if(id==='liner')return STEPS.liner.pick>0;let n=0;for(const h of hist)if(h.l===id)n=h.k==='x'?0:h.k==='s'&&!h.e&&!h.b?n+1:n;return n>0};
 function replay(id){const s=STEPS[id];wipe(s.g);const line=()=>{wipe(s.g);KIND[id].draw(s.g,s.pick,'#000000')};if(picks(id))line();for(const h of hist)if(h.l===id){if(h.k==='x')wipe(s.g);else if(h.k==='p'||h.k==='i')line();else if(h.k==='n')blendAll(s,h.r);else if(h.k==='s')for(let i=0;i<h.p.length/2;i++)seg(s,h,i);if(h.k==='s')commit(s,h)}s.dirty=true}
 
 const F=mk(),T=mk(),base=host.base;let need=true;
 // 肌の色に合わせる：ファンデは肌の色を基準に、濃い肌ではチークなどが見えるように少し上から足す
 const own=c=>'#'+[1,3,5].map((i,k)=>Math.min([255,241,232][k],Math.round(parseInt(c.substr(i,2),16)*host.tone[k])).toString(16).padStart(2,'0')).join(''),dk=Math.max(0,Math.min(.4,(.9-host.tone[1])*.75));
-function layer(id){const s=STEPS[id];if(s.dirty){const o=s.out;wipe(o);put(o,s.g);if(st&&st.l===id&&viaSC(st))put(o,tint(st.c),'source-over',s.coat||1);if(!s.multi){o.globalCompositeOperation='source-in';o.fillStyle=id==='found'?own(s.color):id==='brow'?ink(s.color):s.color;o.fillRect(X,Y,W,H);o.globalCompositeOperation='source-over'}put(o,R[id],'destination-in');s.dirty=false}return s.out}
+function layer(id){const s=STEPS[id];if(s.dirty){const o=s.out;wipe(o);if(id==='liner'){const c=s.g.canvas,w=c.width+3&~3,h=c.height+3&~3,b=blurred(c,0,0,w,h,2);o.drawImage(b.canvas,X,Y,w/K,h/K)}else put(o,s.g); // ラインのふちは少しやわらかく
+ if(st&&st.l===id&&viaSC(st))put(o,tint(st.c),'source-over',s.coat||1);if(!s.multi){o.globalCompositeOperation='source-in';o.fillStyle=id==='found'?own(s.color):id==='brow'?ink(s.color):s.color;o.fillRect(X,Y,W,H);o.globalCompositeOperation='source-over'}put(o,R[id],'destination-in');s.dirty=false}return s.out}
 function compose(){
  for(const id of IDS)layer(id);const S=STEPS,o=id=>S[id].op/100;
  F.drawImage(base,X,Y,W,H,X,Y,W,H);
@@ -263,8 +264,8 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 let shown='';
 function shapes(){const k=KIND[cur];$('app').classList.toggle('line',!!k);if(!k||!base)return;const s=STEPS[cur],[x,y,w,h]=k.box;
  if(shown!==cur){shown=cur;$('shapes').innerHTML=k.list.map((l,i)=>`<button data-p="${i}"><canvas width="258" height="150"></canvas>${l.n}</button>`).join('');$('shapes').scrollLeft=0}
- $('shapes').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===s.pick);const key=s.color+s.size+s.inner+(cur==='liner'?STEPS.brow.pick+STEPS.brow.color:'');if(b.key===key)return;b.key=key;
-  const g=b.firstChild.getContext('2d'),z=258/w;g.setTransform(1,0,0,1,0,0);g.drawImage(base,x,y,w,h,0,0,258,150);g.setTransform(z,0,0,z,-x*z,-y*z);if(cur==='liner')drawBrow(g,STEPS.brow.pick,browK(),STEPS.brow.color);k.draw(g,i,s.color);if(host.bangs)g.drawImage(host.bangs,240,270)})}
+ $('shapes').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===s.pick);const key=s.op+s.color+s.size+s.inner+(cur==='liner'?STEPS.brow.pick+STEPS.brow.color:'');if(b.key===key)return;b.key=key;
+  const g=b.firstChild.getContext('2d'),z=258/w;g.setTransform(1,0,0,1,0,0);g.drawImage(base,x,y,w,h,0,0,258,150);g.setTransform(z,0,0,z,-x*z,-y*z);if(cur==='liner')drawBrow(g,STEPS.brow.pick,browK(),STEPS.brow.color);if(cur==='liner')g.globalAlpha=.3+s.op/200;k.draw(g,i,s.color);g.globalAlpha=1;if(host.bangs)g.drawImage(host.bangs,240,270)})}
 function ui(){const s=STEPS[cur],on=b=>`aria-pressed="${!!b}"`;
  $('steps').innerHTML=IDS.map(i=>`<button data-i="${i}" ${on(i===cur)}>${STEPS[i].n}</button>`).join('');
  $('colors').className=cur;$('colors').innerHTML=s.colors.map(([c,n])=>`<button data-c="${c}" aria-label="${n}" ${on(c===s.color)}><i style="--c:${cur==='found'?own(c):c}"></i></button>`).join('');
@@ -282,7 +283,7 @@ $('finish').addEventListener('click',e=>{const v=e.target.dataset.s,s=STEPS.line
 tap('finish','g',i=>{const s=STEPS[cur];if(cur==='liner'&&tool!=='blur');else if(tool!=='blur')s.gloss=+i;else if(!painted(cur))say(cur==='liner'?'先にラインの形をえらんでください':'先に色を塗ってから、ぼかします');else{const r=s.r*(picks(cur)?.6:s.size/100);blendAll(s,r);s.dirty=true;hist.push({k:'n',l:cur,r});$('hint').style.opacity=0}save()});
 // 色を重ねない工程（ファンデ・ライン）は、塗ったあとでも色を選ぶと全体の色が変わる
 tap('colors','c',c=>{const s=STEPS[cur];tool='';if(c===s.color)return;if(!s.multi&&painted(cur))hist.push({k:'c',l:cur,f:s.color});s.color=c;s.dirty=true;save()});
-$('op').oninput=e=>{STEPS[cur].op=+e.target.value;need=true;save()};
+$('op').oninput=e=>{STEPS[cur].op=+e.target.value;need=true;save()};$('op').onchange=shapes;
 $('size').oninput=e=>{STEPS[cur].size=+e.target.value;if(picks(cur)){replay(cur);need=true;return}ring={x:view.x,y:toImg([0,(56+freeH())/2])[1],r:STEPS[cur].r*STEPS[cur].size/100};need=true};
 $('size').onchange=()=>{ring=null;shapes();need=true;save()};
 $('undo').onclick=()=>{const h=hist.pop();if(!h)return;if(h.k==='p'||h.k==='i'){STEPS[h.l][h.k==='p'?'pick':'inner']=h.f;replay(h.l)}else if(h.k==='c'){STEPS[h.l].color=h.f;STEPS[h.l].dirty=true}else if(h.k==='all'){hist=h.old;STEPS.liner.pick=h.pick||0;if(h.br)[STEPS.brow.pick,STEPS.brow.color,STEPS.brow.op,STEPS.brow.size]=h.br}if(h.k==='all')IDS.forEach(replay);else replay(h.l);
@@ -302,7 +303,8 @@ $('face2').onclick=close;
 regions(host.skin);textures(host.skin);
 [STEPS.brow.pick,STEPS.brow.color]=DEF;
 B.drawImage(base,X,Y,W,H,X,Y,W,H);put(B,bare,'multiply');drawBrow(B,DEF[0],1,DEF[1]);if(host.bangs)B.drawImage(host.bangs,240,270);
-if(host.data){hist=host.data.hist;host.data.set.forEach((v,i)=>{const s=STEPS[SAVE[i]],[c,o,z,l,p,n]=v;s.op=o;s.size=z;s.gloss=l;s.inner=n;s.color=c??DEF[1];s.pick=p??DEF[0]})}
+if(host.data){hist=host.data.hist;host.data.set.forEach((v,i)=>{const s=STEPS[SAVE[i]],[c,o,z,l,p,n]=v;s.op=!host.data.v&&s.id==='liner'&&o===95?s.op:o; // はじめの濃さのままなら、新しい濃さに
+ s.size=z;s.gloss=l;s.inner=n;s.color=c??DEF[1];s.pick=p??DEF[0]})}
 IDS.forEach(replay);
 const ro=new ResizeObserver(size);ui();hint();size();ro.observe(cv);loop();
 }
