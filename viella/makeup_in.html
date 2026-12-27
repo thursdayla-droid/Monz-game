@@ -44,8 +44,8 @@ input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;backgr
 #tools [aria-pressed=true]{background:var(--pink);color:var(--black);border-color:var(--pink)}
 #tools button:disabled{opacity:.4}
 #end{position:absolute;inset:auto 0 0;display:none;padding:14px 16px max(18px,env(safe-area-inset-bottom));background:var(--black);border-top:1px solid var(--gold);text-align:center}
-#end p{margin:0 0 10px}#end div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-#end button{border:1px solid var(--gold);border-radius:22px;color:var(--gold)}#end #back{background:var(--gold);color:var(--black)}
+#end p{margin:0 0 10px}#end div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#end button{border:1px solid var(--gold);border-radius:22px;color:var(--gold)}#end #dress{background:var(--gold);color:var(--black)}
 .fin #panel{transform:translateY(130%);visibility:hidden}.fin #end{display:block}.fin #done{visibility:hidden}
 @media(max-height:640px){#name{min-height:30px}#finish button{min-height:30px}#colors{padding-top:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -63,7 +63,7 @@ input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;backgr
  <div class="sl"><label>濃さ<input id="op" type="range" min="10" max="100"></label><label>太さ<input id="size" type="range" min="50" max="200"></label></div>
  <div id="tools"><button id="undo">1つ戻す</button><button id="blur" aria-pressed="false">ぼかす</button><button id="erase" aria-pressed="false">落とす</button><button id="mirror" aria-pressed="true">左右同時</button><button id="before">メイク前</button></div>
 </section>
-<section id="end"><p>線を左右に動かすと、メイク前とくらべられます</p><div><button id="face2">顔を直す</button><button id="reset">最初から</button><button id="back">つづける</button></div></section>
+<section id="end"><p>線を左右に動かすと、メイク前とくらべられます</p><div><button id="face2">顔を直す</button><button id="reset">最初から</button><button id="back">つづける</button><button id="dress">着せ替えへ</button></div></section>
 </main>
 </template>
 <script>
@@ -298,14 +298,17 @@ const mode=v=>{fin=v;cut=.5;$('app').classList.toggle('fin',v);go();ui()};
 $('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
 $('reset').onclick=()=>{{const w=STEPS.brow;hist=[{k:'all',old:hist,pick:STEPS.liner.pick,br:[w.pick,w.color,w.op,w.size]}];STEPS.liner.pick=0;[w.pick,w.color]=DEF;w.op=w.size=100}IDS.forEach(replay);cur='found';tool='';eye=0;save();ui();mode(false);$('hint').textContent='メイクを落としました。「1つ戻す」で元に戻せます';$('hint').style.opacity=1};
 
-const close=()=>{alive=false;ro.disconnect();root.remove();for(const c of all)c.width=0;for(const g of small.values())g.canvas.width=0;host.close()};
-$('face2').onclick=close;
+const close=()=>{alive=false;ro?.disconnect();root.remove();for(const c of all)c.width=0;for(const g of small.values())g.canvas.width=0;host.close()};
+// メイクした顔を1枚の絵にして、着せ替えへ渡す
+const toDress=()=>{compose();const c=document.createElement('canvas');c.width=1024;c.height=1536;const q=c.getContext('2d');q.drawImage(host.full,0,0);q.drawImage(F.canvas,X,Y,W,H);const n=host.close;host.close=()=>n(c);close()};
+$('face2').onclick=close;$('dress').onclick=toDress;let ro=null;
 regions(host.skin);textures(host.skin);
 [STEPS.brow.pick,STEPS.brow.color]=DEF;
 B.drawImage(base,X,Y,W,H,X,Y,W,H);put(B,bare,'multiply');drawBrow(B,DEF[0],1,DEF[1]);if(host.bangs)B.drawImage(host.bangs,240,270);
 if(host.data){hist=host.data.hist;host.data.set.forEach((v,i)=>{const s=STEPS[SAVE[i]],[c,o,z,l,p,n]=v;s.op=!host.data.v&&s.id==='liner'&&o===95?s.op:o; // はじめの濃さのままなら、新しい濃さに
  s.size=z;s.gloss=l;s.inner=n;s.color=c??DEF[1];s.pick=p??DEF[0]})}
 IDS.forEach(replay);
-const ro=new ResizeObserver(size);ui();hint();size();ro.observe(cv);loop();
+if(host.auto){root.style.visibility='hidden';toDress();return}
+ro=new ResizeObserver(size);ui();hint();size();ro.observe(cv);loop();
 }
 </script>

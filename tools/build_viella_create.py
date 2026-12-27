@@ -6,6 +6,7 @@
 import base64, io, json, sys
 from PIL import Image
 from viella_bare_eyes import ROOT
+from viella_clothes import WEAR
 from viella_parts import STYLES
 
 D = ROOT / "design/viella"
@@ -28,6 +29,20 @@ for g in "fm":
     i = Image.new("RGBA", a.size)
     i.putalpha(a)
     src[g + "_brow"] = uri(i, "PNG", optimize=True)
-html = (ROOT / "viella/create.html").read_text().replace("%%MAKEUP%%", (ROOT / "viella/makeup_in.html").read_text()).replace("%%SRC%%", json.dumps(src))
+C = D / "clothes"
+wear = {}
+for n in ("body_f", "body_m", *WEAR):
+    i = Image.open(C / f"{n}.png")
+    b = i.getchannel("A").getbbox()
+    wear[n] = [*b, uri(i.crop(b), "WEBP", quality=90, method=6)]
+    if n in WEAR:
+        k = Image.open(C / f"{n}_keep.png").convert("L")
+        a = Image.new("RGBA", k.size)
+        a.putalpha(k)
+        wear[n].append(uri(a, "WEBP", lossless=True))
+for n in ("f_up", "m_up", *STYLES):
+    k = Image.open(C / f"cut_{n}.png").convert("L")
+    src[n + "_cut"] = uri(k, "PNG", optimize=True)
+html = (ROOT / "viella/create.html").read_text().replace("%%MAKEUP%%", (ROOT / "viella/makeup_in.html").read_text()).replace("%%DRESS%%", (ROOT / "viella/dress_in.html").read_text().replace("%%WEAR%%", json.dumps(wear))).replace("%%SRC%%", json.dumps(src))
 open(sys.argv[1], "w").write(html)
 print(sys.argv[1], len(html) // 1024, "KB")

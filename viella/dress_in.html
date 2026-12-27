@@ -1,0 +1,130 @@
+<template id="drT">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+#app{position:relative;height:100%;max-width:max(360px,66vh);margin:auto;overflow:hidden;background:#ebd0d6}
+#fig{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;color:#2a1c1f;pointer-events:none}
+header button{pointer-events:auto}
+h1{font:400 32px/1 Italiana,"Times New Roman",serif;margin:0}
+#done{background:var(--black);color:var(--gold);padding:0 22px;border-radius:22px}
+#panel,#end{position:absolute;inset:auto 0 0;background:var(--black);border-top:1px solid var(--gold);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#zoom{position:absolute;right:14px;bottom:calc(100% + 12px);background:#171214d9;border-radius:22px;padding:0 16px;font-size:14px}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+#tabs button{font-size:14px;color:var(--dim);border-bottom:2px solid transparent;margin-bottom:-1px}
+#tabs [aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#items{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0;scrollbar-width:none}#items::-webkit-scrollbar{display:none}
+#items button{flex:none;width:86px;font-size:13px;color:var(--dim);white-space:nowrap}#items canvas{display:block;width:86px;height:86px;border-radius:8px;border:2px solid var(--line);margin-bottom:3px;background:#ebd0d6}
+#items [aria-pressed=true]{color:var(--gold)}#items [aria-pressed=true] canvas{border-color:var(--gold)}
+#colors{display:flex;overflow-x:auto;padding:6px 10px 0;min-height:50px;scrollbar-width:none}#colors::-webkit-scrollbar{display:none}
+#colors button{flex:none;width:44px;display:grid;place-items:center}
+#colors i{display:block;width:32px;height:32px;border-radius:6px;background:linear-gradient(145deg,#fff4,#fff0 45%,#0002),var(--c);box-shadow:0 0 0 1px #0008,0 0 0 2px var(--line)}
+#colors [aria-pressed=true] i{box-shadow:0 0 0 2px var(--black),0 0 0 4px var(--gold)}
+#name{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 16px;font-size:14px}
+#tuck button{padding:0 10px;color:var(--dim)}#tuck [aria-pressed=true]{color:var(--gold);text-decoration:underline;text-underline-offset:6px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 14px 0}
+.row button{border:1px solid var(--line);border-radius:22px;font-size:14px}.row button:disabled{opacity:.4}
+#end{display:none;padding:14px 14px max(18px,env(safe-area-inset-bottom))}#end .row{padding:0}
+#end button{border-color:var(--gold);color:var(--gold)}#end #back{background:var(--gold);color:var(--black)}
+.fin #panel,.fin #done{visibility:hidden}.fin #end{display:block}
+</style>
+<main id="app">
+<canvas id="fig" role="img" aria-label="服を着たキャラクターの全身"></canvas>
+<header><h1>Viella</h1><button id="done">完成</button></header>
+<section id="panel"><button id="zoom">近くで見る</button><nav id="tabs"></nav><div id="items"></div><div id="colors"></div><div id="name"><span id="cname"></span><span id="tuck"></span></div>
+<div class="row"><button id="undo">1つ戻す</button><button id="rand">おまかせ</button><button id="orig">最初の服</button></div></section>
+<section id="end"><div class="row"><button id="face2">顔を直す</button><button id="make2">メイクを直す</button><button id="back">つづける</button></div></section>
+</main>
+</template>
+<script>
+function openDress(host){
+const WEAR=%%WEAR%%; // 名前：[左,上,右,下,絵,体を残す所]
+const root=document.createElement('div');root.className='mkhost';const sh=root.attachShadow({mode:'open'});sh.append(document.getElementById('drT').content.cloneNode(true));document.body.append(root);
+const $=i=>sh.getElementById(i),G=host.g,PW=1024,PH=1536;let alive=true;
+// 名前と色はすべて【仮】。色 '' は、もとの絵の色。l：生地の明るさ（色を変えるときの基準）
+const TOPC=[['','もとの色'],['#f4f0ee','ホワイト'],['#2e2b2d','ブラック'],['#a9a7a8','グレー'],['#dcc3a2','ベージュ'],['#d9a9ae','くすみピンク'],['#33436b','ネイビー'],['#7d2f3b','ボルドー'],['#a9c0d6','サックス'],['#8a9270','カーキ'],['#7a5a48','ブラウン'],['#e3cf8c','マスタード'],['#9a86ae','ラベンダー'],['#4f7a68','グリーン'],['#c85a45','テラコッタ'],['#d8dfe6','アイスグレー']];
+const ITEMS={top:{n:'トップス',view:[512,480,620,620],list:G==='f'?[['blouse','ブラウス','#f3eeee'],['knit','ニット','#dcc5a8']]:[['tee','Tシャツ','#f6f4f4'],['shirt','シャツ','#212a51']]},
+ bottom:{n:'ボトムス',view:[512,980,620,920],list:G==='f'?[['skirt','スカート','#282728'],['denim','デニム','#1f3560']]:[['slacks','スラックス','#262626'],['denim','デニム','#26365c']]},
+ shoes:{n:'くつ',view:[512,1420,440,250],list:G==='f'?[['pumps','パンプス','#2b292a']]:[['sneaker','スニーカー','#f3f2f1']]}};
+const first=()=>({top:[ITEMS.top.list[0][0],''],bottom:[ITEMS.bottom.list[0][0],''],shoes:[ITEMS.shoes.list[0][0],''],tuck:G==='f'?1:0});
+let S={...first(),...host.data},hist=[],cur='top',zoom=false,fin=false,need=true,dirty=true;
+const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})},rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),lum=c=>c[0]*.299+c[1]*.587+c[2]*.114;
+const isSkin=(r,g,b)=>Math.max(0,Math.min(1,(r-b-26)/16))*Math.max(0,Math.min(1,(r-g-15)/11));
+const IM={},made={};
+const loadAll=()=>Promise.all(Object.keys(WEAR).filter(k=>k==='body_'+G||k.startsWith(G+'_')).flatMap(k=>[4,5].filter(j=>WEAR[k][j]).map(j=>new Promise((r,x)=>{const i=new Image;i.onload=()=>{IM[k+(j===5?'_keep':'')]=i;r()};i.onerror=x;i.src=WEAR[k][j]}))));
+// 色を変えた服（同じ組み合わせは作りおき。1つの服につき最後の1色）
+function item(name,col,keep=true){const key=name+col+host.skin,k=G+'_'+name,full=name==='body'?'body_'+G:k;if(made[name]?.key===key)return made[name];const [x,y,x1,y1]=WEAR[full],w=x1-x,h=y1-y,c=cvs(w,h);c.drawImage(IM[full],0,0);
+ const shoe=name==='pumps'||name==='sneaker',sk=host.skin&&(name==='body'||shoe)?rgb(host.skin):null;
+ if(col||sk){const im=c.getImageData(0,0,w,h),d=im.data,it=name==='body'?null:Object.values(ITEMS).flatMap(t=>t.list).find(i=>i[0]===name),L=it?lum(rgb(it[2])):1,t=col?rgb(col):null,tl=t?lum(t):0,dark=L<70;
+  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const s=name==='body'||shoe?isSkin(d[i],d[i+1],d[i+2]):0;
+   if(sk&&s){const f=[250,214,195];for(let q=0;q<3;q++)d[i+q]*=1+(sk[q]/f[q]-1)*s}
+   if(t&&s<.5){const l=lum([d[i],d[i+1],d[i+2]]);let v=l/L;
+    if(dark)v=v<1?1-(1-v)*(tl>90?.62:.9):1+Math.min(.5,(v-1)*(tl>90?.35:.7)); // 暗い生地：しわと線の差をひかえめに
+    for(let q=0;q<3;q++)d[i+q]=v<=1?t[q]*v:t[q]+(255-t[q])*Math.min(.75,(v-1)*(dark?.7:1.4))}}
+  c.putImageData(im,0,0)}
+ const o={key,c:c.canvas,x,y};if(keep)made[name]=o;return o}
+
+// 重ねる順：後ろの髪 → 体 → 首から上 → くつ → 服 → 肩にかかる髪
+const FIT=G==='f'?{s:.2665,x:512,y:153,fy:559,a:266,b:288,n:258}:{s:.2475,x:510,y:161,fy:541,a:264,b:286,n:256};
+const headAt=(q,img)=>{const s=FIT.s;q.imageSmoothingQuality='high';q.drawImage(img,FIT.x-512*s,FIT.y-FIT.fy*s,PW*s,PH*s)};
+// 画面より細かく描く：Z 倍
+let Z=2;const lay=cvs(1,1),tmp=cvs(1,1);
+const begin=c=>{if(c.canvas.width!==PW*Z){c.canvas.width=PW*Z;c.canvas.height=PH*Z}c.setTransform(Z,0,0,Z,0,0);c.globalCompositeOperation='source-over';c.clearRect(0,0,PW,PH);c.imageSmoothingQuality='high'};
+const draw=(c,o)=>c.drawImage(o.c,o.x,o.y);
+const fade=(c,a,b,down)=>{const g=c.createLinearGradient(0,a,0,b);g.addColorStop(0,down?'#000':'#0000');g.addColorStop(1,down?'#0000':'#000');c.globalCompositeOperation='destination-in';c.fillStyle=g;c.fillRect(0,0,PW,PH);c.globalCompositeOperation='source-over'};
+const keep=(c,n)=>{c.globalCompositeOperation='destination-in';c.drawImage(IM[G+'_'+n+'_keep'],0,0);c.globalCompositeOperation='source-over'};
+const headC=cvs(1,1);let headOK=false;
+function makeHead(){begin(headC);headAt(headC,host.head);fade(headC,FIT.a,FIT.b,true);headOK=true}
+function build(){if(!headOK)makeHead();begin(lay);begin(tmp);const {top,bottom,shoes,tuck}=S,T=top[0],B=bottom[0],H=shoes[0];
+ draw(tmp,item('body',''));fade(tmp,FIT.n,FIT.n+6,false);for(const n of[T,B,H])if(n)keep(tmp,n);
+ headAt(lay,host.rear);lay.drawImage(tmp.canvas,0,0,PW,PH);lay.drawImage(headC.canvas,0,0,PW,PH);
+ if(H)draw(lay,item(H,shoes[1]));
+ const tk=T&&B&&tuck,wy=B?WEAR[G+'_'+B][1]:0,wx=G==='f'?372:350;
+ if(B&&!tk)draw(lay,item(B,bottom[1]));
+ if(T){if(tk){begin(tmp);draw(tmp,item(T,top[1]));for(const d of[2,20]){tmp.save();tmp.beginPath();tmp.moveTo(wx,wy+d);tmp.lineTo(1020-wx,wy+d);tmp.lineTo(690,wy+75);tmp.lineTo(690,900);tmp.lineTo(334,900);tmp.lineTo(334,wy+75);tmp.closePath();tmp.clip();if(d===2)keep(tmp,B);else tmp.clearRect(0,0,PW,PH);tmp.restore()}lay.drawImage(tmp.canvas,0,0,PW,PH)}else draw(lay,item(T,top[1]))}
+ if(tk)draw(lay,item(B,bottom[1]));
+ headAt(lay,host.hair)}
+
+const cv=$('fig'),g=cv.getContext('2d');let vw,vh,dpr,view=null,goal=null;
+const freeH=()=>vh-(fin?$('end'):$('panel')).offsetHeight;
+function target(){const v=zoom&&!fin?ITEMS[cur].view:[512,768,620,1530],top=zoom&&!fin?56:10,h=freeH()-top-6,s=Math.min(vw/v[2],h/v[3]);return{s,x:v[0],y:v[1]+(vh/2-top-h/2)/s}}
+function go(now){goal=target();if(now||!view||matchMedia('(prefers-reduced-motion:reduce)').matches){view=goal;goal=null}need=true}
+function size(){dpr=Math.min(3,devicePixelRatio||1);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;go(true)}
+function paint(){if(!alive)return;requestAnimationFrame(paint);
+ if(goal){for(const k of['x','y','s'])view[k]+=(goal[k]-view[k])*.2;if(Math.abs(goal.s-view.s)<.002&&Math.hypot(goal.x-view.x,goal.y-view.y)<.4){view=goal;goal=null}need=true}
+ if(dirty){build();dirty=false;need=true}if(!need)return;need=false;
+ const s=view.s*dpr;g.setTransform(1,0,0,1,0,0);const bg=g.createLinearGradient(0,0,0,cv.height);bg.addColorStop(0,'#ebd0d6');bg.addColorStop(1,'#f3e2dc');g.fillStyle=bg;g.fillRect(0,0,cv.width,cv.height);
+ g.setTransform(s,0,0,s,cv.width/2-view.x*s,cv.height/2-view.y*s);
+ for(const x of[430,594]){g.save();g.translate(x,1500);g.scale(1,.13);const q=g.createRadialGradient(0,0,0,0,0,105);q.addColorStop(0,'#7a4a5466');q.addColorStop(1,'#7a4a5400');g.fillStyle=q;g.fillRect(-105,-105,210,210);g.restore()}
+ g.imageSmoothingQuality='high';g.drawImage(lay.canvas,0,0,PW,PH)}
+
+const on=b=>`aria-pressed="${!!b}"`,cols=n=>{const o=Object.values(ITEMS).flatMap(t=>t.list).find(i=>i[0]===n)[2];return TOPC.filter(([c])=>!c||rgb(c).reduce((s,v,i)=>s+Math.abs(v-rgb(o)[i]),0)>26).map(([c,m])=>[c,m,c||o])};
+let shown='',cs='';
+function ui(){const I=ITEMS[cur],[n,c]=S[cur];
+ $('tabs').innerHTML=Object.keys(ITEMS).map(t=>`<button data-t="${t}" ${on(t===cur)}>${ITEMS[t].n}</button>`).join('');
+ if(shown!==cur){shown=cur;$('items').innerHTML=[...I.list,['','なし']].map(i=>`<button data-n="${i[0]}"><canvas width="172" height="172"></canvas>${i[1]}</button>`).join('')}
+ for(const b of $('items').children){const m=b.dataset.n,k=b.firstChild,col=m===n?c:'';b.setAttribute('aria-pressed',m===n);if(k.dataset.k===m+col)continue;k.dataset.k=m+col;const q=k.getContext('2d');q.clearRect(0,0,172,172);
+  if(!m){q.strokeStyle='#8d6b70';q.lineWidth=4;q.beginPath();q.arc(86,86,34,0,7);q.moveTo(62,110);q.lineTo(110,62);q.stroke();continue}
+  const o=item(m,col,m===n),z=Math.min(156/o.c.width,156/o.c.height);q.imageSmoothingQuality='high';q.drawImage(o.c,86-o.c.width*z/2,86-o.c.height*z/2,o.c.width*z,o.c.height*z)}
+ $('colors').innerHTML=n?cols(n).map(([v,m,d])=>`<button data-c="${v}" aria-label="${m}" ${on(v===c)}><i style="--c:${d}"></i></button>`).join(''):'';
+ if(cs!==cur+n){cs=cur+n;$('colors').scrollLeft=0}
+ $('cname').textContent=n?TOPC.find(t=>t[0]===c)[1]:'';
+ $('tuck').innerHTML=cur==='top'&&n&&S.bottom[0]?['すそを出す','すそを入れる'].map((m,i)=>`<button data-k="${i}" ${on(i===S.tuck)}>${m}</button>`).join(''):'';
+ $('zoom').textContent=zoom?'全身を見る':'近くで見る';$('undo').disabled=!hist.length}
+const change=f=>{hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();f();done()},done=()=>{dirty=true;host.save(S);ui();go()};
+const tap=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)f(b.dataset)});
+tap('tabs',d=>{cur=d.t;ui();go()});
+tap('items',d=>{if(S[cur][0]!==d.n)change(()=>{S[cur]=[d.n,'']})});
+tap('colors',d=>{if(S[cur][1]!==d.c)change(()=>{S[cur]=[S[cur][0],d.c]})});
+tap('tuck',d=>{if(S.tuck!==+d.k)change(()=>{S.tuck=+d.k})});
+$('zoom').onclick=()=>{zoom=!zoom;ui();go()};
+$('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());done()}};
+$('orig').onclick=()=>change(()=>{S=first()});
+$('rand').onclick=()=>change(()=>{const r=n=>Math.random()*n|0;for(const k in ITEMS)S[k]=[ITEMS[k].list[r(ITEMS[k].list.length)][0],Math.random()<.3?'':TOPC[r(k==='top'?TOPC.length:k==='bottom'?11:5)][0]];S.tuck=r(2)});
+const mode=v=>{fin=v;$('app').classList.toggle('fin',v);go()};$('done').onclick=()=>mode(true);$('back').onclick=()=>mode(false);
+let ro=null;const close=to=>{alive=false;ro?.disconnect();root.remove();for(const c of[lay,tmp,headC])c.canvas.width=0;for(const k in made)made[k].c.width=0;host.close(to)};
+$('face2').onclick=()=>close('face');$('make2').onclick=()=>close('make');
+loadAll().then(()=>{ui();size();ro=new ResizeObserver(size);ro.observe(cv);paint()}).catch(()=>{$('cname').textContent='絵を読みこめませんでした。開き直してください'});
+}
+</script>
