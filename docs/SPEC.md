@@ -26,6 +26,7 @@
 | `docs/DEFENSE.md` | MONZ DEFENSE（タワーディフェンス・2026-12-09〜。ワールド3 クリア後に 街の 左下の 女の人から。闘技場は 中止）。決まった こと・仮の 数字・作った 所 |
 | `docs/CAT_MOUSE.md` | 子猫と巨大ネズミ（仮名・2026-12-28〜。鬼ごっこ。MONZ とは 別の ゲーム。試作 2 は `cat-mouse/`） |
 | `docs/CAT_SHOOT.md` | 【中止 2027-01-02】子猫 対 ネズミ（対戦シューティング・仮名・2026-12-28〜。MONZ とは 別の ゲーム。試作 1 は `cat-shoot/`） |
+| `docs/NIGHT_TOWN.md` | 夜の街 経営ゲーム（仮名・2027-01-02〜。MONZ とは 別の ゲーム。6つの 店。試作 1 は `night-town/`） |
 | `docs/MOVE.md` | 新しい 住所（monzgame.com・Cloudflare Pages）と 公式サイト（`site/`）・今の しくみの 調べ・データの 引っ越し・手順（2026-12-08） |
 | `design/bunk/README.md` | BUNKの絵の作り方（元の絵を切り出す・描き直さない） |
 
